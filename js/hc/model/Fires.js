@@ -5,7 +5,8 @@
     What burns is what's made of something that does (its material's burns: environs.json5;
     a fluid's own: items.json5): {catches (0 to 1: how readily; 1, at a touch), heat (how hot
     it burns, 1 as wood does), smoke (how much it makes, 1 as wood does), share (a fluid: the
-    least of the liquid it's in that it has to be: 0 if not given)}. That's anything organic,
+    least of the liquid it's in that it has to be: 0 if not given), keeps (whether it keeps
+    itself alight: see below)}. That's anything organic,
     wood, cloth, leather, flesh and fungus, and oil, tar, fat and strong drink; not what's
     mostly water (honey, blood). On a cell it's what lies on the ground, a fixture (a door, a
     chest), and what's spilled there; not what a piece has on it, or what's in a chest (till
@@ -17,8 +18,11 @@
     isn't wet (see douse). So much of it goes, by how big it is (BURNS g a turn, for each g to
     the 2/3: a splinter lasts 10 turns or so, a wood scrap 30, a door 150), the faster the
     hotter: a stack, one by one, by chance; what wears (a bow, a shield), its durability; a
-    fixture, its HP. That makes fire (see HEAT), so a few splinters won't keep it going, a
-    heap of wood scraps will, and a door blazes; and smoke, and ash. What metal there is wears
+    fixture, its HP. That makes fire (see HEAT), the more the more there is: a few splinters
+    smolder, a heap of wood scraps burns, and a door blazes; and smoke, and ash. What "keeps"
+    (wood, cloth, rope, oil), once alight, stays just hot enough to burn till it's gone
+    (Maynard, 12-23: the last of a broken table's wood was left), unless water, no air or a
+    gust puts it out; the rest (leather, flesh, fungus) needs enough of a fire under it. What metal there is wears
     in it, more the hotter (Maynard: "metal will lose durability each turn it is in the
     fire"); stone, glass and the like don't. In one over MELTS %, as only lava is, what's worn to
     nothing has melted, and is gone, and of what stacks (coins, darts), one a turn.
@@ -44,6 +48,7 @@
         LEAST = 2,          // less fire than this does nothing, %
         NEEDS = 40,         // how hot it has to be for what hardly catches to burn, %
         LIT = 20,           // ...and how much past what it needs what's set light to starts at
+        KEPT = 9,           // ...and what keeps itself alight stays at, as if lit by a fire so hot, %
         STRONG = 60,        // over this hot, it sets light to what's next to it, %
         MELTS = 120,        // how hot it has to be for metal to melt, %
         LEAST_AIR = 25,     // less air than this (but for the fire), and it goes out, %
@@ -62,9 +67,9 @@
         if it doesn't make sense. */
     pkg.parseBurnable = v => {
         if (v === undefined || v === null) return null;
-        const {catches, heat = 1, smoke = 1, share = 0} = isObj(v) ? v : {};
-        return nonNeg(catches) && catches > 0 && catches <= 1 && nonNeg(heat) && nonNeg(smoke) && nonNeg(share) && share <= 1 ?
-            {catches, heat, smoke, share} : undefined;
+        const {catches, heat = 1, smoke = 1, share = 0, keeps = false} = isObj(v) ? v : {};
+        return nonNeg(catches) && catches > 0 && catches <= 1 && nonNeg(heat) && nonNeg(smoke) && nonNeg(share) && share <= 1 &&
+            typeof keeps === 'boolean' ? {catches, heat, smoke, share, keeps} : undefined;
     };
     
     pkg.Fires = new JS.Module('Fires', {
@@ -151,7 +156,7 @@
         
         /*  A turn of what's burning in the current map (see above), from how hot it is now.
             Returns the fire and smoke it makes, [[x, y, gas id, %]], and what's to be set light
-            to, [[x, y, burns, by how hot a fire]], for once what's in the air has stirred: {made, lit}. */
+            to, or kept alight, [[x, y, burns, by how hot a fire]], for once what's in the air has stirred: {made, lit}. */
         burnFires: function() {
             const m = this.gameMap, made = [], lit = [], at = new Map();
             for (const c of m.own(this.world.gases)) if (c.parts[FIRE] > 0) at.set(this.key(c.x, c.y), c);
@@ -171,6 +176,10 @@
                 if (hot < LEAST) continue;
                 this._burnCell(x, y, hot, made);
                 if (this.over) break;
+                // (What keeps itself alight, hot enough for all of it that's left)
+                const kept = this.fuelOn(x, y).filter(({burns}) => burns.keeps && hot >= this.needsOf(burns))
+                    .reduce((most, {burns}) => !most || burns.catches < most.catches ? burns : most, null);
+                if (kept) lit.push([x, y, kept, KEPT]);
                 if (own > STRONG) for (const [nx, ny] of this.neighbors(x, y)) this._maybeLight(nx, ny, own, lit);
             }
             // (By a burning torch lying on it: see Lighting.js)

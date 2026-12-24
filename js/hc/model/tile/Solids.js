@@ -78,7 +78,7 @@
                     ['debris', !!debris, 'should be a list of {kind (an item id), perDamage (above 0)}'],
                     ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
                     ['organic', optBool], ['metal', optBool],
-                    ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke}']
+                    ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke, keeps (true or false)}']
                 ]);
             return ok ? {
                 hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, color:m.color || null, debris,

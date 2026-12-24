@@ -25,7 +25,8 @@
 	// dust, plants, fungus and flesh, which a shovel digs through faster. "soaks" is the mm of liquid a floor of it soaks up, which doesn't run (0 if not given:
 	// see js/hc/model/Flow.js). "burns" (Maynard, 12-23; see js/hc/model/Fires.js) is how what's
 	// made of it burns: {"catches" (above 0 to 1: how readily; 1, at a touch), "heat" (1, as
-	// hot as wood), "smoke" (1, as much as wood)}; without it, it doesn't. "metal":true, it
+	// hot as wood), "smoke" (1, as much as wood), "keeps" (true: once alight, it burns till
+	// it's gone; false if not given: it needs enough of a fire under it)}; without it, it doesn't. "metal":true, it
 	// wears in a fire.
 	"materials":{
 		// Organic
@@ -40,8 +41,8 @@
 		"trodden_dirt":{"extends":"dirt", "name":"trodden earth", "color":"#6a5c4a", "description":"Earth packed hard by feet"},
 		"leather":  {"name":"leather",   "color":"#8a5a3a", "hardness":1, "density":0.86, "burns":{"catches":0.12, "heat":0.5, "smoke":2}, "description":""},
 		"water":    {"name":"water",     "color":"#4a78b0", "hardness":0, "density":1.0,  "description":""},
-		"cloth":    {"name":"cloth",     "color":"#b8ae98", "hardness":0, "density":0.5, "burns":{"catches":0.6, "heat":0.8, "smoke":1},  "description":""},
-		"sponge":   {"name":"sponge",    "color":"#d0b860", "hardness":0, "density":0.08, "burns":{"catches":0.5, "heat":0.6, "smoke":1.5}, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
+		"cloth":    {"name":"cloth",     "color":"#b8ae98", "hardness":0, "density":0.5, "burns":{"catches":0.6, "heat":0.8, "smoke":1, "keeps":true},  "description":""},
+		"sponge":   {"name":"sponge",    "color":"#d0b860", "hardness":0, "density":0.08, "burns":{"catches":0.5, "heat":0.6, "smoke":1.5, "keeps":true}, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
 		// Liquids (see items.json5: Liquids)
 		"blood":      {"name":"blood",       "color":"#7a1010", "hardness":0, "density":1.06, "description":""},
 		"oil":        {"name":"oil",         "color":"#2a2419", "hardness":0, "density":0.91, "description":""},
@@ -61,9 +62,9 @@
 		"quicksilver":{"name":"quicksilver", "color":"#b8bcc4", "hardness":0, "density":13.5, "description":"Quicksilver (mercury) is a heavy silvery metal that's liquid"},
 		
 		// Wood
-		"pinewood":{"name":"pine",     "color":"#c49a64", "hardness":4, "density":0.5, "burns":{"catches":0.35, "heat":1, "smoke":1},  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
-		"oakwood": {"name":"oak",      "color":"#8a5a2b", "hardness":5, "density":0.75, "burns":{"catches":0.2, "heat":1.1, "smoke":1}, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
-		"ironwood":{"name":"ironwood", "color":"#5a4030", "hardness":7, "density":1.25, "burns":{"catches":0.12, "heat":1.2, "smoke":1}, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"pinewood":{"name":"pine",     "color":"#c49a64", "hardness":4, "density":0.5, "burns":{"catches":0.35, "heat":1, "smoke":1, "keeps":true},  "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"oakwood": {"name":"oak",      "color":"#8a5a2b", "hardness":5, "density":0.75, "burns":{"catches":0.2, "heat":1.1, "smoke":1, "keeps":true}, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
+		"ironwood":{"name":"ironwood", "color":"#5a4030", "hardness":7, "density":1.25, "burns":{"catches":0.12, "heat":1.2, "smoke":1, "keeps":true}, "description":"", "debris":[{"kind":"wood_scraps", "perDamage":0.25}, {"kind":"wood_splinters", "perDamage":1}]},
 		
 		// Metal
 		"tin":      {"name":"tin",       "color":"#c0c4c8", "hardness":10, "density":7.27, "metal":true,  "description":"Tin is a soft silvery-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
@@ -115,7 +116,7 @@
 		// Fired clay
 		"ceramic":{"name":"ceramic", "color":"#b86a48", "hardness":4, "density":2.3, "description":"Fired clay"},
 		// Fibre
-		"rope":{"name":"rope", "color":"#8a7a5a", "hardness":1, "density":0.9, "burns":{"catches":0.5, "heat":0.9, "smoke":1}, "description":""}
+		"rope":{"name":"rope", "color":"#8a7a5a", "hardness":1, "density":0.9, "burns":{"catches":0.5, "heat":0.9, "smoke":1, "keeps":true}, "description":""}
 	},
 	
 	// Solids: what a cell's column is made of, a wall's (see js/hc/model/Terrain.js): what

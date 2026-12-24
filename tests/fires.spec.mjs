@@ -30,7 +30,7 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-test('what burns: wood, cloth, leather, flesh, oil, strong drink; not metal, stone, honey or ale; a heap of scraps keeps going, a few splinters don\'t', async ({page}) => {
+test('what burns: wood, cloth, leather, flesh, oil, strong drink; not metal, stone, honey or ale; a heap of scraps burns, and makes ash', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = {}, burns = id => !!hc.solids.getMaterial(id).burns;
         out.burn = ['oakwood', 'cloth', 'leather', 'flesh', 'fungus', 'bone', 'rope'].every(burns);
@@ -46,11 +46,7 @@ test('what burns: wood, cloth, leather, flesh, oil, strong drink; not metal, sto
         turns(8);
         out.heap = [hot() > 60, there('wood_scraps') < 15, g.gasAt(4, 0).smoke > 0 || g.gasAt(5, 0).smoke > 0];
         turns(200);
-        out.done = [hot(), there('wood_scraps') < 3, hc.hex.disk(4, 0, 3).some(({x, y}) => g.mixAt(x, y)?.ash > 0)];
-        lay('wood_splinters', 5, -4, 0);
-        g.addGas(-4, 0, 'fire', 60);
-        turns(12);
-        out.few = [hot(-4, 0), there('wood_splinters', -4, 0) > 0];
+        out.done = [hot(), there('wood_scraps'), hc.hex.disk(4, 0, 3).some(({x, y}) => g.mixAt(x, y)?.ash > 0)];
         return out;
     });
     expect(r.burn).toBe(true);
@@ -58,8 +54,57 @@ test('what burns: wood, cloth, leather, flesh, oil, strong drink; not metal, sto
     expect(r.metal).toEqual([true, true, false]);
     expect(r.liquids).toEqual([['oil'], [], ['alcohol'], [], ['tar']]);
     expect(r.heap).toEqual([true, true, true]);
-    expect(r.done).toEqual([0, true, true]);
-    expect(r.few).toEqual([0, true]);
+    expect(r.done).toEqual([0, 0, true]);
+});
+
+test('what keeps itself alight, once lit, burns till it\'s gone: wood, however little, cloth, oil; not leather or meat; water puts a small fire out', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, pine = hc.solids.getMaterial('pinewood').burns,
+            // Lit, and burned till it's out: what's left, how many turns, the hottest at the end
+            burn = items => {
+                g.world.gases.clear();
+                g.gameMap.ground.clear();
+                for (const [kind, n] of items) lay(kind, n);
+                g.kindle(4, 0, pine);
+                let n = 0;
+                const was = [];
+                for (; n < 400 && hot() > 0; n++) {
+                    was.push(hot());
+                    turns(1);
+                }
+                return {left:(g.groundAt(4, 0)?.inventory.items ?? []).map(i => i.kind), n, end:was[Math.max(0, was.length - 12)]};
+            };
+        // (What a broken table leaves, ten times: Maynard's)
+        out.table = [];
+        for (let i = 0; i < 10; i++) out.table.push(...burn([['wood_scraps', 2], ['wood_splinters', 10]]).left);
+        const one = burn([['wood_splinters', 1]]);
+        out.one = [one.left, one.n < 100, one.end < 60];
+        out.rag = burn([['rag', 1]]).left;
+        out.not = [burn([['raw_meat', 1]]).left, burn([['leather_gloves', 1]]).left];
+        // Oil, to the last of it
+        g.gameMap.ground.clear();
+        g.addToMix(-4, 0, {oil:200});
+        g.kindle(-4, 0, hc.items.get('oil').combusts);
+        for (let i = 0; i < 200 && hot(-4, 0) > 0; i++) turns(1);
+        out.oil = [hot(-4, 0), (g.mixAt(-4, 0)?.oil ?? 0) < 1];
+        // Three scraps alight, and half a liter of water
+        g.world.gases.clear();
+        lay('wood_scraps', 3);
+        g.kindle(4, 0, pine);
+        turns(3);
+        out.before = hot() > 20;
+        g.addToMix(4, 0, {water:500});
+        turns(6);
+        out.doused = [hot(), there('wood_scraps') > 0];
+        return out;
+    });
+    expect(r.table).toEqual([]);
+    expect(r.one).toEqual([[], true, true]);
+    expect(r.rag).toEqual([]);
+    expect(r.not).toEqual([['raw_meat'], ['leather_gloves']]);
+    expect(r.oil).toEqual([0, true]);
+    expect(r.before).toBe(true);
+    expect(r.doused).toEqual([0, true]);
 });
 
 test('a burning chest\'s gone for good, what was in it left in the fire; a corpse, to its bones; metal wears, the more the hotter, stone doesn\'t', async ({page}) => {

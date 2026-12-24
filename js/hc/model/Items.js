@@ -496,7 +496,7 @@
                     ['lit', lit !== undefined && (!lit || (stack === 1 && !!glow)),
                         'should be {out (an id), low (turns)}, on what glows and doesn\'t stack'],
                     ['blows', blows === null || (entry.loose === true && isText(blows.gas) && nonNeg(blows.amount)), 'should be {gas, amount (%)}, on a loose material'],
-                    ['combusts', combusts !== undefined && (!combusts || (fluid === true && !loose)), 'should be {catches (above 0, at most 1), heat, smoke, share}, on a fluid'],
+                    ['combusts', combusts !== undefined && (!combusts || (fluid === true && !loose)), 'should be {catches (above 0, at most 1), heat, smoke, share, keeps (true or false)}, on a fluid'],
                     ['fire', nonNeg(fire) && fire <= 200 && (!fire || fluid === true), 'should be a % (0 to 200), on a fluid'],
                     ['boils', boils === null || (fluid === true && !loose && isText(boils.gas) && nonNeg(boils.ml) && boils.ml > 0), 'should be {gas, ml (above 0)}, on a fluid'],
                     ['sears', sears === null || (fluid === true && !loose && isText(sears.into) && nonNeg(sears.boils) && sears.boils > 0),
