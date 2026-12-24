@@ -6,7 +6,7 @@ import {startGame, readData} from './helpers.mjs';
     under those (12-22: basalt_caverns_1 to 3, lava running through them), under those three of obsidian
     (12-23: obsidian_passages_1 to 3: see passages.spec.mjs), off the middle one
     of those three of crystal and under them three of sandstone (12-23: eolian_caves_1 to 3: see
-    eolian-caves.spec.mjs), off the middle one of those the wind's (12-23: wind_caverns_1: see
+    eolian-caves.spec.mjs), off the middle one of those the wind's (12-23: wind_caverns_1 to 3: see
     wind-caverns.spec.mjs; crystal: crystal_caverns_1 to 3: see crystal-caverns.spec.mjs), off the
     middle one of basalt three of fire (12-22: fire_caverns_1 to 3, lakes of lava), and off the plain
     middle one three of ice (the Upper Ice Caverns, the Ice Caverns and the Lower Ice
@@ -14,21 +14,21 @@ import {startGame, readData} from './helpers.mjs';
     the next by two level bridges; the ice is reached from the Caverns by their way down
     (a teleporter) and a bridge. */
 const ROCK = ['caverns_1', 'caverns_2', 'caverns_3'], BASALT = ['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3'],
-    WIND = ['wind_caverns_1'],
+    WIND = ['wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3'],
     EOLIAN = ['eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3'],
     CRYSTAL = ['crystal_caverns_1', 'crystal_caverns_2', 'crystal_caverns_3'],
     OBSIDIAN = ['obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3'],
     FIRE = ['fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3'], ICE = ['ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
-test('the twenty-two caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
+test('the twenty-four caverns: their names, their sizes, and each way from one to another goes to a place the other has', async () => {
     const listed = new Map(readData('init.json5', {real:true}).maps.map(m => [m.id, m]));
     expect([...ROCK, ...BASALT, ...OBSIDIAN, ...EOLIAN, ...WIND, ...CRYSTAL, ...FIRE, ...ICE].map(id => [listed.get(id)?.name, listed.get(id)?.origin ?? false, file(id).tileGenerator.maxSize])).toEqual([
         ['Upper Caverns', false, 2000], ['Caverns', false, 3000], ['Lower Caverns', false, 3000],
         ['Upper Basalt Caverns', false, 3000], ['Basalt Caverns', false, 3000], ['Lower Basalt Caverns', false, 3000],
         ['Upper Obsidian Passages', false, 1800], ['Obsidian Passages', false, 1800], ['Lower Obsidian Passages', false, 1800],
         ['Upper Eolian Caves', false, 2000], ['Eolian Caves', false, 2000], ['Lower Eolian Caves', false, 2000],
-        ['Upper Wind Caverns', false, 1500],
+        ['Upper Wind Caverns', false, 1500], ['Wind Caverns', false, 2000], ['Lower Wind Caverns', false, 2500],
         ['Upper Crystal Caverns', false, 1500], ['Crystal Caverns', false, 2000], ['Lower Crystal Caverns', false, 2500],
         ['Upper Fire Caverns', false, 1500], ['Fire Caverns', false, 2000], ['Lower Fire Caverns', false, 2500],
         ['Upper Ice Caverns', false, 1500], ['Ice Caverns', false, 2000], ['Lower Ice Caverns', false, 2500]
@@ -70,6 +70,9 @@ test('the twenty-two caverns: their names, their sizes, and each way from one to
         'eolian_caves_1 > eolian_caves_2', 'eolian_caves_1 > eolian_caves_2',
         'eolian_caves_2 > eolian_caves_3', 'eolian_caves_2 > eolian_caves_3',
         'eolian_caves_2 > wind_caverns_1', 'eolian_caves_2 > wind_caverns_1',
+        'wind_caverns_1 > wind_caverns_2', 'wind_caverns_1 > wind_caverns_2',
+        'wind_caverns_2 > wind_caverns_3', 'wind_caverns_2 > wind_caverns_1', 'wind_caverns_2 > wind_caverns_3',
+        'wind_caverns_3 > wind_caverns_2',
         'crystal_caverns_1 > crystal_caverns_2', 'crystal_caverns_1 > crystal_caverns_2',
         'crystal_caverns_2 > crystal_caverns_3', 'crystal_caverns_2 > crystal_caverns_3',
         'fire_caverns_1 > fire_caverns_2', 'fire_caverns_1 > fire_caverns_2',
@@ -81,7 +84,7 @@ test('the twenty-two caverns: their names, their sizes, and each way from one to
 
 test('deeper is harder: the Lower Caverns, the basalt, the obsidian, the wind, the crystal, the fire and the lower two of the ice add to the challenge of what\'s waiting', async () => {
     expect([...ROCK, ...BASALT, ...OBSIDIAN, ...EOLIAN, ...WIND, ...CRYSTAL, ...FIRE, ...ICE].map(id => file(id).spawnGenerator.enemyChallenge?.match(/\+ (\d+)$/)?.[1] ?? null))
-        .toEqual([null, null, '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '12', '9', '10', '11', '6', '7', '8', null, '2', '4']);
+        .toEqual([null, null, '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '12', '13', '14', '9', '10', '11', '6', '7', '8', null, '2', '4']);
 });
 
 for (const id of [...BASALT, ...FIRE]) {
@@ -145,7 +148,7 @@ for (const id of [...BASALT, ...FIRE]) {
 for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_caverns_1']],
     ['basalt_caverns_2', ['basalt_caverns_1', 'basalt_caverns_3', 'fire_caverns_1']],
     ['obsidian_passages_2', ['crystal_caverns_1', 'obsidian_passages_1', 'obsidian_passages_3']], ['eolian_caves_2', ['eolian_caves_1', 'eolian_caves_3', 'wind_caverns_1']], ['crystal_caverns_2', ['crystal_caverns_1', 'crystal_caverns_3']],
-    ['fire_caverns_2', ['fire_caverns_1', 'fire_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
+    ['wind_caverns_2', ['wind_caverns_1', 'wind_caverns_3']], ['fire_caverns_2', ['fire_caverns_1', 'fire_caverns_3']], ['ice_caverns_2', ['ice_caverns_1', 'ice_caverns_3']]]) {
     test(`a game in ${from}: every place is found, with its fixture, and its bridges are joined to the maps next to it, whatever the seed`, async ({page}) => {
         const warned = [];
         page.on('console', m => /left out/.test(m.text()) && warned.push(m.text()));
@@ -176,7 +179,7 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
         // (Started here, not come to by a bridge, the bridges into it from above are there
         // only if the map above is loaded with it: the Upper Caverns and the basalt's are, through the
         // altars and the undercroft, Maynard, 12-20; the Upper Ice, Fire and Crystal Caverns aren't, from
-        // the ones under them)
+        // the ones under them; the wind's first is, by the wind up to it)
         const near = !/^(ice|fire|crystal)/.test(from) ? others : others.filter(id => file(from).bridges.some(b => b.to.map === id));
         for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near});
         expect(warned).toEqual([]);

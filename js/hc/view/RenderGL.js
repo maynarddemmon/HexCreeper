@@ -112,10 +112,13 @@
         // DENSE; an updraft's RINGS, each rising from DEEP m under where it holds you to OVER m
         // above, RISE times a second or so, growing as it goes, as strong as BRIGHT; one dying down, or still, DYING
         // or STILL of that; and its hex, as strong as HEX, or with a mark on it (a step you could
-        // take), MARKED, in the mark's color. AS, what a puff's light is to say it's a streak, a
+        // take), MARKED, in the mark's color. A wind that carries you off (a teleporter's look: see
+        // Teleporters.js), SHAFT rings, from the ground to SHAFT_TO m up, SHAFT_WIDE across at the
+        // foot and the top, going UP or DOWN, in those colors. AS, what a puff's light is to say it's a streak, a
         // ring, or a hex
         WIND = {STREAKS:2, LONG:1.15, PACE:0.55, LOW:0.15, HIGH:1.1, DENSE:0.42, COLOR:[0.9, 0.95, 0.97],
-            RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5, AS_STREAK:3, AS_RING:4, AS_HEX:5},
+            RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5,
+            SHAFT:6, SHAFT_TO:3.4, SHAFT_WIDE:[0.95, 0.6], SHAFT_PACE:0.28, SHAFT_BRIGHT:0.36, UP:[0.72, 0.95, 0.78], DOWN:[0.62, 0.74, 1], AS_STREAK:3, AS_RING:4, AS_HEX:5},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -1476,12 +1479,15 @@
                 layTile(tileFor('lies' + k, x, y, z, null, () => {standing = drawLying(lying, size);}), cx, cy, zTop + 0.01, dim, mark);
                 addStands(standing, cx, cy, () => zTop, dim, mark);
             }
-            if (!unseen && (spill && !full || flat || port)) {
-                const on = {key:k, x, y, spill:full ? null : spill, flat:flat ? fixture : null, port};
-                tile = tileFor(k, x, y, z, flat || port ? null :
+            // (A wind that carries you off is drawn with the winds: see layPuffs)
+            const drawn = port?.look ? null : port;
+            if (port?.look && !unseen) out.winds.push({x:wx, y:wy, z:zTop, shaft:port.look === 'wind_up' ? 1 : -1, on:port.on, seed:x * 1.7 + y * 2.9, dim});
+            if (!unseen && (spill && !full || flat || drawn)) {
+                const on = {key:k, x, y, spill:full ? null : spill, flat:flat ? fixture : null, port:drawn};
+                tile = tileFor(k, x, y, z, flat || drawn ? null :
                     [t, ...pkg.hex.dirs.map(([ex, ey]) => game.seenTerrainAt(x + ex, y + ey)), ...K.piecesOf(spill, x, y) ?? []],
                     (c, sx, sy, s) => drawFlat(on, performance.now(), sx, sy, s));
-                if (port?.on) out.turning.push({port, key:k, x, y, z, on});
+                if (drawn?.on) out.turning.push({port, key:k, x, y, z, on});
             }
             // (Its cell, on the graphics card's terms)
             const o = cellPoints.next(), f = o / 4, {bytes:b, f:fs} = cellPoints,
@@ -1731,7 +1737,20 @@
                         return v - Math.floor(v);
                     },
                     dense = WIND.DENSE * (w.dim ? 0.5 : 1);
-                if (w.lift === undefined) {
+                if (w.shaft) {
+                    const color = w.shaft > 0 ? WIND.UP : WIND.DOWN, [foot, head] = WIND.SHAFT_WIDE,
+                        strong = WIND.SHAFT_BRIGHT * (w.dim ? 0.5 : 1) * (w.on ? 1 : 0.3);
+                    under.push([w.x - scene.x, w.y - scene.y, w.z + 0.02, 2 * HEX_RADIUS, ...color, 0.6 * strong, 0, WIND.AS_HEX]);
+                    for (let i = 0; i < WIND.SHAFT; i++) {
+                        const run = ((w.on ? t : 0) * WIND.SHAFT_PACE + i / WIND.SHAFT) % 1, at = w.shaft > 0 ? run : 1 - run, z = 0.05 + WIND.SHAFT_TO * at,
+                            // (Swaying as it goes, more the higher)
+                            turn = t * 1.7 + 5 * at + w.seed;
+                        (z > 0.8 ? over : under).push([
+                            w.x - scene.x + 0.1 * at * Math.cos(turn), w.y - scene.y + 0.1 * at * Math.sin(turn), w.z + z, foot + (head - foot) * at, ...color,
+                            strong * Math.sin(Math.PI * (0.12 + 0.88 * at)), 0, WIND.AS_RING
+                        ]);
+                    }
+                } else if (w.lift === undefined) {
                     for (let i = 0; i < WIND.STREAKS; i++) {
                         const at = (t * WIND.PACE * (0.8 + 0.5 * rnd(i + 1)) + rnd(i + 11)) % 1, along = at - 0.5, side = rnd(i + 21) - 0.5,
                             z = WIND.LOW + (WIND.HIGH - WIND.LOW) * rnd(i + 31);

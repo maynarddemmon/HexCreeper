@@ -1,0 +1,67 @@
+{
+	// The Wind Caverns (Maynard, 12-23: the second of the three in the wind, below the Upper
+	// Wind Caverns, wind_caverns_1): greater shafts, less to stand on, more wind; and updrafts
+	// that come and go.
+	// (How light it is: see js/hc/model/GameMap.js)
+	"light":0.56,
+	// The gusts: oftener than in the Eolian Caves (see js/hc/model/Gusts.js)
+	"gusts":{"every":[6, 10]},
+	"tileGenerator":{
+		"type":"caverns",
+		// Great caverns, nearly all of them chasm but for the ways through, wide places along
+		// them, and islands (see js/hc/model/map/tile/CavernsLakes.js), with arches to what's
+		// cut off
+		"cavernSizeMin":200, "cavernSizeMax":480, "tunnelWidthMin":3, "tunnelWidthMax":5,
+		"lakeChance":100, "lakeHole":"wind_chasm", "lakeShore":52, "lakeIslands":23,
+		"bridgeCount":2, "bridgeTable":{"scoured_arch":1},
+		"loops":70, "junctionChance":10, "tangle":40, "crowding":70, "sprawl":25,
+		"cavernLoopChance":15, "cavernJoinChance":15, "cavernDeadEndFactor":20, "tunnelDeadEndFactor":10,
+		// Steady winds, and updrafts across the chasms and up to the ledges, never the only way
+		// (see js/hc/model/map/tile/CavernsWinds.js)
+		"windLanes":20, "windLength":14, "windWidth":2,
+		"updraftRows":17, "updraftSpan":3, "updraftTable":{"updraft":2, "fitful_updraft":1},
+		// Ledges for what rides the wind to perch on, with room over them
+		"perchMin":3, "perchMax":4.5, "ledgeShare":25, "tableShare":6, "ceiling":15,
+		"stalagmiteFrequency":18, "stalagmiteFixture":"scoured_pillar",
+		"holeFrequency":0, "collapseChance":0, "doorChance":0,
+		"featureFrequency":8, "featureTable":{"chest":3, "healing_puffball":1},
+		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
+		// Each cavern at its own level, up to 3.5 m above or below the start's
+		"reliefHeight":3.5, "reliefRoughness":0.3,
+		"baseSolid":"scoured_wall", "rockSolid":"scoured_wall", "rubbleSolid":"rubble",
+		// No heal or harm tiles, as in the caverns above
+		"healFrequency":0, "harmFrequency":0,
+		"maxSize":2000,
+		"places":{
+			// Where the Upper Wind Caverns' bridge comes out, near the start, and the wind that goes
+			// up to them (see teleporters)
+			"bridge_up":{"cavern":"next", "when":"size >= 100", "surfaces":["scoured_floor"]},
+			"wind_up":{"cavern":"next", "when":"size >= 350", "surfaces":["scoured_floor"]},
+			// The ways on down: a bridge, and a wind
+			"down":{"cavern":"next", "when":"size >= 1200"},
+			"wind_down":{"cavern":"next", "when":"size >= 800", "surfaces":["scoured_floor"]}
+		}
+	},
+	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), as in
+	// the Eolian Caves, harder all through (enemyChallenge: 13 more than the generator's own)
+	"spawnGenerator":{
+		"type":"caverns",
+		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 13",
+		"challengeTable":[
+			{"min":0,  "max":11, "table":{"wind_goblin_archer":25, "wind_goblin_bomber":10, "wind_hobgoblin_crossbowman":25, "wind_goblin_flight":40}},
+			{"min":12, "max":15, "table":{"wind_goblin_flight":30, "wind_bomber_flight":20, "wind_hobgoblin_flight":30, "wind_orc_archer":10, "wind_orc_spearman":10}},
+			{"min":16, "max":19, "table":{"wind_bomber_flight":15, "wind_hobgoblin_flight":35, "wind_orc_flight":35, "wind_ogre":15}},
+			{"min":20, "max":23, "table":{"wind_hobgoblin_flight":20, "wind_orc_flight":40, "wind_ogre_flight":25, "wind_orc_warflight":15}},
+			{"min":24,           "table":{"wind_orc_flight":25, "wind_ogre_flight":35, "wind_orc_warflight":40}}
+		]
+	},
+	"enemyAI":{"type":"squad"},
+	// Winds that carry you up or down a level (Maynard, 12-23), each to beside the other end
+	"teleporters":[
+		{"id":"wind_up", "at":{"place":"wind_up"}, "to":{"map":"wind_caverns_1", "teleporter":"wind_down"}, "carries":"tree", "look":"wind_up"},
+		{"id":"wind_down", "at":{"place":"wind_down"}, "to":{"map":"wind_caverns_3", "teleporter":"wind_up"}, "carries":"tree", "look":"wind_down"}
+	],
+	"bridges":[
+		{"id":"down", "at":{"place":"down"}, "length":[1, 4], "to":{"map":"wind_caverns_3", "place":"bridge_up"}}
+	]
+}

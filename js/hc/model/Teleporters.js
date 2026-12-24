@@ -10,7 +10,7 @@
     
     A map file lists its teleporters ("teleporters"), each
         {"id", "at":[x, y] or {"place"}, "to":{"at":[x, y]} or {"teleporter"} or {"place"},
-            "carries", "switchable", "on"}
+            "carries", "switchable", "on", "look"}
     at: its cell, or a place its map's tile generator picks (see
     TileGenerator.parsePlaces: until it has, the teleporter isn't there); to: where it
     goes, a cell, another teleporter's cell (by its id), or a place (on this map, or with
@@ -20,6 +20,9 @@
     broken: see Movement.teleportStep); switchable: whether a piece of yours next to it can
     turn it on and off with Use (false by default: always on); on:
     whether it's on to start with (true by default; only a switchable one can start off).
+    look: what it's like, for how it's drawn and what's said of it: "wind_up" or "wind_down"
+    (Maynard, 12-23, the Wind Caverns: "\"wind\" hexes that carry you up/down a level.
+    Essentially teleporters but with a different look"), or not given, a teleporter.
     Off, a step into it does nothing (it's still a wall). Its cell is open floor:
     nothing makes a solid, a hole or a fixture there, and nothing lands there (see
     GameMap). Only your pieces use them, by a step (not Go to or Explore); to anything
@@ -35,6 +38,9 @@
         // What a teleporter can carry (see above)
         CARRIES = ['alone', 'tree'],
         
+        // What it can look like, besides a teleporter (see above)
+        LOOKS = ['wind_up', 'wind_down'],
+        
         isInt = Number.isInteger,
         // (Non-empty text: see Check.js)
         isText = pkg.check.text,
@@ -45,7 +51,7 @@
         
         /*  A teleporter as a map file has it (see above), made usable ({id, at:[x, y] or
             {place}, to:{map, at} or {map, teleporter} or {map, place}, carries, switchable,
-            on}: map null for this one), or the reason it isn't. */
+            on, look (if it has one)}: map null for this one), or the reason it isn't. */
         parseOne = t => {
             let why = '';
             if (!isObj(t) || !isText(t.id)) {
@@ -61,6 +67,8 @@
                 why = 'switchable and on must be true or false';
             } else if (t.on === false && !t.switchable) {
                 why = 'only a switchable one can start off';
+            } else if (t.look !== undefined && !LOOKS.includes(t.look)) {
+                why = 'look must be one of ' + LOOKS.join(', ');
             }
             return why || {
                 id:t.id, at:isCell(t.at) ? [...t.at] : {place:t.at.place},
@@ -69,7 +77,7 @@
                     ...(isCell(t.to.at) ? {at:[...t.to.at]} :
                         isText(t.to.place) ? {place:t.to.place} : {teleporter:t.to.teleporter})
                 },
-                carries:t.carries ?? 'alone', switchable:!!t.switchable, on:t.on ?? true
+                carries:t.carries ?? 'alone', switchable:!!t.switchable, on:t.on ?? true, ...t.look ? {look:t.look} : {}
             };
         };
     
@@ -103,7 +111,7 @@
         /*  A map's teleporters (as parse gives them; on the map of id mapId, its cell (0, 0)
             at origin in the world, whose level bridges' cells are taken: see Bridges.index's
             at), for looking up: {byId, at}, each key -> a teleporter, {id, x, y, mapId,
-            place, carries, switchable, on, to}: x and y where it is in the world (see
+            place, carries, switchable, on, to, look (or null)}: x and y where it is in the world (see
             GameMap.js, World), null, and not in at, while it waits for its place (see place);
             on, whether it's on now (a map in play keeps it: see Saving.mapToObj). One on a
             bridge's cell is left out, and one to a teleporter there's none of goes nowhere,
@@ -119,7 +127,7 @@
                 const made = {
                     id:t.id, x:cell ? cell[0] : null, y:cell ? cell[1] : null, mapId,
                     place:cell ? null : t.at.place,
-                    carries:t.carries, switchable:t.switchable, on:t.on, to:t.to
+                    carries:t.carries, switchable:t.switchable, on:t.on, to:t.to, look:t.look ?? null
                 };
                 byId.set(t.id, made);
                 if (made.x !== null) at.set(key(made.x, made.y), made);

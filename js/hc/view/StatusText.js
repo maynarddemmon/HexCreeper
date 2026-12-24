@@ -183,9 +183,9 @@
                     // (Not where it goes: see Teleporters.js; whether it's on, and
                     // can be turned on and off)
                     const t = game.teleporterAt(x, y),
-                        name = t.on ? i18n('status-teleporter') :
-                            i18n('status-tile', i18n('status-teleporter'), i18n('status-teleporter-off'));
-                    status = statusLines(name, i18n('status-teleporter-about'),
+                        what = t.look ? 'status-' + t.look : 'status-teleporter',
+                        name = t.on ? i18n(what) : i18n('status-tile', i18n(what), i18n('status-teleporter-off'));
+                    status = statusLines(name, i18n(what + '-about'),
                         t.switchable && i18n('status-teleporter-switchable'));
                 }
                 // A fixture's state, in words (a door's "shut, barred": see

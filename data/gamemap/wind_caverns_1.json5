@@ -36,7 +36,10 @@
 		"places":{
 			// Where the Eolian Caves' two bridges come out, near the start
 			"bridge_up_a":{"cavern":"next", "when":"size >= 300", "surfaces":["scoured_floor"]},
-			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["scoured_floor"]}
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["scoured_floor"]},
+			// The ways on down: a bridge, and a wind (see teleporters)
+			"down":{"cavern":"next", "when":"size >= 850"},
+			"wind_down":{"cavern":"next", "when":"size >= 550", "surfaces":["scoured_floor"]}
 		}
 	},
 	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), as in
@@ -52,5 +55,12 @@
 			{"min":24,           "table":{"wind_orc_flight":25, "wind_ogre_flight":35, "wind_orc_warflight":40}}
 		]
 	},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	// Winds that carry you up or down a level (Maynard, 12-23), each to beside the other end
+	"teleporters":[
+		{"id":"wind_down", "at":{"place":"wind_down"}, "to":{"map":"wind_caverns_2", "teleporter":"wind_up"}, "carries":"tree", "look":"wind_down"}
+	],
+	"bridges":[
+		{"id":"down", "at":{"place":"down"}, "length":[1, 4], "to":{"map":"wind_caverns_2", "place":"bridge_up"}}
+	]
 }

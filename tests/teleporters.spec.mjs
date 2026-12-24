@@ -292,7 +292,7 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
     // Upper Caverns: Maynard, 12-20)
     expect(r.linked).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
         'crystal_caverns_1', 'crystal_caverns_2', 'crystal_caverns_3', 'eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3', 'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3',
-        'undercroft', 'wind_caverns_1']);
+        'undercroft', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
     expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
@@ -333,7 +333,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
     })));
     expect(r.defs).toEqual(['basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'caverns_1', 'caverns_2', 'caverns_3',
         'crystal_caverns_1', 'crystal_caverns_2', 'crystal_caverns_3', 'eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3', 'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3',
-        'undercroft', 'wind_caverns_1']);
+        'undercroft', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3']);
     expect(r.off).toBe(false);
     expect(r.goal).toBe(true);
     expect(r.down).toBe(true);

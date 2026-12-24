@@ -752,7 +752,7 @@
             // What goes (see Teleporters.js, carries): the piece alone, or with everything
             // linked below it ("tree")
             return this.doAction(p, true, () => cost, () => {
-                if (this.sendTo(p, t.carries === 'tree' ? this.group(p) : [p], target, dest, dx, dy)) return true;
+                if (this.sendTo(p, t.carries === 'tree' ? this.group(p) : [p], target, dest, dx, dy, t.look)) return true;
                 this.fx(x, y, i18n('fx-teleport-blocked'), '--miss', {});
                 return false;
             });
@@ -764,8 +764,9 @@
             through a bridge, past it), as near there as it can land; one with nowhere stays. A
             cell one of them is leaving is free, one another has landed on isn't. target becomes
             the current map. Returns whether it went (not if it had nowhere to land). Costs
-            nothing: that's for what sends it (see teleportStep; and gm.to, dev/GodMode.js). */
-        sendTo: function(p, group, target, dest, dx, dy) {
+            nothing: that's for what sends it (see teleportStep; and gm.to, dev/GodMode.js).
+            look: what sent it, if not a teleporter as they are (see Teleporters.js, look). */
+        sendTo: function(p, group, target, dest, dx, dy, look = null) {
             const leaving = new Set(group.map(q => this.key(q.x, q.y))),
                 landed = new Map(),
                 // (Where q could land: room for it, see Terrain.roomFor)
@@ -808,8 +809,8 @@
             // play)
             this.gameMap = target;
             this.applyMoves(p, [...landed].map(([q, [lx, ly]]) => [q.id, lx, ly]), 'teleport');
-            for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n('fx-teleported') : '', '--place-ink', {});
-            this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length, carried:landed.size - 1});
+            for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n(look ? 'fx-' + look : 'fx-teleported') : '', '--place-ink', {});
+            this.logCombat({kind:'teleport', a:this.whoOf(p), links:cut.length, carried:landed.size - 1, ...look ? {look} : {}});
             // (Into another map: its name, over it, and in the log; and the maps bridged
             // to it are in play, see Game.makeBridged)
             if (target !== was) {

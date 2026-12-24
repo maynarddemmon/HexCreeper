@@ -125,6 +125,14 @@
 			"name":"Upper Wind Caverns",
 			"description":"Ledges and islands of pale rock over a gulf with no floor. The wind never stops, and some of it will hold you up, for a moment."
 		},{
+			"id":"wind_caverns_2",
+			"name":"Wind Caverns",
+			"description":"Wider shafts, thinner ledges. Some of the updrafts come and go: watch one before you trust it."
+		},{
+			"id":"wind_caverns_3",
+			"name":"Lower Wind Caverns",
+			"description":"Hardly anything left to stand on, and gusts that throw you two hexes. Whatever makes the wind is down here."
+		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
 			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."

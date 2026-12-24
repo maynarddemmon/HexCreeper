@@ -85,7 +85,8 @@
                 case 'multikill': text = i18n('log-multikill', e.count); break;
                 case 'left': text = i18n('log-left', d); break;
                 case 'teleport':
-                    text = e.carried ?
+                    // (By the wind, up or down a level: see Teleporters.js, look)
+                    text = e.look ? i18n('log-' + e.look + (e.carried ? '-carried' : ''), a, e.carried) + (e.links ? i18n('log-wind-cut') : '') : e.carried ?
                         i18n(e.links ? 'log-teleport-carried-unlinked' : 'log-teleport-carried', a, e.carried) :
                         i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
                     break;

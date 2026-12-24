@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-23
 
+- **The Wind Caverns and the Lower Wind Caverns** (Maynard, 12-23), below the Upper: wider shafts, less to stand on, more wind. From the second on some updrafts are fitful: they blow 5 turns and stop for 3, their rings fading the turn before; in the last, gusts throw you two hexes. (The last is to be mostly built by hand later, with its boss.)
+- **Winds that carry you up or down a level** (Maynard, 12-23: "Essentially teleporters but with a different look"): a column of rings, green going up, blue going down, on solid ground. Step in, and it takes you and all that's linked below you. One joins each of the Wind Caverns to the next, besides a bridge.
 - **The Upper Wind Caverns** (Maynard, 12-23), the first of three, off the Eolian Caves by two bridges: great shafts over a gulf, crossed by ledges, islands and arches of pale rock. The gale kinds, harder; gusts every 6 to 10 turns; and two new things, for any map:
   - **Steady winds**: lanes of wind that always blow the same way. One pushes what ends its turn in it a hex; walking with it costs less, against it more; shots and throws through it go astray; it carries smoke, spores and fire. It may push you over an edge, but never on the main way through.
   - **Updrafts**: air rushing up out of a chasm that holds you up, for one turn ("you jump or step on and if you can't step onto another or solid ground you fall"). A step onto one or off it costs half, and takes you to a ledge however high. They're shortcuts, never the only way.
