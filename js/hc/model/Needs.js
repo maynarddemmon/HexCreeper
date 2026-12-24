@@ -300,6 +300,7 @@
                     if (this.effectOn(p, EFFECT_FOCUSING)) {
                         this.tickNeed(p, 'fatigue', -Math.max(0, VITAL_UNIT * this.needRule('focusingEffectFatigue', p)));
                     }
+                    this.tickAilments(p); // (parasites: see Ailments.js)
                     if (this.effectOn(p, EFFECT_RESTING)) this.restTurn(p);
                     if (this.effectOn(p, EFFECT_SLEEPING)) this.sleepTurn(p);
                     // (Sleeping, it heals as if its hunger were high: see Sleep, above.)

@@ -49,6 +49,13 @@
                    have a save, a formula of the piece's stats (blood's {"disease":[1, 5,
                    "crit", "25 + con"]}: a d100 roll at or under it, none of it; Maynard,
                    12-12)
+        infects    what a dose of it may give the piece (raw meat, parasites: Maynard, 12-23;
+                   see Ailments.js): {effect, the effect's id; chance, %, a formula of its
+                   stats}, or null
+        cooks      for food that can be cooked on a fire (Maynard, 12-23; see Cooking.js): {into,
+                   burnt (the ids of what it is done well, and not), turns ([min, max]),
+                   difficulty}, or null
+        cures      the ailments (effects' ids) a dose of it cures ([] if not given)
         swimmable, drowning
                    for a fluid, whether a piece can swim in it (true if not given), and what
                    it does to one in over its head that fails to stay afloat, or can't swim
@@ -395,6 +402,9 @@
                 effects = Object.fromEntries(CONSUME_EFFECTS.map(e => [e, parseBySpecies(entry[e])])),
                 heals = entry.heals ?? 0,
                 hurts = entry.hurts ?? null,
+                infects = pkg.parseInfects(entry.infects),
+                cures = entry.cures ?? [],
+                cooks = pkg.parseCooks(entry.cooks),
                 immersion = entry.immersion ?? null,
                 touch = entry.touch ?? 0,
                 radiates = entry.radiates ?? null,
@@ -431,6 +441,9 @@
                     ['heals', pkg.Damage.isAmount(heals) || pkg.Damage.isMap(heals, v => pkg.Damage.isAmount(v)),
                         'should be HP, [min, max] or [min, max, "crit"], or {damage type:any of those} (see Damage.js)'],
                     ['hurts', hurts === null || pkg.Damage.isHarm(hurts), 'should be ' + pkg.Damage.isHarm.says],
+                    ['infects', infects !== undefined, 'should be {effect (an id), chance (a formula of its stats)}'],
+                    ['cooks', cooks !== undefined, 'should be {into, burnt (item ids), turns:[min, max], difficulty}'],
+                    ['cures', isIdList(cures), 'should be a list of effects\' ids'],
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && pkg.Damage.isHarm(immersion)),
                         'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
@@ -513,7 +526,7 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
+                hurts:structuredClone(hurts), infects, cures:[...cures], cooks, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -748,7 +761,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
@@ -761,7 +774,7 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
-        // butchered?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
+        // butchered?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
         // the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
@@ -769,6 +782,7 @@
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
             [it.equipped, it.held, it.autocollect, it.left, it.searched, it.butchered].every(optBool) &&
             (it.at === undefined || (Array.isArray(it.at) && it.at.every(s => typeof s === 'string'))) &&
+            (it.cooking === undefined || pkg.isCooking(it.cooking)) &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
             (it.decayLeft === undefined || isIntOfAtLeast(it.decayLeft, 1)) &&
             (it.remainsOf === undefined || (isObj(it.remainsOf) &&
@@ -931,7 +945,7 @@
                 name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : it.count === 1 ? k.name : k.plural);
             // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js;
             // and its condition, "long sword (fair)": see Durability.js)
-            const tags = [this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
+            const tags = [this.cookTag(it), this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
                 called = it.butchered ? i18n('item-butchered', name) : name;
             return tags.length ? i18n('item-soaked', called, tags.join(', ')) : called;
         },
@@ -981,7 +995,7 @@
             see Absorbents.js). (Two liquids mix instead: see addItem.) */
         stacksWith: function(a, b) {
             return a.kind === b.kind && !this.isLiquid(a) && this.itemKind(a).stack > 1 && a.name === undefined && b.name === undefined &&
-                !a.equipped && !b.equipped && this.decayStacks(a, b) && this.soakAdjective(a) === this.soakAdjective(b);
+                !a.equipped && !b.equipped && !a.cooking && !b.cooking && this.decayStacks(a, b) && this.soakAdjective(a) === this.soakAdjective(b);
         },
         
         /*  Whether item it is target, or holds it (at any depth). */
@@ -1342,6 +1356,7 @@
                 it.count -= count;
             } else {
                 items.splice(items.indexOf(it), 1);
+                delete it.cooking; // (off the fire: see Cooking.js)
             }
             return retval;
         },

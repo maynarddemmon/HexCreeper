@@ -481,7 +481,7 @@
                     info.resists ? i18n('rag-resists', info.resists) : null,
                     info.gear || null,
                     info.durability != null ? cap(i18n('rag-durability', info.durability, pkg.durability.WHOLE)) : null,
-                    info.burns != null ? i18n('rag-burns', info.burns) : null];
+                    info.burns != null ? i18n('rag-burns', info.burns) : null, info.cooks];
             return card({'data-card':id}, depth,
                 (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, acts.collect, acts.move].filter(Boolean)
                     .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, on(x)))) : '') +

@@ -105,6 +105,8 @@
                     left = (game.leftBehind ?? 0) !== nav.leftBehind,
                     // (A crystal's about to burst: see Discharges.lightFuse)
                     lit = (game.fusesLit ?? 0) !== nav.fusesLit,
+                    // (Food on a fire is done: Maynard, 12-23, see Cooking.js)
+                    cooked = (game.foodReady ?? 0) !== nav.foodReady,
                     // (The wind rising, where it would put one over a ledge, say: see Gusts.js)
                     windy = [nav.id, ...nav.ids].some(id => game.pieces.has(id) && game.windThreatens(game.pieces.get(id)));
                 nav.enemies = enemies;
@@ -112,7 +114,8 @@
                 nav.heat = new Map(game.heatTaken);
                 nav.leftBehind = game.leftBehind ?? 0;
                 nav.fusesLit = game.fusesLit ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : windy ? 'nav-wind' : left ? 'nav-left-behind' :
+                nav.foodReady = game.foodReady ?? 0;
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : cooked ? 'nav-cooked' : windy ? 'nav-wind' : left ? 'nav-left-behind' :
                     seen ? 'nav-enemy' : '';
             },
             
@@ -299,7 +302,7 @@
                         ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
                     nav = {
                         kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
-                        leftBehind:game.leftBehind ?? 0, fusesLit:game.fusesLit ?? 0,
+                        leftBehind:game.leftBehind ?? 0, fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
                         timer:null, visited:new Set(), root:root.id, ids
                     };
                     if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};

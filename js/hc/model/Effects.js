@@ -32,6 +32,10 @@
                     alcohol it starts at. A piece has one at most, by its blood alcohol (see
                     Bodies.js). One that sleeps puts it to sleep, and nothing wakes
                     it till it's down to wakesAt's (or rousableAt's, roused).
+        type        the damage type it is (parasites', disease.parasite): what's immune to that
+                    never catches it (see Ailments.js)
+        wastes      {need, amount, turns}: so much critical damage to that need every so many
+                    turns (see Ailments.js)
         lasts       it doesn't count down: it lasts till the game ends it (prone).
                     Its countdown is 1, and stays so.
     
@@ -48,20 +52,21 @@
         {optString, optBool} = pkg.check;
     
     pkg.effects = new Subtypes('effect', (e, id, at = pkg.check.problems()) => {
-        const statsAdj = e.statsAdj ?? {};
+        const statsAdj = e.statsAdj ?? {}, wastes = pkg.parseWastes(e.wastes);
         return at.all(e, [
             ['statAdj', e.statAdj === undefined, 'is "statsAdj" now'],
             ['statsAdj', typeof statsAdj === 'object' && !Array.isArray(statsAdj) &&
                 Object.entries(statsAdj).every(([s, n]) => STATS.includes(s) && Number.isFinite(n)), 'should be {stat:number}'],
             ['muted', optBool], ['hidden', optBool], ['sleeps', optBool], ['lasts', optBool],
-            ['wakesAt', optString], ['rousableAt', optString],
+            ['wakesAt', optString], ['rousableAt', optString], ['type', optString],
+            ['wastes', wastes !== undefined, 'should be {need, amount (above 0), turns (at least 1)}'],
             ['bloodAlcohol', e.bloodAlcohol === undefined || (Number.isFinite(e.bloodAlcohol) && e.bloodAlcohol >= 0),
                 'should be a number, at least 0'],
             ['hurts', e.hurts === undefined || pkg.Damage.isHarm(e.hurts), 'should be ' + pkg.Damage.isHarm.says],
             ['defenseAdj', e.defenseAdj === undefined || Number.isFinite(e.defenseAdj), 'should be a number']
         ]) ? {
                 icon:typeof e.icon === 'string' ? e.icon : '', muted:e.muted === true, hidden:e.hidden === true,
-                lasts:e.lasts === true,
+                lasts:e.lasts === true, type:e.type || null, wastes,
                 statsAdj:{...statsAdj}, defenseAdj:e.defenseAdj ?? 0,
                 hurts:e.hurts ?? null, bloodAlcohol:e.bloodAlcohol ?? null, sleeps:e.sleeps === true,
                 wakesAt:e.wakesAt || null, rousableAt:e.rousableAt || null

@@ -39,13 +39,13 @@
     
     pkg.Eating = new JS.Module('Eating', {
         /*  Whether a kind can be eaten or drunk: it quenches, satiates or rests (some
-            species, at least), heals or hurts; or a liquid (an item: see Liquids.js),
+            species, at least), heals, hurts or cures; or a liquid (an item: see Liquids.js),
             whether any of its fluids can be, or is absorbed (alcohol). */
         isConsumable: function(kind) {
             return this.isLiquid(kind) ?
                 Object.keys(kind.parts).some(f => this.isConsumable(pkg.items.get(f)) || pkg.items.get(f)?.absorbed) :
                 !!kind && (CONSUME_EFFECTS.some(e => Object.values(kind[e] ?? {}).some(Boolean)) ||
-                    mostOf(kind.heals) > 0 || mostOf(kind.hurts) > 0);
+                    mostOf(kind.heals) > 0 || mostOf(kind.hurts) > 0 || kind.cures?.length > 0);
         },
         
         /*  What item it is eaten or drunk as (see isConsumable, consumeEffects): a liquid
@@ -124,6 +124,8 @@
                 if (shown) this.fx(p.x, p.y, `+${shown} HP`, '--heal', {});
             }
             if (this.pieces.has(p.id)) this.dealHarm(p, this.harmParts(p, this.hurtsOf(kind, n)), {bleeds:false});
+            // (What it catches from it, or it cures: Maynard, 12-23, see Ailments.js)
+            if (this.pieces.has(p.id)) this.ailFrom(p, kind, n);
         },
         
         /*  What hurts a piece eating or drinking n of kind (see consumeEffects), as a harm

@@ -229,7 +229,13 @@
                                 ...Object.entries(rest).filter(([, v]) => v).map(([e, v]) => i18n('consume-' + e, number(v))),
                                 ...most.max > 0 ? [i18n('consume-heals', amount(most, '+'))] : [],
                                 ...Object.entries(hurts ?? {}).map(([t, v]) => [t, pkg.Damage.amountOf(v)]).filter(([, a]) => a.max > 0)
-                                    .map(([t, a]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, amount(a)))
+                                    .map(([t, a]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, amount(a))),
+                                // (What it may give, and what it cures: Maynard, 12-23, see Ailments.js)
+                                ...game.dosesIn(kind, game.isLiquid(kind) ? game.liquidDose(kind) : kind.dose).flatMap(([k, doses]) => [
+                                    ...game.infectChance(p, k) > 0 ? [i18n('consume-infects',
+                                        Math.round(game.infectChance(p, k) * Math.min(1, doses)), pkg.effects.get(k.infects.effect).name.toLowerCase())] : [],
+                                    ...k.cures.map(id => i18n('consume-cures', pkg.effects.get(id)?.name.toLowerCase() ?? id))
+                                ])
                             ];
                         return words.length ? words.join(', ') : i18n('consume-nothing');
                     },

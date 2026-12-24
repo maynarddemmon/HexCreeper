@@ -79,10 +79,13 @@
         // ---- Checks ----
         /*  How likely (in %) piece p is to succeed at a task of difficulty with the skill with
             this id: the skillCheck rule's, kept from skillCheckMin to skillCheckMax. */
-        checkChance: function(p, id, difficulty) {
+        checkChance: function(p, id, difficulty) {return this.chanceOf(this.skillValue(p, id), difficulty);},
+        
+        /*  How likely (in %) a skill whose value is value is to succeed at a task of difficulty
+            (see checkChance). */
+        chanceOf: function(value, difficulty) {
             const rules = this.gameMap.rules,
-                vars = {value:this.skillValue(p, id), difficulty},
-                chance = Math.floor(this.rule('skillCheck', vars)) || 0;
+                chance = Math.floor(this.rule('skillCheck', {value, difficulty})) || 0;
             return Math.min(rules.skillCheckMax, Math.max(rules.skillCheckMin, chance));
         },
         

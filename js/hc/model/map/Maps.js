@@ -277,6 +277,14 @@
                             if (it.decay?.into && !pkg.items.get(it.decay.into)) {
                                 console.warn('Item', it.id, 'decays into', it.decay.into, 'which there is none of');
                             }
+                            // (What it gives, or cures: see Ailments.js)
+                            for (const id of [it.infects?.effect, ...it.cures].filter(Boolean)) {
+                                if (!pkg.effects.get(id)) console.warn('Item', it.id, 'gives or cures', id, 'which there is no effect of');
+                            }
+                            // (Cooked, and burnt: see Cooking.js)
+                            for (const id of it.cooks ? [it.cooks.into, it.cooks.burnt] : []) {
+                                if (!pkg.items.get(id)) console.warn('Item', it.id, 'cooks into', id, 'which there is none of');
+                            }
                             // (A torch, lit and put out: see Lighting.js)
                             if (it.lights && !pkg.items.get(it.lights.into)?.lit) {
                                 console.warn('Item', it.id, 'lights into', it.lights.into, 'which isn\'t something lit');

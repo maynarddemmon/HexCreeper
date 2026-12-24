@@ -139,7 +139,9 @@
 			"short_blades":-3, "long_blades":-3, "axes":-3, "clubs":-2, "staves":-3, "polearms":-3, "unarmed":-3,
 			"bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
 			// (For lighting a fire, all it does untrained: Maynard, 12-23)
-			"camping":-20
+			"camping":-20,
+			// (Anyone can cook a little)
+			"cooking":-5
 		},
 		
 		// What a skill with something worn adds (see skills.json5: "worn"), of skill (its
@@ -193,6 +195,13 @@
 		// a fresh character (a value of 11) lights a torch 62% of the time, pine 44%;
 		// untrained (untrainedPenalties: 20 off, "you can still try but it's hard"), 27% and 15%.
 		"lightDifficulty":"25 - 30 * catches",
+		
+		// Cooking on a fire (Maynard, 12-23; see js/hc/model/Cooking.js): each is done well, or
+		// burnt, by a check against cookDifficulty, of the food's own difficulty (raw meat 5,
+		// mushrooms 2) and the fire's heat (%: a few scraps' 30, a blazing door's 100). A fresh
+		// character trained in it (a value of 11) does meat well 60% of the time, 39% on a blaze;
+		// untrained (6 less: "basic cooking should be possible for anyone"), 50% and 30%.
+		"cookDifficulty":"difficulty + Math.max(0, heat - 40) / 5",
 		
 		// Buying and selling (at a shop: see js/hc/model/Trade.js), of value (what's
 		// bought or sold is worth: see items.json5, value) and haggle (Haggle's value, of
@@ -766,6 +775,8 @@
 		"poison.mercury":{"name":"mercury", "wound":"mercury poisoning", "aggregates":10},
 		
 		"disease":{"name":"disease", "aggregates":10},
+		// (What gnaws at hunger, not HP: Maynard, 12-23; see the "parasites" effect)
+		"disease.parasite":{"name":"parasites", "wound":"parasites", "aggregates":10},
 		
 		// Needs
 		"thirst":{"name":"thirst", "wound":"dehydration", "aggregates":true},
@@ -902,6 +913,17 @@
 			"description":"Choking on smoke: clumsier and slower.",
 			"icon":"cloud-fog",
 			"statsAdj":{"dex":-2, "agl":-1}
+		},
+		// From raw meat (Maynard, 12-23; see js/hc/model/Ailments.js): "type", what's immune to
+		// that damage type never catches it; "wastes", so much critical damage to a need (off
+		// its max) every so many turns, till it's cured (see items.json5: "cures")
+		"parasites":{
+			"name":"Parasites",
+			"description":"Something's living in its gut: a point off the most it can eat every 3 turns, till it starves. Wormwood tonic cures it, and gives back what it's lost.",
+			"muted":true,
+			"lasts":true,
+			"type":"disease.parasite",
+			"wastes":{"need":"hunger", "amount":1, "turns":3}
 		},
 		// Lying on the ground, slipped or lain down (see js/hc/model/Prone.js): it lasts
 		// ("lasts":true: no countdown) till the piece stands up

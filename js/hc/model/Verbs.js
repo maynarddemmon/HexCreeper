@@ -17,8 +17,9 @@
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
     to, so they're done at once). Each pair of kinds is a rule there already was, which
     this only names (see _verbCase): its problem, its cost, and doing it are Flasks.js's,
-    Absorbents.js's, Eating.js's and Lighting.js's. So far the liquids' (pour, fill, soak,
-    wring, drink), eat, and fire's (light, snuff: put out): the rest (putting things, using
+    Absorbents.js's, Eating.js's, Lighting.js's and
+    Cooking.js's. So far the liquids' (pour, fill, soak,
+    wring, drink), eat, and fire's (light, snuff: put out; cook): the rest (putting things, using
     fixtures) are to come.
     
     Pour and Fill between two flasks are one rule, named for the end it's begun from. */
@@ -38,7 +39,9 @@
             eat:{src:['food'], tgt:null},
             // (A cell's fire, or lava, only a torch is lit at: see _paired)
             light:{src:['lighter', 'flame', 'cell'], tgt:['torch', 'cell', 'fixture']},
-            snuff:{src:['flame'], tgt:null}
+            snuff:{src:['flame'], tgt:null},
+            // (See Cooking.js)
+            cook:{src:['food'], tgt:['cell']}
         },
         
         // Why it can't, when no other end would do: which of the reasons says most (the
@@ -113,6 +116,11 @@
             if (fits && verb === 'light' && !thing.item) {
                 return this.inReach(p, thing.x, thing.y) && (role === 'src' ? this.isFlameAt(thing.x, thing.y) && this.hasTorch(p) :
                     this.canStrike(p) && !!this.lightable(thing.x, thing.y, this._litPart(thing)));
+            }
+            // (Food that cooks; a fire to cook on, with something to: see Cooking.js)
+            if (fits && verb === 'cook') {
+                return role === 'src' ? this.isCookable(thing.item) :
+                    this.inReach(p, thing.x, thing.y) && this.cooksAt(thing.x, thing.y);
             }
             return fits && role === 'src' && (thing.kind === 'cell' || thing.kind === 'fixture') ?
                 this.inReach(p, thing.x, thing.y) && !!this.verbFluid(thing, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
@@ -214,6 +222,11 @@
                     problem:() => g.lightProblem(p, s, to), cost:() => g.actionCost(p),
                     liquid:() => null, most:() => 0, run:() => g.playerLight(p, s, to)
                 };
+            } else if (verb === 'cook' && t) {
+                rule = {
+                    problem:() => g.cookProblem(p, s.item.id, t.x, t.y), cost:() => g.actionCost(p),
+                    liquid:() => null, most:() => 0, run:() => g.playerCook(p, s.item.id, t.x, t.y)
+                };
             } else if (verb === 'snuff' && !t) {
                 rule = {
                     problem:() => g.snuffProblem(p, s.item), cost:() => g.transferCost(p),
@@ -268,7 +281,8 @@
             'thin', 'shallow'...). With only one end (the other null, of a verb that has
             both), whether it could be done with anything in reach: '' if so, else the
             reason that says most (see TELLING), or with nothing to try, 'nowhere' (nowhere
-            to put it), 'dry' (nothing to fill from) or 'noliquid' (to soak in). */
+            to put it), 'dry' (nothing to fill from), 'noliquid' (to soak in), 'nofire' (to cook
+            on) or 'nofood' (to cook). */
         verbProblem: function(p, verb, src, tgt = null) {
             const def = VERBS[verb];
             let retval;
@@ -287,7 +301,7 @@
                 } else {
                     const whys = this.verbEnds(p, verb, src ? 'tgt' : 'src', key).map(e => e.problem);
                     retval = whys.includes('') ? '' : TELLING.find(why => whys.includes(why)) ?? whys[0] ??
-                        (src ? 'nowhere' : verb === 'soak' ? 'noliquid' : 'dry');
+                        (verb === 'cook' ? src ? 'nofire' : 'nofood' : src ? 'nowhere' : verb === 'soak' ? 'noliquid' : 'dry');
                 }
             } else if (!this.verbThing(p, src) || (def.tgt && !this.verbThing(p, tgt))) {
                 retval = 'missing';

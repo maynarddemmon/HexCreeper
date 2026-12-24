@@ -109,6 +109,7 @@
         EFFECT_WAKEFUL:'wakeful',
         EFFECT_FOCUSING:'focusing',             // after praying (see Prayer.js)
         MODIFIER_WEARINESS:'weariness',
+        MODIFIER_WASTED:'wasted', // what parasites have taken off hunger's max (see Ailments.js)
         MODIFIER_CRITICAL:'critical', // what critical wounds take off HP's max (see Vitals.js: Wounds)
         DAMAGE_BLUDGEONING:'bludgeoning', // the damage type of a fall, and of HP lost to no other (see Damage.js)
         

@@ -78,6 +78,7 @@
 	"firstAidBonus":"(wis - 10) / 2 + Math.max(0, skill) / 10",
 	"lockPickBreak":"Math.max(5, 30 - skill)",
 	"lightDifficulty":"25 - 30 * catches",
+	"cookDifficulty":"difficulty + Math.max(0, heat - 40) / 5",
 	"buyPrice":"value * 1.5 * (1 - Math.min(100, Math.max(0, haggle)) / 400)",
 	"sellPrice":"value * 0.4 * (1 + Math.min(100, Math.max(0, haggle)) / 400)",
 	"haggleXp":"Math.min(5, 0.5 + price / 10)",

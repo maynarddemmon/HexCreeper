@@ -25,6 +25,7 @@
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
+        COOKING_ICON = 'cooking-pot',         // over food on a fire (see drawFood)
         UNARMED_ICON = 'hand-fist',           // and with no weapon in hand (see drawEffects)
         LEVEL_UP_RINGS = 3,
         GUST_STREAKS = 90,           // a gust's streaks (see Gusts.js), and how far across what they blow over is, cells
@@ -431,6 +432,7 @@
         drawBoard(now);
         drawWindows(now);
         drawCrossings();
+        drawFood();
         drawOverlays();
         drawIndicators();
         // (The tooltip of the icon under the pointer, as drawn now: see GameView)
@@ -1310,6 +1312,32 @@
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
             }
+        }
+    };
+    
+    /*  Over each cell with food on a fire, a pot (Maynard, 12-23: "a note... on the map saying
+        the food is ready is essential"; see Cooking.js): faint while it cooks, large and in the
+        level up color once it's ready, in the color of a wound as it burns. */
+    const drawFood = () => {
+        for (const g of game.gameMap.own(game.gameMap.ground)) {
+            const states = g.inventory.items.map(it => it.cooking?.state).filter(Boolean);
+            if (!states.length || V.portalCells?.has(game.key(g.x, g.y))) continue;
+            const state = ['over', 'ready', 'raw'].find(s => states.includes(s)),
+                z = V.pointZ(g.x, g.y), [x, y] = worldToScreen(...pkg.hex.center(g.x, g.y), z), s = cam.size * scaleAt(z),
+                size = Math.max(state === 'raw' ? 10 : 18, s * (state === 'raw' ? 0.35 : 0.6)),
+                path = iconPath(COOKING_ICON);
+            if (!path) continue;
+            ctx.save();
+            ctx.translate(x - size / 2, y - s * 0.45 - size);
+            ctx.scale(size / 24, size / 24);
+            ctx.lineCap = ctx.lineJoin = 'round';
+            ctx.globalAlpha = state === 'raw' ? 0.75 : 1;
+            for (const [color, width] of [['--bg', 6], [state === 'raw' ? '--effect-icon' : state === 'ready' ? '--level-up' : '--dmg', 2.5]]) {
+                ctx.strokeStyle = css(color);
+                ctx.lineWidth = width;
+                ctx.stroke(path);
+            }
+            ctx.restore();
         }
     };
     

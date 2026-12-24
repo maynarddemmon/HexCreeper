@@ -22,6 +22,7 @@
         skillName = id => pkg.skills.get(id)?.name ?? id,
         
         // (A name in the middle of a line: "Creeper fissure" as "creeper fissure")
+        upperFirst = s => String(s ?? '').charAt(0).toUpperCase() + String(s ?? '').slice(1),
         lowerFirst = s => String(s ?? '').charAt(0).toLowerCase() + String(s ?? '').slice(1),
         
         // What an entry is about, by its kind, for its color (Maynard, 12-19: fighting red,
@@ -132,6 +133,14 @@
                     break;
                 case 'lamp-low': text = i18n('log-lamp-low', a, e.what, e.fuel); break;
                 case 'lamp-out': text = i18n('log-lamp-out', a, e.what, e.fuel); break;
+                // (Parasites: see Ailments.js)
+                case 'ail':
+                case 'cured': text = i18n('log-' + e.kind, a, e.what); break;
+                case 'wasting': text = i18n('log-wasting', a, e.what, e.left, e.need); break;
+                // (On the fire: see Cooking.js)
+                case 'cook': text = i18n('log-cook', a, e.what); break;
+                case 'cooked': text = i18n('log-cooked', upperFirst(e.what), e.got.join(', ')); break;
+                case 'cook-over': text = i18n('log-cook-over', e.what); break;
                 // (Lighting something, and torches: see Lighting.js)
                 case 'light':
                     text = e.chance === undefined ? i18n('log-light-sure', a, e.what) :

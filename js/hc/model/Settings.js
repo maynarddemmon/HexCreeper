@@ -249,6 +249,8 @@
             rexpr('lockPickBreak', ['skill']),
             // Lighting a fire (see Lighting.js), of how readily what's lit catches (0 to 1)
             rexpr('lightDifficulty', ['catches']),
+            // Cooking (see Cooking.js), of the food's own difficulty and the fire's heat (%)
+            rexpr('cookDifficulty', ['difficulty', 'heat']),
             // Trade (see Trade.js): what buying costs and selling fetches (of what it's worth,
             // and Haggle's value), and the XP a trade earns (of its price)
             rexpr('buyPrice', ['value', 'haggle']),

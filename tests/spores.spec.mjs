@@ -82,6 +82,8 @@ test('a choking cloud hurts any piece in it, enemies too, and counts as harm; a 
         g.fixMaxHp(e, 5);
         g.addGas(4, 0, 'choking_spores', 10);
         g.addGas(-4, 0, 'choking_spores', 2.5);
+        // (Not a creeper: it's undead, and poison does nothing to it, Maynard, 12-23)
+        Object.assign(e, {species:'goblin', immunities:null, traits:['-undead']});
         const harm = [g.isHarm(4, 0), g.isHarm(-4, 0)], before = g.hpOf(e), mine = g.hpOf(c);
         g.addGas(c.x, c.y, 'choking_spores', 2.5);
         g.gasStep([g.gameMap]);

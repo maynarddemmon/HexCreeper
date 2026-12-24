@@ -188,7 +188,7 @@
 		},
 		"cooking":{
 			"name":"Cooking",
-			"description":"Making food better, and safer, to eat.",
+			"description":"Making food better, and safer, to eat, on a fire. Anyone can try; it's burned less often by those who know how.",
 			"group":"survival",
 			"abilityExpr":"int"
 		},

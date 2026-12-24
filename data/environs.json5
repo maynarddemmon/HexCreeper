@@ -840,6 +840,8 @@
 				{"kind":"canteen", "count":[1, 2], "contents":[{"kind":"water", "count":1000}]},
 				{"kind":"water_skin", "chance":50},
 				{"kind":"bandage", "count":[3, 6]},
+				// (For parasites: Maynard, 12-23)
+				{"kind":"vial", "count":[1, 2], "contents":[{"kind":"wormwood_tonic", "count":50}]},
 				{"kind":"lock_pick", "count":[2, 4]},
 				{"kind":"rag", "count":[3, 6]},
 				{"kind":"belt_pouch", "count":[1, 2]},

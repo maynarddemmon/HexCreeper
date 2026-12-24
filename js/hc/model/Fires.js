@@ -49,6 +49,7 @@
         NEEDS = 40,         // how hot it has to be for what hardly catches to burn, %
         LIT = 20,           // ...and how much past what it needs what's set light to starts at
         KEPT = 9,           // ...and what keeps itself alight stays at, as if lit by a fire so hot, %
+        DRIED = 0.5,        // how readily food left on the fire too long catches, at least
         STRONG = 60,        // over this hot, it sets light to what's next to it, %
         MELTS = 120,        // how hot it has to be for metal to melt, %
         LEAST_AIR = 25,     // less air than this (but for the fire), and it goes out, %
@@ -106,7 +107,12 @@
             if (this.waterOn(x, y) >= WET && !this.isWall(x, y) && !this.rampAt(x, y)) return out;
             const rate = g => BURNS * g ** (2 / 3);
             for (const it of this.gameMap.ground.get(this.key(x, y))?.inventory.items ?? []) {
-                const kind = this.itemKind(it), burns = pkg.solids.getMaterial(kind.material)?.burns;
+                const kind = this.itemKind(it);
+                let burns = pkg.solids.getMaterial(kind.material)?.burns;
+                // (On the fire to cook, it's no fuel; left too long, dried out, it is: Maynard,
+                // 12-23, see Cooking.js)
+                if (it.cooking && it.cooking.state !== 'over') continue;
+                if (burns && it.cooking) burns = {...burns, catches:Math.max(DRIED, burns.catches)};
                 if (burns && !kind.fluid && kind.weight > 0) out.push({burns, g:rate(kind.weight) * it.count, of:'item', it, whole:kind.weight});
             }
             const f = this.gameMap.fixtures.get(this.key(x, y)), kind = f && this.fixtureType(f), burns = kind?.material?.burns;
@@ -235,6 +241,7 @@
         /** @private What there is on cell (x, y), in a fire so hot, burns a turn's worth, and
             wears; what it makes onto made. */
         _burnCell: function(x, y, hot, made) {
+            this.cookOn(x, y, hot); // (see Cooking.js)
             const k = this.key(x, y), faster = 0.5 + hot / FULL,
                 burning = this.fuelOn(x, y).filter(({burns}) => hot >= this.needsOf(burns)),
                 // (A whole number of them, by chance)

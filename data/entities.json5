@@ -115,8 +115,10 @@
 		},
 		"goblinoid":{
 			"name":"Goblinoid",
-			"description":"Kin of the goblins: a mouthful of sharp teeth, and a stomach for mold and carrion.",
+			"description":"Kin of the goblins: a mouthful of sharp teeth, and a stomach for mold, carrion and raw meat, whatever lives in it.",
 			"traits":["mold_eater", "carrion_eater"],
+			// (Maynard, 12-23: raw meat gives them no parasites)
+			"immunities":{"disease.parasite":100},
 			"damage":{"piercing":[1, 4]},
 			"attackSkill":"bite"
 		},
@@ -165,8 +167,8 @@
 		// js/hc/model/Traits.js), till there's flight proper
 		"undead":{
 			"name":"Undead",
-			"description":"This creature is dead already: it doesn't breathe, so it can't drown or choke, and what saps the living does nothing to it.",
-			"immunities":{"necrotic":100, "suffocation":100}
+			"description":"This creature is dead already: it doesn't breathe, so it can't drown or choke, and poison, disease and what saps the living do nothing to it.",
+			"immunities":{"necrotic":100, "suffocation":100, "poison":100, "disease":100}
 		},
 		"wind_born":{
 			"name":"Wind-born",
