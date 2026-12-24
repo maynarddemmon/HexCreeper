@@ -20,15 +20,19 @@
     fixture, its HP. That makes fire (see HEAT), so a few splinters won't keep it going, a
     heap of wood scraps will, and a door blazes; and smoke, and ash. What metal there is wears
     in it, more the hotter (Maynard: "metal will lose durability each turn it is in the
-    fire"); stone, glass and the like don't.
+    fire"); stone, glass and the like don't. In one over MELTS %, as only lava is, what's worn to
+    nothing has melted, and is gone.
     
     A strong fire (over STRONG %) sets light to what's next to it, by chance, the hotter and
     the more readily it catches the likelier.
     
     Lava's fire too (Maynard: "Lava should count as fire as well"; a fluid's "fire", %, where
     it covers its cell): what lies on it burns and wears as in a fire that hot, and beside
-    either it's as hot, for as much (see Heat.js). But it doesn't set light to what's next to
-    it: every chest and corpse near lava would burn. */
+    either it's as hot, for as much (see Heat.js). It's a hotter one than anything burning
+    makes, 150%, and it sets light to what lies or stands next to it too (Maynard: "Yes, that
+    means corpses and items dropped near lava will get destroyed, but that makes sense"). So
+    what would have burned long before you came isn't there when a map's made (see
+    clearBurnt). */
 (pkg => {
     'use strict';
     
@@ -41,6 +45,7 @@
         NEEDS = 40,         // how hot it has to be for what hardly catches to burn, %
         LIT = 20,           // ...and how much past what it needs what's set light to starts at
         STRONG = 60,        // over this hot, it sets light to what's next to it, %
+        MELTS = 120,        // how hot it has to be for metal to melt, %
         LEAST_AIR = 25,     // less air than this (but for the fire), and it goes out, %
         BURNS = 0.15,       // how much burns a turn: this many g for each g of it to the 2/3
         HEAT = 8,           // how hot that makes it: this many % for each root of a g a turn
@@ -122,9 +127,9 @@
         },
         
         /*  Sets light to cell (x, y): fire enough over it for burns (see needsOf) to go on, if
-            there isn't. */
-        kindle: function(x, y, burns) {
-            const n = this.needsOf(burns) + LIT - (this.gasAt(x, y)?.[FIRE] ?? 0);
+            there isn't, the more the hotter what lit it is, hot %. */
+        kindle: function(x, y, burns, hot = STRONG) {
+            const n = this.needsOf(burns) + LIT * hot / STRONG - (this.gasAt(x, y)?.[FIRE] ?? 0);
             if (n > 0) this.addGas(x, y, FIRE, n, true);
         },
         
@@ -146,7 +151,7 @@
         
         /*  A turn of what's burning in the current map (see above), from how hot it is now.
             Returns the fire and smoke it makes, [[x, y, gas id, %]], and what's to be set light
-            to, [[x, y, burns]], for once what's in the air has stirred: {made, lit}. */
+            to, [[x, y, burns, by how hot a fire]], for once what's in the air has stirred: {made, lit}. */
         burnFires: function() {
             const m = this.gameMap, made = [], lit = [], at = new Map();
             for (const c of m.own(this.world.gases)) if (c.parts[FIRE] > 0) at.set(this.key(c.x, c.y), c);
@@ -166,15 +171,54 @@
                 if (hot < LEAST) continue;
                 this._burnCell(x, y, hot, made);
                 if (this.over) break;
-                if (own <= STRONG) continue;
-                for (const [nx, ny] of this.neighbors(x, y)) {
-                    const there = this.gasAt(nx, ny)?.[FIRE] ?? 0,
-                        next = this.isWall(nx, ny) ? [] : this.fuelOn(nx, ny).filter(({burns}) => there < this.needsOf(burns)),
-                        best = next.reduce((most, {burns}) => !most || burns.catches > most.catches ? burns : most, null);
-                    if (best && this.combatRoll() < best.catches * (own - STRONG) / (FULL - STRONG)) lit.push([nx, ny, best]);
-                }
+                if (own > STRONG) for (const [nx, ny] of this.neighbors(x, y)) this._maybeLight(nx, ny, own, lit);
+            }
+            // (By lava: what lies on the ground beside it, and fixtures)
+            for (const {x, y} of [...m.own(m.ground)].filter(g => g.inventory.items.length).concat(this.fixturesToTick().burnable)) {
+                if (this.fireOn(x, y) > STRONG) continue;
+                const hot = this.lavaBeside(x, y);
+                if (hot > STRONG) this._maybeLight(x, y, hot, lit);
             }
             return {made, lit};
+        },
+        
+        /*  How hot the hottest there is under a cell next to (x, y) is (lava: see fireOn), %. */
+        lavaBeside: function(x, y) {
+            let hot = 0;
+            for (const [nx, ny] of this.neighbors(x, y)) {
+                for (const id of Object.keys(this.terrainAt(nx, ny)?.mix ?? {})) {
+                    if (pkg.items.get(id)?.fire) hot = Math.max(hot, this.fireOn(nx, ny));
+                }
+            }
+            return hot;
+        },
+        
+        /** @private Cell (x, y), next to a fire so hot, may be set light to (see above): onto
+            lit. */
+        _maybeLight: function(x, y, hot, lit) {
+            const there = this.gasAt(x, y)?.[FIRE] ?? 0,
+                next = this.isWall(x, y) ? [] : this.fuelOn(x, y).filter(({burns}) => there < this.needsOf(burns)),
+                best = next.reduce((most, {burns}) => !most || burns.catches > most.catches ? burns : most, null);
+            if (best && this.combatRoll() < best.catches * (Math.min(FULL, hot) - STRONG) / (FULL - STRONG)) lit.push([x, y, best, hot]);
+        },
+        
+        /*  Map m has just been made: what stands by its lava and burns would have, long ago: a
+            chest, or what else holds things, is put on the nearest open ground that isn't by it;
+            the rest isn't there. */
+        clearBurnt: function(m) {
+            const hot = ({x, y}) => Math.max(this.fireOn(x, y), this.lavaBeside(x, y)) > STRONG;
+            for (const f of [...m.own(m.fixtures)]) {
+                const kind = this.fixtureType(f);
+                if (!kind.material?.burns || !hot(f)) continue;
+                const to = !kind.inventory ? null : pkg.hex.disk(f.x, f.y, 6).filter(c => m.has(c.x, c.y) && this.isOpen(c.x, c.y) &&
+                    !this.world.fixtures.has(this.key(c.x, c.y)) && !this.groundAt(c.x, c.y)?.inventory.items.length &&
+                    !this.surfaceAt(c.x, c.y)?.noJump && !hot(c)).sort((a, b) => pkg.hexDist(a, f) - pkg.hexDist(b, f))[0];
+                m.fixtures.delete(this.key(f.x, f.y));
+                if (!to) continue;
+                f.x = to.x;
+                f.y = to.y;
+                m.fixtures.set(this.key(f.x, f.y), f);
+            }
         },
         
         /** @private What there is on cell (x, y), in a fire so hot, burns a turn's worth, and
@@ -208,10 +252,12 @@
                 }
             }
             // (Metal, in it)
-            for (const it of this.gameMap.ground.get(k)?.inventory.items ?? []) {
+            for (const it of [...this.gameMap.ground.get(k)?.inventory.items ?? []]) {
                 if (!this.isDurable(it) || !pkg.solids.getMaterial(this.itemKind(it).material)?.metal) continue;
                 const lost = some(WEARS * hot / FULL);
-                if (lost > 0) this.setDurability(it, this.durabilityOf(it) - lost);
+                if (!lost) continue;
+                const left = this.durabilityOf(it) - lost;
+                if (left > 0 || hot < MELTS) this.setDurability(it, left); else this._burnUp(x, y, it, 1, 'fx-melted');
             }
             if (smoke > 0) made.push([x, y, SMOKE, SMOKES * smoke]);
             if (heat > 0) made.push([x, y, FIRE, HEAT * Math.sqrt(heat)]);
@@ -221,9 +267,9 @@
             }
         },
         
-        /** @private n of item it, on the ground of (x, y), are burned up: what was in it is left
+        /** @private n of item it, on the ground of (x, y), are burned up (or as text says): what was in it is left
             there; of a corpse, its bones. */
-        _burnUp: function(x, y, it, n) {
+        _burnUp: function(x, y, it, n, text = 'fx-burnt') {
             const ground = this.groundAt(x, y, true), kind = this.itemKind(it), into = pkg.items.get(kind.decay?.into);
             if (kind.category === 'remains' && into && !into.fluid) {
                 this.decayItem(it, kind.decay);
@@ -237,7 +283,7 @@
                 if (this.isLiquid(q)) this.addToMix(x, y, q.parts); else this.addItem(this.groundAt(x, y, true), q, true);
             }
             this.tidyGround(x, y);
-            if (all && this.inSight(x, y)) this.fx(x, y, i18n('fx-burnt', label), '--place-ink', {});
+            if (all && this.inSight(x, y)) this.fx(x, y, i18n(text, label), '--place-ink', {});
         },
         
         /** @private Fixture f loses n HP to fire: burned through, it's gone for good, what was

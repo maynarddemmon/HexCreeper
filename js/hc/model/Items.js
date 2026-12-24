@@ -84,7 +84,7 @@
                    oil): {fluid, rate, low} (see Lamps.js), or null
         combusts   for a fluid, how it burns: {catches, heat, smoke, share} (see Fires.js), or
                    null
-        fire       for a fluid, how hot a fire what covers its cell is (lava: 100; %), or 0
+        fire       for a fluid, how hot a fire what covers its cell is (lava: 150; %), or 0
         boils      for a fluid, the gas it goes up as where something sears it: {gas, ml (how
                    much of it makes 1%)}, or null: it only burns away (see Liquids.sear)
         sears      for a fluid (lava), that it boils away other liquids it meets on the ground:
@@ -479,7 +479,7 @@
                         'should be {fluid (an id), rate (mL a turn, above 0), low (mL)}, on what glows and holds fluids'],
                     ['blows', blows === null || (entry.loose === true && isText(blows.gas) && nonNeg(blows.amount)), 'should be {gas, amount (%)}, on a loose material'],
                     ['combusts', combusts !== undefined && (!combusts || (fluid === true && !loose)), 'should be {catches (above 0, at most 1), heat, smoke, share}, on a fluid'],
-                    ['fire', nonNeg(fire) && fire <= 100 && (!fire || fluid === true), 'should be a % (0 to 100), on a fluid'],
+                    ['fire', nonNeg(fire) && fire <= 200 && (!fire || fluid === true), 'should be a % (0 to 200), on a fluid'],
                     ['boils', boils === null || (fluid === true && !loose && isText(boils.gas) && nonNeg(boils.ml) && boils.ml > 0), 'should be {gas, ml (above 0)}, on a fluid'],
                     ['sears', sears === null || (fluid === true && !loose && isText(sears.into) && nonNeg(sears.boils) && sears.boils > 0),
                         'should be {boils (mL, above 0), into}, on a fluid'],

@@ -62,7 +62,7 @@
 	//              drink's 0.4; 0 if not given)}. What a thing's made of says how it burns: see
 	//              environs.json5's materials, "burns".
 	//   fire:      for a fluid, how hot a fire (%) what covers a cell is, for what lies on it
-	//              (lava, 100).
+	//              or beside it (lava, 150: over 120, metal worn to nothing melts).
 	//   boils:     for a fluid, the gas it goes up as on lava (Maynard, 12-23), {"gas" (see
 	//              environs.json5: gases), "ml" (how much of it makes 1% of a cell of it)};
 	//              without it, it's only burnt away.
@@ -1245,8 +1245,8 @@
 			"flow":0.1, "film":5,
 			"immersion":{"fire":[1, 10]},
 			"radiates":{"fire":0.1},
-			// (As hot a fire as there is, for what lies on it: Maynard, 12-23)
-			"fire":100,
+			// (Hotter than anything burning makes, for what lies on it, or beside it: Maynard, 12-23)
+			"fire":150,
 			"mixes":false,
 			// (Water on it goes up as steam, and what does it cools to glass: Maynard, 12-23)
 			"sears":{"boils":1.5, "into":"obsidian_chips"},

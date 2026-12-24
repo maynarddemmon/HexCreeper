@@ -148,6 +148,7 @@
             this.selectedId = core.id;
             this.gameMap.tileGenerator.start();
             this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
+            this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
             this.makeBridged();
@@ -328,6 +329,7 @@
                 m.makeComponents(this);
                 m.tileGenerator.start();
                 this.settleSpills(m);
+                this.clearBurnt(m);
                 this.revealFixtures();
                 m.spawnGenerator.start();
             });

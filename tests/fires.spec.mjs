@@ -190,25 +190,71 @@ test('it burns who\'s in it, and who steps in, half as much; hot beside it as be
     expect(r.saved).toBe(true);
 });
 
-test('what lies on lava burns, or wears, as in a fire; what\'s next to it doesn\'t catch; oil on it flares', async ({page}) => {
+test('what lies on lava, or beside it, burns; metal on it wears faster than in a fire, and melts; not two hexes off; oil on it flares', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, out = {};
+        const g = hc.app.game, out = {}, sword = lay('long_sword');
         lava(4, 0);
-        lay('rag', 3);
-        const sword = lay('long_sword');
         g.setDurability(sword, 100);
+        lay('rag', 3);
         lay('gold_coin', 5);
         lay('rag', 3, 3, 0);
-        turns(60);
-        out.on = [there('rag'), g.durabilityOf(sword) < 60, there('gold_coin'), there('rag', 3, 0)];
+        lay('wood_scraps', 8, 4, -1);
+        const near = lay('long_sword', 1, 5, -1);
+        g.setDurability(near, 5);
+        lay('rag', 3, 2, 0);
+        fixture('wooden_door', 5, 0);
+        out.hot = g.fireOn(4, 0);
+        turns(20);
+        const worn = 100 - g.durabilityOf(sword);
+        out.worn = worn >= 25 && worn <= 35;
+        turns(120);
+        out.on = [there('rag'), there('long_sword'), there('gold_coin')];
+        out.beside = [there('rag', 3, 0), there('wood_scraps', 4, -1) < 3, hot(5, 0) > 60 || !g.fixtureAt(5, 0), there('rag', 2, 0)];
+        // (Beside it, no fire of its own to wear it)
+        out.metal = [there('long_sword', 5, -1), g.durabilityOf(near) >= 0];
         g.gameMap.ground.clear();
+        g.world.fixtures.clear();
         g.world.gases.clear();
         g.addToMix(4, 0, {oil:250});
         out.oil = [hot() > 60, g.gasAt(4, 0).smoke > 0, g.mixAt(4, 0).oil ?? 0, g.mixAt(4, 0).lava];
+        // Metal worn to nothing in a lesser fire: broken, there still
+        const helm = lay('iron_helm', 1, -4, 0);
+        g.setDurability(helm, 1);
+        for (let i = 0; i < 10; i++) {
+            g.world.gases.clear();
+            g.addGas(-4, 0, 'fire', 100);
+            g.burnFires();
+        }
+        out.broken = [there('iron_helm', -4, 0), g.durabilityOf(helm)];
         return out;
     });
-    expect(r.on).toEqual([0, true, 5, 3]);
+    expect(r.hot).toBe(150);
+    expect(r.worn).toBe(true);
+    expect(r.on).toEqual([0, 0, 5]);
+    expect(r.beside).toEqual([0, true, true, 3]);
+    expect(r.metal).toEqual([1, true]);
     expect(r.oil).toEqual([true, true, 0, 1000000]);
+    expect(r.broken).toEqual([1, 0]);
+});
+
+test('a map made has nothing by its lava that would have burned: chests are moved off, the rest is gone', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('fire_caverns_1', m => {
+        const out = {by:0, chests:0};
+        for (const seed of [1, 2, 3, 4, 5]) {
+            hc.app.startMap(m, seed, null);
+            const g = hc.app.game;
+            for (const f of g.gameMap.fixtures.values()) {
+                if (!g.fixtureType(f).material?.burns) continue;
+                if (Math.max(g.fireOn(f.x, f.y), g.lavaBeside(f.x, f.y)) > 60) out.by++;
+                if (g.world.fixtures.get(g.key(f.x, f.y)) !== f) out.lost = true;
+                if (f.subtype === 'chest') out.chests++;
+            }
+        }
+        done(out);
+    })));
+    expect(r.by).toBe(0);
+    expect(r.lost).toBe(undefined);
+    expect(r.chests).toBeGreaterThan(0);
 });
 
 test('it\'s drawn, and lights what\'s round it in the dark', {tag:'@webgl'}, async ({page}) => {

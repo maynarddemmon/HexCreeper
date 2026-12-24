@@ -131,7 +131,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - A blast or a scream can knock you back, off a ledge or into a pit. It does the same to enemies. Strength and agility help you stand firm (tired, hungry or overloaded, you have less of both), and so does weight.
 - Broken obsidian (the Obsidian Passages) cuts whatever steps on it, unless its armor stops it. The crystals there brighten and fade as the turns go by. A bridge whose middle has fallen in has to be jumped, from what's left of it.
 - Puffball fungi burst into spore clouds when struck: golden spores heal what breathes them, brown spores choke. A shut door keeps a cloud out, and a gust of wind carries it off.
-- Fire burns what's organic: wood, cloth, leather, corpses, doors, chests, spilled oil. A strong one spreads to the next hex. Metal in it wears. Water puts it out, and so does having no air. What you drop on lava burns too, and oil on it flares up.
+- Fire burns what's organic: wood, cloth, leather, corpses, doors, chests, spilled oil. A strong one spreads to the next hex. Metal in it wears. Water puts it out, and so does having no air. What you drop on lava, or beside it, burns too, and metal on it melts in time; oil on it flares up.
 - Steam vents, in the Fire Caverns, blow every 12 to 20 turns: a little steam comes first, for a turn's warning. Steam scalds, the thicker the more. Fumaroles smoke all the time. Water poured on lava goes up as steam too.
 - Thick smoke or steam hides what's in it and behind it, from you and from enemies, but doesn't stop a shot. Smoke makes you cough (clumsier), and where less than 40% of the air is left, you choke. Point at a hex to see what's in its air.
 - Fonts hold holy water, which heals, critical wounds too.
