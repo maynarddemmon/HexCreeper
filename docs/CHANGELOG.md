@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-23
 
+- Fire's flames move about half as fast, and leap, sway and swell less (Maynard, 12-23). The town's fire pit doesn't hide its own.
 - **Making wormwood tonic** (Maynard, 12-23), the first recipe: steep a sprig of wormwood in a vial of water on a fire next to you (Steep…, in the Inventory). It takes First Aid, trained, and 15 to 20 turns; the pot over the fire and the log say when it's done. 55% of the time at first it's the tonic, more on a small fire and with more skill; else, or taken off too soon, a bitter brew, no use to anyone; left too long, it boils dry. A flask takes a sprig for each 50 mL. Wormwood grows along the road from the town to the chasm (Harvesting), and dries as it's kept; the apothecary sells it dried, 5 gold a sprig. Recipes are data (`data/recipes.json5`), for more medicine, and special food, later.
 - **A fire in the middle of the town's square** (Maynard, 12-23), always burning, to cook on: hot enough, never spreading, and back in a turn if it's put out. A fixture's `emits` can keep a gas `upTo` so much.
 - **An apothecary in the town** (Maynard, 12-23), in the building north-east of the general store: wormwood tonic, holy water, empty vials and bandages; it buys medicine and drink. The general store has no more medicine than bandages now.

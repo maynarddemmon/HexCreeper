@@ -102,9 +102,11 @@
         },
         PUFF_FLOATS = 10,
         // Fire (see layPuffs; Maynard, 12-23), drawn as FLAMES small puffs of it a cell, as PUFF
-        // has them, leaping JUMP m up and down PACE times a second or so; AS, what a puff's light
+        // has them, leaping JUMP m up and down PACE times a second or so, swaying SWAY m and
+        // swelling by PULSE of its size as it does, and its ragged edge as quick as CHURN (all of
+        // it slower and less than it was: Maynard, 12-23); AS, what a puff's light
         // is to say it's a flame, and gives its own; LEAST, the least there is of it to be seen, %
-        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.12, PACE:1.1, AS:2, LEAST:6},
+        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.07, PACE:0.6, SWAY:0.03, PULSE:0.07, CHURN:0.55, AS:2, LEAST:6},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
@@ -286,7 +288,7 @@
                 if (v_more.y > 1.5) {
                     // A flame: ragged, quick, its heart the brightest, and lit by nothing but itself
                     vec2 q = v_from * 1.9 + v_more.x * vec2(23.0, 41.0);
-                    float n = 0.6 * noise(q + u_time * vec2(0.9, 1.7)) + 0.4 * noise(q * 2.4 - u_time * vec2(2.1, 1.3)),
+                    float t = u_time * ${FLAME.CHURN}, n = 0.6 * noise(q + t * vec2(0.9, 1.7)) + 0.4 * noise(q * 2.4 - t * vec2(2.1, 1.3)),
                         heart = 1.0 - l + 1.1 * (n - 0.5), a = v_color.a * smoothstep(0.12, 0.5, heart);
                     vec3 c = mix(v_color.rgb * vec3(0.95, 0.55, 0.3), vec3(1.0, 0.78, 0.28), smoothstep(0.3, 0.85, heart));
                     c = mix(c, vec3(1.0, 0.95, 0.75), smoothstep(0.85, 1.25, heart));
@@ -1666,8 +1668,8 @@
                         r = FLAME.SPREAD * Math.sqrt((i + 0.5) / many) * Math.min(1, 0.4 + hot), beat = 2 * Math.PI * (t * FLAME.PACE * (0.7 + 0.6 * one) + one),
                         h = FLAME.LOW + (FLAME.HIGH * hot - FLAME.LOW) * ((i * 4) % many + 0.5) / many + FLAME.JUMP * Math.sin(beat), high = h >= FLAME.OVER;
                     (high ? over : under).push([
-                        c.x - scene.x + r * Math.cos(s) + 0.05 * Math.sin(1.7 * beat), c.y - scene.y + r * Math.sin(s) + 0.05 * Math.cos(1.3 * beat),
-                        c.z + Math.max(0.05, h), (FLAME.SIZE + FLAME.MORE * one) * (0.4 + 0.85 * Math.sqrt(hot)) * (1 + 0.12 * Math.sin(beat)), ...c.fire.color, high ? 0.55 : 0.9, one, FLAME.AS
+                        c.x - scene.x + r * Math.cos(s) + FLAME.SWAY * Math.sin(1.7 * beat), c.y - scene.y + r * Math.sin(s) + FLAME.SWAY * Math.cos(1.3 * beat),
+                        c.z + Math.max(0.05, h), (FLAME.SIZE + FLAME.MORE * one) * (0.4 + 0.85 * Math.sqrt(hot)) * (1 + FLAME.PULSE * Math.sin(beat)), ...c.fire.color, high ? 0.55 : 0.9, one, FLAME.AS
                     ]);
                 }
             },

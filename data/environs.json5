@@ -980,7 +980,8 @@
 			"type":"feature",
 			"name":"Fire pit",
 			"description":"A ring of stones round a fire that someone always sees to: it never goes out. Cook on it.",
-			"height":0.15,
+			// (Low, so none of its flames are hidden under it)
+			"height":0.03,
 			"shape":"circle", "size":0.75,
 			"composition":"rubble",
 			"coverage":0,
