@@ -270,7 +270,7 @@
         
         /** @private What's settling out of cloud c (its fallen: see above) comes down on its
             cell, if there's enough of it, or gone, the cloud's gone; but not where it wouldn't
-            mix with what's there (steam's water on lava, nor ash on it: it's lost). */
+            mix with what's there (on lava: it's lost). */
         _settleGas: function(c, gone) {
             const ml = total(c.fallen);
             if (ml < FALL && !gone) return;

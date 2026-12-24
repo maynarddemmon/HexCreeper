@@ -392,10 +392,12 @@
             into it, and a stream down its bed, before you get there. */
         settleSpills: function(m) {
             const turns = [...m.own(m.fixtures)].some(f => this.fixtureType(f).spring) ? SPRING_SETTLE_TURNS : SETTLE_TURNS;
+            this._making = true; // (what boils goes nowhere: see Liquids.boilAway)
             for (let i = 0; i < turns; i++) {
                 this.waterworksStep([m]);
                 if (!(this.flowStep([m]) > 0)) break;
             }
+            this._making = false;
         },
         
         /*  A turn's flow (see above), in the maps live (in play: see Game.liveMaps): what's
@@ -503,8 +505,11 @@
             // (Each record replaced: see Terrain.js)
             for (const [k, {x, y, t, mix}] of after) {
                 Parts.prune(mix, TRACE);
+                // (Run onto lava, or lava onto it: see Liquids.sear)
+                const gases = this.sear(mix);
                 this.rememberSeen(x, y);
                 this.world.terrain.set(k, this.makeTerrain(x, y, {...t, mix}));
+                this.boilAway(x, y, gases);
             }
             this.keepCurrents(moved, live);
             // (Running onto a quiet stream wakes it: see above)

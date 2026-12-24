@@ -344,7 +344,7 @@ test('pouring a flask out puts what\'s in it on a cell, its own or one next to i
         out.push(g.surfaceAt(0, 0).id, g.playerPour(c, canteen.id, 0, 0));
         out.push(canteen.inventory.items.length, g.mixAt(0, 0), g.surfaceAt(0, 0).id, (ap - c.ap) / hc.AP_UNIT);
         out.push(g.pourProblem(c, canteen.id), g.playerPour(c, canteen.id, 0, 0));
-        // Lava mixes with none: not on the mud, but on bare stone (or into the pit).
+        // Lava, on the mud too (what's wet of it boils away)
         out.push(g.pourProblem(c, pot.id, 0, 0), cells(g.pourTargets(c, pot.id)));
         // Into a hole: it holds it, as open ground does.
         out.push(g.playerPour(c, flask.id, -1, 0), g.mixAt(-1, 0), g.isHoleRecord(g.terrainAt(-1, 0)));
@@ -354,7 +354,8 @@ test('pouring a flask out puts what\'s in it on a cell, its own or one next to i
     expect(r).toEqual([
         ['0,0', '1,-1', '0,1', '-1,1', '-1,0', '0,-1'], 'nowhere', 'nowhere',
         'dirt_floor', true, 0, {water:1000}, 'mud', 0.5, 'empty', false,
-        'unmixable', ['1,-1', '0,1', '-1,1', '-1,0', '0,-1'],
+        // (On lava, it goes, and boils away: Maynard, 12-23, see gases.spec)
+        '', ['0,0', '1,-1', '0,1', '-1,1', '-1,0', '0,-1'],
         true, {water:250}, true
     ]);
 });

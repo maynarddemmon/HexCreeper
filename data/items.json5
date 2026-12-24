@@ -56,6 +56,12 @@
 	//              see js/hc/model/Lamps.js), {"fluid", "rate" (mL a turn, while it's worn,
 	//              held or lying on the ground), "low" (mL: with less, it flickers and
 	//              dims)}. It takes no other fluid.
+	//   boils:     for a fluid, the gas it goes up as on lava (Maynard, 12-23), {"gas" (see
+	//              environs.json5: gases), "ml" (how much of it makes 1% of a cell of it)};
+	//              without it, it's only burnt away.
+	//   sears:     for a fluid (lava), that it boils away the liquids it meets on the ground,
+	//              however they come there, {"boils" (how many mL each mL of it does), "into"
+	//              (the loose material it cools to, doing that)}.
 	//   blows:     for a loose material, what a gust of wind raises where it lies 10 mm deep or
 	//              more, and dry (sand; Maynard, 12-23), {"gas" (see environs.json5: gases),
 	//              "amount" (%)}.
@@ -914,6 +920,7 @@
 			"description":"Water: a drink is a quarter of a liter.",
 			"value":0,
 			"material":"water",
+			"boils":{"gas":"steam", "ml":12},
 			"volume":1,
 			"stack":1000000,
 			"autocollect":true,
@@ -934,6 +941,7 @@
 			"description":"Water from a font, that heals, critical wounds too: a sip (50 ml) heals 5 HP, a vial too.",
 			"value":60,
 			"material":"water",
+			"boils":{"gas":"steam", "ml":12},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -956,6 +964,7 @@
 			"value":10,
 			"spill":{"color":"#d8dccf", "opacity":0.25},
 			"material":"alcohol",
+			"boils":{"gas":"steam", "ml":30},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -974,6 +983,7 @@
 			"value":2,
 			"spill":{"color":"#8a5a1e", "opacity":0.8},
 			"material":"malt",
+			"boils":{"gas":"smoke", "ml":25},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -991,6 +1001,7 @@
 			"value":2,
 			"spill":{"color":"#5a1846", "opacity":0.9},
 			"material":"grape",
+			"boils":{"gas":"steam", "ml":14},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1009,6 +1020,7 @@
 			"value":1,
 			"spill":{"color":"#ece6d6"},
 			"material":"milk",
+			"boils":{"gas":"steam", "ml":13},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1026,6 +1038,7 @@
 			"value":1,
 			"spill":{"color":"#b9b46a", "opacity":0.7},
 			"material":"sap",
+			"boils":{"gas":"steam", "ml":13},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1043,6 +1056,7 @@
 			"description":"Blood: you could drink it, if you had to.",
 			"value":0,
 			"material":"blood",
+			"boils":{"gas":"steam", "ml":14},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1067,6 +1081,7 @@
 			"value":8,
 			"spill":{"color":"#c88a18", "opacity":0.95, "full":3},
 			"material":"honey",
+			"boils":{"gas":"smoke", "ml":25},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
@@ -1085,6 +1100,7 @@
 			"value":2,
 			"spill":{"color":"#e6d9a8", "opacity":0.95, "full":2},
 			"material":"fat",
+			"boils":{"gas":"smoke", "ml":10},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1120,6 +1136,7 @@
 			"description":"Lamp oil: a lantern burns it.",
 			"value":4,
 			"material":"oil",
+			"boils":{"gas":"smoke", "ml":10},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1137,6 +1154,7 @@
 			"description":"Thick, sticky tar: it burns slowly (later).",
 			"value":1,
 			"material":"tar",
+			"boils":{"gas":"smoke", "ml":8},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true, "swimmable":false,
@@ -1154,6 +1172,7 @@
 			"description":"Green slime from an ooze.",
 			"value":0,
 			"material":"slime",
+			"boils":{"gas":"steam", "ml":13},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1171,6 +1190,7 @@
 			"description":"A monster's thin, foul blood.",
 			"value":0,
 			"material":"ichor",
+			"boils":{"gas":"smoke", "ml":20},
 			"volume":1,
 			"stack":1000000,
 			"fluid":true,
@@ -1215,6 +1235,8 @@
 			"immersion":{"fire":[1, 10]},
 			"radiates":{"fire":0.1},
 			"mixes":false,
+			// (Water on it goes up as steam, and what does it cools to glass: Maynard, 12-23)
+			"sears":{"boils":1.5, "into":"obsidian_chips"},
 			"dose":250,
 			"hurts":{"fire":[5,50,"crit"]}
 		},

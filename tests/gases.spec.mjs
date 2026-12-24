@@ -152,6 +152,48 @@ test('a steam vent blows now and then, a little the turn before; a fumarole smok
     expect(r.parse).toEqual([true, true, false, false, false, false]);
 });
 
+test('water poured on lava goes up as steam, and cools as much lava as boils it to glass; run or bled onto it too; oil as smoke; lava onto water', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, R = o => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, near(v)])),
+            lava = (x, y, mm = 1000) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{lava:mm * 1000}, still:true})),
+            flask = (kind, ml) => {
+                const it = g.makeItem('water_skin');
+                g.addItem(it, g.makeItem(kind, ml), true);
+                g.addItem(c, it);
+                return it;
+            };
+        g.gameMap.rules.apPool = '20';
+        c.ap = g.apMax(c);
+        g.gasStep = () => {};
+        lava(1, 0);
+        const skin = flask('water', 1200);
+        out.problem = g.pourProblem(c, skin.id, 1, 0);
+        out.poured = g.playerPour(c, skin.id, 1, 0);
+        out.after = [R(g.mixAt(1, 0)), R(g.gasAt(1, 0))];
+        g.world.gases.clear();
+        lava(3, 0);
+        g.addToMix(3, 0, {oil:100, blood:140, salt_granules:10});
+        out.burnt = [R(g.gasAt(3, 0)), Object.keys(g.mixAt(3, 0)).sort()];
+        // (Not enough lava for all of it)
+        g.addToMix(-3, 0, {water:3000});
+        g.addToMix(-3, 0, {lava:1000});
+        out.onWater = [R(g.mixAt(-3, 0)), g.gasAt(-3, 0).steam];
+        // Run onto it
+        g.world.gases.clear();
+        lava(4, -4, 1);
+        g.addToMix(3, -4, {water:60000});
+        for (let i = 0; i < 6; i++) g.flowStep([g.gameMap]);
+        out.run = [g.gasAt(4, -4)?.steam > 0, g.mixAt(4, -4).obsidian_chips > 0, !(g.mixAt(4, -4).lava > 0 && g.mixAt(4, -4).water > 0)];
+        return out;
+    });
+    expect(r.problem).toBe('');
+    expect(r.poured).toBe(true);
+    expect(r.after).toEqual([{lava:999200, obsidian_chips:800}, {steam:100}]);
+    expect(r.burnt).toEqual([{smoke:10, steam:10}, ['lava', 'obsidian_chips']]);
+    expect(r.onWater).toEqual([{water:1500, obsidian_chips:1000}, 100]);
+    expect(r.run).toEqual([true, true, true]);
+});
+
 test('a gust raises drifted sand, dry and where the wind gets at it, and none of it\'s gone', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, west = hc.bridges.DIR_NAMES.indexOf('w'), sand = (x, y, more = {}) => g.addToMix(x, y, {sand:60000, ...more});

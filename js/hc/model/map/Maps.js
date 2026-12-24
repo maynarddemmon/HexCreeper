@@ -223,6 +223,12 @@
                         }
                         pkg.items.define(data.items);
                         for (const it of pkg.items.list()) {
+                            if (it.boils && !pkg.gases.get(it.boils.gas)) {
+                                console.warn('Item', it.id, 'boils to gas', it.boils.gas, 'which there is none of');
+                            }
+                            if (it.sears && !pkg.items.get(it.sears.into)?.loose) {
+                                console.warn('Item', it.id, 'cools to', it.sears.into, 'which isn\'t a loose material');
+                            }
                             if (it.blows && !pkg.gases.get(it.blows.gas)) {
                                 console.warn('Item', it.id, 'blows as gas', it.blows.gas, 'which there is none of');
                             }

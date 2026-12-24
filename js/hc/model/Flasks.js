@@ -145,12 +145,14 @@
         },
         
         /*  Why liquid it can't be poured out on cell (x, y): 'nowhere' (a wall),
-            'unmixable' (see mixProblem) or ''. A hole holds it, as open ground does. (The
+            'unmixable' (see mixProblem) or ''; on lava, or lava on anything, it goes (and boils
+            away: Maynard, 12-23, see Liquids.sear). A hole holds it, as open ground does. (The
             cells a piece can pour on: its own, then those next to it, but not one too high
             to reach, see Terrain.cellsAround, 'down'.) */
         pourAtProblem: function(x, y, it) {
             const there = this.mixAt(x, y);
-            return !there ? 'nowhere' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
+            const sears = [there ?? {}, it.parts ?? {}].some(parts => Object.keys(parts).some(f => parts[f] > 0 && pkg.items.get(f)?.sears));
+            return !there ? 'nowhere' : sears ? '' : this.mixProblem({parts:there}, it, []) === 'unmixable' ? 'unmixable' : '';
         },
         
         /*  Why piece p can't pour what's in item id (a flask, that it can get at) into

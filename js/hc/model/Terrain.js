@@ -562,14 +562,17 @@
         
         /*  parts ({part:mL}) join what lies on (x, y) (see mixAt; not a wall), its record
             replaced (its solid, top, surface and stillness kept: see above), and what's
-            liquid there runs and dries from now on, unless it's still (see Flow.settle). */
+            liquid there runs and dries from now on, unless it's still (see Flow.settle); on lava,
+            or lava on it, it boils away (see Liquids.sear). */
         addToMix: function(x, y, parts) {
             const there = this.mixAt(x, y);
             if (!there) return;
             for (const [part, ml] of Object.entries(parts)) if (ml > 0) there[part] = (there[part] ?? 0) + ml;
+            const gases = this.sear(there);
             this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {...this.terrainAt(x, y), mix:there}));
             this.settle(x, y);
+            this.boilAway(x, y, gases);
         },
         
         /*  Takes up to ml milliliters of the fluids lying on (x, y) (not its loose materials:

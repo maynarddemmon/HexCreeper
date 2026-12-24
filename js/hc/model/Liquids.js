@@ -235,6 +235,36 @@
                 pkg.liquids.traitsFor(Parts.shares(parts)).find(t => !withstands.includes(t)) ?? '';
         },
         
+        /*  What lies on (x, y) (mix, {part:mL}, changed) with something that sears in it (lava:
+            see items.json5, sears; Maynard, 12-23, water poured on it) loses what else is
+            liquid there: as much as so much of it can boil away (its boils, mL for each mL of
+            it), each fluid in its share, going up as its gas (its boils: water's steam), if it
+            has one, and else burnt away; what did it cools, to its into. (While a map's being
+            made, no gas: see Flow.settleSpills.) Returns the gases, [[id, %]], for boilAway to
+            put in the air once it's down. */
+        sear: function(mix) {
+            const hot = Object.keys(mix).find(f => mix[f] > 0 && pkg.items.get(f)?.sears);
+            if (!hot) return [];
+            const {boils, into} = pkg.items.get(hot).sears,
+                wet = Object.entries(mix).filter(([f, ml]) => ml > 0 && f !== hot && !pkg.items.get(f)?.loose),
+                all = wet.reduce((n, [, ml]) => n + ml, 0), gases = [];
+            if (!(all > 0)) return [];
+            const share = Math.min(1, mix[hot] * boils / all), cooled = all * share / boils;
+            for (const [f, ml] of wet) {
+                const kind = pkg.items.get(f);
+                if (kind?.boils) gases.push([kind.boils.gas, ml * share / kind.boils.ml / pkg.TERRAIN_CELL_AREA]);
+                if (share < 1) mix[f] = ml * (1 - share); else delete mix[f];
+            }
+            if (mix[hot] - cooled > TRACE) mix[hot] -= cooled; else delete mix[hot];
+            mix[into] = (mix[into] ?? 0) + cooled;
+            return gases;
+        },
+        
+        /*  gases (see sear) go up over (x, y). */
+        boilAway: function(x, y, gases) {
+            if (!this._making) for (const [id, n] of gases) this.addGas(x, y, id, n);
+        },
+        
         /*  Item it (a liquid, or something that dissolves) joins liquid there (it's used
             up). */
         mixInto: function(there, it) {
