@@ -5,7 +5,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 ## 2026-12-24
 
 - **A blacksmith and a leather shop in the town** (Maynard, 12-24). The blacksmith, by the forge, sells the metal weapons and armor: what the general store had of them, and long swords, greatswords, pikes, iron helms, chain shirts, pickaxes and sledgehammers besides. The leather shop, in the building north-west of it, sells leather armor, gloves, boots and belts. The general store no longer has any of it; it keeps the wooden weapons and shield, bows, slings and ammunition, cloth, packs, pouches and sheaths.
-- **Signposts** (Maynard, 12-24): a tall pole with signs on it, any number, each with its text (100 characters at the most), the way it points (twelve of them), its height on the pole and its color. Pointed at, what each says shows past its end, in bold, in its color. One stands at the edge of the town's square, by the bridge: cave, undercroft, lake.
+- **Signposts** (Maynard, 12-24): a tall pole with signs on it, any number, each with its text (100 characters at the most), the way it points (twelve of them), its height on the pole and its color. Pointed at, what each says shows past its end, in bold, in its color. One stands at the edge of the town's square, by the bridge: cave, undercroft, lake. (Its boards half as thick as at first: Maynard, 12-24.)
 
 ## 2026-12-23
 

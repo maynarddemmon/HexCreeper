@@ -121,7 +121,7 @@
             SHAFT:6, SHAFT_TO:3.4, SHAFT_WIDE:[0.95, 0.6], SHAFT_PACE:0.28, SHAFT_BRIGHT:0.36, UP:[0.72, 0.95, 0.78], DOWN:[0.62, 0.74, 1], AS_STREAK:3, AS_RING:4, AS_HEX:5},
         // A signpost's boards (see addFixture, Signs.js; Maynard, 12-24): how far each reaches
         // out from the pole's middle (world units), how high it is (m), and how thick
-        SIGN = {LONG:0.56, HIGH:0.24, THICK:0.075},
+        SIGN = {LONG:0.56, HIGH:0.24, THICK:0.038},
         // What a fixture holds (see addFixture): its pool, full, this much of its top across,
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,

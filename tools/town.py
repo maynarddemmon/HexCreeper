@@ -81,8 +81,10 @@ EDITS = [
     ('Trees thinned to meadow', [
         (49, 29, 't'), (49, 63, 't'), (50, 30, 't'), (50, 64, 't'), (51, 64, 't'), (52, 64, 't'), (56, 28, 't'),
         (57, 28, 't'), (59, 63, 't'), (69, 30, 't'), (71, 31, 't'), (77, 55, 't'), (77, 56, 't')
-    ])
+    ]),
+    ('The square\'s west edge, cut back (12-24)', [(69, 40, '.'), (70, 41, '.'), (71, 41, '.')])
 ]
+CUT_CELLS = {(69, 40), (70, 41), (71, 41)}   # (path he's taken away: the only edits that go over one)
 EDIT_CELLS = {(r, c) for _, group in EDITS for r, c, ch in group if ch == ','}   # (the paths Maynard laid)
 
 
@@ -297,9 +299,10 @@ WORMWOOD = [(71, 60), (73, 60), (75, 65), (76, 64), (78, 69), (80, 69), (81, 73)
 APOTHECARY = 3        # which of the houses is it (see main): the one north-east of the store
 LEATHER = 2           # ...and the leather shop: the one north-west of the smithy (Maynard, 12-24)
 # The signpost at the edge of the square, by the bridge (Maynard, 12-24): (row, column), and its signs
-SIGNPOST = (65, 46)
-SIGNS = [{'text': 'cave', 'orientation': 'n', 'height': 2.2}, {'text': 'undercroft', 'orientation': 'ne', 'height': 1.9},
-         {'text': 'lake', 'orientation': 'ene', 'height': 1.6}]
+SIGNPOST = (65, 43)
+SIGNS = [{'text': 'cave', 'orientation': 'nw', 'color': '#a77', 'height': 1.9},
+         {'text': 'undercroft', 'orientation': 'ne', 'color': '#a7a', 'height': 2.2},
+         {'text': 'lake', 'orientation': 'e', 'color': '#77a', 'height': 1.9}]
 SQUARE_RADIUS = 3.2   # the town square's size (world units, about)
 CAVE_PATH_BENDS = [(0.3, 3.5), (0.62, -3.5)]   # the points the path to the cave mouth goes by: how far along, how far to one side
 PATH_WANDER = 6.0     # how much dearer a path's step out of the town can be, by where it is (so paths wind)
@@ -860,7 +863,7 @@ def main(out):
     for k in square:
         cells[k]['h'] = store['level']
     # (The blacksmith's counter by its forge: Maynard, 12-24)
-    smithy = lambda r0, c0, h, w, door, f: [*middle('F')(r0, c0, h, w, door, f), (r0 + 1, c0 + w // 2, 'B')]
+    smithy = lambda r0, c0, h, w, door, f: [*middle('F')(r0, c0, h, w, door, f), (r0 + 3, c0 + 1, 'B')]
     place(tx + 8, ty - 4, 5, 6, smithy, 'smithy', sq)
     place(tx - 2, ty + 6, 4, 5, middle('O'), 'shrine', sq)
     for i, (hx, hy) in enumerate([(tx - 12, ty + 2), (tx - 9, ty - 10), (tx + 2, ty - 12), (tx + 11, ty + 5),
@@ -1172,7 +1175,7 @@ def main(out):
     for name, group in EDITS:
         fit = {(r, c): ch for r, c, ch in group
                if not (cells[(r, c)]['river'] or cells[(r, c)].get('island') or cells[(r, c)].get('bridge') or
-                       cells[(r, c)].get('brook') or (ch != ',' and grid[(r, c)] == ','))}
+                       cells[(r, c)].get('brook') or (ch != ',' and grid[(r, c)] == ',' and (r, c) not in CUT_CELLS))}
         if len(fit) < len(group):
             print('edits left out (on the water or a path):', name, sorted(set((r, c) for r, c, _ in group) - set(fit)),
                   file=sys.stderr)
@@ -1185,7 +1188,7 @@ def main(out):
             grid[k] = 'Y'
         else:
             print('wormwood left out, on', grid[k], k, file=sys.stderr)
-    if grid[SIGNPOST] in 'tfT.':
+    if grid[SIGNPOST] in 'tfT.,':
         grid[SIGNPOST] = '!'
     else:
         print('the signpost left out, on', grid[SIGNPOST], file=sys.stderr)
