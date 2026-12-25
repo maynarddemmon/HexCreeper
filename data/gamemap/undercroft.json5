@@ -45,9 +45,8 @@
 				"k":{"height":-6.1, "place":"altar_eolian_caves_1"},
 				"l":{"height":-6.1, "place":"altar_eolian_caves_2"},
 				"m":{"height":-6.1, "place":"altar_eolian_caves_3"},
-				// ...and, in a hall of their own to the south (12-24), the elemental caves' temples':
-				// the ice's and the fire's along its north wall, the crystal's and the wind's along its
-				// south
+				// ...and (12-24) the elemental caves' temples', among them: the ice's (n, o, p), the
+				// fire's (q, r, s), the crystal's (t, u, v) and the wind's (w, x, y)
 				"n":{"height":-6.1, "place":"altar_ice_caverns_1"},
 				"o":{"height":-6.1, "place":"altar_ice_caverns_2"},
 				"p":{"height":-6.1, "place":"altar_ice_caverns_3"},

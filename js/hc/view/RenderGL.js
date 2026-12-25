@@ -53,8 +53,9 @@
         SHADOW_LEVELS = 6,
         
         // The most lights drawn at once (the nearest the middle of the view: see glowsNow), and
-        // how far above what gives it off one is, and how wide its haze is, of its radius
-        GLOWS_MOST = 16,
+        // how far above what gives it off one is, and how wide its haze is, of its radius. (Was
+        // 16: the undercroft has twenty-four altars lit, near together, 12-24)
+        GLOWS_MOST = 40,
         WAVE_MS = 900, // how long one that waxes and wanes takes to come to a turn's brightness (see glowsNow)
         GLOW_UP = 0.35,
         // The same for one lying on the ground, m; and how far up a piece it carries one, of
