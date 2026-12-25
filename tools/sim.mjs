@@ -3,7 +3,7 @@
 // table. Usage:
 //     npm run sim -- [--map caverns] [--level 1] [--tiers 0,3,5 | --groups goblin,goblin_pair]
 //                    [--species human] [--background hunter] [--stat dex=12 ...] [--train bows] [--favor bows]
-//                    [--items long_sword,leather_armor,dart:8]
+//                    [--items long_sword+fine,leather_armor,dart:8]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
 //                    [--rule name=formula ...] [--ai name=value ...] [--swarm n]
 //                    [--terrain open|mixed] [--hold] [--json]

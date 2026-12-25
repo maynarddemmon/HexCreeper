@@ -259,6 +259,7 @@
         parseProfile = (entry, id, at = check.problems(), species = speciesOf(entry.species)) => {
             const stats = entry.stats ?? {}, level = entry.level ?? 1, damage = entry.damage,
                 items = parseItemList(entry.items),
+                quality = pkg.qualities.parse(entry.quality), // (see Quality.js)
                 backgrounds = parsePicks(entry.backgrounds ?? DEFAULT_ENEMY_BACKGROUNDS),
                 statsAt = at.at('stats');
             if (!species) {
@@ -285,6 +286,7 @@
                 ['hp', entry.hp === undefined || isIntOfAtLeast(entry.hp, 1), 'should be a whole number, at least 1'],
                 ['xp', isNatNum(entry.xp ?? 0), 'should be ' + nat.says],
                 ['items', !!items, 'should be ' + parseItemList.says],
+                ['quality', quality !== undefined, pkg.qualities.SAYS],
                 ['trained', isSkillIds], ['favored', isSkillIds], ['traits', pkg.isTraitList],
                 ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
                     'should be {skill id:level (a whole number, at least 0)}'],
@@ -297,7 +299,7 @@
                 stats:{...stats}, level, damage:damage ? structuredClone(damage) : null,
                 penetration:structuredClone(entry.penetration ?? 0), armor:structuredClone(entry.armor ?? 0),
                 resistance:structuredClone(entry.resistance ?? null), immunities:structuredClone(entry.immunities ?? null),
-                hp:entry.hp, xp:entry.xp, items,
+                hp:entry.hp, xp:entry.xp, items, quality,
                 trained:[...entry.trained ?? []], favored:[...entry.favored ?? []], skills:{...entry.skills},
                 morale:entry.morale ?? null, traits:[...entry.traits ?? []]};
         },
@@ -522,18 +524,19 @@
         /*  Piece p gets what its traits give it that isn't innate (Maynard, 12-14: its
             gear; what's innate is in its body, see Traits.bodyItems), each trait in turn
             (its species', its backgrounds, its profile's, its own: see Traits.js), then
-            more (a list of items: an enemy's profile's own), equipping what it can (its
+            more (a list of items: an enemy's profile's own), each of them maybe well made, by
+            quality (an enemy's profile's: see Quality.js), equipping what it can (its
             best weapon: see Equipment.js) of all of them at the end (as your character
             does, and enemies: see giveProfile). */
-        giveTraitItems: function(p, more = []) {
+        giveTraitItems: function(p, more = [], quality = null) {
             // (What wears starts worn: an enemy's more than yours, see Durability.js)
             const worn = p.owner === 'player' ? WORN.background : WORN.enemy,
                 gear = list => list.filter(e => e.pick || !pkg.items.get(e.kind)?.innate);
             for (const id of this.traitIds(p)) {
                 const items = gear(pkg.traitById(id)?.items ?? []);
-                if (items.length) this.rollItems(p, items, this.rngFor('items', p.id, 'background', id), worn);
+                if (items.length) this.rollItems(p, items, this.rngFor('items', p.id, 'background', id), worn, quality);
             }
-            this.rollItems(p, more, this.rngFor('items', p.id), worn);
+            this.rollItems(p, more, this.rngFor('items', p.id), worn, quality);
             this.equipAll(p);
             // (The rest where it carries things, in hand if there's nowhere else: Maynard, 12-15)
             this.settleCarried(p);
@@ -604,7 +607,7 @@
             this.giveBody(p); // (its blood: see Bodies.js)
             this.bodyItems(p); // (what its traits give that's innate: see Traits.js)
             if (enemy) {
-                this.giveTraitItems(p, profile.items);
+                this.giveTraitItems(p, profile.items, profile.quality);
                 this.noteMissiles(p); // (see Attacks.js)
             } else {
                 this.giveNeeds(p);

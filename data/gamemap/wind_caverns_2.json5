@@ -24,7 +24,7 @@
 		"perchMin":3, "perchMax":4.5, "ledgeShare":25, "tableShare":6, "ceiling":15,
 		"stalagmiteFrequency":18, "stalagmiteFixture":"scoured_pillar",
 		"holeFrequency":0, "collapseChance":0, "doorChance":0,
-		"featureFrequency":8, "featureTable":{"chest":3, "healing_puffball":1},
+		"featureFrequency":14, "featureTable":{"iron_bound_chest":5, "healing_puffball":1},
 		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
 		// Each cavern at its own level, up to 3.5 m above or below the start's
 		"reliefHeight":3.5, "reliefRoughness":0.3,
@@ -39,9 +39,39 @@
 			"wind_up":{"cavern":"next", "when":"size >= 350", "surfaces":["scoured_floor"]},
 			// The ways on down: a bridge, and a wind
 			"down":{"cavern":"next", "when":"size >= 1200"},
-			"wind_down":{"cavern":"next", "when":"size >= 800", "surfaces":["scoured_floor"]}
+			"wind_down":{"cavern":"next", "when":"size >= 800", "surfaces":["scoured_floor"]},
+			// Its temple, out in the rock (Maynard, 12-24): honey-colored marble. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 1000", "layout":"temple_steps", "depth":[6, 10], "tangle":1.2, "legend":{
+				"#":{"wall":"gold_marble_wall"},
+				".":{"solid":"gold_marble_wall"},
+				"E":{"solid":"gold_marble_wall"},
+				"1":{"solid":"gold_marble_wall"},
+				"2":{"solid":"gold_marble_wall"},
+				"3":{"solid":"gold_marble_wall"},
+				"4":{"solid":"gold_marble_wall"},
+				"5":{"solid":"gold_marble_wall"},
+				"6":{"solid":"gold_marble_wall"},
+				"A":{"solid":"gold_marble_wall"},
+				"B":{"solid":"gold_marble_wall", "fixture":"brazier"},
+				"P":{"solid":"gold_marble_wall", "fixture":"scoured_pillar"},
+				"w":{"solid":"gold_marble_wall", "hole":"wind_chasm"},
+				"^":{"solid":"gold_marble_wall", "fixture":"trap"},
+				"g":{"solid":"gold_marble_wall", "enemy":"wind_hobgoblin_crossbowman"},
+				"h":{"solid":"gold_marble_wall", "enemy":"wind_ogre"},
+				"c":{"solid":"gold_marble_wall", "fixture":"iron_bound_chest"},
+				"o":{"solid":"gold_marble_wall"},
+				"s":{"solid":"gold_marble_wall"}
+			}}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): better bows still
+	"loot":[
+		{"oneOf":[{"kind":"short_bow", "quality":{"fine":60, "masterwork":15}}, {"kind":"crossbow", "quality":{"fine":60, "masterwork":15}}], "chance":24},
+		{"oneOf":[{"kind":"arrow", "count":[10, 20]}, {"kind":"bolt", "count":[10, 20]}], "chance":45},
+		{"kind":"vial", "chance":25, "contents":[{"kind":"holy_water", "count":50}]}
+	],
 	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), as in
 	// the Eolian Caves, harder all through (enemyChallenge: 13 more than the generator's own)
 	"spawnGenerator":{
@@ -63,5 +93,30 @@
 	],
 	"bridges":[
 		{"id":"down", "at":{"place":"down"}, "length":[1, 4], "to":{"map":"wind_caverns_3", "place":"bridge_up"}}
+	],
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"yidhra", "to":{"map":"undercroft", "place":"altar_wind_caverns_2"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Yidhra",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the wind: honey-colored marble, a hill of steps in the middle of a moat, its altar at the top. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":120
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Yidhra",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Yidhra, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":240
+		}
 	]
 }

@@ -14,7 +14,7 @@
 		"loops":65, "tangle":50, "crowding":70, "sprawl":40,
 		"cavernSizeMin":50, "cavernSizeMax":340, "tunnelWidthMin":3, "tunnelWidthMax":5,
 		"stalagmiteFrequency":65,
-		"featureTable":{"barricade":1, "chest":1, "choking_puffball":2, "healing_puffball":1, "forge":1},
+		"featureTable":{"barricade":1, "ornate_chest":4, "choking_puffball":2, "healing_puffball":1, "forge":1},
 		"surfaceFrequency":12, "surfaceTable":{"loose_stone":6, "lava_pool":10, "tar_pool":1},
 		"holeFrequency":20, "holeTable":{"chasm":7, "sinkhole":2},
 		"collapseChance":10,
@@ -33,9 +33,17 @@
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]},
 			// Two bridges on, to the Upper Obsidian Passages (Maynard, 12-23)
 			"down_a":{"cavern":"next", "when":"size >= 2300", "surfaces":["basalt_floor"]},
-			"down_b":{"cavern":"next", "when":"size >= 2700", "surfaces":["basalt_floor"]}
+			"down_b":{"cavern":"next", "when":"size >= 2700", "surfaces":["basalt_floor"]},
+			// Its hoard, in one of the last caverns (see fixtures)
+			"hoard":{"cavern":"next", "when":"size >= 1950", "surfaces":["basalt_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): smiths' kits, and good steel
+	"loot":[
+		{"oneOf":["weaponsmith_kit", "armorsmith_kit"], "chance":35},
+		{"oneOf":[{"kind":"steel_helm", "quality":{"fine":40}}, {"kind":"breastplate", "quality":{"fine":40}}], "chance":20}
+	],
 	// What's waiting: the Lower Caverns' kinds (see caverns_3.json5), without the weakest,
 	// harder all through (enemyChallenge: 6 more than the generator's own), till there are
 	// kinds of these caverns' own
@@ -57,10 +65,39 @@
 	"enemyAI":{"type":"squad"},
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"altar"}, "god":"titanea_na_talos", "to":{"map":"undercroft", "place":"altar_basalt_caverns_3"}}
+		{"fixture":"altar", "at":{"place":"altar"}, "god":"titanea_na_talos", "to":{"map":"undercroft", "place":"altar_basalt_caverns_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[200, 300]},
+			{"oneOf":[{"kind":"breastplate", "quality":"fine"}, {"kind":"steel_helm", "quality":"masterwork"}]},
+			{"oneOf":[{"kind":"greatsword", "quality":"masterwork"}, {"kind":"pike", "quality":"masterwork"}, {"kind":"long_sword", "quality":"masterwork"}]},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
 	],
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"obsidian_passages_1", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 4], "to":{"map":"obsidian_passages_1", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Titanea-na-Talos",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":70
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Titanea-na-Talos",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Titanea-na-Talos, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":140
+		}
 	]
 }

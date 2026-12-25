@@ -109,6 +109,7 @@
         /*  A fixture as setFixture would put on its cell (x, y), not put there. */
         newFixture(x, y, subtype, rng, type, extra = null) {
             const f = this.game.makeFixture(...this.at(x, y), subtype, rng, type);
+            this.game.addLoot(f, this.map, rng); // (what its map's chests have)
             if (extra) Object.assign(f, extra);
             return f;
         }

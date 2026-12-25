@@ -87,6 +87,11 @@
 		"limestone":   {"name":"limestone",  "color":"#57504a", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"granite":     {"name":"granite",    "color":"#888",    "hardness":13, "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"marble":      {"name":"marble",     "color":"#cdc7ba", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		// The elemental caves' temples' (Maynard, 12-24: see data/layouts)
+		"blue_marble": {"name":"blue marble", "color":"#a9c4d8", "hardness":8, "density":2.7, "description":"Marble as blue and cold as old ice", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"black_marble":{"name":"black marble", "color":"#2a2326", "hardness":9, "density":2.7, "description":"Black marble, veined with gold and red", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"violet_marble":{"name":"violet marble", "color":"#7a5aa6", "hardness":8, "density":2.7, "description":"Violet marble, polished till it shines", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
+		"gold_marble": {"name":"honey marble", "color":"#cdb277", "hardness":7, "density":2.7, "description":"Honey-colored marble, its edges worn round by the wind", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"basalt":      {"name":"basalt",     "color":"#4a4644", "hardness":8,  "density":10,   "description":"", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"flood_basalt":{"name":"basalt",     "color":"#4a4543", "hardness":10, "density":10,   "description":"Old lava, cooled hard and cracked into six-sided columns", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		"scoria":      {"name":"scoria",     "color":"#5e3a32", "hardness":7,  "density":10,   "description":"Rust-red rock, light and full of holes, thrown up by lava and cooled in the air", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
@@ -172,6 +177,12 @@
 		// The Caverns' temple and treasure room (see data/layouts): white marble, its walls and
 		// its floors (open ground of it is a marble floor: see surfaces)
 		"marble_wall":     {"name":"Marble wall",        "composition":"marble",    "hp":40, "borderColor":"#e2ddd2", "leaves":"loose_stone"},
+		// The elemental caves' temples (Maynard, 12-24), likewise: the ice's, the fire's, the
+		// crystal's and the wind's
+		"blue_marble_wall": {"name":"Blue marble wall",  "composition":"blue_marble",  "hp":40, "fillColor":"#6f93ad", "borderColor":"#d6ebf7", "leaves":"loose_stone"},
+		"black_marble_wall":{"name":"Black marble wall", "composition":"black_marble", "hp":50, "fillColor":"#1d171a", "borderColor":"#c98a3a", "leaves":"loose_stone"},
+		"violet_marble_wall":{"name":"Violet marble wall", "composition":"violet_marble", "hp":45, "fillColor":"#573c80", "borderColor":"#cdb0f5", "leaves":"loose_stone"},
+		"gold_marble_wall": {"name":"Honey marble wall", "composition":"gold_marble",  "hp":40, "fillColor":"#a38a52", "borderColor":"#f1e2b4", "leaves":"loose_stone"},
 		// Caverns (see js/hc/model/map/tile/CavernsTileGenerator.js). A collapse's rubble is a
 		// column you climb over. (Stalagmites and ice spikes are fixtures: see below.)
 		"cave_rock":       {"name":"Cave rock",          "composition":"limestone", "hp":40, "borderColor":"#6b645c", "leaves":"loose_stone"},
@@ -277,6 +288,10 @@
 		"dirt_floor":   {"when":"on_dirt", "name":"Dirt floor", "description":"Packed earth.", "fillColor":"#48413a"},
 		"dirt_path":    {"when":"on_trodden_dirt", "name":"Dirt path", "description":"A path of trodden earth.", "moveCost":0.75, "fillColor":"#75674f"},
 		"marble_floor": {"when":"on_marble", "name":"Marble floor", "description":"Worn flagstones of white marble.", "fillColor":"#8e887d"},
+		"blue_marble_floor": {"when":"on_blue_marble", "name":"Blue marble floor", "description":"Flagstones of pale blue marble, cold through your soles.", "fillColor":"#5d7688"},
+		"black_marble_floor":{"when":"on_black_marble", "name":"Black marble floor", "description":"Black flagstones veined with gold, your own shape dim in them.", "fillColor":"#352b2e"},
+		"violet_marble_floor":{"when":"on_violet_marble", "name":"Violet marble floor", "description":"Violet flagstones, polished like glass.", "fillColor":"#4d3b68"},
+		"gold_marble_floor": {"when":"on_gold_marble", "name":"Honey marble floor", "description":"Honey-colored flagstones, their edges worn round.", "fillColor":"#8a7750"},
 		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)
@@ -721,18 +736,75 @@
 			"inventory":{"capacity":20, "volume":150000},
 			"contents":[
 				{"kind":"gold_coin", "count":[0, 40]},
-				{"kind":"dagger", "count":[0, 1]},
-				{"kind":"short_sword", "count":[0, 1]},
+				{"kind":"dagger", "count":[0, 1], "quality":{"fine":10}},
+				{"kind":"short_sword", "count":[0, 1], "quality":{"fine":10}},
 				{"kind":"belt_pouch", "count":[0, 1]},
 				{"kind":"bandage", "count":[0, 2]},
 				{"kind":"lock_pick", "count":[0, 2]},
-				{"kind":"leather_armor", "count":[0, 1]},
-				{"kind":"iron_helm", "count":[0, 1]},
+				{"kind":"leather_armor", "count":[0, 1], "quality":{"fine":10}},
+				{"kind":"iron_helm", "count":[0, 1], "quality":{"fine":10}},
 				// (Maynard, 12-16: found, never sold)
 				{"kind":"gold_ring", "chance":15}
 			],
+			// (And what its map's own chests have: see js/hc/model/tile/Fixtures.js, takesLoot)
+			"takesLoot":true,
 			"fillColor":"#8a5a2b",
 			"borderColor":"#c9a46b"
+		},
+		// Better chests, for further down (Maynard, 12-24: "chests that suit their map"): harder
+		// to open or break, more in them, and better made (see items.json5: itemQualities).
+		// Mostly the first map of each cave has plain ones, the second these, the third ornate
+		"iron_bound_chest":{
+			"extends":"chest",
+			"name":"Iron-bound chest",
+			"description":"An oak chest bound in iron, for something worth keeping.",
+			"hp":40,
+			"defense":8,
+			"lock":{"chance":60, "difficulty":[20, 45]},
+			"contents":[
+				{"kind":"gold_coin", "count":[25, 90]},
+				{"oneOf":[
+					{"kind":"short_sword", "quality":{"fine":30, "masterwork":3}}, {"kind":"long_sword", "quality":{"fine":30, "masterwork":3}}, {"kind":"greatsword", "quality":{"fine":30, "masterwork":3}},
+					{"kind":"spear", "quality":{"fine":30, "masterwork":3}}, {"kind":"pike", "quality":{"fine":30, "masterwork":3}}, {"kind":"short_bow", "quality":{"fine":30, "masterwork":3}}, {"kind":"crossbow", "quality":{"fine":30, "masterwork":3}}
+				], "chance":60},
+				{"oneOf":[
+					{"kind":"leather_armor", "quality":{"fine":30, "masterwork":3}}, {"kind":"chain_shirt", "quality":{"fine":30, "masterwork":3}}, {"kind":"iron_helm", "quality":{"fine":30, "masterwork":3}},
+					{"kind":"steel_helm", "quality":{"fine":30, "masterwork":3}}, {"kind":"wooden_shield", "quality":{"fine":30, "masterwork":3}}, {"kind":"breastplate"}
+				], "chance":55},
+				{"kind":"vial", "count":[1, 2], "chance":40, "contents":[{"kind":"holy_water", "count":50}]},
+				{"kind":"bandage", "count":[0, 3]},
+				{"kind":"lock_pick", "count":[0, 2]},
+				{"kind":"gold_ring", "chance":15}
+			],
+			"bands":4,
+			"fillColor":"#6b4a2b",
+			"borderColor":"#8d949c"
+		},
+		"ornate_chest":{
+			"extends":"chest",
+			"name":"Ornate chest",
+			"description":"A chest of dark ironwood, carved all over, its corners and hasp gilt. Somebody thought a lot of what's in it.",
+			"composition":"ironwood",
+			"hp":60,
+			"defense":10,
+			"lock":{"chance":85, "difficulty":[35, 60]},
+			"contents":[
+				{"kind":"gold_coin", "count":[70, 180]},
+				{"oneOf":[
+					{"kind":"long_sword", "quality":{"fine":45, "masterwork":12}}, {"kind":"greatsword", "quality":{"fine":45, "masterwork":12}}, {"kind":"spear", "quality":{"fine":45, "masterwork":12}},
+					{"kind":"pike", "quality":{"fine":45, "masterwork":12}}, {"kind":"short_bow", "quality":{"fine":45, "masterwork":12}}, {"kind":"crossbow", "quality":{"fine":45, "masterwork":12}}
+				], "chance":70},
+				{"oneOf":[
+					{"kind":"leather_armor", "quality":{"fine":45, "masterwork":12}}, {"kind":"chain_shirt", "quality":{"fine":45, "masterwork":12}}, {"kind":"steel_helm", "quality":{"fine":45, "masterwork":12}},
+					{"kind":"wooden_shield", "quality":{"fine":45, "masterwork":12}}, {"kind":"breastplate", "quality":{"fine":45, "masterwork":12}}, {"kind":"plate_armor"}
+				], "chance":65},
+				{"kind":"vial", "count":[1, 3], "chance":65, "contents":[{"kind":"holy_water", "count":50}]},
+				{"kind":"vial", "chance":25, "contents":[{"kind":"wormwood_tonic", "count":50}]},
+				{"kind":"gold_ring", "chance":25}
+			],
+			"bands":2,
+			"fillColor":"#4a2f3a",
+			"borderColor":"#e3b94a"
 		},
 		"cabinet":{
 			"type":"feature",
@@ -933,7 +1005,17 @@
 				{"kind":"pickaxe", "chance":50},
 				{"kind":"iron_helm"},
 				{"kind":"chain_shirt"},
-				{"kind":"helm_of_sonic_resistance"}
+				{"kind":"helm_of_sonic_resistance"},
+				{"kind":"steel_helm", "chance":50},
+				{"kind":"breastplate", "chance":30},
+				// (Fine work, now and then: Maynard, 12-24. Masterwork's only found)
+				{"oneOf":[
+					{"kind":"dagger", "quality":"fine"}, {"kind":"short_sword", "quality":"fine"}, {"kind":"long_sword", "quality":"fine"},
+					{"kind":"greatsword", "quality":"fine"}, {"kind":"spear", "quality":"fine"}
+				], "chance":60},
+				{"oneOf":[
+					{"kind":"iron_helm", "quality":"fine"}, {"kind":"chain_shirt", "quality":"fine"}, {"kind":"steel_helm", "quality":"fine"}
+				], "chance":40}
 			],
 			"shop":{
 				"restock":500,
@@ -960,7 +1042,9 @@
 				{"kind":"leather_gloves", "count":[1, 2]},
 				{"kind":"leather_boots", "count":[1, 2]},
 				{"kind":"leather_belt", "count":[2, 4]},
-				{"kind":"boots_of_shock_resistance"}
+				{"kind":"boots_of_shock_resistance"},
+				// (Fine work, now and then: Maynard, 12-24)
+				{"kind":"leather_armor", "quality":"fine", "chance":40}
 			],
 			"shop":{
 				"restock":500,

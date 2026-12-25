@@ -8,7 +8,8 @@
     that's never open (see Reach.reachHolders).
     
     What a thing is worth (see itemValue) is its kind's value (see Items.js) times how many
-    there are and its condition's value (see Durability.js), with what's in it; a liquid's
+    there are and its condition's value (see Durability.js), more if it's well made (see
+    Quality.js), with what's in it; a liquid's
     is its fluids', by the liter. Without a value, it can't be bought or sold. Buying costs
     the buyPrice rule's coins and selling fetches the sellPrice rule's (of what it's worth,
     and the piece's Haggle value: see rules.json5), rounded, buying at least 1. The coins
@@ -37,7 +38,9 @@
             const value = this.itemKind(it).value;
             if (value == null) return null;
             const share = this.isDurable(it) ? this.conditionOf(it)?.value ?? 1 : 1;
-            return (it.inventory?.items ?? []).reduce((v, i) => v + (this.itemValue(i) ?? 0), value * it.count * share);
+            // (And how well it's made: see Quality.js)
+            const each = value + (this.qualityOf(it)?.value ?? 0);
+            return (it.inventory?.items ?? []).reduce((v, i) => v + (this.itemValue(i) ?? 0), each * it.count * share);
         },
         
         /*  What piece p pays for n of item it (way 'buy'), or gets for them ('sell'), in

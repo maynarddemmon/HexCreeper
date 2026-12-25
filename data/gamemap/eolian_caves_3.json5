@@ -19,7 +19,7 @@
 		"stalagmiteFrequency":40, "stalagmiteFixture":"sandstone_pillar",
 		"holeFrequency":6, "holeTable":{"chasm":4, "sinkhole":1},
 		"bridgeCount":6, "bridgeTable":{"sandstone_arch":1},
-		"featureTable":{"chest":2, "healing_puffball":2, "choking_puffball":1},
+		"featureFrequency":9, "featureTable":{"ornate_chest":6, "healing_puffball":2, "choking_puffball":1},
 		"surfaceFrequency":12, "surfaceTable":{"sand_drift":5, "loose_stone":1},
 		"collapseChance":0, "doorChance":0,
 		// Each cavern at its own level, up to 3 m above or below the start's
@@ -33,9 +33,17 @@
 			"bridge_up_a":{"cavern":"next", "when":"size >= 400", "surfaces":["eolian_floor"]},
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["eolian_floor"]},
 			// An altar, opening onto the undercroft's for this map (see fixtures)
-			"altar":{"cavern":"next", "when":"size >= 1000", "surfaces":["eolian_floor"]}
+			"altar":{"cavern":"next", "when":"size >= 1000", "surfaces":["eolian_floor"]},
+			// Its hoard, in a cavern well in (see fixtures)
+			"hoard":{"cavern":"next", "when":"size >= 900", "surfaces":["eolian_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): bows, and what they shoot
+	"loot":[
+		{"oneOf":[{"kind":"short_bow", "quality":{"fine":50, "masterwork":5}}, {"kind":"crossbow", "quality":{"fine":50, "masterwork":5}}], "chance":30},
+		{"oneOf":[{"kind":"arrow", "count":[10, 20]}, {"kind":"bolt", "count":[10, 20]}], "chance":45}
+	],
 	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), all
 	// good shots, that leap from ledge to ledge, harder all through (enemyChallenge: 12 more
 	// than the generator's own)
@@ -53,6 +61,35 @@
 	"enemyAI":{"type":"squad"},
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"altar"}, "god":"ourea", "to":{"map":"undercroft", "place":"altar_eolian_caves_3"}}
+		{"fixture":"altar", "at":{"place":"altar"}, "god":"ourea", "to":{"map":"undercroft", "place":"altar_eolian_caves_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[300, 450]},
+			{"oneOf":[{"kind":"short_bow", "quality":"masterwork"}, {"kind":"crossbow", "quality":"masterwork"}]},
+			{"oneOf":[{"kind":"breastplate", "quality":"masterwork"}, {"kind":"leather_armor", "quality":"masterwork"}]},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Ourea",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":110
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Ourea",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Ourea, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":220
+		}
 	]
 }

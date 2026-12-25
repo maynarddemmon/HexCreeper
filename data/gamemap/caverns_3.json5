@@ -17,7 +17,7 @@
 		// No heal or harm tiles: puffball fungi instead, now and then, among the features
 		"healFrequency":0, "harmFrequency":0,
 		"featureTable":{
-			"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":2, "stalk_clump":2,
+			"barricade":3, "ornate_chest":3, "cabinet":1, "table":1, "mushroom_patch":2, "stalk_clump":2,
 			"healing_puffball":1, "choking_puffball":2, "forge":1
 		},
 		// Harder going than above, lava more often, and the odd pool of something worse
@@ -40,9 +40,17 @@
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]},
 			// (The ways on down to the Upper Basalt Caverns, basalt_caverns_1: Maynard, 12-22)
 			"down_a":{"cavern":"next", "when":"size >= 1200"},
-			"down_b":{"cavern":"next", "when":"size >= 2000"}
+			"down_b":{"cavern":"next", "when":"size >= 2000"},
+			// Its hoard, in one of the last caverns (see fixtures)
+			"hoard":{"cavern":"next", "when":"size >= 1950", "surfaces":["cave_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): things to see and make a fire by
+	"loot":[
+		{"kind":"torch", "count":[1, 2], "chance":40},
+		{"kind":"flint_and_steel", "chance":15}
+	],
 	// What's waiting: the Caverns' own (see caverns_2.json5), a step harder all through
 	// (enemyChallenge: 3 more than the generator's own)
 	"spawnGenerator":{
@@ -68,10 +76,39 @@
 	"enemyAI":{"type":"squad"},
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"altar"}, "god":"yadultha", "to":{"map":"undercroft", "place":"altar_caverns_3"}}
+		{"fixture":"altar", "at":{"place":"altar"}, "god":"yadultha", "to":{"map":"undercroft", "place":"altar_caverns_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[120, 200]},
+			{"oneOf":[{"kind":"long_sword", "quality":"fine"}, {"kind":"spear", "quality":"fine"}, {"kind":"short_bow", "quality":"fine"}]},
+			{"kind":"chain_shirt", "quality":"fine"},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
 	],
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"basalt_caverns_1", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_1", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Yadultha",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":45
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Yadultha",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Yadultha, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":90
+		}
 	]
 }

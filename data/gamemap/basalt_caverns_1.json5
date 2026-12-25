@@ -13,7 +13,7 @@
 		"loops":55, "tangle":55, "crowding":70, "sprawl":50,
 		"cavernSizeMin":40, "cavernSizeMax":240, "tunnelWidthMin":3, "tunnelWidthMax":5,
 		"stalagmiteFrequency":55,
-		"featureTable":{"barricade":2, "chest":1, "choking_puffball":1, "healing_puffball":1, "forge":1},
+		"featureFrequency":8, "featureTable":{"barricade":2, "chest":4, "choking_puffball":1, "healing_puffball":1, "forge":1},
 		"surfaceTable":{"loose_stone":10, "lava_pool":5, "tar_pool":1},
 		"holeFrequency":12, "holeTable":{"pit":2, "chasm":5, "sinkhole":2},
 		"collapseChance":12,
@@ -35,6 +35,12 @@
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): smiths' kits, and good steel
+	"loot":[
+		{"oneOf":["weaponsmith_kit", "armorsmith_kit"], "chance":35},
+		{"oneOf":[{"kind":"steel_helm", "quality":{"fine":40}}, {"kind":"breastplate", "quality":{"fine":40}}], "chance":8}
+	],
 	// What's waiting: the Lower Caverns' kinds (see caverns_3.json5), without the weakest,
 	// harder all through (enemyChallenge: 4 more than the generator's own), till there are
 	// kinds of these caverns' own
@@ -61,5 +67,26 @@
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"basalt_caverns_2", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_2", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Thallidus",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":50
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Thallidus",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Thallidus, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":100
+		}
 	]
 }

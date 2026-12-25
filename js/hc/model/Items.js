@@ -721,7 +721,8 @@
             or null if it isn't: item kind ids, or {"kind":id, "count":n or [min, max],
             "contents":a list of what's in each, "chance":% (that there's any at all: 100 if
             not given), "durability":n or [min, max] (what wears starts at: see
-            Durability.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
+            Durability.js), "quality":a grade's id, or {id:%} (how well it's made: see
+            Quality.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
             "count":1000}]}; or {"pick":[[when, entry], ...]} (Maynard, 12-12), the first
             entry (an item id or one of those) whose when, a formula of the stats of the
             piece it's for (STAT_VARS: "str >= 14"), holds, or that's "*" (always: a
@@ -737,7 +738,8 @@
                     isObj(e) && typeof e.kind === 'string' ? {
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
                         ...e.chance === undefined ? {} : {chance:e.chance},
-                        ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)}
+                        ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)},
+                        ...e.quality === undefined ? {} : {quality:pkg.qualities.parse(e.quality)}
                     } : null,
                 parsePick = list => {
                     const pick = list.length && list.every(o => Array.isArray(o) && o.length === 2 && typeof o[0] === 'string' &&
@@ -751,10 +753,10 @@
                 },
                 isChance = n => n === undefined || (nonNeg(n) && n <= 100),
                 ok = e => !!e && (!!e.pick || (isChance(e.chance) &&
-                    (!!e.oneOf || (natRange(e.count) && e.contents && e.durability !== null)))),
+                    (!!e.oneOf || (natRange(e.count) && e.contents && e.durability !== null && !('quality' in e && !e.quality))))),
                 items = Array.isArray(v ?? []) ? (v ?? []).map(parseEntry) : [null];
             return items.every(ok) ? items : null;
-        }, 'a list of item ids, or {kind, count, contents, chance, durability}, or {pick:[[a formula of stats, or "*", ' +
+        }, 'a list of item ids, or {kind, count, contents, chance, durability, quality}, or {pick:[[a formula of stats, or "*", ' +
             'one of those], ...]}, or {oneOf:[any of those, ...], chance}'),
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
@@ -774,7 +776,7 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
-        // butchered?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, inventory?}, all
+        // butchered?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, inventory?}, all
         // the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
@@ -789,6 +791,7 @@
                 [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
             (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => nonNeg(v) && v >= 0))) &&
             (it.durability === undefined || (Number.isInteger(it.durability) && it.durability >= 0 && it.durability <= 100)) &&
+            optString(it.quality) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
     pkg.items = new Subtypes('item', parseItem);
@@ -815,6 +818,14 @@
                 a oneOf's each: [{kind, ...}] (for checking the data). */
             listEntries: list => list.flatMap(e => e.pick || e.oneOf ?
                 pkg.Items.listEntries(e.oneOf ?? e.pick.map(o => o.entry)) : [e]),
+            
+            /*  What an item list (see parseItemList) has, all the way down, that isn't known:
+                kinds of item, and grades (see Quality.js), by their ids. */
+            unknownIn: list => pkg.Items.listEntries(list).flatMap(e => [
+                ...pkg.items.get(e.kind) ? [] : [e.kind],
+                ...(e.quality ?? []).map(([id]) => id).filter(id => !pkg.qualities.get(id)),
+                ...pkg.Items.unknownIn(e.contents)
+            ]),
             
             /*  The item categories (see category), in the order inventories list them: the
                 data's itemCategories (before the item kinds: see Maps.js), each its id, or
@@ -942,7 +953,8 @@
             than one); "butchered" if it's been (see SkillUses.js, Butchering). */
         itemName: function(it) {
             const k = this.itemKind(it),
-                name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : it.count === 1 ? k.name : k.plural);
+                // (And how well it's made, "fine long sword": see Quality.js)
+                name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : this.qualityName(it, it.count === 1 ? k.name : k.plural));
             // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js;
             // and its condition, "long sword (fair)": see Durability.js)
             const tags = [this.cookTag(it), this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
@@ -1398,19 +1410,20 @@
         
         /*  Puts in holder (whatever its limits) the items a list of them (see
             parseItemList) gives, how many of each rolled by rng, with what's in them; what
-            wears (see Durability.js) at its entry's durability, else worn ([min, max]),
+            is well made (see Quality.js) by its entry's quality, else quality ([[id, %]]);
+            what wears (see Durability.js) at its entry's durability, else worn ([min, max]),
             else perfect (each rolled on its own). A pick gives its first entry whose when
             holds for holder's stats as they are now (a piece's: see Needs.statVars), or
             that's always; with none, nothing (see pickEntry). A oneOf gives one of its
             entries, rolled by rng. */
-        rollItems: function(holder, list, rng, worn = null) {
+        rollItems: function(holder, list, rng, worn = null, quality = null) {
             if (list.some(e => e.pick || e.oneOf)) {
                 const vars = holder.stats ? this.statVars(holder) : null;
                 list = list.flatMap(e => e.pick ? [this.pickEntry(e.pick, vars)].filter(Boolean) :
                     !e.oneOf ? [e] : e.chance !== undefined && rng() * 100 >= e.chance ? [] :
                         [e.oneOf[Math.floor(rng() * e.oneOf.length)]]);
                 // (A pick may give a pick, or a oneOf)
-                return this.rollItems(holder, list, rng, worn);
+                return this.rollItems(holder, list, rng, worn, quality);
             }
             const wearIn = (it, range) => {
                 // (Not what only fire wears: a flask)
@@ -1419,25 +1432,27 @@
                 }
                 return it;
             };
-            for (const {kind, count:[min, max], contents, chance, durability} of list) {
+            // (Its entry's grade, else quality's: see Quality.js)
+            const made = (it, own) => this.rollQuality(it, own ?? quality);
+            for (const {kind, count:[min, max], contents, chance, durability, quality:own} of list) {
                 // (Only one with a chance rolls for it, so the rest roll as they did)
                 if (chance !== undefined && rng() * 100 >= chance) continue;
                 const n = rollBetween(min, max, rng);
                 if (contents.length) {
                     // Each its own, with what's in it
                     for (let i = 0; i < n; i++) {
-                        const it = wearIn(this.makeItem(kind), durability ?? worn);
-                        this.rollItems(it, contents, rng, worn);
+                        const it = made(wearIn(this.makeItem(kind), durability ?? worn), own);
+                        this.rollItems(it, contents, rng, worn, quality);
                         this.addItem(holder, it, true);
                     }
                 } else if (n > 0) {
                     const it = this.makeItem(kind, n);
                     if (this.isDurable(it)) {
                         // (Each its own: what wears doesn't stack)
-                        for (let i = 1; i < n; i++) this.addItem(holder, wearIn(this.makeItem(kind), durability ?? worn), true);
+                        for (let i = 1; i < n; i++) this.addItem(holder, made(wearIn(this.makeItem(kind), durability ?? worn), own), true);
                         it.count = 1;
                     }
-                    this.addItem(holder, wearIn(it, durability ?? worn), true);
+                    this.addItem(holder, made(wearIn(it, durability ?? worn), own), true);
                 }
             }
         },

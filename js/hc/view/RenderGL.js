@@ -1124,7 +1124,7 @@
             disc(kind.size * HEX_APOTHEM * (1 - kind.taper) * HELD_SIZE * Math.sqrt(Math.min(1, held / holds.capacity)),
                 spill?.color ?? css('--solid'), Math.max(HELD_MIN_ALPHA, spill?.opacity ?? 1), top + 0.01);
         }
-        if (f.state?.locked) disc(0.07, edge, 1, top + 0.01);
+        if (f.state?.locked) disc(0.07, edge, 1, top + 0.02);
         if (kind.portal && f.state?.open) out.turning.push({f, kind, cx, cy, z:top + 0.02, dim});
         const glow = game.glowOf(f);
         if (glow) {

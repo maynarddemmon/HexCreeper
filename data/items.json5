@@ -382,6 +382,16 @@
 	],
 	"brokenWeapon":{"damage":{"bludgeoning":[1, 3]}, "subcategory":"club"},
 	
+	// How well a weapon or a piece of armor is made (Maynard, 12-24: see
+	// js/hc/model/Quality.js), if it isn't plain: what each grade adds to its damage, its
+	// armor (against what it has any against) and its value, in coins. Given by an item
+	// list's entry ("quality":"fine", or {"fine":30, "masterwork":5}, each one's chance, %),
+	// or an enemy's "quality" ({"fine":10}: each thing it has).
+	"itemQualities":[
+		{"id":"fine",       "name":"fine",       "damage":1, "armor":1, "value":80},
+		{"id":"masterwork", "name":"masterwork", "damage":2, "armor":2, "value":300}
+	],
+	
 	// Liquids (see js/hc/model/Liquids.js): a liquid is a mix of fluids (the items with
 	// "fluid":true), so much of each, in milliliters. Pour two together and they mix.
 	// Mixes to make by name, as a fluid's id is (a canteen's contents, a pool's "fluid"):
@@ -778,6 +788,41 @@
 			"volume":250,
 			"equipsInto":["head.armor"],
 			"equip":{"armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
+		},
+		// Heavier than those, for the strong (Maynard, 12-24): the helm and the breastplate now
+		// and then at the blacksmith's, the plate only found
+		"steel_helm":{
+			"extends":"iron_helm",
+			"name":"steel helm",
+			"plural":"steel helms",
+			"description":"A helm of good steel, with a nose guard and cheek plates.",
+			"value":45,
+			"material":"steel",
+			"volume":280,
+			"equip":{"armor":{"PHYSICAL":3}, "cost":0.25, "requires":{"str":{"min":13, "hardMin":10}}}
+		},
+		"breastplate":{
+			"category":"armor",
+			"subcategory":"heavy_armor",
+			"name":"breastplate",
+			"description":"A steel breast and back, strapped at the sides. It leaves the arms bare.",
+			"value":150,
+			"material":"steel",
+			"volume":1300,
+			"equipsInto":["chest.armor"],
+			"equip":{"armor":{"PHYSICAL":5}, "cost":1.5, "requires":{"str":{"min":14, "hardMin":11}}}
+		},
+		"plate_armor":{
+			"category":"armor",
+			"subcategory":"heavy_armor",
+			"name":"plate armor",
+			"plural":"suits of plate armor",
+			"description":"A breastplate, with plate for the arms and shoulders, each piece made to fit the next.",
+			"value":400,
+			"material":"steel",
+			"volume":2200,
+			"equipsInto":["chest.armor", "arm.armor", "arm.armor"],
+			"equip":{"armor":{"PHYSICAL":7}, "cost":2, "requires":{"str":{"min":16, "hardMin":13}}}
 		},
 		// (The crystal caverns' three: Maynard, 12-23, sold in the general store)
 		"helm_of_sonic_resistance":{

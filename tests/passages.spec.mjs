@@ -49,7 +49,7 @@ for (const id of MAPS) {
                 end:hc.hex.disk(ex + ox, ey + oy, 2).some(q => all.has(g.key(q.x, q.y))),
                 walkedTo:hc.hex.disk(ex + ox, ey + oy, 2).some(q => walked.has(g.key(q.x, q.y))),
                 jumps:plan.jumps, broken:plan.broken.size, altar:[...map.own(map.fixtures)].filter(f => f.subtype === 'altar').length,
-                kinds:['purple_crystal', 'blue_crystal', 'glass_bridge', 'broken_glass_bridge', 'chest'].filter(k => !kinds.has(k)),
+                kinds:['purple_crystal', 'blue_crystal', 'glass_bridge', 'broken_glass_bridge', ['chest', 'iron_bound_chest', 'ornate_chest'][id.at(-1) - 1]].filter(k => !kinds.has(k)),
                 // (Nothing in the way on a bridge's bank, nor on what's left of one)
                 blocked:plan.decks.filter(d => map.fixtures.get(g.key(d.x + ox, d.y + oy))?.subtype.endsWith('glass_bridge') !== true).length
             };

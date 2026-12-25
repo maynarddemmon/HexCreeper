@@ -470,6 +470,8 @@ myt.I18N.setDictionary({
 "item-remains-of":"$1 of $0",
 "item-butchered":"butchered $0",
 "item-soaked":"$0 ($1)",
+// How well a thing's made, before its name (see Quality.js): "fine long sword"
+"item-quality":"$0 $1",
 "soaked-damp":"damp",
 "fx-locked":"locked",
 "fx-unlocked":"unlocked",
@@ -707,6 +709,8 @@ myt.I18N.setDictionary({
 "rag-empty":"empty",
 "rag-holds":"Holds $0",
 "rag-resists":"Resistance, worn: $0",
+"rag-damage":"Damage: $0",
+"rag-armor":"Armor: $0",
 "rag-gear-skill":"$0 $1",
 "rag-grip-slip":"$0% less likely to slip",
 "rag-grip-cost":"steps cost $0 times as much, but on ice",

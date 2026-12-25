@@ -147,7 +147,8 @@
             /*  Its places (see above), made usable: {name:{cavern, when (null for the
                 start's), surfaces (null: plain ground's)}, a level bridge's or a layout's depth
                 and tangle, and a layout's layout ({id:weight}, those of layouts, {id:layout},
-                it can put: see CavernsLayouts.js), within, turn and mirror (null: as the
+                it can put: see CavernsLayouts.js; with a "legend", those layouts
+                dressed: see LayoutKit.dress), within, turn and mirror (null: as the
                 layout says, else at random)}; any that aren't are left out, with a warning
                 saying where. */
             parsePlaces: function(places, where, layouts = {}) {
@@ -183,6 +184,8 @@
                         why = 'turn must be a whole number from 0 to 5, with a layout';
                     } else if (spec.mirror !== undefined && (typeof spec.mirror !== 'boolean' || spec.layout === undefined)) {
                         why = 'mirror must be true or false, with a layout';
+                    } else if (spec.legend !== undefined && (!pkg.isObj(spec.legend) || spec.layout === undefined)) {
+                        why = 'legend must be {character:entry}, with a layout';
                     } else if (spec.cavern === 'next') {
                         try {
                             pkg.expr.compile(spec.when, this.PLACE_VALUES, []);
@@ -196,13 +199,17 @@
                     if (!why && spec.layout !== undefined) {
                         weights = {};
                         for (const [id, w] of Object.entries(typeof spec.layout === 'string' ? {[spec.layout]:1} : spec.layout)) {
-                            const layout = layouts[id];
+                            // (Its own look, if it gives one: kept as a layout of its own, among
+                            // the map's: see LayoutKit.dress)
+                            const own = spec.legend && layouts[id] ? id + '@' + name : id,
+                                layout = own === id ? layouts[id] : layouts[own] = pkg.layoutKit.dress(layouts[id], spec.legend, where + ' place ' + name);
                             if (!layout) {
+                                delete layouts[own];
                                 console.warn(where, 'place', name, 'layout', id, 'left out: there\'s no such layout');
                             } else if (!spec.within && !pkg.layoutKit.footprint(layout).some(([, , e]) => e.entrance)) {
                                 console.warn(where, 'place', name, 'layout', id, 'left out: apart, it needs an entrance');
                             } else {
-                                weights[id] = w;
+                                weights[own] = w;
                             }
                         }
                         if (!Object.keys(weights).length) why = 'it has no layout it can put';
@@ -472,6 +479,7 @@
             this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
             this.placesFound = new Map(); // place name -> {x, y, site} (and from and dir, a bridge's: see findPlaces)
             this.forced = new Set();      // keys of the cells kept open, a way in to a bridge (see placeBridge)
+            this.bridgeRows = new Set();  // keys of its level bridges' own cells, as they're put: nothing's dug through them
             this.sealed = new Set();      // keys of the cells kept rock, round a bridge (see placeBridge)
             this.pendingBridges = new Map(); // place name -> [i, j], a bridge's, till it's put there (see placePending)
             this.pendingLayouts = new Map(); // place name -> [[i, j]], a layout's, the sites it may go to, likewise
@@ -980,7 +988,7 @@
                         sk = this.siteOf(x, y).join();
                     if (!around.has(sk)) around.set(sk, this.around(...this.siteOf(x, y)));
                     const a = around.get(sk);
-                    return start([x, y]) || this.forced.has(k) || a.tunnels.some(t => t.spine.has(k)) ? 1000 :
+                    return start([x, y]) || this.forced.has(k) || this.bridgeRows.has(k) || a.tunnels.some(t => t.spine.has(k)) ? 1000 :
                         a.caverns.some(c => c.has(k)) || a.tunnels.some(t => t.cells.has(k)) ? 1 : 0;
                 };
             // Whether cell key k is on a tunnel's path (see above)
@@ -1005,7 +1013,7 @@
                 [mx, my] = best.mouth,
                 // (Whether what's open of way joins its first rows to the cavern)
                 joined = () => {
-                    const open = k => way.has(k) && !rock.has(k) && !row.has(k),
+                    const open = k => way.has(k) && !rock.has(k) && !row.has(k) && !this.bridgeRows.has(k),
                         seen = new Set(best.tunnel),
                         queue = [...best.tunnel];
                     for (let n = 0; n < queue.length; n++) {
@@ -1059,6 +1067,7 @@
                     if (top) cells.setTop(x, y, top);
                 }
             }
+            for (const k of row) this.bridgeRows.add(k);
             const [first] = out.cells;
             return {x:first.x, y:first.y, from:[first.x, first.y], dir};
         },

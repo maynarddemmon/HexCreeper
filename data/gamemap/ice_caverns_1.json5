@@ -42,7 +42,7 @@
 		// (more of them choking)
 		"healFrequency":0,
 		"harmFrequency":0,
-		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":2},
+		"featureFrequency":8, "featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":2, "chest":4},
 		"goldFrequency":1,
 		
 		"holeTable":{"chasm":1},
@@ -54,13 +54,37 @@
 			"entry":{"cavern":"start", "surfaces":["frozen_floor", "ice", "loose_stone"]},
 			"bridge_up":{"cavern":"start"},
 			"down_a":{"cavern":"next", "when":"size >= 400"},
-			"down_b":{"cavern":"next", "when":"size >= 600"}
+			"down_b":{"cavern":"next", "when":"size >= 600"},
+			// Its temple, out in the rock (Maynard, 12-24): pale blue marble. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 700", "layout":"temple_court", "tangle":1.2, "legend":{
+				"#":{"wall":"blue_marble_wall"},
+				".":{"solid":"blue_marble_wall"},
+				"E":{"solid":"blue_marble_wall"},
+				"=":{"solid":"blue_marble_wall"},
+				"_":{"solid":"blue_marble_wall"},
+				"A":{"solid":"blue_marble_wall"},
+				"B":{"solid":"blue_marble_wall", "fixture":"blue_crystal"},
+				"P":{"solid":"blue_marble_wall", "fixture":"ice_spike"},
+				"w":{"solid":"blue_marble_wall", "surface":"ice"},
+				"^":{"solid":"blue_marble_wall", "fixture":"trap"},
+				"g":{"solid":"blue_marble_wall", "enemy":"ice_hobgoblin"},
+				"h":{"solid":"blue_marble_wall", "enemy":{"ice_hobgoblin_reaver":1, "ice_orc":1}},
+				"c":{"solid":"blue_marble_wall", "fixture":"iron_bound_chest"},
+				"o":{"solid":"blue_marble_wall"}
+			}}
 		},
 		
 		"rockSolid":"ice_wall",
 		"stalagmiteFixture":"ice_spike",
 		"rubbleSolid":"ice_boulder"
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): rings of ice, and crampons
+	"loot":[
+		{"kind":"ring_of_ice", "chance":8},
+		{"kind":"crampons", "chance":20}
+	],
 	"spawnGenerator":{
 		"type":"caverns",
 		"cavernSpawnChance":85,
@@ -87,5 +111,30 @@
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"ice_caverns_2", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"ice_caverns_2", "place":"bridge_up_b"}}
+	],
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"ilythra", "to":{"map":"undercroft", "place":"altar_ice_caverns_1"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Ilythra",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the ice: pale blue marble, a pillared court round a pool, its altar in the apse at the far end. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":40
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Ilythra",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Ilythra, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":80
+		}
 	]
 }

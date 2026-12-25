@@ -30,6 +30,7 @@
         RELIEF_REACH = 1.25,
         RELIEF_FLAT = 2,
         RELIEF_FADE = 5,
+        STEEP = 2, FADE_EACH = 3.5, // (and from a layout, where the caves go up and down more than STEEP m, this for each: see levelSpots)
         ROUGH_SCALE = 4;
     
     pkg.CavernsCells = new JS.Module('CavernsCells', {
@@ -473,6 +474,20 @@
                 (!this.ways || !within(d.within, k => this.ways.has(k)) || this.game.rngFor('cave-strike', x + ',' + y)() * 100 < BY_THE_WAY);
         },
         
+        /*  Whether a fixture of kind subtype, on cell (x, y), leaves the ways past it (Maynard,
+            12-24: with more chests in them, one could shut a ledge): in a map with lakes (or
+            gulfs), one in the way (a chest) needs what's open round it to be all of a piece, so
+            you can walk round it; what else may be in the way there counts as shut. */
+        leavesWay: function(x, y, subtype, near) {
+            const inTheWay = id => (kind => !!kind && typeof kind.moveCost === 'number' && kind.moveCost <= 0)(pkg.fixtures.get(id));
+            if (!(this.attrs.lakeChance > 0) || !inTheWay(subtype)) return true;
+            const open = hex.dirs.map(([dx, dy]) => {
+                const cx = x + dx, cy = y + dy, t = this.tileOf(cx, cy, near), other = this.fixtureOf(cx, cy);
+                return !t?.wall && !t?.hole && !t?.water?.lake && !this.formationOf(cx, cy, near) && !(other && inTheWay(other[1]));
+            });
+            return open.filter((o, i) => o && !open[(i + 1) % 6]).length <= 1;
+        },
+        
         // What terrain cell (x, y) gets: {wall} (a solid: rock, or a tunnel's rubble),
         // {hole} (the surface a clump's hole is, or a stream's sink), {water} (a stream's bed
         // or pool: see bedOf), {surface} (the surface mix put on open ground: a patch's), or
@@ -560,7 +575,10 @@
                     const layout = this.layouts?.[p.id];
                     if (layout) {
                         const r = Math.max(0, ...pkg.layoutKit.footprint(layout).map(([x, y]) => hexDist({x, y}, {x:0, y:0})));
-                        spots.push([p.x, p.y, RELIEF_FLAT + r]);
+                        // (Rising to its height over farther, where the caves go up and down more
+                        // than STEEP m, so there's seldom a climb in its tunnel: 12-24)
+                        const {reliefHeight} = this.attrs;
+                        spots.push([p.x, p.y, RELIEF_FLAT + r, reliefHeight > STEEP ? FADE_EACH * reliefHeight : RELIEF_FADE]);
                     }
                 }
                 this.spots = {n, spots};
@@ -609,8 +627,7 @@
             }
             const level = weights > 0 ? sum / weights : 0,
                 rough = a.reliefRoughness * this.smoothNoise('cave-rough', x, y, ROUGH_SCALE),
-                near = Math.min(...this.levelSpots().map(([sx, sy, r]) => hexDist({x, y}, {x:sx, y:sy}) - r)),
-                t = clamp(near / RELIEF_FADE, 0, 1);
+                t = clamp(Math.min(...this.levelSpots().map(([sx, sy, r, fade]) => (hexDist({x, y}, {x:sx, y:sy}) - r) / (fade ?? RELIEF_FADE))), 0, 1);
             return (level + rough) * t * t * (3 - 2 * t) * STEPS;
         },
         
@@ -693,7 +710,8 @@
                             if (type === ITEM_GOLD) {
                                 const count = rollBetween(a.goldMin, a.goldMax, game.rngFor('rolls', k));
                                 cells.putItems(x, y, ITEM_GOLD, count);
-                            } else if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near) && this.canStrikeFrom(x, y, fixture))) {
+                            } else if (type && (type !== FIXTURE_FEATURE || this.isCavernFloor(x, y, near) && this.canStrikeFrom(x, y, fixture) &&
+                                this.leavesWay(x, y, fixture, near))) {
                                 cells.setFixture(x, y, fixture, game.rngFor('rolls', k), type);
                             }
                         }

@@ -295,7 +295,7 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
         'undercroft', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
-    expect(r.goal).toEqual([['The Way Down', 'teleportersOn >= 1', false, 25]]);
+    expect(r.goal[0]).toEqual(['The Way Down', 'teleportersOn >= 1', false, 25]); // (then its altar's: see temples.spec.mjs)
     expect(r.loaded).toEqual([r.at.x, r.at.y, true]);
 });
 

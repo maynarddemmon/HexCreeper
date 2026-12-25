@@ -42,8 +42,8 @@
 		"c":{"solid":"marble_wall", "fixture":"chest", "locked":true, "contents":[
 			{"kind":"gold_coin", "count":[40, 80]},
 			{"kind":"vial", "count":[1, 2], "contents":[{"kind":"holy_water", "count":50}]},
-			{"kind":"long_sword", "chance":50, "durability":[60, 100]},
-			{"kind":"chain_shirt", "chance":30, "durability":[50, 90]}
+			{"kind":"long_sword", "chance":50, "durability":[60, 100], "quality":{"fine":40}},
+			{"kind":"chain_shirt", "chance":30, "durability":[50, 90], "quality":{"fine":25}}
 		]},
 		"o":{"solid":"marble_wall", "fixture":"chest", "locked":false, "contents":[
 			{"kind":"gold_coin", "count":[5, 20]},

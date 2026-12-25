@@ -24,7 +24,7 @@
 		"perchMin":3, "perchMax":4.5, "ledgeShare":25, "tableShare":6, "ceiling":16,
 		"stalagmiteFrequency":18, "stalagmiteFixture":"scoured_pillar",
 		"holeFrequency":0, "collapseChance":0, "doorChance":0,
-		"featureFrequency":8, "featureTable":{"chest":3, "healing_puffball":1},
+		"featureFrequency":14, "featureTable":{"ornate_chest":5, "healing_puffball":1},
 		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
 		// Each cavern at its own level, up to 4 m above or below the start's
 		"reliefHeight":4, "reliefRoughness":0.3,
@@ -36,9 +36,37 @@
 			// Where the Wind Caverns' bridge comes out, near the start, and the wind that goes up to
 			// them (see teleporters)
 			"bridge_up":{"cavern":"next", "when":"size >= 100", "surfaces":["scoured_floor"]},
-			"wind_up":{"cavern":"next", "when":"size >= 400", "surfaces":["scoured_floor"]}
+			"wind_up":{"cavern":"next", "when":"size >= 400", "surfaces":["scoured_floor"]},
+			// Its temple, out in the rock (Maynard, 12-24): honey-colored marble. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 1300", "layout":"temple_great", "depth":[9, 13], "tangle":1.2, "legend":{
+				"#":{"wall":"gold_marble_wall"},
+				".":{"solid":"gold_marble_wall"},
+				"E":{"solid":"gold_marble_wall"},
+				"=":{"solid":"gold_marble_wall"},
+				"_":{"solid":"gold_marble_wall"},
+				"A":{"solid":"gold_marble_wall"},
+				"B":{"solid":"gold_marble_wall", "fixture":"brazier"},
+				"P":{"solid":"gold_marble_wall", "fixture":"scoured_pillar"},
+				"w":{"solid":"gold_marble_wall", "hole":"wind_chasm"},
+				"^":{"solid":"gold_marble_wall", "fixture":"trap"},
+				"g":{"solid":"gold_marble_wall", "enemy":{"wind_orc_archer":1, "wind_orc_spearman":1}},
+				"h":{"solid":"gold_marble_wall", "enemy":"wind_ogre"},
+				"c":{"solid":"gold_marble_wall", "fixture":"ornate_chest"},
+				"o":{"solid":"gold_marble_wall"},
+				"s":{"solid":"gold_marble_wall"},
+				"k":{"solid":"gold_marble_wall"},
+				"H":{"solid":"gold_marble_wall"}
+			}}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): better bows still
+	"loot":[
+		{"oneOf":[{"kind":"short_bow", "quality":{"fine":60, "masterwork":15}}, {"kind":"crossbow", "quality":{"fine":60, "masterwork":15}}], "chance":30},
+		{"oneOf":[{"kind":"arrow", "count":[10, 20]}, {"kind":"bolt", "count":[10, 20]}], "chance":45},
+		{"kind":"vial", "chance":25, "contents":[{"kind":"holy_water", "count":50}]}
+	],
 	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), as in
 	// the Eolian Caves, harder all through (enemyChallenge: 14 more than the generator's own)
 	"spawnGenerator":{
@@ -53,8 +81,40 @@
 		]
 	},
 	"enemyAI":{"type":"squad"},
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"hastur", "to":{"map":"undercroft", "place":"altar_wind_caverns_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"temple/hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[400, 600]},
+			{"oneOf":[{"kind":"greatsword", "quality":"masterwork"}, {"kind":"long_sword", "quality":"masterwork"}, {"kind":"crossbow", "quality":"masterwork"}]},
+			{"kind":"plate_armor", "quality":"masterwork"},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	],
 	// Winds that carry you up or down a level (Maynard, 12-23), each to beside the other end
 	"teleporters":[
 		{"id":"wind_up", "at":{"place":"wind_up"}, "to":{"map":"wind_caverns_2", "teleporter":"wind_down"}, "carries":"tree", "look":"wind_up"}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Hastur",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the wind: honey-colored marble, a long nave and four chapels, its altar up the steps at the far end and its hoard behind it. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":130
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Hastur",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Hastur, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":260
+		}
 	]
 }

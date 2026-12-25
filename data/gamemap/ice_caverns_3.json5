@@ -28,7 +28,7 @@
 		"stalagmiteFrequency":40,
 		"holeFrequency":25,
 		"holeTable":{"chasm":1},
-		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":3, "chest":1},
+		"featureTable":{"barricade":2, "healing_puffball":1, "choking_puffball":3, "ornate_chest":4},
 		"sprawl":0, "crowding":100,
 		
 		"tunnelWidthMin":1,
@@ -52,13 +52,40 @@
 		// Where the Ice Caverns' two bridges come out, near the start
 		"places":{
 			"bridge_up_a":{"cavern":"next", "when":"size >= 400"},
-			"bridge_up_b":{"cavern":"next", "when":"size >= 100"}
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100"},
+			// Its temple, out in the rock (Maynard, 12-24): pale blue marble. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 1300", "layout":"temple_great", "depth":[9, 13], "tangle":1.2, "legend":{
+				"#":{"wall":"blue_marble_wall"},
+				".":{"solid":"blue_marble_wall"},
+				"E":{"solid":"blue_marble_wall"},
+				"=":{"solid":"blue_marble_wall"},
+				"_":{"solid":"blue_marble_wall"},
+				"A":{"solid":"blue_marble_wall"},
+				"B":{"solid":"blue_marble_wall", "fixture":"blue_crystal"},
+				"P":{"solid":"blue_marble_wall", "fixture":"ice_spike"},
+				"w":{"solid":"blue_marble_wall", "surface":"ice"},
+				"^":{"solid":"blue_marble_wall", "fixture":"trap"},
+				"g":{"solid":"blue_marble_wall", "enemy":{"ice_orc":2, "ice_orc_spearman":1}},
+				"h":{"solid":"blue_marble_wall", "enemy":"ice_ogre"},
+				"c":{"solid":"blue_marble_wall", "fixture":"ornate_chest"},
+				"o":{"solid":"blue_marble_wall"},
+				"s":{"solid":"blue_marble_wall"},
+				"k":{"solid":"blue_marble_wall"},
+				"H":{"solid":"blue_marble_wall"}
+			}}
 		},
 		
 		"rockSolid":"ice_wall",
 		"stalagmiteFixture":"ice_spike",
 		"rubbleSolid":"ice_boulder"
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): rings of ice, and crampons
+	"loot":[
+		{"kind":"ring_of_ice", "chance":20},
+		{"kind":"crampons", "chance":20}
+	],
 	// What's waiting: the Upper Ice Caverns' own (see ice_caverns_1.json5), harder all
 	// through (enemyChallenge: 4 more than the generator's own)
 	"spawnGenerator":{
@@ -79,5 +106,37 @@
 			{"min":20,           "table":{"goblin_horde":30, "ice_orc_warband":40, "ice_ogre_band":30}}
 		]
 	},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"illithu_na_sephron", "to":{"map":"undercroft", "place":"altar_ice_caverns_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"temple/hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[150, 250]},
+			"ring_of_ice",
+			{"oneOf":[{"kind":"long_sword", "quality":"fine"}, {"kind":"greatsword", "quality":"fine"}, {"kind":"leather_armor", "quality":"masterwork"}]},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Illithu-na-Sephron",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the ice: pale blue marble, a long nave and four chapels, its altar up the steps at the far end and its hoard behind it. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":60
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Illithu-na-Sephron",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Illithu-na-Sephron, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":120
+		}
+	]
 }

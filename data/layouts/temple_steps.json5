@@ -1,0 +1,66 @@
+// The steps: one of three plans for a temple bigger than the Upper Caverns' (see
+// temple.json5; Maynard, 12-24: "a few larger variants of the temple so each has its own
+// unique look"). A walk all round a moat, and in the middle, by
+// a way across it in front and one behind, a hill of steps with the altar at the top.
+// As it is here it's plain white marble. Each map that has it dresses it, in the "legend" its
+// place gives (see js/hc/model/map/tile/CavernsTileGenerator.js, parsePlaces): what it's built
+// of, its pillars, what lies where the water is, and who keeps it.
+{
+	"rows":[
+		"          # # # # # # # # # # #",
+		"         # . . . ^ . . ^ . . . #",
+		"        # . P . . . c . . . P . #",
+		"       # . . w w w . . w w w . . #",
+		"      # . . w 1 1 1 1 1 1 1 w . . #",
+		"     # . ^ w 1 2 2 2 2 2 2 1 w ^ . #",
+		"    # . . w 1 2 3 3 3 3 3 2 1 w . . #",
+		"   # . . w 1 2 3 4 4 4 4 3 2 1 w . . #",
+		"  # o . w 1 2 3 4 5 5 5 4 3 2 1 w . s #",
+		" # . . w 1 2 3 4 5 B B 5 4 3 2 1 w . . #",
+		"# . P w 1 2 3 4 5 6 A 6 5 4 3 2 1 w P . #",
+		" # . . w 1 2 3 4 5 6 6 5 4 3 2 1 w . . #",
+		"  # . ^ w 1 2 3 4 5 5 5 4 3 2 1 w ^ . #",
+		"   # . . w 1 2 3 4 h 4 4 3 2 1 w . . #",
+		"    # . . w 1 2 3 3 3 3 3 2 1 w . . #",
+		"     # . . w 1 2 2 2 2 2 2 1 w . . #",
+		"      # . . w 1 1 1 1 1 1 1 w . . #",
+		"       # . . w w w . . w w w . . #",
+		"        # . P . g . ^ . g . P . #",
+		"         # . . . . . . . . . . #",
+		"          # # # # # E # # # # #"
+	],
+	"legend":{
+		// Its walls and floor
+		"#":{"wall":"marble_wall"},
+		".":{"solid":"marble_wall"},
+		// Its gate, where the tunnel from its cavern comes in
+		"E":{"solid":"marble_wall", "entrance":true},
+		// Its pillars
+		"P":{"wall":"marble_wall"},
+		// The steps, each 0.35 m up, and the altar and its lights at the top
+		"1":{"solid":"marble_wall", "height":0.35},
+		"2":{"solid":"marble_wall", "height":0.7},
+		"3":{"solid":"marble_wall", "height":1.05},
+		"4":{"solid":"marble_wall", "height":1.4},
+		"5":{"solid":"marble_wall", "height":1.75},
+		"6":{"solid":"marble_wall", "height":2.1},
+		"A":{"solid":"marble_wall", "height":2.1, "fixture":"altar", "place":"altar"},
+		"B":{"solid":"marble_wall", "height":2.1, "fixture":"brazier"},
+		// The moat
+		"w":{"solid":"marble_wall", "surface":"pool", "height":-0.6},
+		// (Another chest, not always locked)
+		"s":{"solid":"marble_wall", "fixture":"iron_bound_chest"},
+		// Hidden traps, on half of them
+		"^":{"solid":"marble_wall", "fixture":"trap", "chance":50},
+		// Its keepers, and the one who keeps its altar, close to it
+		"g":{"solid":"marble_wall", "enemy":"hobgoblin"},
+		"h":{"solid":"marble_wall", "height":1.4, "enemy":{"hobgoblin_spearman":1, "hobgoblin_reaver":1}, "wander":[0, 1], "aggro":[6, 10]},
+		// Its treasure, locked, and its offerings
+		"c":{"solid":"marble_wall", "fixture":"iron_bound_chest", "locked":true},
+		"o":{"solid":"marble_wall", "fixture":"chest", "locked":false, "contents":[
+			{"kind":"gold_coin", "count":[10, 40]},
+			{"kind":"bandage", "count":[1, 3]},
+			{"kind":"vial", "count":[1, 2], "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	}
+}

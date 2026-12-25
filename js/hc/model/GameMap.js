@@ -34,7 +34,8 @@
                         and nothing on the ground (see stampFixed)
         placedFixtures  the fixtures its file puts at places (see Fixtures.js,
                         parsePlacedFixtures; placeWaiting): [{fixture, place, own (if
-                        anything's its own: a spring's buffer and rate)}]
+                        anything's its own: a spring's buffer and rate), contents and
+                        locked (a chest's, if given)}]
         buffers         its buffers, name -> {fluid, ml}: what its springs draw on and its
                         sinks give back to (see Flow.js: Running water; parseBuffers), from
                         its file's, as they are now (saved)
@@ -394,8 +395,11 @@
                     }
                 }
                 this.fixtures.delete(k);
-                this.fixtures.set(k, ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')),
-                    pf.own ?? {}));
+                const f = ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')), pf.own ?? {});
+                // (Its own contents and lock: a cave's hoard, Maynard, 12-24)
+                if (pf.contents) game.fillFixture(f, pf.contents, game.rngFor('rolls', k, 'contents'));
+                if (pf.locked !== undefined) game.lockFixture(f, pf.locked, game.rngFor('rolls', k, 'lock'));
+                this.fixtures.set(k, f);
             }
         },
         

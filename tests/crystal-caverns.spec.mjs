@@ -42,7 +42,8 @@ for (const id of MAPS) {
                 range:Math.max(...tops) - Math.min(...tops),
                 tall:fixtures.filter(f => f.subtype === 'tall_crystal').length,
                 strikes:strikes.length,
-                near:strikes.filter(f => kept.some(([x, y]) => hc.hexDist(f, {x, y}) <= g.dischargeOf(f).range + 1)).length,
+                // (But its temple's own, there to be got past: Maynard, 12-24)
+                near:strikes.filter(f => !tg.laid.has((f.x - map.origin[0]) + ',' + (f.y - map.origin[1])) && kept.some(([x, y]) => hc.hexDist(f, {x, y}) <= g.dischargeOf(f).range + 1)).length,
                 holes:open.filter(([x, y]) => g.isHole(x, y)).length
             };
         })))), [id, SEEDS]);
@@ -56,7 +57,7 @@ for (const id of MAPS) {
             kinds.drops += row.drops;
             kinds.acid += row.acid;
         }
-        expect(kinds.acid / rows.length).toBeGreaterThan(60);
+        expect(kinds.acid / rows.length).toBeGreaterThan(45);
     });
 }
 

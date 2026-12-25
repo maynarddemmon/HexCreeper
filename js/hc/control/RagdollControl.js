@@ -277,7 +277,7 @@
                     glyph:{color:colorOf(it), icon:row.icon, text:abbr(kind.name ?? it.kind), count:it.count > 1 ? it.count : null},
                     description:kind.description ?? '',
                     // (What it resists, worn: a ring of fire)
-                    resists:pkg.Damage.describe(kind.equip?.resistance ?? null), gear:gearText(kind.equip), where:whereOf(it, top, parent, title),
+                    resists:pkg.Damage.describe(kind.equip?.resistance ?? null), gear:[...fightText(it), gearText(kind.equip)].filter(Boolean).join(' · '), where:whereOf(it, top, parent, title),
                     at:mine && it.at?.length ? [...it.at] : [], parent:parent?.id ?? top, top, mine,
                     worn:mine && !!it.equipped && !it.held && !game.inHand(it), held:mine && !!it.held,
                     inHand:mine && game.inHand(it), corpse:!mine && !!it.equipped,
@@ -289,6 +289,19 @@
                     cooks:it.cooking && it.cooking.state !== 'over' ? i18n('rag-cook-' + it.cooking.state, it.cooking.left) : null,
                     contents:row.rows.filter(r => r.item && !(mine && r.item.at)).map(r => r.id)
                 };
+            },
+            
+            /*  What item it does to what it hits, and stops, new, in words ([text...]: Maynard,
+                12-24, to tell a fine one from a plain one by): a weapon's damage, a shield's or
+                armor's armor, with how well it's made (see Quality.js). */
+            fightText = it => {
+                const {equip} = game.itemKind(it), more = game.qualityOf(it)?.damage ?? 0;
+                return [
+                    equip?.damage ? i18n('rag-damage', Object.entries(equip.damage).map(([type, [lo, hi]], i) =>
+                        `${Math.max(0, lo + (i ? 0 : more))}–${Math.max(0, hi + (i ? 0 : more))} ${pkg.Damage.namesOf(type).name}`).join(', ')) : null,
+                    pkg.Damage.typesIn().some(t => game.itemArmor(it, t)) ? i18n('rag-armor',
+                        pkg.Damage.describe(Object.fromEntries(pkg.Damage.typesIn().map(t => [t, game.itemArmor(it, t)])))) : null
+                ].filter(Boolean);
             },
             
             /*  What equip (an item kind's) does for skills and footing, worn (crampons), in

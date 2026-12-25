@@ -9,7 +9,8 @@ import {startGame, clearBoard, putFixture, readData} from './helpers.mjs';
     bridge), has an altar for each of the caverns', sanctified from the start. */
 
 const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt_caverns_2', 'basalt_caverns_3', 'obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3',
-        'eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3', 'undercroft'],
+        'eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3',
+        'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'crystal_caverns_1', 'crystal_caverns_2', 'crystal_caverns_3', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3', 'undercroft'],
     file = id => readData('gamemap/' + id + '.json5', {real:true});
 
 test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
@@ -31,6 +32,18 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['eolian_caves_1', 'vorthalith', 'undercroft', false],
         ['eolian_caves_2', 'akemi_ra_mora', 'undercroft', false],
         ['eolian_caves_3', 'ourea', 'undercroft', false],
+        ['ice_caverns_1', 'ilythra', 'undercroft', false],
+        ['ice_caverns_2', 'ythil_ka_oth', 'undercroft', false],
+        ['ice_caverns_3', 'illithu_na_sephron', 'undercroft', false],
+        ['fire_caverns_1', 'mazoku', 'undercroft', false],
+        ['fire_caverns_2', 'belial', 'undercroft', false],
+        ['fire_caverns_3', 'tiamat', 'undercroft', false],
+        ['crystal_caverns_1', 'c_thalpa', 'undercroft', false],
+        ['crystal_caverns_2', 'thorus', 'undercroft', false],
+        ['crystal_caverns_3', 'thazul_na_zhur', 'undercroft', false],
+        ['wind_caverns_1', 'ixea', 'undercroft', false],
+        ['wind_caverns_2', 'yidhra', 'undercroft', false],
+        ['wind_caverns_3', 'hastur', 'undercroft', false],
         ['undercroft', 'caethu_na_kethra', 'caverns_1', true],
         ['undercroft', 'charthex', 'caverns_2', true],
         ['undercroft', 'yadultha', 'caverns_3', true],
@@ -42,7 +55,19 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['undercroft', 'yarbazaphor', 'obsidian_passages_3', true],
         ['undercroft', 'vorthalith', 'eolian_caves_1', true],
         ['undercroft', 'akemi_ra_mora', 'eolian_caves_2', true],
-        ['undercroft', 'ourea', 'eolian_caves_3', true]
+        ['undercroft', 'ourea', 'eolian_caves_3', true],
+        ['undercroft', 'ilythra', 'ice_caverns_1', true],
+        ['undercroft', 'ythil_ka_oth', 'ice_caverns_2', true],
+        ['undercroft', 'illithu_na_sephron', 'ice_caverns_3', true],
+        ['undercroft', 'mazoku', 'fire_caverns_1', true],
+        ['undercroft', 'belial', 'fire_caverns_2', true],
+        ['undercroft', 'tiamat', 'fire_caverns_3', true],
+        ['undercroft', 'c_thalpa', 'crystal_caverns_1', true],
+        ['undercroft', 'thorus', 'crystal_caverns_2', true],
+        ['undercroft', 'thazul_na_zhur', 'crystal_caverns_3', true],
+        ['undercroft', 'ixea', 'wind_caverns_1', true],
+        ['undercroft', 'yidhra', 'wind_caverns_2', true],
+        ['undercroft', 'hastur', 'wind_caverns_3', true]
     ]);
     // (Each opens onto the other: the one at the place it names, its own god's)
     for (const a of altars) {
@@ -244,41 +269,50 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
     expect(r.loadedShut).toBe(false);
 });
 
+// (However it's laid out: Maynard, 12-24, gave it a bend)
 test('the way down: a stair by a building in the town, a step at a time, through a door and a level bridge into the undercroft', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
         hc.app.startMap(m, 3, null);
-        const g = hc.app.game, b = g.world.bridges.byId.get('town/undercroft'), k = b.cells[0], c = g.getPlayerCore();
+        const g = hc.app.game, b = g.world.bridges.byId.get('town/undercroft'), k = b.cells[0], c = g.getPlayerCore(),
+            door = [k.x - 1, k.y], from = new Map([[g.key(c.x, c.y), null]]), queue = [[c.x, c.y]];
         for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+        // (On foot from where you start, no step more than 0.3 m, through doors and over bridges)
+        for (const [x, y] of queue) {
+            for (const [nx, ny] of g.neighbors(x, y)) {
+                const q = g.key(nx, ny);
+                if (from.has(q) || g.mapAt(nx, ny) !== g.gameMap || !(g.isOpen(nx, ny) || g.gameMap.fixtures.get(q)?.subtype === 'town_door') ||
+                    Math.abs(g.riseOf(x, y, nx, ny)) > 0.31) continue;
+                from.set(q, [x, y]);
+                queue.push([nx, ny]);
+            }
+        }
+        const path = [];
+        for (let at = from.has(g.key(...door)) ? door : null; at; at = from.get(g.key(...at))) path.unshift(at);
+        const way = path.slice(-11), tops = way.map(([x, y]) => (g.terrainAt(x, y)?.top ?? 0) / 10);
+        // (Down it, from a few steps before)
         g.gameMap.board.delete(g.key(c.x, c.y));
-        Object.assign(c, {x:k.x - 10, y:k.y});
+        [c.x, c.y] = way[0];
         g.gameMap.board.set(g.key(c.x, c.y), c.id);
         g.piecesMoved();
-        const steps = [], tops = [];
-        for (let i = 0; i < 12 && c.mapId === 'town'; i++) {
+        for (let i = 1, n = 0; n < 24 && c.mapId === 'town'; n++) {
             c.ap = 900;
-            const top = g.terrainAt(c.x, c.y)?.top ?? 0,
-                through = hc.bridges.cross(g.world.bridges, c.x, c.y, 1, 0),
-                [x, y] = through ? [through.x, through.y] : [c.x + 1, c.y],
-                was = [c.x, c.y];
+            const through = i >= way.length ? hc.bridges.cross(g.world.bridges, c.x, c.y, 1, 0) : null,
+                [x, y] = through ? [through.x, through.y] : way[i] ?? [c.x + 1, c.y];
             if (!g.playerAct(c, x, y)) break;
             // (A shut door opens, and it stays put)
-            if (c.x !== was[0] || c.y !== was[1]) steps.push(((g.terrainAt(c.x, c.y)?.top ?? 0) - top) / 10);
+            if (c.x === x && c.y === y) i++;
         }
-        // (The stair's cells, its first to the door, and the ground before it)
-        for (let x = k.x - 10; x < k.x; x++) tops.push(g.maps.get('town').terrain.get(g.key(x, k.y))?.top ?? 0);
-        done({map:c.mapId, b:[b.cells.length, b.twin?.mapId], steps, tops,
-            door:g.maps.get('town').fixtures.get(g.key(k.x - 1, k.y))?.subtype});
+        done({map:c.mapId, b:[b.cells.length, b.twin?.mapId], found:path.length > 0, down:tops.at(-9) - tops.at(-1), high:tops.at(-1),
+            door:g.maps.get('town').fixtures.get(g.key(...door))?.subtype});
     })));
     expect(r.b).toEqual([1, 'undercroft']);
     expect(r.door).toBe('town_door');
+    expect(r.found).toBe(true);
+    // (Down 2 m and more over its last eight steps, the door at its foot, at the undercroft's level)
+    expect(r.down).toBeGreaterThan(2);
+    expect(r.high).toBeCloseTo(-6.9);
     expect(r.map).toBe('undercroft');
-    // (No step more than a human's (0.43 m); the stair's 8 down 0.3 m each, 2.4 m in
-    // all from the building's floor, the door at its foot)
-    expect(r.steps.every(s => Math.abs(s) <= 0.3 + 1e-9)).toBe(true);
-    const stair = r.tops.slice(1, 9);
-    expect(stair.slice(1).map((t, i) => t - stair[i])).toEqual([-3, -3, -3, -3, -3, -3, -3]);
-    expect(r.tops[9]).toBe(stair[7]);
 });
 
 test('the undercroft\'s end of the bridge, seen from in front with the view off to its side, doesn\'t hide the piece there (Maynard, 12-21)', {tag:'@webgl'}, async ({page}) => {

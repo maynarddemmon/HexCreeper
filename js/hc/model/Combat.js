@@ -341,8 +341,10 @@
             below 0. */
         damageParts: function(a, attack) {
             const [dice, rule] = this.attackDamage(a, attack),
-                // (And what its weapon's condition adds: see Durability.js)
-                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(this.attackingWith(a, attack))?.damage ?? 0);
+                // (And what its weapon's condition adds, and how well it's made: see
+                // Durability.js, Quality.js)
+                weapon = this.attackingWith(a, attack),
+                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon);
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
             }));
@@ -371,10 +373,10 @@
             skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
             more. */
         armorFor: function(p, type) {
-            // (Each times what its condition multiplies it by, rounded: see Durability.js)
-            const {valueOf} = pkg.Damage,
-                worn = Math.round(this.equipment(p).reduce((n, it) =>
-                    n + valueOf(this.itemKind(it).equip?.armor, type) * (this.conditionOf(it)?.armor ?? 1), 0));
+            // (Each times what its condition multiplies it by, rounded: see Durability.js; and
+            // more, the better it's made: see Quality.js)
+            const worn = Math.round(this.equipment(p).reduce((n, it) =>
+                    n + this.itemArmor(it, type) * (this.conditionOf(it)?.armor ?? 1), 0));
             return pkg.Damage.sumOf([p.armor, ...this.traitMaps(p, 'armor')], type) + worn +
                 (worn > 0 ? this.wornBonus(p, 'armor') : 0);
         },

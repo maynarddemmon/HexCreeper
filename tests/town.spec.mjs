@@ -168,7 +168,7 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
     const r = await inTown(page, g => {
         const map = g.gameMap, all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)), of = kind => all.filter(f => f.subtype === kind),
             [smith, leather, store, forge] = ['blacksmith_counter', 'leather_counter', 'store_counter', 'forge'].map(k => of(k)[0]),
-            kinds = f => hc.fixtures.get(f.subtype).contents.map(c => c.kind),
+            kinds = f => hc.Items.listEntries(hc.fixtures.get(f.subtype).contents).map(c => c.kind),
             made = (list, ...materials) => list.filter(k => materials.includes(hc.items.get(k).material)),
             arms = list => list.filter(k => ['weapon', 'armor', 'clothing'].includes(hc.items.get(k).category)),
             METAL = ['steel', 'iron', 'bronze'], [sx, sy] = hc.hex.center(smith.x, smith.y), [lx, ly] = hc.hex.center(leather.x, leather.y),

@@ -27,7 +27,7 @@
                    get there, shared by its trained skills, a favored one twice: see
                    Skills.levelSkills)
         items      what it carries in place of what its backgrounds give it, item kind ids
-                   ("dart:8" for 8), what can be equipped equipped in order (e.g.
+                   ("dart:8" for 8, "long_sword+fine" for a fine one: see Quality.js), what can be equipped equipped in order (e.g.
                    ["long_sword", "leather_armor", "iron_helm"]): gear for its level
         tiers      challenges to pick a group for each fight from, in the map's
                    challengeTable (e.g. [0, 3, 5]); or
@@ -189,9 +189,12 @@
             if (opts.items) {
                 hero.inventory = {items:[]};
                 for (const entry of opts.items) {
-                    const [kind, count = '1'] = entry.split(':');
+                    const [id, count = '1'] = entry.split(':'), [kind, quality] = id.split('+');
                     if (!pkg.items.get(kind)) throw new Error('Simulation: unknown item ' + kind);
-                    game.addItem(hero, game.makeItem(kind, Number(count)), true);
+                    if (quality && !pkg.qualities.get(quality)) throw new Error('Simulation: unknown quality ' + quality);
+                    const it = game.makeItem(kind, Number(count));
+                    if (quality) it.quality = quality;
+                    game.addItem(hero, it, true);
                 }
                 game.equipAll(hero);
                 game.settleCarried(hero); // (the rest where it carries things: Maynard, 12-15)

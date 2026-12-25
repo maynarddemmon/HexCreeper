@@ -403,9 +403,9 @@ test('a placed layout\'s entry may give its fixture\'s contents and lock, and an
     });
     expect(r.bad).toEqual(['.']);
     expect(r.warnings.filter(w => !w.includes('isn\'t in the legend')).sort()).toEqual([
-        'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability}, ' +
+        'Test layout: legend "a": contents: should be a list of item ids, or {kind, count, contents, chance, durability, quality}, ' +
             'or {pick:[[a formula of stats, or "*", one of those], ...]}, or {oneOf:[any of those, ...], chance}',
-        'Test layout: legend "b": contents: has kinds of item that aren\'t known: no_such_thing',
+        'Test layout: legend "b": contents: has things that aren\'t known: no_such_thing',
         'Test layout: legend "d": contents: needs a fixture that holds things (a chest)',
         'Test layout: legend "e": locked: should be true or false, with a fixture that has a lock',
         'Test layout: legend "f": enemy: has ones that aren\'t known: no_such_enemy',
@@ -503,7 +503,7 @@ test('the Caverns\' temple and treasure room are layouts of their own, listed in
         })));
     });
     expect(r).toEqual({
-        listed:['temple', 'treasure_room'], layouts:['temple', 'treasure_room'],
+        listed:['temple', 'temple_court', 'temple_steps', 'temple_great', 'treasure_room'], layouts:['temple', 'treasure_room'],
         places:[['temple', ['temple'], false], ['treasure_room', ['treasure_room'], true]],
         warnings:[]
     });

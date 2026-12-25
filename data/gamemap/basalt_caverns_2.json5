@@ -15,7 +15,7 @@
 		"loops":60, "tangle":60, "crowding":70, "sprawl":45,
 		"cavernSizeMin":40, "cavernSizeMax":280, "tunnelWidthMin":3, "tunnelWidthMax":5,
 		"stalagmiteFrequency":60,
-		"featureTable":{"barricade":2, "chest":1, "choking_puffball":2, "healing_puffball":1, "forge":1},
+		"featureTable":{"barricade":2, "iron_bound_chest":4, "choking_puffball":2, "healing_puffball":1, "forge":1},
 		"surfaceFrequency":10, "surfaceTable":{"loose_stone":8, "lava_pool":8, "tar_pool":1},
 		"holeFrequency":16, "holeTable":{"pit":1, "chasm":6, "sinkhole":2},
 		"collapseChance":15,
@@ -40,6 +40,12 @@
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): smiths' kits, and good steel
+	"loot":[
+		{"oneOf":["weaponsmith_kit", "armorsmith_kit"], "chance":35},
+		{"oneOf":[{"kind":"steel_helm", "quality":{"fine":40}}, {"kind":"breastplate", "quality":{"fine":40}}], "chance":14}
+	],
 	// What's waiting: the Lower Caverns' kinds (see caverns_3.json5), without the weakest,
 	// harder all through (enemyChallenge: 5 more than the generator's own), till there are
 	// kinds of these caverns' own
@@ -68,5 +74,26 @@
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"basalt_caverns_3", "place":"bridge_up_b"}},
 		{"id":"fire_a", "at":{"place":"fire_a"}, "length":[1, 3], "to":{"map":"fire_caverns_1", "place":"bridge_up_a"}},
 		{"id":"fire_b", "at":{"place":"fire_b"}, "length":[2, 5], "to":{"map":"fire_caverns_1", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Pyron",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":60
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Pyron",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Pyron, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":120
+		}
 	]
 }

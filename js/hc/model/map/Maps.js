@@ -30,6 +30,16 @@
             return out;
         },
         
+        // A map file's loot (a list of items: see Fixtures.addLoot), made usable, or null for
+        // none, or with a warning (where says whose) if it isn't one.
+        lootOf = (v, where) => {
+            const list = v === undefined ? null : pkg.Items.parseItemList(v),
+                unknown = list ? pkg.Items.unknownIn(list) : [];
+            if (v !== undefined && !list) console.warn(where, 'loot should be ' + pkg.Items.parseItemList.says);
+            if (unknown.length) console.warn(where, 'loot has things that aren\'t known: ' + unknown.join(', '));
+            return unknown.length ? null : list;
+        },
+        
         /*  The ids of the layouts a map file's places put (see parsePlaces) that it doesn't
             have of its own (its tile generator's layouts): those from their own files. */
         layoutsWanted = data => {
@@ -241,6 +251,8 @@
                         }
                         // (What wears: see Durability.js)
                         for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
+                        // (How well what's worn and wielded is made: see Quality.js)
+                        for (const problem of pkg.qualities.define(data.itemQualities)) console.warn('Quality:', problem);
                         // Liquids (see Liquids.js: after the items, their fluids)
                         for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
                         for (const f of pkg.fixtures.list()) {
@@ -649,6 +661,8 @@
                     // (Whether enemies are kept out: see GameMap.safe)
                     safe:data.safe === undefined ? false :
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
+                    // (What its chests hold besides: see Fixtures.addLoot)
+                    loot:lootOf(data.loot, where),
                     // (Its gusts of wind: see Gusts.js)
                     gusts:pkg.parseGusts(data.gusts) === undefined ?
                         (console.warn(where, 'gusts should be {every:[least, most] (turns, 2 at the least), cells (1 or more)}'), null) : pkg.parseGusts(data.gusts),

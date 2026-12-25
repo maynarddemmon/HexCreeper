@@ -163,6 +163,18 @@
 			"name":"The temple",
 			"description":"A temple of white marble, out in the rock: a pillared hall, a sanctum with its altar, and a chamber either side."
 		},{
+			"id":"temple_court",
+			"name":"The court",
+			"description":"A bigger temple: a pillared walk round a pool, and past it the altar in its apse, with a chamber on either side. Its map says what it's built of."
+		},{
+			"id":"temple_steps",
+			"name":"The steps",
+			"description":"A bigger temple: a hill of steps with its altar at the top, in the middle of a moat. Its map says what it's built of."
+		},{
+			"id":"temple_great",
+			"name":"The great temple",
+			"description":"The biggest: a long nave, four chapels, the altar up its steps and a hoard behind it. Its map says what it's built of."
+		},{
 			"id":"treasure_room",
 			"name":"A treasure room",
 			"description":"A small marble vault of two chests, on a cavern's floor."

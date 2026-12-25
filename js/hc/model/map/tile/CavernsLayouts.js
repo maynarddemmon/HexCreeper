@@ -185,7 +185,7 @@
                 cost = (k, inside) => {
                     const [x, y] = cellOf(k),
                         a = aroundOf(x, y);
-                    if (nearStart(x, y) || this.forced.has(k) || this.laid.has(k) || this.isMade(x, y) || this.water.has(k) ||
+                    if (nearStart(x, y) || this.forced.has(k) || this.laid.has(k) || this.isMade(x, y) || this.water.has(k) || this.bridgeRows.has(k) ||
                         (inside && this.sealed.has(k)) || a.tunnels.some(t => t.spine.has(k))) {
                         return BAD;
                     }
@@ -255,7 +255,7 @@
                                 for (const [dx, dy] of hex.dirs) {
                                     const q = key(x + dx, y + dy);
                                     if (cavern.has(q)) return true;
-                                    if (!seen.has(q) && way.has(q) && !t.inside.has(q) && !t.rock.has(q)) {
+                                    if (!seen.has(q) && way.has(q) && !t.inside.has(q) && !t.rock.has(q) && !this.bridgeRows.has(q)) {
                                         seen.add(q);
                                         queue.push(q);
                                     }

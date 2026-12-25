@@ -101,7 +101,8 @@
         layLanes: function({open, ways, near, top, bare}) {
             const a = this.attrs, cells = this.mapCells, rng = this.game.rngFor('cave-winds', 'lay'),
                 taken = [],
-                clear = (x, y) => (cells.isOpen(x, y) || cells.isHole(x, y)) && bare(x, y) && !near(x, y),
+                // (Not through a layout: a temple's walks go by its own gulf. Maynard, 12-24)
+                clear = (x, y) => (cells.isOpen(x, y) || cells.isHole(x, y)) && bare(x, y) && !near(x, y) && !this.laid.has(x + ',' + y),
                 // The cells of a line from (x, y) the way d, both ways from there, most at the most
                 line = (x, y, [dx, dy], most) => {
                     if (!clear(x, y)) return [];

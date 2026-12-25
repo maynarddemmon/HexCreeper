@@ -1099,11 +1099,11 @@ test('Shift, as one thing is dropped on a box with a container, equips it there 
 
 test('what\'s selected, opened in its row (Maynard, 12-19): its buttons, then what it\'s like, then what it holds and its durability, whatever that is; not its name, where, weight or volume, its row\'s', async ({page}) => {
     await setUp(page);
-    const [worn, whole, canteen] = await page.evaluate(() => {
+    const [worn, whole, canteen, hits] = await page.evaluate(() => {
         const g = hc.app.game, sword = give('long_sword'), dagger = give('dagger'), canteen = give('canteen');
         g.addItem(canteen, g.makeItem('water', 900), true);
         sword.durability = 80;
-        return [sword.id, dagger.id, canteen.id];
+        return [sword.id, dagger.id, canteen.id, [sword, dagger].map(it => Object.entries(g.itemKind(it).equip.damage).map(([type, [lo, hi]]) => `${lo}–${hi} ${hc.Damage.namesOf(type).name}`).join(', '))];
     });
     await page.keyboard.press('i');
     await pick(page, worn);
@@ -1112,10 +1112,11 @@ test('what\'s selected, opened in its row (Maynard, 12-19): its buttons, then wh
     await expect(card(worn).locator('> *')).toHaveCount(3);
     await expect(card(worn).locator('> :first-child [data-act]').first()).toBeVisible();
     await expect(card(worn).locator('> p').first()).toHaveText(/^A /);
-    await expect(card(worn).locator('.hc-rag-note')).toHaveText('D' + T('rag-durability', 80, 100).slice(1));
+    // (What a weapon does to what it hits comes first: Maynard, 12-24, with quality; see quality.spec.mjs)
+    await expect(card(worn).locator('.hc-rag-note')).toHaveText(T('rag-damage', hits[0]) + ' · ' + 'D' + T('rag-durability', 80, 100).slice(1));
     await expect(card(worn).locator('h3, .hc-rag-glyph')).toHaveCount(0);
     await pick(page, whole);
-    await expect(card(whole).locator('.hc-rag-note')).toHaveText('D' + T('rag-durability', 100, 100).slice(1));
+    await expect(card(whole).locator('.hc-rag-note')).toHaveText(T('rag-damage', hits[1]) + ' · ' + 'D' + T('rag-durability', 100, 100).slice(1));
     await pick(page, canteen);
     await expect(card(canteen).locator('.hc-rag-note')).toHaveText(T('rag-holds', '0.9 L water') + ' · ' + 'D' + T('rag-durability', 100, 100).slice(1));
 });

@@ -78,10 +78,6 @@
         spanOf = v => Number.isInteger(v) && v >= 0 ? [v, v] :
             Array.isArray(v) && v.length === 2 && v.every(n => Number.isInteger(n) && n >= 0) && v[1] >= v[0] ? [...v] : null,
         
-        // The kinds of item a list of them (see Items.parseItemList, as made usable) has that
-        // aren't known, all the way down.
-        unknownItems = list => pkg.Items.listEntries(list).flatMap(e => [...pkg.items.get(e.kind) ? [] : [e.kind], ...unknownItems(e.contents)]),
-        
         /*  Legend entry e (character ch's) as a file has it, made usable: what's wrong with it
             pushed onto problems (in words), and null if anything is. A placed layout's
             (placed true) has its own keys (see above). */
@@ -132,11 +128,11 @@
                 const kind = typeof e.fixture === 'string' ? pkg.fixtures.get(e.fixture) : null;
                 if (e.contents !== undefined) {
                     const list = pkg.Items.parseItemList(e.contents),
-                        unknown = list ? unknownItems(list) : [];
+                        unknown = list ? pkg.Items.unknownIn(list) : [];
                     if (!list) {
                         bad('contents', 'should be ' + pkg.Items.parseItemList.says);
                     } else if (unknown.length) {
-                        bad('contents', 'has kinds of item that aren\'t known: ' + unknown.join(', '));
+                        bad('contents', 'has things that aren\'t known: ' + unknown.join(', '));
                     } else if (!kind?.inventory) {
                         bad('contents', 'needs a fixture that holds things (a chest)');
                     } else {
@@ -207,7 +203,8 @@
         },
         turnFacing = (f, turn, mirror) => ((mirror ? 5 - f : f) + turn) % 6,
         
-        FOOTPRINTS = new WeakMap(); // a placed layout -> its footprint (see footprint)
+        FOOTPRINTS = new WeakMap(), // a placed layout -> its footprint (see footprint)
+        RAW = new WeakMap();        // ...and -> it as its file has it (see dress)
     
     pkg.layoutKit = {
         HEIGHT_DIGITS, MAP_KEYS, PLACED_KEYS, axial, turnCell, turnFacing,
@@ -306,7 +303,39 @@
                 console.warn(where, 'layout has no cells: left out');
                 return null;
             }
-            return placed ? {rows, legend, heights, turn, mirror} : {rows, legend, outside, heights};
+            if (!placed) return {rows, legend, outside, heights};
+            const out = {rows, legend, heights, turn, mirror};
+            RAW.set(out, layout);
+            return out;
+        },
+        
+        /*  Placed layout, made usable (see parseLayout), dressed (Maynard, 12-24: so one plan
+            for a temple looks different in each cave): with over, a legend, over its own
+            ({character:{what's different}}). An entry of over's goes over the layout's of that
+            character, key by key; and if it says what the cell's of (a wall, a hole, or open
+            ground: a solid or a surface), the layout's own that it can't be with goes (a
+            pillar that was a wall, given a solid and a fixture, is that fixture on open
+            ground). Made usable, or null (with a warning, saying where) if it can't be. */
+        dress: (layout, over, where) => {
+            const raw = RAW.get(layout);
+            if (!raw || !isObj(over)) {
+                console.warn(where, 'legend should be {character:entry}: left out');
+                return null;
+            }
+            const legend = {...raw.legend};
+            for (const [ch, e] of Object.entries(over)) {
+                const own = {...legend[ch]};
+                if (isObj(e)) {
+                    const ground = e.solid !== undefined || e.surface !== undefined;
+                    for (const [k, not] of [['wall', ground || e.hole], ['hole', ground || e.wall], ['surface', e.wall || e.hole], ['solid', e.wall]]) {
+                        if (not && e[k] === undefined) delete own[k];
+                    }
+                    // (What an old fixture held or how it was locked means nothing to a new one)
+                    if (e.fixture !== undefined && e.fixture !== own.fixture) for (const k of ['contents', 'signs', 'chance']) if (e[k] === undefined) delete own[k];
+                }
+                legend[ch] = isObj(e) ? {...own, ...e} : e;
+            }
+            return pkg.layoutKit.parseLayout({...raw, legend}, where, true);
         },
         
         /*  Each cell where a layout's rows have one (see above), in order, [col, row, entry]:

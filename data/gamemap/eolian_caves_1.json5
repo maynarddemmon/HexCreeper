@@ -22,7 +22,7 @@
 		"stalagmiteFrequency":40, "stalagmiteFixture":"sandstone_pillar",
 		"holeFrequency":6, "holeTable":{"chasm":4, "sinkhole":1},
 		"bridgeCount":4, "bridgeTable":{"sandstone_arch":1},
-		"featureTable":{"chest":2, "healing_puffball":2, "choking_puffball":1},
+		"featureFrequency":9, "featureTable":{"chest":6, "healing_puffball":2, "choking_puffball":1},
 		"surfaceFrequency":12, "surfaceTable":{"sand_drift":5, "loose_stone":1},
 		"collapseChance":0, "doorChance":0,
 		// Each cavern at its own level, up to 2 m above or below the start's
@@ -42,6 +42,12 @@
 			"altar":{"cavern":"next", "when":"size >= 1000", "surfaces":["eolian_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): bows, and what they shoot
+	"loot":[
+		{"oneOf":[{"kind":"short_bow", "quality":{"fine":50, "masterwork":5}}, {"kind":"crossbow", "quality":{"fine":50, "masterwork":5}}], "chance":18},
+		{"oneOf":[{"kind":"arrow", "count":[10, 20]}, {"kind":"bolt", "count":[10, 20]}], "chance":45}
+	],
 	// What's waiting: the wind's own goblins, hobgoblins, orcs and ogres (Maynard, 12-23), all
 	// good shots, that leap from ledge to ledge, harder all through (enemyChallenge: 10 more
 	// than the generator's own)
@@ -64,5 +70,26 @@
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"eolian_caves_2", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"eolian_caves_2", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Vorthalith",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":90
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Vorthalith",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Vorthalith, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":180
+		}
 	]
 }

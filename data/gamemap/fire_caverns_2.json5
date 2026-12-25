@@ -13,7 +13,7 @@
 		"cavernSizeMin":100, "cavernSizeMax":380, "tunnelWidthMin":2, "tunnelWidthMax":3,
 		"stalagmiteFrequency":25,
 		// (More of them than elsewhere: vents and fumaroles, besides the usual: Maynard, 12-23)
-		"featureFrequency":10, "featureTable":{"barricade":2, "chest":1, "choking_puffball":1, "healing_puffball":1, "steam_vent":3, "fumarole":2},
+		"featureFrequency":13, "featureTable":{"barricade":2, "iron_bound_chest":5, "choking_puffball":1, "healing_puffball":1, "steam_vent":3, "fumarole":2},
 		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
 		"holeFrequency":0,
 		"collapseChance":10,
@@ -29,9 +29,38 @@
 			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["scoria_floor"]},
 			// The ways on down
 			"down_a":{"cavern":"next", "when":"size >= 650"},
-			"down_b":{"cavern":"next", "when":"size >= 1000"}
+			"down_b":{"cavern":"next", "when":"size >= 1000"},
+			// Its temple, out in the rock (Maynard, 12-24): black marble veined with gold. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 1000", "layout":"temple_steps", "depth":[6, 10], "tangle":1.2, "legend":{
+				"#":{"wall":"black_marble_wall"},
+				".":{"solid":"black_marble_wall"},
+				"E":{"solid":"black_marble_wall"},
+				"1":{"solid":"black_marble_wall"},
+				"2":{"solid":"black_marble_wall"},
+				"3":{"solid":"black_marble_wall"},
+				"4":{"solid":"black_marble_wall"},
+				"5":{"solid":"black_marble_wall"},
+				"6":{"solid":"black_marble_wall"},
+				"A":{"solid":"black_marble_wall"},
+				"B":{"solid":"black_marble_wall", "fixture":"brazier"},
+				"P":{"solid":"black_marble_wall", "fixture":"basalt_column"},
+				"w":{"solid":"black_marble_wall", "surface":"lava_pool", "height":-1.3},
+				"^":{"solid":"black_marble_wall", "fixture":"steam_vent"},
+				"g":{"solid":"black_marble_wall", "enemy":{"fire_hobgoblin_reaver":1, "fire_orc":1}},
+				"h":{"solid":"black_marble_wall", "enemy":"fire_ogre"},
+				"c":{"solid":"black_marble_wall", "fixture":"iron_bound_chest"},
+				"o":{"solid":"black_marble_wall"},
+				"s":{"solid":"black_marble_wall"}
+			}}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): rings of fire
+	"loot":[
+		{"kind":"ring_of_fire", "chance":14},
+		{"kind":"vial", "chance":25, "contents":[{"kind":"holy_water", "count":50}]}
+	],
 	// What's waiting: the fire's own hobgoblins, orcs and ogres (Maynard, 12-22: goblins and
 	// kobolds would burn), harder all through (enemyChallenge: 7 more than the generator's
 	// own)
@@ -50,5 +79,30 @@
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"fire_caverns_3", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 5], "to":{"map":"fire_caverns_3", "place":"bridge_up_b"}}
+	],
+	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"belial", "to":{"map":"undercroft", "place":"altar_fire_caverns_2"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Belial",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the fire: black marble veined with gold, a hill of steps in the middle of a moat, its altar at the top. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":75
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Belial",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Belial, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":150
+		}
 	]
 }

@@ -19,7 +19,7 @@
 		"surfaceFrequency":14, "surfaceTable":{"broken_obsidian":1},
 		"featureFrequency":2, "featureTable":{"healing_puffball":2, "choking_puffball":1},
 		"goldFrequency":2, "goldMin":40, "goldMax":100,
-		"deadEndTable":{"crystals":5, "chest":3, "gold":2, "nothing":3},
+		"deadEndTable":{"crystals":5, "ornate_chest":3, "gold":2, "nothing":3},
 		"reliefHeight":0.6,
 		"places":{
 			// Where the two bridges from the map above come out, near the start
@@ -30,9 +30,18 @@
 			"down_b":{"along":0.99},
 			// An altar at the end of a tube, opening onto the undercroft's for this map (see
 			// fixtures)
-			"altar":{"along":0.95, "deadEnd":true}
+			"altar":{"along":0.95, "deadEnd":true},
+			// Its hoard, at the end of another tube (see fixtures)
+			"hoard":{"along":0.8, "deadEnd":true}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): more gold, and crystal
+	"loot":[
+		{"kind":"gold_coin", "count":[20, 60]},
+		{"kind":"crystal_flask", "chance":30},
+		{"kind":"lock_pick", "count":[1, 2], "chance":30}
+	],
 	// What's waiting: the caverns' kinds, harder than the Lower Basalt Caverns' (enemyChallenge:
 	// 9 more than the generator's own), till there are kinds of these passages' own. A
 	// band's in a tube, as far down it as it can be ("cavern": a stretch's main tube)
@@ -55,10 +64,39 @@
 	"enemyAI":{"type":"squad"},
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"altar"}, "god":"yarbazaphor", "to":{"map":"undercroft", "place":"altar_obsidian_passages_3"}}
+		{"fixture":"altar", "at":{"place":"altar"}, "god":"yarbazaphor", "to":{"map":"undercroft", "place":"altar_obsidian_passages_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[400, 600]},
+			{"oneOf":[{"kind":"dagger", "quality":"masterwork"}, {"kind":"short_sword", "quality":"masterwork"}, {"kind":"leather_armor", "quality":"masterwork"}]},
+			{"kind":"plate_armor"},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
 	],
 	"bridges":[
 		{"id":"down_a", "at":{"place":"down_a"}, "length":[1, 3], "to":{"map":"eolian_caves_1", "place":"bridge_up_a"}},
 		{"id":"down_b", "at":{"place":"down_b"}, "length":[2, 4], "to":{"map":"eolian_caves_1", "place":"bridge_up_b"}}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the altar of Yarbazaphor",
+			"description":"At the end of one of the tubes, off the main one, stands an altar, black in the black glass.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":90
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Yarbazaphor",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Yarbazaphor, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":180
+		}
 	]
 }

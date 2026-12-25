@@ -33,6 +33,12 @@
 			"treasure_room":{"cavern":"next", "when":"size >= 600", "layout":"treasure_room", "within":true}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): things to see and make a fire by
+	"loot":[
+		{"kind":"torch", "count":[1, 2], "chance":40},
+		{"kind":"flint_and_steel", "chance":15}
+	],
 	"spawnGenerator":{"type":"caverns"},
 	"enemyAI":{"type":"squad"},
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)

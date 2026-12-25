@@ -1,0 +1,73 @@
+// The great temple: one of three plans for a temple bigger than the Upper Caverns' (see
+// temple.json5; Maynard, 12-24: "a few larger variants of the temple so each has its own
+// unique look"). A long nave with a pool down the middle of it, a
+// chapel at each corner of its crossing, the altar up three steps under a screen of lights,
+// and behind it, past the altar, a place for its hoard ("hoard").
+// As it is here it's plain white marble. Each map that has it dresses it, in the "legend" its
+// place gives (see js/hc/model/map/tile/CavernsTileGenerator.js, parsePlaces): what it's built
+// of, its pillars, what lies where the water is, and who keeps it.
+{
+	"rows":[
+		"              # # # # # # # # #",
+		"             # # . . . . . . # #",
+		"            # # . . . H . . . # #",
+		"             # . . . . . . . . #",
+		"          # # B . _ _ A _ _ . B # #",
+		"           # . . = _ _ _ _ = . . #",
+		"  # # # # # . . = = = = = = = . . # # # # #",
+		" # c . . # . . . . h . . . . . . . # . . s #",
+		"# . . . # . . . . . . . . . . . . . # . . . #",
+		" # . . ^ # # . P . . . . . . P . # # ^ . . #",
+		"# . . . . . . . . . . . . . . . . . . . . . #",
+		" # . . . . P . . . . . . . . . . P . . . . #",
+		"# . . . . . . . . . . . . . . . . . . . . . #",
+		" # . . ^ # # . P . . . . . . P . # # ^ . . #",
+		"# . . . # . . . . . . . . . . . . . # . . . #",
+		" # o . . # . . . . . g g . . . . . # . . k #",
+		"  # # # # . . . . . . . . . . . . . # # # #",
+		"         # P . . w w w w w w . . P #",
+		"        # # . . w w w w w w w . . # #",
+		"         # P . . w w w w w w . . P #",
+		"        # # . . w w w w w w w . . # #",
+		"         # P . . w w w w w w . . P #",
+		"        # # . . . . . . . . . . . # #",
+		"         # . ^ . . . g g . . . ^ . #",
+		"        # # . . . . . . . . . . . # #",
+		"         # P . . P . . . . P . . P #",
+		"        # # . . . . . . . . . . . # #",
+		"         # # # # # # E E # # # # # #"
+	],
+	"legend":{
+		// Its walls and floor
+		"#":{"wall":"marble_wall"},
+		".":{"solid":"marble_wall"},
+		// Its gate, where the tunnel from its cavern comes in
+		"E":{"solid":"marble_wall", "entrance":true},
+		// Its pillars
+		"P":{"wall":"marble_wall"},
+		// The steps up to the altar, and the altar and its lights
+		"=":{"solid":"marble_wall", "height":0.3},
+		"_":{"solid":"marble_wall", "height":0.6},
+		"A":{"solid":"marble_wall", "height":0.6, "fixture":"altar", "place":"altar"},
+		"B":{"solid":"marble_wall", "fixture":"brazier"},
+		// The pool
+		"w":{"solid":"marble_wall", "surface":"pool", "height":-0.6},
+		// Its hoard, behind the altar (what it is, its map says)
+		"H":{"solid":"marble_wall", "place":"hoard"},
+		// (Another chest, not always locked, and a cabinet)
+		"s":{"solid":"marble_wall", "fixture":"iron_bound_chest"},
+		"k":{"solid":"marble_wall", "fixture":"cabinet"},
+		// Hidden traps, on half of them
+		"^":{"solid":"marble_wall", "fixture":"trap", "chance":50},
+		// Its keepers, and the one who keeps its altar, close to it
+		"g":{"solid":"marble_wall", "enemy":"hobgoblin"},
+		"h":{"solid":"marble_wall", "enemy":{"hobgoblin_spearman":1, "hobgoblin_reaver":1}, "wander":[0, 1], "aggro":[6, 10]},
+		// Its treasure, locked, and its offerings
+		"c":{"solid":"marble_wall", "fixture":"iron_bound_chest", "locked":true},
+		"o":{"solid":"marble_wall", "fixture":"chest", "locked":false, "contents":[
+			{"kind":"gold_coin", "count":[10, 40]},
+			{"kind":"bandage", "count":[1, 3]},
+			{"kind":"vial", "count":[1, 2], "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	}
+}

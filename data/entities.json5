@@ -1038,6 +1038,7 @@
 			]
 		},
 		"hobgoblin_reaver":{
+			"quality":{"fine":8},
 			"name":"Hobgoblin Reaver",
 			"description":"A big goblin with a cruel blade.",
 			"stats":{"str":15, "con":13},
@@ -1166,6 +1167,7 @@
 		
 		// Higher challenges
 		"orc":{
+			"quality":{"fine":6},
 			"name":"Orc",
 			"description":"A big, brutal raider in leather, with a short sword.",
 			"species":"orc",
@@ -1183,6 +1185,7 @@
 			]
 		},
 		"orc_reaver":{
+			"quality":{"fine":15, "masterwork":1},
 			"extends":"orc",
 			"name":"Orc Reaver",
 			"description":"An orc with a greatsword and a taste for blood.",
@@ -1222,6 +1225,7 @@
 			]
 		},
 		"ogre":{
+			"quality":{"fine":12, "masterwork":1},
 			"name":"Ogre",
 			"description":"A huge, hungry brute with a club the size of a tree.",
 			"species":"ogre",
@@ -1351,60 +1355,70 @@
 		},
 		// Those of the crystal caverns (Maynard, 12-23), likewise
 		"shock_orc":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc",
 			"name":"Storm Orc",
 			"description":"A brutal raider in leather, with a short sword that spits sparks.",
 			"species":"shock_orc"
 		},
 		"shock_orc_reaver":{
+			"quality":{"fine":25, "masterwork":4},
 			"extends":"orc_reaver",
 			"name":"Storm Orc Reaver",
 			"description":"A crackling orc with a greatsword and a taste for blood.",
 			"species":"shock_orc"
 		},
 		"shock_orc_archer":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc_archer",
 			"name":"Storm Orc Archer",
 			"description":"A crackling orc with a short bow.",
 			"species":"shock_orc"
 		},
 		"shock_orc_spearman":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc_spearman",
 			"name":"Storm Orc Spearman",
 			"description":"A crackling orc with a spear and a fistful of darts.",
 			"species":"shock_orc"
 		},
 		"shock_ogre":{
+			"quality":{"fine":20, "masterwork":4},
 			"extends":"ogre",
 			"name":"Storm Ogre",
 			"description":"A huge brute, lightning crawling over its hide, with a club the size of a tree.",
 			"species":"shock_ogre"
 		},
 		"sonic_orc":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc",
 			"name":"Howling Orc",
 			"description":"A brutal raider in leather, with a short sword and a howl that hurts.",
 			"species":"sonic_orc"
 		},
 		"sonic_orc_reaver":{
+			"quality":{"fine":25, "masterwork":4},
 			"extends":"orc_reaver",
 			"name":"Howling Orc Reaver",
 			"description":"A howling orc with a greatsword and a taste for blood.",
 			"species":"sonic_orc"
 		},
 		"sonic_orc_archer":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc_archer",
 			"name":"Howling Orc Archer",
 			"description":"A howling orc with a short bow.",
 			"species":"sonic_orc"
 		},
 		"sonic_orc_spearman":{
+			"quality":{"fine":15, "masterwork":2},
 			"extends":"orc_spearman",
 			"name":"Howling Orc Spearman",
 			"description":"A howling orc with a spear and a fistful of darts.",
 			"species":"sonic_orc"
 		},
 		"sonic_ogre":{
+			"quality":{"fine":20, "masterwork":4},
 			"extends":"ogre",
 			"name":"Howling Ogre",
 			"description":"A huge, howling brute with a club the size of a tree.",
@@ -1439,6 +1453,7 @@
 			]
 		},
 		"wind_hobgoblin_crossbowman":{
+			"quality":{"fine":20, "masterwork":3},
 			"name":"Gale Hobgoblin Crossbowman",
 			"description":"A lean hobgoblin with a crossbow, shooting from wherever's highest.",
 			"species":"wind_hobgoblin",
@@ -1458,6 +1473,7 @@
 			]
 		},
 		"wind_orc_archer":{
+			"quality":{"fine":20, "masterwork":3},
 			"extends":"orc_archer",
 			"name":"Gale Orc Archer",
 			"description":"A hollow-eyed orc with a short bow, perched where nothing can reach it.",
@@ -1468,6 +1484,7 @@
 			"xp":28
 		},
 		"wind_orc_spearman":{
+			"quality":{"fine":20, "masterwork":3},
 			"extends":"orc_spearman",
 			"name":"Gale Orc Spearman",
 			"description":"An orc with a spear and a quiver full of darts, who throws them on the way down.",
@@ -1484,6 +1501,7 @@
 			]
 		},
 		"wind_ogre":{
+			"quality":{"fine":25, "masterwork":5},
 			"extends":"ogre",
 			"name":"Gale Ogre",
 			"description":"A huge brute that drifts from ledge to ledge with a sack of stones to throw.",

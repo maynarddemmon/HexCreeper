@@ -176,12 +176,9 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
             }
             done(out);
         })), [from, [1, 2, 3, 4, 5, 6]]);
-        // (Started here, not come to by a bridge, the bridges into it from above are there
-        // only if the map above is loaded with it: the Upper Caverns and the basalt's are, through the
-        // altars and the undercroft, Maynard, 12-20; the Upper Ice, Fire and Crystal Caverns aren't, from
-        // the ones under them; the wind's first is, by the wind up to it)
-        const near = !/^(ice|fire|crystal)/.test(from) ? others : others.filter(id => file(from).bridges.some(b => b.to.map === id));
-        for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near});
+        // (Started here, not come to by a bridge, the bridges into it from above are there too: the
+        // map above is loaded with it, through the altars and the undercroft, Maynard, 12-20 and 12-24)
+        for (const row of r) expect(row).toEqual({missing:[], unjoined:[], waiting:0, near:others});
         expect(warned).toEqual([]);
     });
 }

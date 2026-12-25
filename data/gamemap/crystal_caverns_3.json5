@@ -18,7 +18,7 @@
 		// at what comes near (see js/hc/model/Discharges.js)
 		"stalagmiteFrequency":34, "stalagmiteFixture":"tall_crystal",
 		"featureFrequency":54,
-		"featureTable":{"sonic_crystal":6, "shock_crystal":6, "acid_crystal":4, "blast_crystal":6, "chest":2, "healing_puffball":1, "choking_puffball":1},
+		"featureTable":{"sonic_crystal":6, "shock_crystal":6, "acid_crystal":4, "blast_crystal":6, "ornate_chest":2, "healing_puffball":1, "choking_puffball":1},
 		"surfaceFrequency":4, "surfaceTable":{"loose_stone":1},
 		"holeFrequency":0, "collapseChance":0, "doorChance":0,
 		// Each cavern at its own level too, up to 4.5 m above or below the start's; with room for
@@ -31,9 +31,36 @@
 		"places":{
 			// Where the Crystal Caverns' two bridges come out, near the start
 			"bridge_up_a":{"cavern":"next", "when":"size >= 500", "surfaces":["geode_floor"]},
-			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["geode_floor"]}
+			"bridge_up_b":{"cavern":"next", "when":"size >= 100", "surfaces":["geode_floor"]},
+			// Its temple, out in the rock (Maynard, 12-24): violet marble. Its altar opens onto the
+			// undercroft's for this map (see fixtures)
+			"temple":{"cavern":"next", "when":"size >= 1300", "layout":"temple_great", "depth":[9, 13], "tangle":1.2, "legend":{
+				"#":{"wall":"violet_marble_wall"},
+				".":{"solid":"violet_marble_wall"},
+				"E":{"solid":"violet_marble_wall"},
+				"=":{"solid":"violet_marble_wall"},
+				"_":{"solid":"violet_marble_wall"},
+				"A":{"solid":"violet_marble_wall"},
+				"B":{"solid":"violet_marble_wall", "fixture":"purple_crystal"},
+				"P":{"solid":"violet_marble_wall", "fixture":"tall_crystal"},
+				"w":{"solid":"violet_marble_wall", "surface":"vitriol_lake", "height":-1.8},
+				"^":{"solid":"violet_marble_wall", "fixture":"shock_crystal"},
+				"g":{"solid":"violet_marble_wall", "enemy":{"shock_orc_reaver":1, "sonic_orc_reaver":1}},
+				"h":{"solid":"violet_marble_wall", "enemy":"sonic_ogre"},
+				"c":{"solid":"violet_marble_wall", "fixture":"ornate_chest"},
+				"o":{"solid":"violet_marble_wall"},
+				"s":{"solid":"violet_marble_wall"},
+				"k":{"solid":"violet_marble_wall"},
+				"H":{"solid":"violet_marble_wall"}
+			}}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): what keeps off the crystals' harm
+	"loot":[
+		{"oneOf":["helm_of_sonic_resistance", "boots_of_shock_resistance", "necklace_of_acid_resistance"], "chance":24},
+		{"kind":"crystal_flask", "chance":30}
+	],
 	// What's waiting: the crystals' own orcs and ogres (Maynard, 12-23), that acid's nothing
 	// to, harder all through (enemyChallenge: 11 more than the generator's own)
 	"spawnGenerator":{
@@ -47,5 +74,37 @@
 			{"min":23,           "table":{"shock_orc_warband":30, "sonic_orc_warband":30, "shock_ogre_band":20, "sonic_ogre_band":20}}
 		]
 	},
-	"enemyAI":{"type":"squad"}
+	"enemyAI":{"type":"squad"},
+	"fixtures":[
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"thazul_na_zhur", "to":{"map":"undercroft", "place":"altar_crystal_caverns_3"}},
+		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
+		// it has one
+		{"fixture":"ornate_chest", "at":{"place":"temple/hoard"}, "locked":true, "contents":[
+			{"kind":"gold_coin", "count":[300, 450]},
+			{"oneOf":[{"kind":"helm_of_sonic_resistance", "quality":"fine"}, "necklace_of_acid_resistance"]},
+			{"oneOf":[{"kind":"greatsword", "quality":"masterwork"}, {"kind":"breastplate", "quality":"masterwork"}]},
+			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
+		]}
+	],
+	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
+	// of blood poured on it (see the altar fixture's portal and offerings)
+	"goals":[
+		{
+			"id":"find_altar",
+			"name":"Find the temple of Thazul-na-Zhur",
+			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the crystal: violet marble, a long nave and four chapels, its altar up the steps at the far end and its hoard behind it. It has its keepers.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":105
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Thazul-na-Zhur",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Thazul-na-Zhur, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":210
+		}
+	]
 }

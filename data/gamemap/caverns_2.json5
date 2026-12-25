@@ -14,7 +14,7 @@
 		// No heal or harm tiles: puffball fungi instead, now and then, among the features
 		"healFrequency":0, "harmFrequency":0,
 		"featureTable":{
-			"barricade":3, "chest":1, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1,
+			"barricade":3, "iron_bound_chest":3, "cabinet":1, "table":1, "mushroom_patch":3, "stalk_clump":1,
 			"healing_puffball":1, "choking_puffball":1, "forge":1
 		},
 		// Patches of harder going, now and then a pool of something other than water; and
@@ -46,6 +46,12 @@
 			"basin":{"cavern":"next", "when":"size >= 800", "surfaces":["cave_floor"]}
 		}
 	},
+	// What its chests hold besides what theirs do (Maynard, 12-24: see
+	// js/hc/model/tile/Fixtures.js, addLoot): things to see and make a fire by
+	"loot":[
+		{"kind":"torch", "count":[1, 2], "chance":40},
+		{"kind":"flint_and_steel", "chance":15}
+	],
 	// What's waiting in the lower caverns: the caverns' own (see
 	// js/hc/model/map/spawn/CavernsSpawnGenerator.js), with kobolds in packs, and their
 	// bombers (Maynard, 12-13)
@@ -107,6 +113,22 @@
 			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
 			"lockOnSuccess":true,
 			"xp":25
+		},{
+			"id":"find_altar",
+			"name":"Find the altar of Charthex",
+			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
+			"expression":"altarsFound >= 1",
+			"lockOnSuccess":true,
+			"xp":35
+		},{
+			"id":"sanctify_altar",
+			"name":"Sanctify the altar of Charthex",
+			"after":"find_altar.succeeded",
+			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Charthex, and it opens onto the undercroft, under the town.",
+			"expression":"bloodOffered >= 50",
+			"progress":"{min(bloodOffered, 50)}/50 mL",
+			"lockOnSuccess":true,
+			"xp":70
 		}
 	]
 }

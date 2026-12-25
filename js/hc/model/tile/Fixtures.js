@@ -75,7 +75,8 @@
       at its ends, each its own, by its cell: see RenderCells.footprintsOf).
     - size: how much of its cell its footprint takes (default 0.7: 1, edge to edge); taper,
       how much smaller its top is than its foot (default 0; 1, to a point: a stalagmite);
-      depth, how deep a rect is, across its line (default 0.35, of its cell).
+      depth, how deep a rect is, across its line (default 0.35, of its cell); bands, how
+      many bands of its border color go round a rect (default 0: an iron-bound chest's 4).
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
       5 (an index into hex.dirs), which splits the six cells round it into its front
       (facing and the next direction round), its sides (the next, and the one opposite:
@@ -114,6 +115,8 @@
       Items.js). Your pieces can get at what's in one on their cell or next to it.
     - contents: what one starts with, as an enemy profile's items (item kind ids, or
       {"kind":id, "count":n or [min, max]}, rolled when it's made).
+    - takesLoot: whether it has what its map's file gives such (its "loot", a list as
+      contents are) besides (a chest: Maynard, 12-24; see addLoot).
     - access: a formula of its state: what's in it can be got at only when this isn't 0
       (default 1: a chest has to be open).
     When a container is gone, what was in it falls on the ground where it was.
@@ -482,7 +485,7 @@
                     describe:parseDescribe(e.describe, names),
                     glow:parseGlow(e.glow, names),
                     inventory:e.inventory === undefined ? null : parseLimits(e.inventory) ?? undefined,
-                    contents:parseItemList(e.contents),
+                    contents:parseItemList(e.contents), takesLoot:e.takesLoot ?? false,
                     access:parseFormula(e.access, 1, names),
                     decay:parseDecay(e.decay),
                     lock:parseLock(e.lock),
@@ -500,7 +503,7 @@
                     shop:parseShop(e.shop),
                     ramp:e.ramp ?? false,
                     overhang:e.overhang ?? false,
-                    deckLines:e.deckLines ?? 4,
+                    deckLines:e.deckLines ?? 4, bands:e.bands ?? 0,
                     spring:parseFlow(e.spring),
                     drain:parseFlow(e.drain),
                     discharge:pkg.parseDischarge(e.discharge),
@@ -548,6 +551,7 @@
                     ['inventory', own.inventory !== undefined,
                         'should be its limits: {capacity, weight, volume, fluids, withstands}'],
                     ['contents', !!own.contents, ITEM_LIST],
+                    ['takesLoot', typeof own.takesLoot === 'boolean' && (!own.takesLoot || !!own.inventory), 'should be true or false, on what has an inventory'],
                     ['breaksInto', !!own.breaksInto, ITEM_LIST],
                     ['access', own.access !== undefined, formula('a number')],
                     ['decay', own.decay !== undefined,
@@ -588,6 +592,7 @@
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
                     ['overhang', typeof own.overhang === 'boolean' && (!own.overhang || own.ramp), 'should be true or false, on a ramp'],
                     ['deckLines', isNatNum(own.deckLines), 'should be ' + check.nat.says],
+                    ['bands', isNatNum(own.bands), 'should be ' + check.nat.says],
                     ['height', typeof own.height === 'number' && own.height >= 0 &&
                         (!own.heights || (own.heights.length === 2 && num(own.heights[0]) && own.heights[0] >= 0 &&
                             own.heights[0] <= own.heights[1])), 'should be a number, at least 0, or [min, max]']
@@ -622,7 +627,8 @@
         "facing" (0 to 5, an index into hex.dirs), the way it faces, any kind's (Maynard,
         12-22, for the altars; without it, one that's orientable faces a way at random, and
         one that isn't is drawn along the walls round it: see RenderCells.axisOf); with "signs",
-        a signpost's own (Maynard, 12-24: see Signs.js). One that
+        a signpost's own (Maynard, 12-24: see Signs.js); with "contents" (as a kind's) what it
+        holds, in place of its kind's, and with "locked", whether it is. One that
         doesn't make sense (a kind that isn't known) is left out, with a warning (where
         says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
@@ -643,7 +649,11 @@
                         !!f.to.map && typeof f.to.place === 'string' && !!f.to.place)) &&
                     (f.sanctified === undefined || (!!kind.portal && typeof f.sanctified === 'boolean')) &&
                     (f.facing === undefined || (Number.isInteger(f.facing) && f.facing >= 0 && f.facing <= 5)) &&
-                    (f.signs === undefined || (!!kind.signs && !!pkg.signs.parse(f.signs, why => console.warn(where, 'signs', why))));
+                    (f.signs === undefined || (!!kind.signs && !!pkg.signs.parse(f.signs, why => console.warn(where, 'signs', why)))) &&
+                    // (What it holds, in place of its kind's, and whether it's locked: a
+                    // cave's hoard, Maynard, 12-24)
+                    (f.contents === undefined || (!!kind.inventory && !!parseItemList(f.contents) && !pkg.Items.unknownIn(parseItemList(f.contents)).length)) &&
+                    (f.locked === undefined || (!!kind.lock && typeof f.locked === 'boolean'));
             if (!ok) console.warn(where, 'fixture left out:', JSON.stringify(f));
             return ok;
         }).map(f => {
@@ -655,7 +665,11 @@
                 ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}, ...f.facing === undefined ? {} : {facing:f.facing},
                 ...f.signs === undefined ? {} : {signs:pkg.signs.parse(f.signs)}
             };
-            return {fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {}};
+            return {
+                fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {},
+                ...f.contents === undefined ? {} : {contents:parseItemList(f.contents)},
+                ...f.locked === undefined ? {} : {locked:f.locked}
+            };
         });
     };
     
@@ -767,6 +781,14 @@
         fillFixture: function(f, list, rng=Math.random) {
             f.inventory = {items:[]};
             this.rollItems(f, list, rng, this.fixtureType(f).shop ? null : CONTENTS_WORN);
+        },
+        
+        /*  Puts in fixture f, if its kind takesLoot (a chest), what map's file has its chests
+            hold besides what their kinds do (its loot: Maynard, 12-24, something from each
+            cave), rolled by rng. */
+        addLoot: function(f, map, rng=Math.random) {
+            const loot = this.fixtureType(f).takesLoot ? map.def?.loot : null;
+            if (loot?.length) this.rollItems(f, loot, rng, CONTENTS_WORN);
         },
         
         /*  Locks fixture f (one with a lock: see SkillUses.js, Lockpicking), its difficulty

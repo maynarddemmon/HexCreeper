@@ -66,6 +66,9 @@
         ITEM_LINE = 0.008,
         ITEM_LINE_MIN = 0.75,
         
+        // A banded fixture's bands (see footprintsOf): how far out its outermost are, of the way
+        // to its ends; half how wide each is, in world units; and how far each stands out
+        BAND_OUT = 0.82, BAND_WIDE = 0.022, BAND_THICK = 0.03,
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
         
@@ -166,7 +169,12 @@
                         return [size * HEX_RADIUS * Math.cos(u), size * HEX_RADIUS * Math.sin(u)];
                     }), h]];
                 case 'rect':
-                    return [[box(size * HEX_APOTHEM, kind.depth * HEX_APOTHEM), h]];
+                    // (And its bands: an iron-bound chest's, standing out a little all round it)
+                    return [[box(size * HEX_APOTHEM, kind.depth * HEX_APOTHEM), h], ...Array.from({length:kind.bands}, (_, i) => {
+                        const x = BAND_OUT * (2 * i / Math.max(1, kind.bands - 1) - 1) * size * HEX_APOTHEM,
+                            d = (kind.depth + BAND_THICK) * HEX_APOTHEM;
+                        return [turn([[x - BAND_WIDE, -d], [x + BAND_WIDE, -d], [x + BAND_WIDE, d], [x - BAND_WIDE, d]]), h, 'edge'];
+                    })];
                 case 'crack': {
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];

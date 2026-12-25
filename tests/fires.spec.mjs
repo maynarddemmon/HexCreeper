@@ -298,7 +298,7 @@ test('a map made has nothing by its lava that would have burned: chests are move
                 if (!g.fixtureType(f).material?.burns) continue;
                 if (Math.max(g.fireOn(f.x, f.y), g.lavaBeside(f.x, f.y)) > 60) out.by++;
                 if (g.world.fixtures.get(g.key(f.x, f.y)) !== f) out.lost = true;
-                if (f.subtype === 'chest') out.chests++;
+                if (f.subtype.endsWith('chest')) out.chests++;
             }
         }
         done(out);
