@@ -8,7 +8,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putFixture, pick, T, sheetTab, tabBtn, putBtn, endBtn, said, saidText, sayClosed} from './helpers.mjs';
 
-/* global give, lay */
+/* global give, lay, bram, ana */
 
 const R_HAND = 'doll/chest/arm#0/hand|hold|0',
     L_HAND = 'doll/chest/arm#1/hand|hold|0',
@@ -1173,4 +1173,85 @@ test('the arrow keys (Maynard, 12-19): up and down, the row before or after, wha
     expect(await open(ids.pack)).toBe('false');
     // (Only the rows: the sheet's still open, its tab's keys its own)
     await expect(sheetTab(page, 'inventory')).toBeVisible();
+});
+
+test('given to a piece of yours next to it (Maynard, 12-26): Give to… on a thing\'s card; dragged onto its hex, or Put… there, given, not put on the ground under it; the ground\'s own row still is', async ({page}) => {
+    await setUp(page);
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = (x, y, name) => {
+            const q = g.addPiece('core', 'player', x, y, c.id);
+            q.name = name;
+            q.inventory.items = [];
+            const pack = g.makeItem('small_backpack');
+            g.addItem(q, pack, true);
+            g.equipAll(q);
+            return q;
+        };
+        c.inventory.items = [];
+        // (Bram to the east; the other, Ana, not next to it)
+        window.bram = kid(1, 0, 'Bram');
+        window.ana = kid(3, 0, 'Ana');
+        c.ap = g.apMax(c);
+        const out = {bram:bram.id, ana:ana.id, dagger:give('dagger').id, helm:give('iron_helm').id, club:give('club').id, darts:give('dart', 5).id, rags:give('rag', 1).id};
+        g.playerEquip(c, out.helm);
+        g.selectedId = c.id;
+        hc.view.draw();
+        return out;
+    });
+    // Whose each thing is, or 'ground' (east, under Bram)
+    const whose = id => page.evaluate(id => {
+        const g = hc.app.game, [q] = g.allPiecesOf('player').filter(q => g.findItem(q, id));
+        return q ? q.name ?? 'core' : g.findItem(g.groundAt(1, 0) ?? {inventory:{items:[]}}, id) ? 'ground' : null;
+    }, id);
+    const hex = page.locator('.hc-rag-hit.hex[data-hex="0"]'), east = page.locator('.hc-rag-hit.hex').and(page.locator(`[data-drop="holder:party:${ids.bram}"]`)),
+        giveBtn = id => page.locator(`.hc-rag-card[data-card="${id}"] [data-act="giveTo"]`);
+    await page.keyboard.press('i');
+    await expect(hex).toBeVisible();
+    await expect(east).toHaveCount(1);
+    // The card's button: one for each next to it, at once
+    await pick(page, ids.dagger);
+    await expect(giveBtn(ids.dagger)).toHaveText(['Give to Bram']);
+    await expect(giveBtn(ids.dagger)).toHaveAttribute('title', /^Give .*dagger.* to Bram/);
+    await giveBtn(ids.dagger).click();
+    await expect.poll(() => whose(ids.dagger)).toBe('Bram');
+    // What it wears, taken off
+    await pick(page, ids.helm);
+    await expect(giveBtn(ids.helm)).toHaveAttribute('title', /^Take off .*helm.*, and give it to Bram/);
+    await giveBtn(ids.helm).click();
+    await expect.poll(() => whose(ids.helm)).toBe('Bram');
+    // Dragged onto its hex
+    await dragTo(page, page.locator(`.hc-rag-lrow[data-item="${ids.club}"]`), east);
+    await expect.poll(() => whose(ids.club)).toBe('Bram');
+    // Put…, then its hex clicked: of a stack, how many
+    await pick(page, ids.darts);
+    await putBtn(page, ids.darts).click();
+    await east.click();
+    await expect.poll(() => saidText(page)).toMatch(/^Give 5 .*darts.* to Bram/);
+    await page.locator('.hc-rag-sent input').fill('2');
+    await page.locator('[data-say="do"]').click();
+    await sayClosed(page);
+    expect(await page.evaluate(() => [bram, hc.app.game.getPlayerCore()].map(q => hc.app.game.countOf(q, 'dart')))).toEqual([2, 3]);
+    // Its hex selected, its ground's row's Put here still puts it on the ground
+    await east.click();
+    await pick(page, ids.rags);
+    await putBtn(page, ids.rags).click();
+    await page.locator('.hc-rag-abtn[data-end="hex:' + await east.getAttribute('data-hex') + '"]').click();
+    await expect.poll(() => whose(ids.rags)).toBe('ground');
+    // With none of yours next to it, Give… is off, saying why
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.removePiece(bram);
+        g.world.changed();
+    });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('i');
+    await pick(page, ids.darts);
+    await expect(giveBtn(ids.darts)).toHaveText(['Give…']);
+    await expect(giveBtn(ids.darts)).toHaveAttribute('title', T('inv-why-give-near'));
+    // And alone, there's none
+    await page.evaluate(() => hc.app.game.removePiece(ana));
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('i');
+    await pick(page, ids.darts);
+    await expect(giveBtn(ids.darts)).toHaveCount(0);
 });

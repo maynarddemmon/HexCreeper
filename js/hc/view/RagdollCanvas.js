@@ -7,6 +7,12 @@
             isLight, mixOf, iconPicture
         } = pkg.ragdollKit;
     
+    /*  What's dropped or put on hex h (see RagdollControl's hexesOf) goes to: {key (the
+        target's: see RagdollControl's planFor), drop (whether anything can)}: the piece of
+        yours on it, to give it to (Maynard, 12-26: it went on the ground under it), else its
+        ground. */
+    const hexTarget = h => h.party ? {key:'holder:' + h.party, drop:true} : {key:'hex:' + h.dir, drop:!!h.ground};
+    
     /*  The Inventory's canvas (Maynard, 12-20: split out of Ragdoll.js, which includes
         it): its size, fitted to the window, the doll and the seven hexes drawn on it, and
         the buttons over them, to click, drag to and read. */
@@ -314,7 +320,9 @@
                 ctx.textBaseline = 'middle';
                 for (const h of snap.hexes) {
                     const [dx, dy] = HEX_AT[h.dir + 1], x = cx + dx * HEX_R, y = cy + dy * HEX_R,
-                        key = 'hex:' + h.dir, res = fb?.get(key), chosen = h.dir === self._hexSel,
+                        {key} = hexTarget(h),
+                        // (What could be the end that's lacked goes by its hex: see refresh)
+                        res = fb?.get(key) ?? fb?.get('hex:' + h.dir), chosen = h.dir === self._hexSel,
                         dim = (fb && res && !res.ok) || (!h.reach && !h.wall && !h.blocked);
                     ctx.beginPath();
                     hexPath(h);
@@ -370,7 +378,7 @@
             for (const h of snap.hexes) {
                 const [dx, dy] = HEX_AT[h.dir + 1], x = size.hexX + dx * HEX_R, y = size.hexY + dy * HEX_R;
                 html += `<button type="button" class="hc-rag-hit hex" style="${place(x - HEX_R, y - HEX_R, 2 * HEX_R, 2 * HEX_R)}"` +
-                    ` data-hex="${h.dir}"${h.ground ? ` data-drop="hex:${h.dir}"` : ''} aria-label="${esc(this._hexText(h, true))}"></button>`;
+                    ` data-hex="${h.dir}"${hexTarget(h).drop ? ` data-drop="${esc(hexTarget(h).key)}"` : ''} aria-label="${esc(this._hexText(h, true))}"></button>`;
             }
             this._els.hits.innerHTML = html;
         }

@@ -409,12 +409,12 @@
             pack and the hands full, Drop in its place, if it has no Drop of its own; else
             Take), uses ([Buy, Sell, Eat or Drink, what's done with it to something else
             (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19, see _startVerb),
-            Repair]), drop, move (Maynard, 12-15: then where it goes, as dragging it
+            Repair]), drop, gives (Give to…, each of your pieces next to it), move (Maynard, 12-15: then where it goes, as dragging it
             there), collect}, each {action, tip, problem, data, text, on}, or null. */
         _actionsOf: function(info) {
             const {tips} = this._opts, {id, label, stack, actions:a} = info,
                 one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),
-                out = {take:null, uses:[], drop:null, move:null, collect:null};
+                out = {take:null, uses:[], drop:null, move:null, gives:[], collect:null};
             if (a.equip != null) {
                 const action = info.holdOnly ? (info.equipped ? 'stow' : 'hold') : info.equipped ? 'unequip' : 'equip';
                 if ((action === 'unequip' || action === 'stow') && a.equip === i18n('inv-why-room') && info.mine) {
@@ -457,6 +457,9 @@
             }
             if (a.repair != null) out.uses.push(one('repair', tips.repair(label, id), a.repair));
             if (a.drop != null) out.drop = one('drop', tips.drop(label, stack), a.drop);
+            // (To each of your pieces next to it: Maynard, 12-26)
+            out.gives = this._opts.viewOnly ? [] :
+                this._opts.gives(id).map(x => one('giveTo', x.tip, x.problem, {to:x.key}, x.label));
             if (a.collect != null) {
                 out.collect = one('collect', tips.collect(id, info.autocollect), a.collect, {},
                     i18n(info.autocollect ? 'btn-rag-collect-on' : 'btn-rag-collect'));
@@ -483,7 +486,7 @@
                     info.durability != null ? cap(i18n('rag-durability', info.durability, pkg.durability.WHOLE)) : null,
                     info.burns != null ? i18n('rag-burns', info.burns) : null, info.cooks];
             return card({'data-card':id}, depth,
-                (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, acts.collect, acts.move].filter(Boolean)
+                (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, ...acts.gives, acts.collect, acts.move].filter(Boolean)
                     .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, on(x)))) : '') +
                 (info.description ? `<p>${esc(info.description)}</p>` : '') +
                 (facts.some(Boolean) ? `<p class="hc-rag-note">${esc(facts.filter(Boolean).join(' · '))}</p>` : '') +
@@ -492,7 +495,7 @@
         
         /** @private An action's button (action: as onAction's; 'verb', to begin doing
             data.verb with the thing data.key names as its data.role end; 'dropTo', to drop
-            it on a target, data.to; 'move', Move), for the thing
+            it on a target, data.to, and 'giveTo', a piece of yours; 'move', Move), for the thing
             id, with tip, or problem if it can't be done (then it's disabled), and text (else
             the action's label): underlined, as the list's were (Maynard, 12-16), its icon
             first, if it has one (see ICONS), and lit if on. */

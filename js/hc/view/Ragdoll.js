@@ -605,7 +605,7 @@
                 // (What Use does, at once: Maynard, 12-19, see RagdollControl's uses)
                 self._doing = null;
                 opts.uses.run(data.key, data.name);
-            } else if (action === 'dropTo') {
+            } else if (action === 'dropTo' || action === 'giveTo') {
                 self._moveTo(id, data.to, all);
             } else if (['take', 'drop', 'buy', 'sell'].includes(action)) {
                 // (Of a stack, how many said as Put, Maynard, 12-19, with its other end

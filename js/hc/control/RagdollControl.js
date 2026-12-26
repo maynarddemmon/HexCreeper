@@ -316,7 +316,7 @@
             /*  What there is to show (see Ragdoll's open): {doll, hexes, items
                 (by id: see infoOf), holders (by ref: what's in each thing, each section's:
                 {ref, title, items (the ids of what's in it, at the top), open, totals,
-                capacity, note, shop, source, place (things can be put there), party, gold
+                capacity, note, shop, source, place (things can be put there), party, name (a piece of yours'), gold
                 (what your pieces carry: names in their color), dir (its hex's)}), sources
                 (by ref)}; kept for the targets and drops. */
             describe = () => {
@@ -343,7 +343,7 @@
                         // (Your pieces next to p: each its own)
                         for (const m of s.rows) {
                             holders.set(m.id, {
-                                ref:m.id, title:m.label, items:m.rows.filter(r => r.item).map(r => r.id), open:true,
+                                ref:m.id, title:m.label, name:pkg.logText.logName(game.whoOf(game.pieces.get(+m.id.slice(6))), true), items:m.rows.filter(r => r.item).map(r => r.id), open:true,
                                 party:true, place:true, gold:true,
                                 totals:{count:m.count, weight:m.weightText, volume:m.volumeText}
                             });
@@ -422,7 +422,9 @@
             /*  The seven hexes, p's own cell first, then round it (see DIRS): each {dir, x,
                 y, label, short (its label, for the hex itself: '' for p's own), ground (its
                 ground's ref, if things can go there), down (too far below to get at what's
-                there: only to put things), wall (a wall, nothing there to get at: Maynard,
+                there: only to put things), party (the ref of the piece of yours there, if
+                there is one: Maynard, 12-26, what's put on its hex is given to it, not put on
+                the ground under it), wall (a wall, nothing there to get at: Maynard,
                 12-16, a building's too, ground too high to climb onto), blocked (what's in
                 the way there, if that's all there is, a door that's shut or a tree: its
                 name), reach (p can get at something there), sections (the refs of what's
@@ -464,7 +466,7 @@
                     const reach = here.length > 0 || !!spring || font;
                     return {
                         dir, x, y, label, short:dir < 0 ? '' : i18n('rag-dir-' + dir),
-                        ground:ground ? groundRef : null, down:!!ground?.down,
+                        ground:ground ? groundRef : null, down:!!ground?.down, party:refs.includes(party?.ref) ? party.ref : null,
                         wall:!reach && !inWay && (game.isWallRecord(game.terrainAt(x, y)) ||
                             (game.isOpen(x, y) && game.climbBarred(p, p.x, p.y, x, y))),
                         blocked:!reach && inWay ? game.fixtureType(f).name : null,
@@ -545,13 +547,13 @@
             // ---- Where things go ----
             
             /*  Where the holder ref names is, in words, as somewhere to put something: "in
-                the backpack", "on the ground here", "on the ground (east)", "with Ana". */
+                the backpack", "on the ground here", "on the ground (east)" (not a piece of
+                yours: see moveTo). */
             placeName = ref => {
                 const holder = snap.holders.get(ref);
                 return typeof ref === 'number' ? i18n('rag-place-in', snap.items.get(ref)?.name ?? '') :
                     ref === 'ground' ? i18n('rag-place-here') :
                     ref.startsWith('near:') ? i18n('rag-place-ground', snap.hexes.find(h => h.ground === ref)?.label ?? '') :
-                    ref.startsWith('party:') ? i18n('rag-place-party', holder?.title ?? '') :
                     i18n('rag-place-in', (holder?.title ?? '').replace(/^./, c => c.toLowerCase()));
             },
             
@@ -562,15 +564,17 @@
                 run(count) (does it: no more than count of a stack, if given; returns whether
                 it did), action (for how many: 'drop' or 'transfer', if it asks), ref, how
                 (what it is, for its sentence, Maynard, 12-19, see the verbs' put: 'off',
-                'drop', 'give', 'put')}. What p wears comes off for it, and what it holds is let
+                'offGive', 'drop', 'give', 'put')}. What p wears comes off for it, and what it holds is let
                 go of. */
             moveTo = (info, ref) => {
-                const {id} = info;
+                const {id} = info,
+                    // (To a piece of yours, given: Maynard, 12-26, said so)
+                    to = typeof ref === 'string' && ref.startsWith('party:') ? snap.holders.get(ref)?.name ?? '' : null;
                 let plan;
                 if (info.worn) {
                     plan = {
-                        problem:game.takeOffProblem(p, id, ref), cost:game.takeOffCost(p, id, ref), how:'off',
-                        text:name => i18n('rag-to-off', name, placeName(ref)), run:() => game.playerTakeOff(p, id, ref)
+                        problem:game.takeOffProblem(p, id, ref), cost:game.takeOffCost(p, id, ref), how:to === null ? 'off' : 'offGive',
+                        text:name => to === null ? i18n('rag-to-off', name, placeName(ref)) : i18n('rag-to-off-give', name, to), run:() => game.playerTakeOff(p, id, ref)
                     };
                 } else if (ref === 'ground' && info.mine) {
                     plan = {
@@ -580,8 +584,8 @@
                 } else {
                     plan = {
                         problem:game.transferProblem(p, id, ref), cost:game.transferCost(p),
-                        text:name => i18n('rag-to-put', name, placeName(ref)), run:n => game.playerTransfer(p, id, ref, n),
-                        action:'transfer', how:typeof ref === 'string' && ref.startsWith('party:') ? 'give' : 'put'
+                        text:name => to === null ? i18n('rag-to-put', name, placeName(ref)) : i18n('rag-to-give', name, to),
+                        run:n => game.playerTransfer(p, id, ref, n), action:'transfer', how:to === null ? 'put' : 'give'
                     };
                 }
                 return {notes:[], ref, ...plan};
@@ -1127,6 +1131,22 @@
                     if (plan) out.set(key, feedback(info, plan));
                 }
                 return out;
+            },
+            
+            /*  What giving the thing id, which p carries, to each of your pieces next to it
+                would do (Maynard, 12-26: "a way to transfer items between party members
+                directly"): [{key (its target's: see planFor), label ("Give to Ana"), tip,
+                problem (why it can't, in words, or '')}]; with none next to it, but others of
+                yours somewhere, one, key null, saying so; [] for what can't be given. */
+            gives:id => {
+                const info = snap?.items.get(id),
+                    near = [...snap?.holders.values() ?? []].filter(h => h.party);
+                return !info?.mine || info.innate || info.isLiquid || opts.viewOnly ? [] :
+                    near.length ? near.map(h => {
+                        const key = 'holder:' + h.ref, {ok, text} = feedback(info, planFor(info, key));
+                        return {key, label:i18n('btn-give-to', h.name), tip:text, problem:ok ? '' : text};
+                    }) : game.allPiecesOf('player').length > 1 ?
+                        [{key:null, label:i18n('btn-give'), tip:'', problem:i18n('inv-why-give-near')}] : [];
             },
             
             /*  What dropping the thing id on the target key names would do: its feedback
