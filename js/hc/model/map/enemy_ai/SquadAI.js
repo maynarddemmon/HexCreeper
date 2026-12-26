@@ -799,22 +799,42 @@
                 },
                 // Hit chances (0 to 1), by who strikes whom from where, with what flanking
                 chances = new Map(),
-                // piece id + 'accuracy' or 'defense' -> its melee accuracy (with no adj) or
-                // defense (they don't change while planning)
+                // The boons a piece has go by how near its leaders the plan has them (see
+                // Boons.js; Maynard, 12-25): those above each that have any to give, and how
+                // far they reach; and which of them reach it in st, as text (NOW: as they
+                // stand on the board). What goes by them is worked out with them where st has
+                // them (see strikeOn). A strike past the cells next to it goes by NOW.
+                NOW = 'now',
+                boonLine = new Map(squad.map(p => {
+                    const line = [];
+                    for (let a = this.game.parent(p); a; a = this.game.parent(a)) {
+                        if (this.game.boonsGiven(a).size && this.game.boonSize(a) > 0) line.push([a.id, this.game.boonRange(a)]);
+                    }
+                    return [p.id, line];
+                })),
+                boonsIn = (st, id) => {
+                    const [x, y] = st.pos.get(id);
+                    return boonLine.get(id).filter(([a, range]) => {
+                        const [ax, ay] = st.pos.get(a) ?? [Infinity, Infinity];
+                        return this.game.cellDist({x, y}, {x:ax, y:ay}) <= range;
+                    }).map(([a]) => a).join('+');
+                },
+                // piece id + 'accuracy' or 'defense' (and its boons) -> its melee accuracy (with
+                // no adj) or defense (they don't change otherwise while planning)
                 stat = new Map(),
-                statOf = (p, what) => {
-                    const k = p.id + what;
+                statOf = (p, what, boons = NOW) => {
+                    const k = p.id + what + boons;
                     if (!stat.has(k)) {
                         stat.set(k, what === 'defense' ? this.game.defenseOf(p) : this.game.accuracyOf(p, null));
                     }
                     return stat.get(k);
                 },
                 // (adj: what's added to a's accuracy, a pike's next to it, say)
-                chanceOf = (a, d, at) => {
-                    const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank + ':' + (at.adj ?? 0);
+                chanceOf = (a, d, at, boons = NOW) => {
+                    const k = a.id + '>' + d.id + ':' + at.a + ':' + at.d + ':' + at.flank + ':' + (at.adj ?? 0) + ':' + boons;
                     if (!chances.has(k)) {
                         chances.set(k, this.game.hitChance(a, d, {
-                            ...at, accuracy:statOf(a, 'accuracy') + (at.adj ?? 0), defense:statOf(d, 'defense')
+                            ...at, accuracy:statOf(a, 'accuracy', boons) + (at.adj ?? 0), defense:statOf(d, 'defense')
                         }) / 100);
                     }
                     return chances.get(k);
@@ -863,10 +883,10 @@
                 // hit does)}
                 odds = new Map(),
                 // (with attack, a reach, throw or shot: see Attacks.js)
-                oddsOf = (a, d, attack) => {
+                oddsOf = (a, d, attack, boons = NOW) => {
                     const kind = attack?.kind ?? '',
                         what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : kind === 'innate' ? attack.innate.id : '',
-                        k = a.id + '>' + d.id + ':' + kind + what;
+                        k = a.id + '>' + d.id + ':' + kind + what + ':' + boons;
                     if (!odds.has(k)) {
                         // (Some of its hits critical, as they'd be from where they stand now:
                         // see Combat.critOdds)
@@ -879,11 +899,13 @@
                 },
                 strikes = new Map(),
                 strikeOn = (st, id, t) => {
-                    const a = st.pos.get(id), flank = flankOf(st, t),
-                        k = id + ',' + t.id + ',' + a + ',' + flank;
+                    const a = st.pos.get(id), flank = flankOf(st, t), boons = boonsIn(st, id),
+                        k = id + ',' + t.id + ',' + a + ',' + flank + ',' + boons;
                     if (!strikes.has(k)) {
-                        const chance = chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank, adj:meleeAdj.get(id)});
-                        strikes.set(k, {chance, ...oddsOf(byId.get(id), t)});
+                        strikes.set(k, this.game.withPlaces(q => st.pos.get(q), () => ({
+                            chance:chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank, adj:meleeAdj.get(id)}, boons),
+                            ...oddsOf(byId.get(id), t, undefined, boons)
+                        })));
                     }
                     return strikes.get(k);
                 },

@@ -6,6 +6,7 @@
         Links.js      link trees: ranks, placing pieces, heal flow, detach and attach
         Movement.js   how a swarm steps, swaps and jumps
         Navigation.js, Follow.js      Go to and Explore's routes, your pieces after their leaders
+        Boons.js      what leaders' backgrounds do for those they lead
         Characters.js what a creature is (species, backgrounds, profile), character creation
         Combat.js     stats, levels, attacks, action points, rally
         Effects.js    status effects
@@ -64,7 +65,7 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.Characters, pkg.Combat,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
@@ -835,6 +836,8 @@
                 this.autoCollect();
                 this.evaluateObjectives();
             });
+            // (Its stats, or its leader's, not what they were, maybe: see Boons.js)
+            this.settleBoons();
         },
         
         // The enemies' turn, played by the enemy AI. Each squad's actions are animated one

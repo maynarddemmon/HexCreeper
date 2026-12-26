@@ -135,7 +135,13 @@
                 // would do against each other.
                 // (Its traits, by name: see Traits.js; Maynard, 12-14)
                 const traits = game.traitsOf(at).filter(t => !t.type).map(t => t.name).join(', ');
-                status = statusLines(enemy.name, enemy.description, traits && i18n('status-traits', traits), formatEffects(at));
+                status = statusLines(enemy.name, enemy.description, traits && i18n('status-traits', traits),
+                    // (What those that lead it do for it, and what it does for those it leads:
+                    // see Boons.js)
+                    (had => had && i18n('status-led', had))(pkg.boonText(game.boonsHad(at).map(b => [b.key, b.n]))),
+                    (gives => gives && i18n('status-leads', gives, game.boonRange(at)))(
+                        game.children(at).length ? pkg.boonText(game.boonsGiven(at), game.boonSize(at)) : ''),
+                    formatEffects(at));
                 if (sel?.owner === 'player') {
                     status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
                         formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),

@@ -11,7 +11,7 @@ const setup = (page, rules = {}) => page.evaluate(rules => {
     Object.assign(g.gameMap.rules, {
         skillLevelXp:'10 * Math.pow(1.08, level)', trainedStartLevel:1, baseSkillValue:'skill + ability + modifiers',
         xpMultiplierUntrained:0.5, xpMultiplierFavored:1.05, xpDamageShare:0.25, xpDefendShare:0.25, xpKillShare:0.5,
-        xpDefendStep:'0.2 * stopped', xpToLevel:'1000', childXPBonus:'0', parentXPShare:'0'
+        xpDefendStep:'0.2 * stopped', xpToLevel:'1000'
     }, rules);
     c.skills = {};
     c.xp = 0;

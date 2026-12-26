@@ -153,7 +153,7 @@
         
         /*  A value the attr can hold, or undefined: booleans must be booleans, choices one of
             the options, tables {option:weight} with whole-number weights from 0 to 1000,
-            exprs formulas that make sense (see compile), exprTables a formula or
+            exprs formulas that make sense (see compile; a number's taken as one), exprTables a formula or
             {key:formula} for some of their keys (numbers taken as formulas), numTables
             {key:n} with each n in their range, tiers lists of tiers (see isTiers), and
             numbers are rounded (to a whole number of steps) and clamped. */
@@ -168,8 +168,9 @@
                     retval = {...value};
                 }
             } else if (def.type === 'expr') {
-                if (typeof value === 'string' && !(compile(value, def.names) instanceof Error)) {
-                    retval = value;
+                const formula = typeof value === 'number' && Number.isFinite(value) ? String(value) : value;
+                if (typeof formula === 'string' && !(compile(formula, def.names) instanceof Error)) {
+                    retval = formula;
                 }
             } else if (def.type === 'exprTable') {
                 const formula = v => (typeof v === 'number' && Number.isFinite(v)) || typeof v === 'string' ?

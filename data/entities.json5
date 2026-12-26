@@ -596,7 +596,9 @@
 	// baseline a creature of the two starts from), "trained" and "favored" (the
 	// skills it trains, and favors: see skills.json5), "traits" (the traits it gives, or
 	// takes away), "items" (what it gives a creature, its gear: your character starts with
-	// it, and an enemy has it as well as its own), and the rest a trait can have; its id
+	// it, and an enemy has it as well as its own), "boon" (what it does for those a
+	// creature with it leads: {"skills":{id:n}, "untrained", "damage", "hp", "xp" and "share"
+	// (%)}, each times its boonSize, see js/hc/model/Boons.js), and the rest a trait can have; its id
 	// isn't a trait's too. And what only a background has: "playable": whether you can choose it
 	// for a character (false if not given). "species": the species it can go with (any, if
 	// not given; a species can limit its backgrounds too: a pair fits if each allows the
@@ -617,11 +619,13 @@
 	"backgrounds":{
 		"denizen":{
 			"name":"Denizen",
-			"description":"A denizen of the wilds."
+			"description":"A denizen of the wilds.",
+			"boon":{"damage":1}
 		},
 		"adventurer":{
 			"name":"Adventurer",
 			"description":"Set out to see what's down there, with what that takes.",
+			"boon":{"share":5},
 			"items":[
 				"small_backpack",
 				{"kind":"canteen", "contents":[{"kind":"water", "count":[500, 1000]}]},
@@ -636,6 +640,7 @@
 		"urchin":{
 			"name":"Urchin",
 			"description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.",
+			"boon":{"skills":{"short_blades":1}},
 			"playable":true,
 			"statsAdj":{
 				"dex":[0, 1, 0],
@@ -654,6 +659,7 @@
 		"reaver":{
 			"name":"Reaver",
 			"description":"You've taken what you want by force.",
+			"boon":{"skills":{"long_blades":1}},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 2, 0],
@@ -670,6 +676,7 @@
 		"soldier":{
 			"name":"Soldier",
 			"description":"Drilled and hardened in a lord's army.",
+			"boon":{"skills":{"polearms":1}},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -687,6 +694,7 @@
 		"acolyte":{
 			"name":"Acolyte",
 			"description":"Raised in a temple, among prayers and old books.",
+			"boon":{"skills":{"first_aid":1}, "untrained":true},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 1, 0],
@@ -705,6 +713,7 @@
 		"scholar":{
 			"name":"Scholar",
 			"description":"Years in libraries have sharpened the mind, if not the body.",
+			"boon":{"xp":5},
 			"playable":true,
 			"statsAdj":{
 				"int":[0, 2, 0],
@@ -722,6 +731,7 @@
 		"noble":{
 			"name":"Noble",
 			"description":"Born to privilege, trained in manners and command.",
+			"boon":{"skills":{"shields":1}},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 2, 0],
@@ -738,6 +748,7 @@
 		"hunter":{
 			"name":"Hunter",
 			"description":"Lived off the land, tracking game through the wild.",
+			"boon":{"skills":{"bows":1}},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 1, 0],
@@ -756,6 +767,7 @@
 		"thief":{
 			"name":"Thief",
 			"description":"Made a living from locks, pockets and shadows.",
+			"boon":{"skills":{"stealth":1}},
 			"playable":true,
 			"statsAdj":{
 				"agl":[0, 1, 0],
@@ -776,6 +788,7 @@
 		"artisan":{
 			"name":"Artisan",
 			"description":"Apprenticed to a craft: patient, precise and practical.",
+			"boon":{"skills":{"tinkering":1}, "untrained":true},
 			"playable":true,
 			"statsAdj":{
 				"dex":[0, 1, 0],
@@ -794,6 +807,7 @@
 		"hermit":{
 			"name":"Hermit",
 			"description":"Lived apart for years, alone with your thoughts.",
+			"boon":{"hp":1},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 2, 0],
@@ -809,6 +823,7 @@
 		"sailor":{
 			"name":"Sailor",
 			"description":"Hauled ropes and rode out storms on the open sea.",
+			"boon":{"skills":{"swimming":1}},
 			"playable":true,
 			"statsAdj":{
 				"agl":[0, 1, 0],
@@ -827,6 +842,7 @@
 		"entertainer":{
 			"name":"Entertainer",
 			"description":"Sang, juggled and tumbled for coins in a traveling troupe.",
+			"boon":{"skills":{"throwing":1}},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 1, 0],
@@ -846,6 +862,7 @@
 		"merchant":{
 			"name":"Merchant",
 			"description":"Grew up haggling over goods in the market.",
+			"boon":{"hp":1},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 1, 0],
@@ -863,6 +880,7 @@
 		"farmhand":{
 			"name":"Farmhand",
 			"description":"Worked the fields from dawn to dusk.",
+			"boon":{"skills":{"harvesting":1}, "untrained":true},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -881,6 +899,7 @@
 		"clan_smith":{
 			"name":"Clan Smith",
 			"description":"Learned the forge in the halls of your clan.",
+			"boon":{"skills":{"axes":1}},
 			"playable":true,
 			"species":["dwarf", "mountain_dwarf", "gnome"],
 			"statsAdj":{
@@ -900,6 +919,7 @@
 		"miner":{
 			"name":"Miner",
 			"description":"Followed the seams down into the dark, by lamplight, with a pick.",
+			"boon":{"skills":{"clubs":1}},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -917,6 +937,7 @@
 		"forest_warden":{
 			"name":"Forest Warden",
 			"description":"Kept watch over the old woods and the paths through them.",
+			"boon":{"skills":{"bows":1}},
 			"playable":true,
 			"species":["elf","wood_elf","high_elf","half_elf"],
 			"statsAdj":{
@@ -935,6 +956,7 @@
 		"pit_fighter":{
 			"name":"Pit Fighter",
 			"description":"Fought for coin and crowds in the fighting pits.",
+			"boon":{"skills":{"unarmed":1}},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -953,7 +975,8 @@
 	// Enemies' profiles: what a piece is in a fight (see js/hc/model/Combat.js). "species" (the id
 	// of the species it's for, or a list of them, a piece being the first unless it's
 	// chosen; it must have one), "backgrounds" (its background block, picked at random
-	// for each piece: [[1, "denizen"]] if not given), "stats" (str, agl,
+	// for each piece: [[1, "denizen"]] if not given, and every one's a denizen: Maynard, 12-25, as
+	// yours are adventurers), "stats" (str, agl,
 	// con, dex, int, wis, wil, cha, its own: its species' base values for any not given,
 	// and within all its species' ranges), "level" (1), "damage" (its natural attack, as a
 	// species', before its str bonus: its species' if not given), "penetration" (how much
@@ -1009,7 +1032,7 @@
 		"goblin_reaver":{
 			"extends":"goblin",
 			"name":"Goblin Reaver",
-			"backgrounds":[[1, "reaver"]],
+			"backgrounds":[[1, "denizen"], [1, "reaver"]],
 			"description":"A goblin with a cruel blade.",
 			"stats":{"str":14, "con":12},
 			"hp":8,
@@ -1024,7 +1047,7 @@
 			"name":"Hobgoblin",
 			"description":"A big goblin with a menacing stare.",
 			"species":"hobgoblin",
-			"backgrounds":[[1, ["denizen", "pit_fighter"]]],
+			"backgrounds":[[1, "denizen"], [1, ["denizen", "pit_fighter"]]],
 			"level":2,
 			"hp":8,
 			"xp":10,
@@ -1043,7 +1066,7 @@
 			"description":"A big goblin with a cruel blade.",
 			"stats":{"str":15, "con":13},
 			"species":"hobgoblin",
-			"backgrounds":[[1, "reaver"]],
+			"backgrounds":[[1, "denizen"], [1, "reaver"]],
 			"level":2,
 			"hp":13,
 			"xp":15,
@@ -1062,7 +1085,7 @@
 			"extends":"goblin",
 			"name":"Goblin Slinger",
 			"description":"A goblin with a sling and a pouch of stones.",
-			"backgrounds":[[1, "farmhand"]],
+			"backgrounds":[[1, "denizen"], [1, "farmhand"]],
 			"hp":5,
 			"xp":7
 		},
@@ -1070,7 +1093,7 @@
 			"extends":"goblin",
 			"name":"Goblin Archer",
 			"description":"A goblin with a short bow, keeping its distance.",
-			"backgrounds":[[1, "hunter"]],
+			"backgrounds":[[1, "denizen"], [1, "hunter"]],
 			"stats":{"dex":12},
 			"hp":5,
 			"xp":8,
@@ -1109,7 +1132,7 @@
 			"extends":"hobgoblin",
 			"name":"Hobgoblin Spearman",
 			"description":"A drilled hobgoblin with a spear and a few darts.",
-			"backgrounds":[[1, "soldier"]],
+			"backgrounds":[[1, "denizen"], [1, "soldier"]],
 			"items":[
 				// (Its darts to hand, in a quiver: its spear takes both hands)
 				{"kind":"quiver", "contents":[{"kind":"dart", "count":[2, 4]}]},
@@ -1189,7 +1212,7 @@
 			"extends":"orc",
 			"name":"Orc Reaver",
 			"description":"An orc with a greatsword and a taste for blood.",
-			"backgrounds":[[1, "reaver"]],
+			"backgrounds":[[1, "denizen"], [1, "reaver"]],
 			"stats":{"str":16},
 			"hp":20,
 			"xp":30,
@@ -1203,7 +1226,7 @@
 			"extends":"orc",
 			"name":"Orc Archer",
 			"description":"An orc with a short bow.",
-			"backgrounds":[[1, "hunter"]],
+			"backgrounds":[[1, "denizen"], [1, "hunter"]],
 			"stats":{"dex":12},
 			"hp":13,
 			"xp":20,
@@ -1216,7 +1239,7 @@
 			"extends":"orc",
 			"name":"Orc Spearman",
 			"description":"An orc with a spear and a fistful of darts.",
-			"backgrounds":[[1, "soldier"]],
+			"backgrounds":[[1, "denizen"], [1, "soldier"]],
 			"hp":15,
 			"xp":20,
 			"items":[
@@ -1457,7 +1480,7 @@
 			"name":"Gale Hobgoblin Crossbowman",
 			"description":"A lean hobgoblin with a crossbow, shooting from wherever's highest.",
 			"species":"wind_hobgoblin",
-			"backgrounds":[[1, ["denizen", "pit_fighter"]]],
+			"backgrounds":[[1, "denizen"], [1, ["denizen", "pit_fighter"]]],
 			"stats":{"dex":13},
 			"level":3,
 			"hp":14,

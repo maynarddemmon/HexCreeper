@@ -379,7 +379,8 @@
             order: a given one (if its count isn't 0, and there is one), and for a pick of
             count n, n of its choices (as many as it has, each once): picked's next ones
             (the ids picked, in order), or where one isn't a choice left, or there are no
-            more, one at random with rng, else the first left. */
+            more, one at random with rng, else the first left; one it has already counts, but
+            adds nothing (Maynard, 12-25: every enemy's a denizen, some a pit fighter too). */
         fillSlots: function(slots, picked = [], rng = null) {
             const out = [], next = [...picked];
             for (const s of slots) {
@@ -392,7 +393,7 @@
                     let id = next.shift();
                     if (!left.includes(id)) id = rng ? left[Math.floor(rng() * left.length)] : left[0];
                     left.splice(left.indexOf(id), 1);
-                    out.push({id, picked:true});
+                    if (!out.some(b => b.id === id)) out.push({id, picked:true});
                 }
             }
             return out;

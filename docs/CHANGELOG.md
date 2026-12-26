@@ -4,6 +4,13 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-25
 
+- **Boons** (Maynard, 12-25): the second part of the hierarchy's rework, and what it's for. Each background does something for every piece its bearer leads that's near enough: an urchin's followers are better with short blades, a denizen's hit harder, a scholar's learn faster, an adventurer gets a share of what they learn...
+  - They're bigger, and reach further, with the leader's charisma; and further with its rank. Of the same boon a piece has the best of its leaders'; different ones add up. The one at the top has none.
+  - Every enemy is a denizen now, reavers, soldiers and hunters too, so a band's leader is worth 1 damage to each blow of those near it. They plan with it in mind; kill the leader, or get between them.
+  - A link is drawn strong while a piece is in its leader's range, faint out of it, and not at all when it's far. The selected leader's range has a dashed line round it. The character sheet says what boons a character gives (while you create it too), how far, and what it has from whom; pointing at an enemy says its.
+  - Attach and Detach are back in the menu once you have more than one piece.
+  - Gone: XP shared by rank (all of it's the earner's), and healing left over flowing along links.
+  - A rule that takes a formula takes a plain number too: the simulator's `--rule boonSize=0` was ignored without a word.
 - **Every piece acts for itself** (Maynard, 12-25): the first part of the hierarchy's rework. A link between two pieces says who leads whom, and that's all: it doesn't hold them near each other, and lasts till it's broken or the leader dies.
   - A step moves the piece that takes it, and a step into an enemy is that piece's strike alone. Before, what was linked below went and struck with it, for its points alone: a goblin at the front of a pack could strike on its own points, its trio leader's and the pack leader's.
   - Enemy squads plan and march so too, each piece for its own points, keeping together on the way.

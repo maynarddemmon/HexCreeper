@@ -28,7 +28,7 @@
     a wound as any hit's.
     Rolls come from the game's seed, in turn, so a game plays the same again.
     
-    Fighting enemies earns their xp, by skill, and shares some up the links (see
+    Fighting enemies earns their xp, by skill, and shares some with those that lead it (see
     Skills.js); at the xpToLevel rule's xp a piece goes up a level, and its max HP
     with it (and its HP by as much: see levelUp). XP is kept in hundredths (XP_UNIT a
     point), as whole numbers, so small shares aren't lost.
@@ -342,7 +342,8 @@
                 // (And what its weapon's condition adds, and how well it's made: see
                 // Durability.js, Quality.js)
                 weapon = this.attackingWith(a, attack),
-                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon);
+                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon) +
+                    this.boonOf(a, 'damage'); // (what one that leads it adds: see Boons.js)
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
             }));

@@ -116,9 +116,7 @@ test('no attaching to a piece linked below, a piece that isn\'t adjacent, or for
     expect(r).toEqual([false, false, false]);
 });
 
-// (Maynard, 12-12: Attach and Detach are out of the menu for now, their keys too: re-enable this
-// with them)
-test.skip('B detaches the selected piece; L, then a ringed piece, attaches it', async ({page}) => {
+test('B detaches the selected piece; L, then a ringed piece, attaches it', async ({page}) => {
     await setUp(page);
     await page.evaluate(() => {
         hc.app.game.selectedId = window.ids.a;

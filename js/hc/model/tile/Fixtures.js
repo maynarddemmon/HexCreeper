@@ -216,8 +216,7 @@
       Drawn as a deck across its cell (see RenderGL.addDeck), deckLines lines across
       it (planks, blocks: default 4).
     
-    Heals heal your pieces (what the piece doesn't need flows along its links, and what
-    nobody needs stays in the heal); harms damage any piece. Only your pieces set them off,
+    Heals heal your pieces (what the piece doesn't need stays in the heal); harms damage any piece. Only your pieces set them off,
     by entering their cell: a step, being carried, a jump, a swap or being placed there.
     (Gold lies on the ground, as anything can: see Items.js, Collect.js.) */
 (pkg => {
@@ -1362,7 +1361,10 @@
         fixtureEffect: function(t, p, amount) {
             let used = amount;
             if (t.type === FIXTURE_HEAL) {
-                used = this.applyHeal(p, amount);
+                // (As many of its points as it's short of, a part of one used up)
+                used = Math.min(amount, Math.ceil(this.maxHpOf(p) - this.hpOf(p)));
+                const n = used > 0 ? this.heal(p, used) : 0;
+                if (n) this.fx(p.x, p.y, `+${n} HP`, '--heal', {delay:60});
             } else {
                 // (A harm, see Harms.js, that armor stops too)
                 const harm = this.harmParts(p, this.fixtureHurts(t, amount), {armor:true});

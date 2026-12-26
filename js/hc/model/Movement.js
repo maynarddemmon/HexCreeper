@@ -117,6 +117,7 @@
             this.gameMap.board.set(this.key(b.x, b.y), b.id);
             this.leads(a); // (see Follow.js)
             this.leads(b);
+            this.settleBoons(); // (see Boons.js)
             this.trackOn(bx, by, tracks[0]);
             this.trackOn(ax, ay, tracks[1]);
             const core = [a, b].find(p => p.id === this.playerCoreId);
@@ -497,6 +498,7 @@
                 this.gameMap.board.set(this.key(x, y), g.id);
             });
             for (const g of moved) this.leads(g); // (see Follow.js)
+            this.settleBoons(); // (see Boons.js)
             moves.forEach(([, x, y], i) => this.trackOn(x, y, tracks[i]));
             if (moved.some(g => g.id === this.playerCoreId)) {
                 const core = this.getPlayerCore();

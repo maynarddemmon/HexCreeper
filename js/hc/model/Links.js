@@ -1,6 +1,5 @@
 /*  Link trees (a module included in Game): ranks, the group below a piece, placing a
-    new piece linked to one of yours, how a heal's surplus flows along links, and detaching
-    and attaching. A link says who leads whom; it doesn't hold a piece near another
+    new piece linked to one of yours, and detaching and attaching. A link says who leads whom; it doesn't hold a piece near another
     (Maynard, 12-25), and lasts till it's broken: a piece detached, or its leader dead. */
 (pkg => {
     'use strict';
@@ -8,7 +7,7 @@
     pkg.Links = new JS.Module('Links', {
         // ---- Rank ----
         // rank = max(base, 1 + min(two highest child ranks)), missing children count as 0.
-        // Worked out from the links. It sets how XP is shared (see Skills.awardXp); HP,
+        // Worked out from the links. It's how far a leader's boons reach (see Boons.js); HP,
         // moves and costs come from level (see Combat.js).
         recomputeRanks: function() {
             const all = [...this.pieces.values()],
@@ -25,6 +24,7 @@
                     return r;
                 };
             for (const p of all) p.rank = rankOf(p);
+            this.settleBoons(); // (see Boons.js)
         },
         
         // Placing costs more the more levels your pieces have between them.
@@ -93,64 +93,6 @@
                 this.landOnFixtures([p]);
                 this.piecesMoved();
             });
-        },
-        
-        // ---- Heal flow ----
-        // Heal units (from a heal tile: HP points) heal the piece first, as many as it
-        // takes (a unit topping up a part of a point is used up); any surplus flows along
-        // links: up to the nearest damaged ancestor, or down toward the most damaged
-        // child, a unit at a time. Units alternate up / down, starting up (so with two
-        // spare units one goes up and one goes down). Returns how many were used: the
-        // rest find nobody to heal.
-        applyHeal: function(piece, units) {
-            const given = units,
-                self = Math.min(units, Math.ceil(this.hpDeficit(piece)));
-            if (self > 0) {
-                const n = this.heal(piece, self);
-                units -= self;
-                if (n) this.fx(piece.x, piece.y, `+${n} HP`, '--heal', {delay: 60});
-            }
-            let up = true;
-            while (units > 0) {
-                const t = up ? (this.healTargetUp(piece) || this.healTargetDown(piece))
-                    : (this.healTargetDown(piece) || this.healTargetUp(piece));
-                if (!t) break;
-                const n = this.heal(t, 1);
-                units -= 1;
-                up = !up;
-                if (n) this.fx(t.x, t.y, `+${n} HP`, '--heal', {delay: 160});
-            }
-            return given - units;
-        },
-        
-        // How much HP piece p is short of its max, in points.
-        hpDeficit: function(p) {return this.maxHpOf(p) - this.hpOf(p);},
-        
-        // Nearest damaged ancestor.
-        healTargetUp: function(p) {
-            for (let a = this.parent(p); a; a = this.parent(a)) {
-                if (this.isHurt(a)) return a;
-            }
-            return null;
-        },
-        
-        // Walk down: heal the most damaged child; if no child is damaged, follow the
-        // child whose branch has the most missing HP.
-        healTargetDown: function(p) {
-            let cur = p;
-            for (;;) {
-                const kids = this.children(cur);
-                if (!kids.length) return null;
-                const deficit = k => this.hpDeficit(k);
-                const damaged = kids.filter(k => deficit(k) > 0);
-                if (damaged.length) {
-                    return damaged.reduce((a, b) => deficit(b) > deficit(a) ? b : a);
-                }
-                const branch = k => this.group(k).reduce((sum, g) => sum + deficit(g), 0);
-                const best = kids.reduce((a, b) => branch(b) > branch(a) ? b : a);
-                if (branch(best) === 0) return null;
-                cur = best;
-            }
         },
         
         // ---- Detach and attach ----

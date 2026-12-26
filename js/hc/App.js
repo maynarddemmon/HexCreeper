@@ -172,6 +172,13 @@
         // The names of the backgrounds with these ids, in a list ('' for none)
         backgroundNames = ids => ids.map(id => pkg.backgrounds.get(id)?.name ?? id).join(', '),
         
+        // The boons piece q has, by who they're from ([] for none: see Boons.js)
+        boonsHadText = q => {
+            const by = new Map();
+            for (const {key, n, from} of game.boonsHad(q)) by.set(from, [...by.get(from) ?? [], [key, n]]);
+            return [...by].map(([from, boons]) => i18n('sheet-boons-had-from', logName(game.whoOf(from), true), pkg.boonText(boons)));
+        },
+        
         // The rows for piece q's skills in its character sheet: every skill a character can
         // have (not npcOnly), by group, in the data's order within each (see
         // CharacterSheet.show: describe).
@@ -217,6 +224,13 @@
                     return !shown ? '—' : word ? i18n('sheet-need-level', text, word) : text;
                 })()],
                 [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')],
+                // (What it does for those it leads, and those that lead it for it: Maynard,
+                // 12-25, see Boons.js)
+                [i18n('sheet-boons-given'), pkg.boonText(game.boonsGiven(q), game.boonSize(q)) || i18n('sheet-backgrounds-none'),
+                    i18n('sheet-boons-given-tip')],
+                [i18n('sheet-boons-range'), i18n('sheet-boons-range-value', game.boonRange(q), q.rank), i18n('sheet-boons-range-tip')],
+                [i18n('sheet-boons-had'), boonsHadText(q).join('; ') || i18n('sheet-backgrounds-none'),
+                    [...boonsHadText(q), i18n('sheet-boons-had-tip')].join('\n')],
                 // (Its traits, what each is in its tooltip: see Traits.js; Maynard, 12-14. Not
                 // its backgrounds, which are traits of their own type, above)
                 [i18n('sheet-traits'), plainTraits(q).map(t => t.name).join(', ') || i18n('sheet-traits-none'),
@@ -417,6 +431,7 @@
             const sel = () => game.getSelected(),
                 // (Enabled as the game says the piece can, on its turn: see Game.PIECE_ACTIONS)
                 can = id => () => game.canDo(id, sel()),
+                hasOthers = () => game.allPiecesOf('player').length > 1,
                 choose = id => () => {
                     cancelModes();
                     V.mode = {id};
@@ -591,35 +606,28 @@
                         if (game.playerToggleProne(sel())) gameView.afterTurn();
                         draw();
                     }
-                }
+                },
                 
-                // (Maynard, 12-12: Place, Attach and Detach are out of the menu for now, their keys
-                // too (see MENU_KEYS), all the code behind them kept: to re-enable them, uncomment
-                // these, after a comma. 12-25: Attach and Detach come back with followers to lead;
-                // Place doesn't.)
-                // // Squad Organization
-                // {
-                //     id:'place',
-                //     label:() => i18n('btn-place', game.placeCost()),
-                //     tip:() => i18n('tip-place', game.placeCost()),
-                //     enabled:() => !game.over && game.canAffordPlace() && !!sel() && game.placeCells(sel()).length > 0,
-                //     run:choose('place')
-                // },{
-                //     id:'attach',
-                //     label:() => i18n('btn-attach'),
-                //     tip:() => i18n('tip-attach'),
-                //     enabled:can('attach'),
-                //     run:choose('attach')
-                // },{
-                //     id:'detach',
-                //     label:() => i18n('btn-detach'),
-                //     tip:() => i18n('tip-detach'),
-                //     enabled:can('detach'),
-                //     run:() => {
-                //         if (game.playerDetach(sel())) gameView.afterTurn();
-                //         draw();
-                //     }
-                // }
+                // Who leads whom (Maynard, 12-25: back with followers to lead, and only once
+                // there's more than one piece of yours; Place, which was here, is gone)
+                {
+                    id:'attach',
+                    label:() => i18n('btn-attach'),
+                    tip:() => i18n('tip-attach'),
+                    shown:hasOthers,
+                    enabled:can('attach'),
+                    run:choose('attach')
+                },{
+                    id:'detach',
+                    label:() => i18n('btn-detach'),
+                    tip:() => i18n('tip-detach'),
+                    shown:hasOthers,
+                    enabled:can('detach'),
+                    run:() => {
+                        if (game.playerDetach(sel())) gameView.afterTurn();
+                        draw();
+                    }
+                }
             ].map(it => ({
                 ...it,
                 key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id),
@@ -697,10 +705,7 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            // (Maynard, 12-12: Place (p), Attach (l) and Detach (b) are out of the menu for now,
-            // their keys too: re-enable them with their items, in menuItems)
-            // p:'place', l:'attach', b:'detach',
-            v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
+            l:'attach', b:'detach', v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills',

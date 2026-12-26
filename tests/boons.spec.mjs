@@ -1,0 +1,231 @@
+/* global P, put */
+import {test, expect} from '@playwright/test';
+import {startGame, clearBoard, readData, stayPut, openMenu, menuItem, T} from './helpers.mjs';
+
+/*  Boons (see Boons.js): what a leader's backgrounds do for those it leads. */
+
+const RULES = readData('rules.json5', {real:true}).rules, REAL = readData('entities.json5', {real:true});
+
+/*  Your core at (0, 0), and pieces linked in a line below it, each {bg: its backgrounds
+    (none), cha (10)}, at (1, 0), (2, 0)... as humans of level 1; the
+    data as it is. On window: P(i), the i-th of them (0, your core), and put(p, x, y). */
+const line = async (page, core, ...rest) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await stayPut(page);
+    await page.evaluate(([core, rest]) => {
+        const g = hc.app.game, ps = [g.getPlayerCore()], as = (p, {bg = [], cha = 10}) => {
+            p.backgrounds = bg.map(id => ({id, picked:false}));
+            p.stats.cha = cha;
+        };
+        for (const [i] of rest.entries()) ps.push(g.addPiece('core', 'player', i + 1, 0, ps[i].id));
+        [core, ...rest].forEach((spec, i) => as(ps[i], spec));
+        window.P = i => ps[i];
+        window.put = (p, x, y) => {
+            g.gameMap.board.delete(g.key(p.x, p.y));
+            Object.assign(p, {x, y});
+            g.gameMap.board.set(g.key(x, y), p.id);
+            g.settleBoons();
+        };
+        g.recomputeRanks();
+    }, [core, rest]);
+};
+
+test('every background does something for those it leads, as Maynard has them (12-25); a trait\'s boon is checked', async ({page}) => {
+    await startGame(page);
+    const skill = id => ({skills:{[id]:1}}), taught = id => ({...skill(id), untrained:true});
+    expect(Object.fromEntries(Object.entries(REAL.backgrounds).map(([id, b]) => [id, b.boon]))).toEqual({
+        denizen:{damage:1}, adventurer:{share:5}, scholar:{xp:5}, hermit:{hp:1}, merchant:{hp:1},
+        urchin:skill('short_blades'), reaver:skill('long_blades'), soldier:skill('polearms'), noble:skill('shields'),
+        hunter:skill('bows'), forest_warden:skill('bows'), thief:skill('stealth'), entertainer:skill('throwing'),
+        clan_smith:skill('axes'), miner:skill('clubs'), pit_fighter:skill('unarmed'), sailor:skill('swimming'),
+        acolyte:taught('first_aid'), artisan:taught('tinkering'), farmhand:taught('harvesting')
+    });
+    expect(await page.evaluate(() => [
+        {damage:1}, {skills:{bows:2}, untrained:true}, {luck:1}, {damage:-1}, {skills:{bows:'x'}}, 5
+    ].map(b => {
+        const m = hc.parseBoon(b);
+        return m && Object.fromEntries(m);
+    }))).toEqual([{damage:1}, {'skill:bows':2, 'use:bows':1}, null, null, null, null]);
+    // (The skills they name are there)
+    expect(await page.evaluate(() => hc.backgrounds.list().flatMap(b => [...b.boon ?? []].map(([k]) => k.split(':')[1]).filter(Boolean))
+        .filter(id => !hc.skills.get(id)))).toEqual([]);
+});
+
+test('every enemy\'s a denizen (Maynard, 12-25), and one that would pick it again just is', async ({page}) => {
+    await startGame(page, {realData:true});
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, out = [];
+        for (const e of hc.enemies.list()) {
+            for (let i = 0; i < 4; i++) {
+                const p = g.probeOf ? {owner:'enemy', id:1000 + i, stats:{}} : null;
+                p.backgrounds = g.fillSlots(g.backgroundSlots(e.backgrounds, e.species[0], false), [], hc.makeRng(i));
+                const ids = g.backgroundIds(p);
+                if (!ids.includes('denizen') || new Set(ids).size !== ids.length) out.push([e.id, ids]);
+            }
+        }
+        return out;
+    })).toEqual([]);
+});
+
+test('a boon\'s size and reach go by the leader\'s charisma, its reach by its rank too', async ({page}) => {
+    await line(page, {});
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = P(0);
+        return [3, 11, 12, 14, 18].map(cha => {
+            c.stats.cha = cha;
+            return [1, 2].map(rank => {
+                c.rank = rank;
+                return [g.boonSize(c), g.boonRange(c)];
+            });
+        });
+    })).toEqual([[[1, 2], [1, 3]], [[1, 2], [1, 3]], [[2, 3], [2, 4]], [[3, 4], [3, 5]], [[5, 6], [5, 7]]]);
+});
+
+test('it reaches every one below, straight from the leader, not link by link; the best of one kind, different ones all; the top has none', async ({page}) => {
+    // A soldier (cha 16, 5 hexes), a soldier and denizen (cha 10, 2 hexes) under it, and one under that
+    await line(page, {bg:['soldier'], cha:16}, {bg:['soldier', 'denizen']}, {});
+    const boons = () => page.evaluate(() => [0, 1, 2].map(i =>
+        Object.fromEntries(hc.app.game.boonsHad(P(i)).map(b => [b.key, [b.n, b.from === P(0) ? 0 : 1]]))));
+    expect(await boons()).toEqual([{}, {'skill:polearms':[4, 0]}, {'skill:polearms':[4, 0], damage:[1, 1]}]);
+    // Out of its leader's range, but in that one's
+    await page.evaluate(() => {
+        put(P(1), 5, 0);
+        put(P(2), 0, 3);
+    });
+    expect((await boons())[2]).toEqual({'skill:polearms':[4, 0]});
+    // Out of the top one's, but in its leader's: the lesser
+    await page.evaluate(() => {
+        put(P(1), 5, 0);
+        put(P(2), 7, 0);
+    });
+    expect((await boons())[2]).toEqual({'skill:polearms':[1, 1], damage:[1, 1]});
+    // Out of both
+    await page.evaluate(() => put(P(2), 9, 0));
+    expect((await boons())[2]).toEqual({});
+});
+
+test('what they do: damage to any attack, a skill\'s level, its use untrained, and max HP, gone out of range without killing', async ({page}) => {
+    await line(page, {bg:['denizen', 'pit_fighter', 'acolyte', 'hermit'], cha:14}, {});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, p = P(1), out = {},
+            look = () => ({damage:g.damageRange(p), dart:g.damageRange(p, {kind:'thrown', item:g.makeItem('dart'), dist:2, adj:0}),
+                unarmed:g.skillLevel(p, 'unarmed'), hit:g.accuracyOf(p), aid:g.canUseSkill(p, 'first_aid'), max:g.maxHpOf(p), hp:g.hpOf(p)});
+        out.near = look();
+        g.damage(p, 4, null);
+        out.hurt = g.hpOf(p);
+        put(p, 9, 0);
+        out.far = look();
+        out.alive = g.pieces.has(p.id);
+        put(p, 1, 0);
+        out.back = look();
+        return out;
+    });
+    const {near, far} = r;
+    expect(near.damage).toEqual(far.damage.map(n => n + 3));
+    expect(near.dart).toEqual(far.dart.map(n => n + 3));
+    expect([near.unarmed - far.unarmed, near.hit - far.hit]).toEqual([3, 3]);
+    expect([near.aid, far.aid]).toEqual([true, false]);
+    // (2 HP, with clearBoard: 5 near it, 1 left of them, and out of range as little as can be)
+    expect([near.max, near.hp, r.hurt, far.max]).toEqual([5, 5, 1, 2]);
+    expect(r.alive).toBe(true);
+    expect(far.hp).toBeGreaterThan(0);
+    expect(far.hp).toBeLessThan(1);
+    expect([r.back.max, r.back.hp]).toEqual([5, 1]);
+});
+
+test('XP: a scholar\'s followers earn more; each adventurer above gets its share, the earner losing none, no share of a share', async ({page}) => {
+    await line(page, {bg:['adventurer'], cha:12}, {bg:['adventurer', 'scholar']}, {});
+    const xp = async far => page.evaluate(far => {
+        const g = hc.app.game;
+        g.gameMap.rules.xpToLevel = '1000';
+        g.gameMap.rules.xpMultiplierFavored = g.gameMap.rules.xpMultiplierUntrained = 1;
+        if (far) put(P(0), -9, 0);
+        for (let i = 0; i < 3; i++) P(i).xp = 0;
+        g.awardXp(P(2), 1000);
+        return [0, 1, 2].map(i => P(i).xp);
+    }, far);
+    // 10 XP, 5% more for the scholar's: 10.5. 5% of that for the scholar, 10% for the core (cha 12)
+    expect(await xp(false)).toEqual([105, 53, 1050]);
+    expect(await xp(true)).toEqual([0, 53, 1050]);
+});
+
+test('the enemies plan with them: a goblin strikes from where its leader\'s boon reaches it', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(rules => {
+        const g = hc.app.game, c = g.getPlayerCore(), ai = g.gameMap.enemyAI;
+        Object.assign(g.gameMap.rules, rules);
+        g.fixMaxHp(c, 50);
+        const lead = g.addPiece('core', 'enemy', 4, 0), kid = g.addPiece('core', 'enemy', 2, 0, lead.id);
+        lead.backgrounds = [{id:'denizen', picked:false}];
+        lead.stats.cha = 10;
+        g.recomputeRanks();
+        g.gameMap.rules.apPool = '3';
+        lead.ap = 100;
+        kid.ap = 200;
+        const plan = ai.planSquad([lead, kid], 3, g.distanceField([c]), 0),
+            // (Where each is when kid strikes)
+            at = new Map([[lead.id, [4, 0]], [kid.id, [2, 0]]]);
+        for (const a of plan) {
+            if (a.attack) break;
+            at.set(a.id, g.step(...at.get(a.id), a.dx, a.dy));
+        }
+        const [x, y] = at.get(kid.id), [lx, ly] = at.get(lead.id);
+        return {strikes:plan.some(a => a.id === kid.id && a.attack), next:hc.hexDist({x, y}, c), led:hc.hexDist({x, y}, {x:lx, y:ly}) <= g.boonRange(lead)};
+    }, {boonSize:RULES.boonSize, boonRange:RULES.boonRange});
+    expect(r).toEqual({strikes:true, next:1, led:true});
+});
+
+test('links are drawn strong in range, faint out of it, and not at all far past it; the range round the selected leader', async ({page}) => {
+    await line(page, {}, {});
+    const drawn = x => page.evaluate(x => {
+        const V = hc.view, ctx = V.ctx, fills = new Set(), strokes = new Set(), css = name => {
+            const t = document.createElement('canvas').getContext('2d');
+            t.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+            return t.fillStyle;
+        };
+        put(P(1), x, 0);
+        hc.app.game.selectedId = P(0).id;
+        ctx.fill = function(...a) {
+            fills.add(this.fillStyle);
+            return CanvasRenderingContext2D.prototype.fill.apply(this, a);
+        };
+        ctx.stroke = function(...a) {
+            strokes.add(this.strokeStyle);
+            return CanvasRenderingContext2D.prototype.stroke.apply(this, a);
+        };
+        try {
+            V.render(performance.now());
+        } finally {
+            delete ctx.fill;
+            delete ctx.stroke;
+        }
+        return ['--sel-link', '--sel-link-faint'].map(c => fills.has(css(c))).concat(strokes.has(css('--range')));
+    }, x);
+    expect(await drawn(2)).toEqual([true, false, true]);
+    expect(await drawn(3)).toEqual([false, true, true]);
+    expect(await drawn(7)).toEqual([false, true, true]);
+    expect(await drawn(8)).toEqual([false, false, true]);
+});
+
+test('the sheet says what it gives, how far, and what it has from whom; Attach and Detach are in the menu once you\'ve more than one piece', async ({page}) => {
+    await line(page, {});
+    await openMenu(page);
+    await expect(menuItem(page, T('btn-swap'))).toBeVisible();
+    await expect(menuItem(page, T('btn-detach'))).toBeHidden();
+    await page.keyboard.press('Escape');
+    await line(page, {bg:['noble', 'acolyte'], cha:14}, {bg:['hunter']});
+    await page.evaluate(() => {
+        P(0).name = 'Ana';
+        hc.app.game.selectedId = P(1).id;
+        hc.view.draw();
+    });
+    await openMenu(page);
+    await expect(menuItem(page, T('btn-detach'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('h');
+    await expect(page.getByText('+1 Bows', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('sheet-boons-range-value', 2, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText('Ana: +3 Shields, +3 First Aid (untrained too)', {exact:true})).toBeVisible();
+});

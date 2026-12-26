@@ -10,6 +10,7 @@ Each topic is a file in `design/`:
 - [Items and inventories](design/items.md)
 - [Needs: thirst, hunger, fatigue](design/needs.md)
 - [Rank (both sides)](design/rank.md)
+- [Boons](design/boons.md)
 - [Stats and combat](design/combat.md)
 - [Skills](design/skills.md)
 - [Action points](design/action-points.md)

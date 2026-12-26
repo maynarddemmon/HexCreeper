@@ -75,8 +75,8 @@
         
         // ---- Bounds ----
         /*  Piece p's max HP by its rules (its baseMax), in points: fixed by its profile, or
-            the maxHp rule's. At least 1. */
-        baseMaxHpOf: function(p) {return mathMax(1, p.fixedHp ?? this.statRule('maxHp', p));},
+            the maxHp rule's, at least 1; and what those that lead it add (see Boons.js). */
+        baseMaxHpOf: function(p) {return mathMax(1, p.fixedHp ?? this.statRule('maxHp', p)) + (p.boonHp ?? 0);},
         
         /*  Piece p's vital id's bounds by its rules, in hundredths: {min, lower, upper, max}
             (see NumericStat.setBounds). */

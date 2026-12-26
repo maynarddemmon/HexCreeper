@@ -482,9 +482,9 @@
             self._rowSlots = self._pickRows.map(() => null);
             
             // Species (Maynard, 12-18: on the page, its name the title), level, XP, status,
-            // wounds, thirst, hunger, fatigue, encumbrance, backgrounds and traits (Maynard,
+            // wounds, thirst, hunger, fatigue, encumbrance, backgrounds, boons and traits (Maynard,
             // 12-18: not what it has equipped, which its Inventory shows)
-            self._infoRows = Array.from({length:11}, () => row(who));
+            self._infoRows = Array.from({length:14}, () => row(who));
             new SpacedLayout(who, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             
             // Stats on the left, combat on the right

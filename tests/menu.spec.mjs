@@ -2,12 +2,11 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
 // The items' ids, each with its key; and their labels, as the game words them (Lay down, as a
-// piece standing has it). (Maynard, 12-12: Place, Attach, Detach, Snake and Tree are out of
-// the menu for now; Dig is Shovel too, with a shovel.)
+// piece standing has it). (Attach and Detach only with more than one piece: Maynard, 12-25; Dig is Shovel too, with a shovel.)
 const IDS = [
     ['sheet', 'H'], ['skills', '⇧K'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
     ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
-    ['sleep', '⇧S'], ['prone', '⇧L']
+    ['sleep', '⇧S'], ['prone', '⇧L'], ['attach', 'L'], ['detach', 'B']
 ], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
@@ -40,9 +39,10 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
     // shovel; it can pray (Maynard, 12-20); it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
-    // upper), and lie down.
+    // upper), and lie down; it has a leader, so it can't attach, but can detach (Maynard, 12-25: back in
+    // the menu with more than one piece).
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false
+        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
@@ -157,10 +157,9 @@ test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or 
 test('the menu\'s items are what a piece can do on the board, as the game has it (but a move), and its own', async ({page}) => {
     await startGame(page);
     const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
-    // (The menu's own: looking at the piece, going by itself, throwing. Not Attach and
-    // Detach, out of the menu for now, as Place, Snake and Tree are: Maynard, 12-12; and
-    // Shovel's in Dig, with a shovel.)
-    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'attach', 'detach', 'shovel'];
+    // (The menu's own: looking at the piece, going by itself, throwing. Shovel's in
+    // Dig, with a shovel.)
+    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'shovel'];
     expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 

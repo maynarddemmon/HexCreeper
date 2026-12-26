@@ -49,6 +49,12 @@
 		// The rank of a piece without two children.
 		"rankBase":1,
 		
+		// Boons (Maynard, 12-25; see js/hc/model/Boons.js): what a leader's backgrounds do for
+		// those it leads (each background's "boon", in entities.json5) is times its boonSize, and
+		// reaches boonRange hexes from it, of its level, stats and rank.
+		"boonSize":"1 + Math.max(0, Math.floor((cha - 10) / 2))",
+		"boonRange":"1 + rank + Math.max(0, Math.floor((cha - 10) / 2))",
+		
 		// What placing a new piece costs based on your core level. FIXME:rework needed.
 		"placeCost":"4 + ceil(levels / 2)",
 		
@@ -89,12 +95,8 @@
 		
 		// The xp a piece gets for its kills in an action that killed killCount enemy pieces
 		// in all (of xp, killCount, level): 5% more for each kill after the first, at most
-		// double. Before XP sharing.
+		// double. Before a leader's share, or what it adds (see Boons).
 		"multiKillBonusXP":"xp + xp * Math.min(20, killCount - 1) / 20",
-		
-		// XP sharing up a piece's links: of xp (what the piece got), rank (its), parentRank, level
-		"childXPBonus":"xp * parentRank / 20", // more for a piece with a parent, first
-		"parentXPShare":"xp * rank / 20",      // then passed up to its parent (which does the same)
 		
 		
 		// Skills (see js/hc/model/Skills.js) //////////////////////////////////////////////////

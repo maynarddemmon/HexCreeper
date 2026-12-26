@@ -51,7 +51,7 @@
     together (piece.xp being what it has towards its next level: see gainXp). What a
     skill earns, it gets times the xpMultiplierUntrained rule's if it's untrained, and the
     xpMultiplierFavored rule's if it's favored; an untrained skill that can't be used
-    untrained earns nothing. XP that's for no skill (what's shared along links, a goal's)
+    untrained earns nothing. XP that's for no skill (a leader's share, a goal's)
     goes to its favored skills, equally, or if it has none, to Luck (SKILL_LUCK).
     
     An enemy's xp (piece.xpValue) is paid in three shares, the xpDamageShare,
@@ -71,7 +71,7 @@
     
     What's earned in an action is kept (pendingXp, and Game.pendingKills) and given once
     it's over (settleXp: after each of your actions, at the end of your turn and after the
-    enemies'), the kills as one multi-kill, and shared up the links (awardXp). */
+    enemies'), the kills as one multi-kill, and shared with those that lead it (awardXp). */
 (pkg => {
     'use strict';
     
@@ -233,10 +233,11 @@
         },
         
         /*  Whether piece p can use the skill with this id: it's trained, or can be used
-            untrained, and for your piece isn't npcOnly. */
+            untrained (or one that leads it lets it: see Boons.js), and for your piece isn't
+            npcOnly. */
         canUseSkill: function(p, id) {
             const s = pkg.skills.get(id);
-            return !!s && (this.isTrained(p, id) || s.useUntrained) && !(s.npcOnly && p.owner === 'player');
+            return !!s && (this.isTrained(p, id) || s.useUntrained || this.boonLetsUse(p, id)) && !(s.npcOnly && p.owner === 'player');
         },
         
         /*  Piece p is trained in the skill with this id (not an innate one: it is already). */
@@ -472,20 +473,23 @@
         
         /*  The level piece p's skill with this id is at: the trainedStartLevel rule's if
             it's trained, else the untrainedPenalties rule's for it (0 or below), its levels
-            from XP and those bought, at most SKILL_MAX (see skillLevelParts). */
+            from XP and those bought, at most SKILL_MAX (see skillLevelParts), and what
+            those that lead it add (see Boons.js). */
         skillLevel: function(p, id) {
-            const {start, earned, bought} = this.skillLevelParts(p, id);
-            return Math.min(SKILL_MAX, start + earned + bought);
+            const {start, earned, bought, boon} = this.skillLevelParts(p, id);
+            return Math.min(SKILL_MAX, start + earned + bought) + boon;
         },
         
         /*  What piece p's skill with this id's level is made of (see skillLevel): {start
-            (trainedStartLevel or its untrainedPenalties), earned (from XP), bought}. */
+            (trainedStartLevel or its untrainedPenalties), earned (from XP), bought, boon (see
+            Boons.js)}. */
         skillLevelParts: function(p, id) {
             const rules = this.gameMap.rules;
             return {
                 start:this.isTrained(p, id) ? rules.trainedStartLevel : rules.untrainedPenalties?.[id] ?? 0,
                 earned:this.earnedLevel(p, id),
-                bought:p.skills?.[id]?.bought ?? 0
+                bought:p.skills?.[id]?.bought ?? 0,
+                boon:this.boonOf(p, 'skill:' + id)
             };
         },
         
@@ -650,14 +654,6 @@
             return Math.max(0, Math.round(XP_UNIT * xp)) || 0;
         },
         
-        /*  The parentXPShare or childXPBonus rule's formula for xp (hundredths) that piece p
-            gets, whose parent is parent: in hundredths, rounded, not below 0. Its
-            variables: xp (in points), rank (p's), parentRank and level (p's). */
-        xpShareRule: function(rule, xp, p, parent) {
-            return Math.max(0, Math.round(XP_UNIT * this.rule(rule,
-                {xp:xp / XP_UNIT, rank:p.rank, parentRank:parent.rank, level:p.level}))) || 0;
-        },
-        
         /*  Gives what was earned since it was last called (in one action: see above), unless
             the game's over: the kills (Game.pendingKills) as one multi-kill, killCount
             being all the enemy pieces they destroyed (what was linked below a killed piece
@@ -704,26 +700,19 @@
         },
         
         /*  Piece p earns gains (Map: skill id, or null for none -> hundredths; or
-            hundredths, for no skill), and its parents a share of it: a piece with a parent
-            gets the childXPBonus rule's more (of its parent's rank, of all it earned: for no
-            skill), then passes the parentXPShare rule's of all it got (of its own rank) up
-            to its parent (for no skill), which does the same with that, and so on up. */
+            hundredths, for no skill): with more, for no skill, if one that leads it helps it
+            learn (see Boons.js, xp); then each above it that has a share of what those it
+            leads earn (share), and is near enough, gets that % of it all, for no skill. */
         awardXp: function(p, gains) {
-            let piece = p,
-                got = typeof gains === 'number' ? new Map([[null, gains]]) : new Map(gains),
-                amount = [...got.values()].reduce((n, v) => n + v, 0);
-            while (piece && amount > 0) {
-                const parent = this.parent(piece);
-                if (parent) {
-                    const bonus = this.xpShareRule('childXPBonus', amount, piece, parent);
-                    addGain(got, null, bonus);
-                    amount += bonus;
-                }
-                this.gainXp(piece, got);
-                amount = parent ? this.xpShareRule('parentXPShare', amount, piece, parent) : 0;
-                got = new Map([[null, amount]]);
-                piece = parent;
-            }
+            const got = typeof gains === 'number' ? new Map([[null, gains]]) : new Map(gains),
+                total = () => [...got.values()].reduce((n, v) => n + v, 0),
+                part = pct => Math.round(total() * pct / 100);
+            if (!(total() > 0)) return;
+            addGain(got, null, part(this.boonOf(p, 'xp')));
+            const all = total(),
+                shares = this.boonLeaders(p, 'share').map(a => [a, Math.round(all * this.boonsGiven(a).get('share') * this.boonSize(a) / 100)]);
+            this.gainXp(p, got);
+            for (const [a, n] of shares) if (n > 0) this.gainXp(a, new Map([[null, n]]));
         },
         
         /*  Piece p gains gains (Map: skill id, or null for none -> hundredths; or

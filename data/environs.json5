@@ -546,7 +546,7 @@
 		"heal": {
 			"type":"heal",
 			"name":"Heal",
-			"description":"Heals the piece that takes it; what it doesn't need flows along its links.",
+			"description":"Heals the piece that takes it.",
 			"pool":{"min":1, "max":4}
 		},
 		"salve": {

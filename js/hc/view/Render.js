@@ -51,6 +51,12 @@
         // longer the chain, up to a limit.
         linkHalfWidth = chain => cam.size * Math.min(0.02 * chain, 0.22),
         
+        // A link's this much wider all along (of a hex's size) while the piece is near enough
+        // to its leader for its boons (see Boons.js: Maynard, 12-25), and it's drawn fainter
+        // when it isn't; and not at all more than LINK_FAR hexes past that.
+        LINK_STRONG = 0.035,
+        LINK_FAR = 5,
+        
         // How much of a link to a piece out of sight is drawn, from the end in sight.
         LINK_STUB = 0.5,
         
@@ -76,8 +82,8 @@
         // piece) to one more at `to`, so widths match where links meet. `hidden` ('from' or
         // 'to') says an end is out of sight: then only the part nearest the other end is
         // drawn (LINK_STUB), fading out and cut straight, so you can tell a piece is linked
-        // to something you can't see, but not quite where.
-        drawLink = (from, to, color, chain, hidden, rFrom, rTo) => {
+        // to something you can't see, but not quite where. `strong`: wider (LINK_STRONG).
+        drawLink = (from, to, color, chain, hidden, rFrom, rTo, strong = false) => {
             let [ax, ay] = cellCenter(from.x, from.y),
                 [bx, by] = cellCenter(to.x, to.y);
             // (Its ends as far out as the pieces there are big: see View.pointScale)
@@ -88,8 +94,9 @@
             // Along the link (from `from`), and across it
             const ux = (bx - ax) / len, uy = (by - ay) / len,
                 px = -uy, py = ux;
-            let w0 = linkHalfWidth(chain - 1),
-                w1 = linkHalfWidth(chain),
+            const more = strong ? LINK_STRONG * cam.size : 0;
+            let w0 = linkHalfWidth(chain - 1) + more,
+                w1 = linkHalfWidth(chain) + more,
                 fill = css(color);
             // A stub is as wide all along as the link at its parent's end (else a lone
             // piece's would be a sliver too thin to see), and fades from the piece's edge,
@@ -628,8 +635,14 @@
             const q = mode.id === 'swap' && V.swapAt(sel, V.hover);
             if (q) ghost = [[sel.id, q.x, q.y], [q.id, sel.x, sel.y]];
         } else if (sel) {
+            // How far the selected piece's boons reach, if it leads any, and its leader's, if
+            // it has one (see Boons.js)
+            const group = game.group(sel), par = game.parent(sel);
+            for (const p of [group.length > 1 ? sel : null, par?.mapId === sel.mapId ? par : null].filter(Boolean)) {
+                later.push(() => strokeRegion(p, game.boonRange(p), '--range'));
+            }
+            
             // Fill the hex around selected (and descendant of selected) player pieces.
-            const group = game.group(sel);
             selGroupIds = new Set(group.map(g => g.id));
             for (const g of group) {
                 fillCell(g.x, g.y, sel.id === g.id ? '--sel-bg' : '--sel-tint');
@@ -792,6 +805,12 @@
             // (Not to a leader on a map that isn't one of those here: see Game.nearPieces)
             here = new Set(game.nearPieces()),
             near = p => here.has(p) ? p : null,
+            // Whether piece p, led by par, is near enough for its boons (1), not (0), or so far
+            // that their link isn't drawn (-1)
+            reach = (p, par) => {
+                const past = game.cellDist(p, par) - game.boonRange(par);
+                return past <= 0 ? 1 : past <= LINK_FAR ? 0 : -1;
+            },
             // Where piece q is drawn, as seen from piece p: through a level bridge, where it
             // is as seen from p's side (so a link across one runs through it)
             bridged = game.world.bridges.byId.size > 0,
@@ -803,29 +822,30 @@
         // Between where the pieces are drawn (placeOf). An enemy's link to a piece out of
         // sight shows as a stub fading into the fog.
         for (const p of game.piecesOf('enemy')) {
-            const par = near(game.parent(p));
-            if (par) {
+            const par = near(game.parent(p)), inRange = par ? reach(p, par) : -1;
+            if (inRange >= 0) {
                 const a = placeOf(p),
-                    b = placeFrom(p, par);
+                    b = placeFrom(p, par),
+                    color = inRange ? '--enemy-link' : '--enemy-link-faint';
                 if (a.seen || b.seen) {
-                    drawLink(a, b, '--enemy-link', chain(p), a.seen ? (b.seen ? null : 'to') : 'from', linkEndOf(p), linkEndOf(par));
+                    drawLink(a, b, color, chain(p), a.seen ? (b.seen ? null : 'to') : 'from', linkEndOf(p), linkEndOf(par), !!inRange);
                     // (Across a bridge, from the other end too, through the bridge: each end's
                     // half shows where that end is drawn: see drawWindows)
                     if (b !== placeOf(par)) {
-                        drawLink(placeFrom(par, p), placeOf(par), '--enemy-link', chain(p), null,
-                            linkEndOf(p), linkEndOf(par));
+                        drawLink(placeFrom(par, p), placeOf(par), color, chain(p), null,
+                            linkEndOf(p), linkEndOf(par), !!inRange);
                     }
                 }
             }
         }
         for (const p of game.piecesOf('player')) {
-            const par = near(game.parent(p));
-            if (par) {
-                const color = selGroupIds.has(p.id) && p.id !== game.selectedId ? '--sel-link' : '--link',
+            const par = near(game.parent(p)), inRange = par ? reach(p, par) : -1;
+            if (inRange >= 0) {
+                const color = (selGroupIds.has(p.id) && p.id !== game.selectedId ? '--sel-link' : '--link') + (inRange ? '' : '-faint'),
                     b = placeFrom(p, par);
-                drawLink(placeOf(p), b, color, chain(p), null, linkEndOf(p), linkEndOf(par));
+                drawLink(placeOf(p), b, color, chain(p), null, linkEndOf(p), linkEndOf(par), !!inRange);
                 if (b !== placeOf(par)) {
-                    drawLink(placeFrom(par, p), placeOf(par), color, chain(p), null, linkEndOf(p), linkEndOf(par));
+                    drawLink(placeFrom(par, p), placeOf(par), color, chain(p), null, linkEndOf(p), linkEndOf(par), !!inRange);
                 }
             }
         }

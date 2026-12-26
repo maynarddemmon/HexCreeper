@@ -248,27 +248,18 @@ test.describe('rules', () => {
         expect(r).toBe(true);
     });
     
-    test('healing flows up to a damaged ancestor first, then down; it says how much was used', async ({page}) => {
+    test('a heal heals the piece on it, as much as it\'s short of, and no one linked to it (Maynard, 12-25)', async ({page}) => {
         const r = await page.evaluate(() => {
-            const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs;
+            const g = hc.app.game, c = g.getPlayerCore(), [[x, y]] = hc.hex.dirs, heal = g.makeFixture(5, 5, 'heal');
             g.setGold(1000);
-            g.playerPlace(D[0][0], D[0][1], c); g.playerPlace(D[3][0], D[3][1], c);
-            const a = g.pieceAt(D[0][0], D[0][1]);
-            const kids = g.placeCells().filter(q => hc.hexDist(q, a) === 1 && hc.hexDist(q, c) > 1).slice(0, 2);
-            for (const q of kids) g.playerPlace(q.x, q.y, a);
-            const leaf = g.pieceAt(kids[0].x, kids[0].y);
-            for (const p of g.piecesOf('player')) g.setHp(p, Infinity);
-            g.setHp(c, g.maxHpOf(c) - 1); g.setHp(leaf, g.maxHpOf(leaf) - 1);
-            const used = [g.applyHeal(a, 1)];
-            const oneUp = g.hpOf(c) === g.maxHpOf(c) && g.hpOf(leaf) === g.maxHpOf(leaf) - 1;
-            g.setHp(c, g.hpOf(c) - 1);
-            used.push(g.applyHeal(a, 2));
-            const upAndDown = g.hpOf(c) === g.maxHpOf(c) && g.hpOf(leaf) === g.maxHpOf(leaf);
-            const gold = g.goldHeld();
-            used.push(g.applyHeal(a, 3));
-            return {oneUp, upAndDown, used, gold:g.goldHeld() - gold};
+            g.playerPlace(x, y, c);
+            const a = g.pieceAt(x, y);
+            g.setHp(c, g.maxHpOf(c) - 1);
+            g.setHp(a, g.maxHpOf(a) - 1);
+            const used = [g.fixtureEffect(heal, a, 3), g.fixtureEffect(heal, a, 3)];
+            return {used, full:g.hpOf(a) === g.maxHpOf(a), other:g.maxHpOf(c) - g.hpOf(c)};
         });
-        expect(r).toEqual({oneUp:true, upAndDown:true, used:[1, 2, 0], gold:0});
+        expect(r).toEqual({used:[1, 0], full:true, other:1});
     });
     
     test('eating two heals in one move: each gives its own, with no combo', async ({page}) => {

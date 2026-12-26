@@ -47,8 +47,9 @@
 	"xpValue":"5 * level",
 	"statPointsPerLevel":"1",
 	"multiKillBonusXP":"xp + xp * Math.min(20, killCount - 1) / 20",
-	"parentXPShare":"xp * rank / 20",
-	"childXPBonus":"xp * parentRank / 20",
+	// (No boons, but where a test sets it: see boons.spec)
+	"boonSize":"0",
+	"boonRange":"1 + rank + Math.max(0, Math.floor((cha - 10) / 2))",
 	// (Skills: XP as it was before them, all of an enemy's xp for killing it, no more or
 	// less for a skill untrained or favored, so the xp tests stand; skills.spec sets its own.)
 	"skillLevelXp":"10 * Math.pow(1.08, level)",

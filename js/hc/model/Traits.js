@@ -55,6 +55,9 @@
         (see leapOf, Movement.leapCells, leapPiece). The wind doesn't push one that has
         one (see Gusts.js).
     
+      - What it does for those the creature leads ("boon": Maynard, 12-25; a background's,
+        mostly): see Boons.js.
+    
       - Items ("items", as an enemy's: Maynard, 12-14): a creature made with it is
         given what isn't innate (its gear, carried, equipped if it can be: see
         Characters.giveTraitItems), once, and never loses it; what's innate (claws,
@@ -169,12 +172,13 @@
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes, attack and leap (see above), each or null; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes, attack and leap (see above), each or null; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
                 attack = entry.attack === undefined ? null : parseAttack(entry.attack),
                 leap = entry.leap === undefined ? null : parseLeap(entry.leap),
+                boon = entry.boon === undefined ? null : pkg.parseBoon(entry.boon),
                 items = pkg.Items.parseItemList(entry.items),
                 ok = at.all(entry, [
                     ['items', !!items, 'should be ' + pkg.Items.parseItemList.says],
@@ -195,6 +199,7 @@
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
+                    ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share}, as Boons.js says'],
                     ...attrChecks(entry)
                 ]);
             return ok ? {
@@ -202,7 +207,7 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null), attack, leap,
+                strikes:structuredClone(entry.strikes ?? null), attack, leap, boon,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;

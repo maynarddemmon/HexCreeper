@@ -172,5 +172,16 @@
             return text;
         };
     
+    /*  Boons in words (see Boons.js), in a list ('' for none): boons, [[key, n]] or a Map of
+        them, each n times size: "+2 damage, +2 First Aid (untrained too)". */
+    pkg.boonText = (boons, size = 1) => {
+        const all = new Map(boons);
+        return [...all].filter(([k, n]) => !k.startsWith('use:') && n * size > 0).map(([k, n]) => {
+            const [kind, id] = k.split(':'), v = n * size;
+            return kind !== 'skill' ? i18n('boon-' + kind, v) :
+                i18n(all.has('use:' + id) ? 'boon-skill-untrained' : 'boon-skill', v, pkg.skills.get(id)?.name ?? id);
+        }).join(', ');
+    };
+    
     pkg.logText = {logLine, logEntry, logKind, logName};
 })(hc);

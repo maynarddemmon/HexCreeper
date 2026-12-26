@@ -287,35 +287,25 @@ test('killing enemies gives xp; enough goes up a level, with its HP', async ({pa
     expect(r).toEqual([[[500, 1], [1000, 1], [1500, 1], [0, 2]], 14, 19]);
 });
 
-// A chain of your pieces: the core, a below it, b below a, each with the given rank; an
-// enemy next to b worth 20 xp (2000 hundredths), killed by b (on a cleared board). Their
-// xp, with no levelling up.
-const chainKill = (page, ranks, rules = {}) => page.evaluate(([ranks, rules]) => {
+// A chain of your pieces: the core, a below it, b below a; an enemy next to b worth 20 xp
+// (2000 hundredths), killed by b (on a cleared board). Their xp, with no levelling up.
+const chainKill = page => page.evaluate(() => {
     const g = hc.app.game, c = g.getPlayerCore();
-    Object.assign(g.gameMap.rules, {xpToLevel:'1000'}, rules);
+    Object.assign(g.gameMap.rules, {xpToLevel:'1000'});
     for (const p of g.piecesOf('player')) if (p !== c) g.removePiece(p);
     const a = g.addPiece('core', 'player', 1, 0, c.id),
         b = g.addPiece('core', 'player', 2, 0, a.id),
         e = g.addPiece('core', 'enemy', 3, 0);
-    g.recomputeRanks = () => {};
-    [c.rank, a.rank, b.rank] = ranks;
+    g.recomputeRanks();
     e.xpValue = 2000;
     b.ap = 100;
     g.playerAttack(b, 3, 0);
     return [c.xp, a.xp, b.xp, g.pieces.has(e.id)];
-}, [ranks, rules]);
-
-test('xp is shared up the links: a bonus for the parent\'s rank first, then a share of all that, of the passer\'s rank', async ({page}) => {
-    await clearBoard(page);
-    // b: 20 + 20 x 2/20 (a's rank 2) = 22. Passes 22 x 1/20 (its rank 1) = 1.1 to a, which
-    // gets 1.1 x 3/20 (the core's rank 3) = 0.165 more: 1.265 (rounded to 1.27), and
-    // passes 1.27 x 2/20 = 0.127 (0.13) to the core, which has no parent.
-    expect(await chainKill(page, [3, 2, 1])).toEqual([13, 127, 2200, false]);
 });
 
-test('xp sharing is two rules', async ({page}) => {
+test('xp goes to who earned it; those it\'s linked below get none, but for a boon (Maynard, 12-25: see boons.spec)', async ({page}) => {
     await clearBoard(page);
-    expect(await chainKill(page, [1, 1, 1], {childXPBonus:'0', parentXPShare:'xp / 2'})).toEqual([500, 1000, 2000, false]);
+    expect(await chainKill(page)).toEqual([0, 0, 2000, false]);
 });
 
 test('an enemy that dies of something else (a harm) is no one\'s kill: what was paid for hurting it stands', async ({page}) => {

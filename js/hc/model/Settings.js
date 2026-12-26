@@ -50,9 +50,9 @@
         // The critChance and fumbleChance rules' (see Combat.critOdds): the hit chance (in %),
         // and the attacker's luck less its target's (-100 to 100)
         CRIT_VARS = ['chance', 'luck'],
-        // The parentXPShare and childXPBonus rules': xp (in points), the piece's rank, its
-        // parent's, and its level
-        XP_VARS = [VAR_XP, 'rank', 'parentRank', VAR_LEVEL],
+        // The boonSize and boonRange rules' (see Boons.js): the leader's level and stats, and
+        // its rank
+        BOON_VARS = [...STAT_VARS, 'rank'],
         // The wornArmorBonus and wornDefenseBonus rules': a skill's level
         WORN_VARS = ['skill'],
         // The wadeCost and swimCost rules': how deep the liquid is, a share of the piece's
@@ -115,7 +115,7 @@
             needs two children to rank up). */
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
-            rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Skills.awardXp)
+            rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Boons.js)
             // Character creation (see Characters.characterProblem): the stat points a character
             // starts with, and how far a stat can go below and above its species' base value.
             rnum('creationPoints', 0, 30),
@@ -205,8 +205,9 @@
             // A killer's xp from a multi-kill (see Skills.js), of the xp the kills got it (in
             // points), how many there were (killCount), and its level
             rexpr('multiKillBonusXP', [VAR_XP, 'killCount', VAR_LEVEL]),
-            rexpr('parentXPShare', XP_VARS),   // passed up to a piece's parent, of what it got
-            rexpr('childXPBonus', XP_VARS), // more for a piece with a parent
+            // What a leader's boons are times, and how far they reach, in hexes (see Boons.js)
+            rexpr('boonSize', BOON_VARS),
+            rexpr('boonRange', BOON_VARS),
             // Skills (see Skills.js): the XP a level takes, the level a trained skill starts
             // at, a skill's value, what untrained and favored skills get of what they earn,
             // an enemy's xp shares (damage, defend, kill), and what stopping an attack pays.
