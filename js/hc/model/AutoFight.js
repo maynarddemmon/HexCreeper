@@ -154,7 +154,7 @@
             leader, or back to its leader (see above). Returns whether it did. @private */
         closeIn: function(p, foes) {
             const guide = this.guideOf(p);
-            if (!guide || guide.mapId !== p.mapId) return false;
+            if (!guide || !this.bridgedTo(p.mapId, guide.mapId)) return false;
             const leash = Math.max(LEASH, this.boonRange(guide)),
                 off = c => this.cellDist(guide, c),
                 at = new Set(foes.filter(e => off(e) <= leash + 1).map(e => this.key(e.x, e.y))),

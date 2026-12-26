@@ -284,6 +284,31 @@ test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out
     expect(r.out).toBeGreaterThan(26);
 });
 
+test('a follower comes after your core through the cave mouth (Maynard, 12-26)', async ({page}) => {
+    const r = await inTown(page, (g, town, caverns) => {
+        const c = g.getPlayerCore(), [x, y] = town.front[0], out = caverns.step.map(n => -n),
+            [bx, by] = [x - town.step[0], y - town.step[1]],
+            fresh = () => { for (const p of g.allPiecesOf('player')) p.ap = 900; };
+        g.world.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = [x, y];
+        g.world.board.set(g.key(x, y), c.id);
+        g.placed(c);
+        g.piecesMoved();
+        const kid = g.addFollower(c, bx, by, {species:'human', backgrounds:['soldier']});
+        fresh();
+        const went = g.playerAct(c, ...g.step(x, y, ...town.step));
+        for (let i = 0; i < 3; i++) {
+            for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+            fresh();
+            g.getSelected();
+            g.playerAct(c, ...g.step(c.x, c.y, ...out));
+        }
+        return [went, c.mapId, kid.mapId, g.cellDist(c, kid)];
+    });
+    expect(r.slice(0, 3)).toEqual([true, 'caverns_1', 'caverns_1']);
+    expect(r[3]).toBeLessThanOrEqual(2);
+});
+
 test('the cave mouth\'s tunnel gets to the Caverns\' start, walked without a climb, whatever the seed (Maynard, 12-11: with these it dead-ended)', async ({page}) => {
     const walked = [];
     for (const seed of [1, 3, 4, 6, 11]) {

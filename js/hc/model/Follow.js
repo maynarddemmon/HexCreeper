@@ -14,7 +14,8 @@
     yourself, it stays till its leader next moves.
     
     Its way is a route over what you've seen, off what would hurt it, jumping where there's
-    no walking (see Navigation.walkOrJump); a step onto a piece of yours waits for that to
+    no walking (see Navigation.walkOrJump), through level bridges, to other maps too
+    (Maynard, 12-26: it stopped at them); a step onto a piece of yours waits for that to
     move. With no way (its leader through a teleporter, say), it stays where it is. */
 (pkg => {
     'use strict';
@@ -70,12 +71,24 @@
             if (p.owner === 'player') for (const q of this.goingWith(p)) q.trailing = true;
         },
         
-        /*  Whether piece p of yours is behind: its leader, on its map, has gone further off
-            than FOLLOW_NEAR, and it could come (it's not overloaded, asleep or resting). */
+        /*  Whether piece p of yours is behind: its leader, on its map or one that level bridges
+            lead to from it, has gone further off than FOLLOW_NEAR, and it could come (it's not
+            overloaded, asleep or resting). */
         isBehind: function(p) {
             const leader = p.owner === 'player' && p.trailing && this.orderOf(p) !== 'off' ? this.guideOf(p) : null;
-            return !!leader && leader.mapId === p.mapId && this.cellDist(p, leader) > FOLLOW_NEAR &&
+            return !!leader && this.cellDist(p, leader) > FOLLOW_NEAR && this.bridgedTo(p.mapId, leader.mapId) &&
                 !this.isOverloaded(p) && !this.isDown(p);
+        },
+        
+        /*  Whether level bridges lead from the map with id from to the one with id to (or it's
+            the same), through others or not. */
+        bridgedTo: function(from, to) {
+            const found = new Set([from]);
+            for (const id of found) {
+                if (id === to) return true;
+                for (const m of this.nearMaps(this.maps.get(id))) if (m) found.add(m.id);
+            }
+            return false;
         },
         
         /*  The next cell on piece p's way to its leader, [x, y], or null if it has none. */
@@ -87,17 +100,21 @@
         /*  Your pieces that are behind come along, each a step (see above): those next below
             a leader first, then those below them. Returns whether any did. */
         followLeaders: function() {
-            if (this.following || this.over || !this.piecesOf('player').some(p => this.isBehind(p)) || this.enemyInSight()) return false;
+            const all = this.allPiecesOf('player');
+            if (this.following || this.over || !all.some(p => this.isBehind(p)) || this.enemyInSight()) return false;
             let came = false;
+            // (Each in its own map: one that's further behind than the maps next to this one
+            // isn't in play here)
+            const inOwn = (p, fn) => this.withMap(this.maps.get(p.mapId) ?? this.gameMap, fn);
             // (What each does isn't an action of yours: see Game.doAction)
             this.following = true;
-            const list = this.piecesOf('player').filter(p => this.orderOf(p) === 'off' || !this.guideOf(p)), had = new Set(list);
+            const list = all.filter(p => this.orderOf(p) === 'off' || !this.guideOf(p)), had = new Set(list);
             for (let i = 0; i < list.length && !this.over; i++) {
                 const leader = list[i],
                     led = this.goingWith(leader).filter(p => !had.has(p))
                         .sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
                 for (const p of led) had.add(p);
-                for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = this.follow(p) || came;
+                for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = inOwn(p, () => !this.enemyInSight() && this.follow(p)) || came;
                 list.push(...led.filter(p => this.pieces.has(p.id)));
             }
             this.following = false;
@@ -112,7 +129,7 @@
             if (!to || this.pieceAt(...to)) return false;
             const done = this.adjacent(p, {x:to[0], y:to[1]}) ? this.playerAct(p, ...to) : this.playerJump(p, ...to),
                 leader = this.guideOf(p);
-            if (!leader || leader.mapId === p.mapId && this.cellDist(p, leader) <= FOLLOW_NEAR) delete p.trailing;
+            if (!leader || this.cellDist(p, leader) <= FOLLOW_NEAR) delete p.trailing;
             return done;
         }
     });

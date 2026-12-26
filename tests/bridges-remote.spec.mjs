@@ -750,3 +750,71 @@ test('a bridge at a place may say which way its row runs, with its face: its twi
     // (An "e" row, its axis 1; with no dir, "se" is out of an "ne" row first, axis 0)
     expect(r).toEqual({ids:['a', 'b'], dir:'e', ways:[1, 0, 1], twin:['e', 'nw'], warnings:3});
 });
+
+test('those you lead come after you through a level bridge to another map (Maynard, 12-26: they stopped at it), and through more than one; one told to stay doesn\'t, nor through no bridge', async ({page}) => {
+    await bridged(page, {chain:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, {a, b, ab, bb} = br, c = g.getPlayerCore(), out = {},
+            put = (p, x, y) => {
+                g.world.board.delete(g.key(p.x, p.y));
+                [p.x, p.y] = [x, y];
+                g.placed(p);
+                g.world.board.set(g.key(x, y), p.id);
+                g.piecesMoved();
+            },
+            // (In front of its face, and further out)
+            before = (br, n = 1) => {
+                const [dx, dy] = hc.hex.dirs[br.face[0]];
+                return [br.cells[1].x + n * dx, br.cells[1].y + n * dy];
+            },
+            fresh = () => { for (const p of g.allPiecesOf('player')) p.ap = 900; };
+        // (All of it seen)
+        for (const m of g.maps.values()) for (const {x, y} of hc.hex.disk(...m.origin, 40)) if (m.has(x, y)) g.world.seenCells.add(g.key(x, y));
+        const kid = g.addFollower(c, ...before(ab, 3), {species:'human', backgrounds:['soldier']}),
+            far = g.addFollower(c, ...before(ab, 5), {species:'human', backgrounds:['soldier']});
+        put(c, ...before(ab));
+        g.setOrder(far, 'off');
+        fresh();
+        // Through it, and on
+        const [dx, dy] = hc.hex.dirs[(ab.face[0] + 3) % 6];
+        out.went = g.playerAct(c, ...g.step(c.x, c.y, dx, dy));
+        out.now = [c.mapId, g.gameMap.id];
+        for (let i = 0; i < 4; i++) {
+            fresh();
+            g.getSelected();
+            g.playerAct(c, ...g.step(c.x, c.y, ...hc.hex.dirs[bb.face[0]]));
+        }
+        for (let i = 0; i < 6; i++) {
+            fresh();
+            g.followLeaders();
+        }
+        out.came = [c.mapId, kid.mapId, g.cellDist(c, kid), !!kid.trailing, far.mapId];
+        // Left in the first, your core in the third: through both
+        const m = g.mapFor('c'), cu = m.bridges.byId.get('b:on');
+        put(kid, ...before(ab, 3));
+        put(c, ...before(cu));
+        g.selectedId = c.id;
+        g.getSelected();
+        for (const {x, y} of [...hc.hex.disk(cu.cells[0].x, cu.cells[0].y, 6)]) if (m.has(x, y)) g.world.seenCells.add(g.key(x, y));
+        g.leads(c);
+        out.behind = [g.gameMap.id, kid.mapId, g.bridgedTo('a', 'c'), g.isBehind(kid)];
+        for (let i = 0; i < 60 && g.isBehind(kid); i++) {
+            fresh();
+            g.followLeaders();
+        }
+        out.both = [kid.mapId, g.cellDist(c, kid), g.gameMap.id];
+        out.none = g.bridgedTo('a', 'elsewhere');
+        // One that fights, its leader and an enemy on the other side: it goes to them
+        put(kid, ...before(ab, 3));
+        put(c, ...before(bb));
+        g.getSelected();
+        g.setOrder(kid, 'fight');
+        const [ex, ey] = before(bb, 2);
+        g.withMap(b, () => g.addPiece('core', 'enemy', ex, ey));
+        fresh();
+        const was = g.cellDist(kid, c);
+        out.fights = [g.enemyInSight(), g.withMap(a, () => g.fightOnce(kid)), was - g.cellDist(kid, c)];
+        return out;
+    });
+    expect(r).toEqual({went:true, now:['b', 'a'], came:['b', 'b', 1, false, 'a'], behind:['c', 'a', true, true], both:['b', 1, 'c'], none:false, fights:[true, true, 1]});
+});

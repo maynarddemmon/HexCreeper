@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Followers come through level bridges** (Maynard, 12-26, a bug: they stopped at them): one follows its leader into another map, through as many bridges as it takes, and one told to fight goes to its leader's side through one.
 - **Chests are harder to break open, and breaking one harms what's in it** (Maynard, 12-26: there was little need for Lockpicking, when anything you'd pick could be smashed open for nothing).
   - A fixture's kind can have its own `hardness`, in place of its material's: a chest's is 8 (was its oak's 5), an iron-bound one's 10 (was 5), an ornate one's 12 (was its ironwood's 7). A sledgehammer is still the thing for it.
   - Each blow that harms one (or a cabinet, or a table) jars what's in it, by the new `jarHarm` rule: what wears loses durability, and each of the rest that's softer than it may be destroyed. The softer it is, and the more of the chest's HP the blow took, the worse: smashing a plain chest open ruins most cloth, food and glass, wears leather badly and bows less, and costs metal weapons and armor 10 to 20 durability. Coins are worth as much dinged, so they come to no harm. The log says what broke.
