@@ -179,16 +179,16 @@ const edges = page => page.evaluate(() => {
     return [Math.round(r.left), Math.round(innerWidth - r.right)];
 });
 
-test('the sheet sits on the right, 8 px from the window\'s edge, and 325 from the left (Maynard, 12-26: the HUD\'s bars showing), 900 wide at least while the window allows', async ({page}) => {
+test('the sheet sits on the right, 8 px from the window\'s edge, and 300 from the left, 900 wide at least while the window allows', async ({page}) => {
     await page.setViewportSize({width:1600, height:900});
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
-    await expect.poll(() => edges(page)).toEqual([325, 8]);
+    await expect.poll(() => edges(page)).toEqual([300, 8]);
     // (The room over 900, the list's: the doll as wide as it was)
     const widths = () => page.evaluate(() => ['.hc-rag-canvas', '.hc-rag-area'].map(s => document.querySelector(s).offsetWidth));
     const [doll, list] = await widths();
     await page.setViewportSize({width:1800, height:900});
-    await expect.poll(() => edges(page)).toEqual([325, 8]);
+    await expect.poll(() => edges(page)).toEqual([300, 8]);
     expect(await widths()).toEqual([doll, list + 200]);
     // (Narrower, 900 wide, the rest on the left; then as wide as the window lets it be)
     await page.setViewportSize({width:1100, height:700});
@@ -205,7 +205,7 @@ test('the Character page\'s three columns share the room over 900 equally (Mayna
         while (!v.isA?.(hc.CharacterSheet)) v = v.parent;
         return [v._who.width, v._left.width, v._right.width, v._columns.x, v._right.x, v._skillGrid.width];
     });
-    await expect.poll(widths).toEqual([550, 325, 325, 550, 325, 1184]);
+    await expect.poll(widths).toEqual([558, 333, 333, 558, 333, 1209]);
     await page.setViewportSize({width:1000, height:900});
     await expect.poll(widths).toEqual([450, 225, 225, 450, 225, 884]);
 });

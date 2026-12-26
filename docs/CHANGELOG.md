@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Choose which of your party is selected from the info panel** (Maynard, 12-26: "Tab works, but an explicit mechanism is needed. Possibly the name in the HUD?"): with more than one piece, the selected one's name at the top left is a button that opens a menu of them all, each with its HP. One chosen that's off the screen is brought into view, as it now is with Tab too.
 - **A lantern turns off and on** (Maynard, 12-26): N, or Turn off lantern in the piece menu, for one the piece wears or holds; Turn off on its card in the Inventory, for that or one on the ground in reach. Off, it gives no light and burns no oil, wherever it goes, till it's turned on; its name says so, "lantern (off)". It takes what moving an item does (a quarter point), and nothing to light it with.
 - **Giving things to your party** (Maynard, 12-26: "a way to transfer items between party members directly"): a thing's card has **Give to** each of your pieces next to you (with none next to you, Give… is off, saying so). Dragged onto the hex of one of your pieces, or Put… there, it's given to them: it went on the ground at their feet. What you wear comes off for it.
 - **Which altars lead somewhere shows** (Maynard, 12-26): a sanctified altar whose other end is still defiled glows dimly, hardly past itself; once its other end's sanctified, it lights the ground round it, as it did. Pointing at it says so too. Prayed at, it no longer opens onto nothing: it says the altar there is defiled.

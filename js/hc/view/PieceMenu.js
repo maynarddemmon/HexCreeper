@@ -32,14 +32,14 @@
                 onPick = attrs.onPick;
             delete attrs.items;
             delete attrs.onPick;
-            attrs.width = MENU_WIDTH;
+            attrs.width ??= MENU_WIDTH;
             attrs.visible = false;
             
             self.callSuper(parent, attrs);
             
             self.getIDE().setAttribute('role', 'menu');
             self._buttons = items.map(item => {
-                const btn = new pkg.Btn(self, {width:MENU_WIDTH, text:labelOf(item), fontSize:fontSizeMedium}, [{
+                const btn = new pkg.Btn(self, {width:self.width, text:labelOf(item), fontSize:fontSizeMedium}, [{
                     doActivated: () => {
                         if (item.enabled()) {
                             onPick();

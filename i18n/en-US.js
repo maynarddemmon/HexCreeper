@@ -141,10 +141,14 @@ myt.I18N.setDictionary({
 
 // Info Panel
 "info-map-wind":"$0 · wind rising from the $1",
-"info-map":"Map",
 "info-goal-elsewhere":"$0: $1",
-"info-selected":"Selected",
 "info-selected-value":"$0 · level $1 ·",
+"info-selected-rest":"· level $0 ·",
+"info-party":"$0 ▾",
+"info-party-piece":"$0 · HP $1/$2",
+"tip-party":"Choose which of your party to select. (Tab selects the next.)",
+"tip-party-piece":"Select $0.",
+"tip-party-selected":"$0 is selected.",
 "info-turn-value":"turn $0",
 "info-linked":"Linked piece",
 "info-detached":"Detached piece",

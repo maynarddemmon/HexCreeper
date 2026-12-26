@@ -221,17 +221,6 @@ test('the Center button turns following on and off, and shows which; S turns it 
     }
 });
 
-// (Maynard, 12-12: Place is out of the menu for now, its key too: re-enable this with it)
-test.skip('Esc cancels choosing where to place', async ({page}) => {
-    await startGame(page);
-    await clearBoard(page);
-    await page.evaluate(() => {hc.app.game.setGold(100); hc.view.draw();});
-    await page.keyboard.press('p');
-    await expect(page.getByText(/Place piece: choose an empty cell/)).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByText(/Place piece: choose an empty cell/)).toBeHidden();
-});
-
 test('click on one of your pieces selects it', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -470,7 +459,9 @@ test('the info panel: the map on a line (its seed is in Settings), then the sele
         g.pieceAt(x, y).parentId = null;
         hc.view.draw();
     });
-    await expect(page.getByText(T('info-selected-value', T('info-detached'), 1), {exact:true})).toBeVisible();
+    // (Its name a button, there being two: Maynard, 12-26)
+    await expect(page.getByText(T('info-party', T('info-detached')), {exact:true})).toBeVisible();
+    await expect(page.getByText(T('info-selected-rest', 1), {exact:true})).toBeVisible();
 });
 
 test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {
@@ -503,4 +494,70 @@ test('the info panel: a need\'s value is green while it does the piece good, red
         .map(d => [d.style.backgroundColor, parseFloat(d.style.width)]));
     const full = widths.find(([c]) => c === 'var(--ap-bar)')[1], partial = widths.find(([c]) => c.includes('partial'))[1];
     expect(partial).toBeCloseTo(full * 1.5, 0);
+});
+
+test('with more than one piece of yours, the name in the info panel opens a menu of them (Maynard, 12-26): one picked is selected, and brought into view', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const party = page.locator('.myt-PartyBtn'), turn = button(page, T('btn-end-turn')),
+        choices = page.getByRole('menuitem').filter({visible:true}),
+        selected = () => page.evaluate(() => hc.app.game.getSelected().name);
+    // (Alone, only its name, as it was)
+    await expect(party).toBeHidden();
+    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.name = 'Tess';
+        for (const [name, x] of [['Bram', 1], ['Ana', 40]]) g.addPiece('core', 'player', x, 0, c.id).name = name;
+        g.selectedId = c.id;
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    await expect(party).toHaveText('Tess ▾');
+    await expect(page.getByText(T('info-selected-rest', 1), {exact:true})).toBeVisible();
+    // (The level and the turn after it)
+    const [a, b, c] = [await party.boundingBox(), await page.getByText(T('info-selected-rest', 1), {exact:true}).boundingBox(), await turn.boundingBox()];
+    expect(b.x).toBeGreaterThan(a.x + a.width - 2);
+    expect(c.x).toBeGreaterThan(b.x + 20);
+    // Clicked, the menu, under it; again, or Esc, or a click on the board, it closes
+    await party.click();
+    await expect(choices).toHaveText([/^Tess · HP \d+\/\d+$/, /^Bram · HP/, /^Ana · HP/]);
+    expect((await choices.first().boundingBox()).y).toBeGreaterThan(a.y + a.height - 2);
+    await party.click();
+    await expect(choices).toHaveCount(0);
+    await party.click();
+    await expect(choices).toHaveCount(3);
+    await page.keyboard.press('Escape');
+    await expect(choices).toHaveCount(0);
+    await party.click();
+    await page.mouse.click(...await cellOnPage(page, -3, 3));
+    await expect(choices).toHaveCount(0);
+    expect(await selected()).toBe('Tess');
+    // Picked, it's selected, the camera where it was
+    const cam = () => page.evaluate(() => hc.view.camTarget()), was = await cam();
+    await party.click();
+    await choices.filter({hasText:'Bram'}).click();
+    await expect.poll(selected).toBe('Bram');
+    await expect(party).toHaveText('Bram ▾');
+    await expect(choices).toHaveCount(0);
+    expect(await cam()).toEqual(was);
+    // (The board's keys still its own: Space ends the turn)
+    const n = await page.evaluate(() => hc.app.game.turn);
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBe(n + 1);
+    // One off the screen: the board goes to it
+    await party.click();
+    await choices.filter({hasText:'Ana'}).click();
+    await expect.poll(selected).toBe('Ana');
+    await expect.poll(() => page.evaluate(() => {
+        const V = hc.view, q = hc.app.game.getSelected(), [x, y] = V.cellCenter(q.x, q.y);
+        return x > 0 && x < V.W && y > 0 && y < V.H;
+    })).toBe(true);
+    // As Tab does
+    await page.keyboard.press('Tab');
+    await expect.poll(selected).toBe('Tess');
+    await expect.poll(() => page.evaluate(() => {
+        const V = hc.view, q = hc.app.game.getSelected(), [x, y] = V.cellCenter(q.x, q.y);
+        return x > 0 && x < V.W && y > 0 && y < V.H;
+    })).toBe(true);
 });

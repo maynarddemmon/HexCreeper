@@ -13,11 +13,12 @@
             click(sel, c, mode)  a click on cell c: the mode's over first (it may start
                                  another, or go on, as Shovel does); true if the piece did
                                  something (see GameView.afterTurn), else false
-        sel is the selected piece; mode, V.mode as it is (or was, for click). Three are a
+        sel is the selected piece; mode, V.mode as it is (or was, for click). Four are a
         choice in a menu beside the board rather than of a cell (menu: a click on the board
         just ends them): what to do to a fixture (useChoice, {x, y}: see App.js,
-        makeActionMenu), what to throw (throwChoice: see makeThrowMenu) and which god to
-        pray to (prayChoice: see makePrayMenu; Maynard, 12-20).
+        makeActionMenu), what to throw (throwChoice: see makeThrowMenu), which god to
+        pray to (prayChoice: see makePrayMenu; Maynard, 12-20) and which of your pieces to
+        select (partyChoice: see makePartyMenu; Maynard, 12-26).
         
         So a new mode is an entry here, a way to start it, and anything it draws of its own
         (see Render.js: a jump's colors and ghost, attack's range and label,
@@ -97,6 +98,7 @@
         useChoice:{menu:true},
         throwChoice:{menu:true},
         prayChoice:{menu:true}, // (which god to pray to: see App.js, Pray)
+        partyChoice:{menu:true}, // (which of your pieces to select: see App.js, PartyBtn)
         
         // Dig: the ground on the selected piece's cell or next to it (see Digging.js). Over
         // a cell it can dig, how likely it is to hit, what it does, and how much is left of

@@ -14,6 +14,7 @@
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
         prayMenu = null, // the choice of a god to pray to (see Pray), while it's open
+        partyMenu = null, // the choice of which of your pieces to select (see PartyBtn), while it's open
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -277,7 +278,7 @@
                 onPiece:id => {
                     const q = game.allPiecesOf('player').find(q => String(q.id) === id);
                     if (!q) return;
-                    game.selectedId = q.id;
+                    selectPiece(q);
                     openCharacter(q, sheet.getTab());
                 },
                 onDescription:text => {
@@ -848,6 +849,42 @@
             draw();
         },
         
+        /*  Selects your piece q (Tab, the info panel's name, the sheet's), whatever mode the
+            board was in over, and brings it into view if it's off the screen (Maynard, 12-26;
+            in another map, the camera cuts to it: see View.reframe). */
+        selectPiece = q => {
+            const was = game.gameMap;
+            game.selectedId = q.id;
+            game.getSelected();
+            if (game.gameMap === was && !V.following()) {
+                const [x, y] = V.cellCenter(q.x, q.y);
+                if (x < 0 || x > V.W || y < 0 || y > V.H) {
+                    V.panTo(...pkg.hex.center(q.x, q.y), true, V.camTarget()[2]);
+                    V.framedOn(q);
+                }
+            }
+            cancelModes();
+        },
+        
+        // What your piece q is called in the info panel: your core by its name; another by its
+        // own, if it has one, or as linked or not
+        hudName = q => q.id === game.playerCoreId || q.name ? logName(game.whoOf(q), true) :
+            i18n(q.parentId ? 'info-linked' : 'info-detached'),
+        
+        /*  The menu of your pieces to select from, in Tab's order, under the name in the info
+            panel (Maynard, 12-26: see PartyBtn), each with its HP; the one selected, off. */
+        makePartyMenu = () => new pkg.PieceMenu(appView, {
+            // (Over the bars: they don't show through)
+            width:PARTY_WIDTH, bgColor:'var(--bg)',
+            items:game.allPiecesOf('player').map(q => ({
+                label:() => i18n('info-party-piece', hudName(q), game.hpShown(q), game.maxHpShown(q)),
+                tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', hudName(q)),
+                enabled:() => game.pieces.has(q.id) && q.id !== game.selectedId,
+                run:() => selectPiece(q)
+            })),
+            onPick:() => {V.mode = null;}
+        }),
+        
         // The Center button: following the selected piece (see follow), or not.
         toggleFollow = () => {
             if (V.following()) {
@@ -890,6 +927,8 @@
         HUD_BAR_HEIGHT = 6,
         HUD_VALUE_X = HUD_LABEL_WIDTH + HUD_GAP, // where a line's value starts (a bar, on a bar's line)
         HUD_TURN_GAP = 4, // between the selected piece and the turn (see TurnBtn)
+        HUD_BTN_PAD = 6,  // the room a button leaves at each side of its text
+        PARTY_WIDTH = 220, // the menu of your pieces (see makePartyMenu)
         
         /*  A line of the info panel: its label, right aligned (so the labels line up at
             their right), and after it its value, left aligned (so the values line up at
@@ -966,6 +1005,44 @@
                 const clicked = this.mouseOver;
                 endTurn();
                 if (clicked) this.getIDE().blur();
+            }
+        }),
+        
+        /*  The selected piece's name in the info panel, once you have more than one (Maynard,
+            12-26: "an explicit mechanism is needed" to go from one of your party to another,
+            besides Tab): a click opens the menu of them under it (the partyChoice mode: see
+            makePartyMenu), or closes it. */
+        PartyBtn = new JSClass('PartyBtn', Btn, {
+            initNode: function(parent, attrs) {
+                attrs.buttonType = 'underline';
+                attrs.textColor ??= colorAccent;
+                attrs.fontFamily = fontFamilyMono;
+                attrs.fontSize = fontSizeMedium;
+                attrs.fontWeight = 'normal';
+                attrs.visible = false;
+                attrs.tooltip = i18n('tip-party');
+                this.callSuper(parent, attrs);
+                this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
+                this.getIDE().setAttribute('aria-haspopup', 'menu');
+            },
+            
+            /*  The name it shows (fitted again once the fonts are in). */
+            setName: function(name) {
+                const key = name + '|' + document.fonts?.status;
+                if (this._shown !== key) {
+                    this._shown = key;
+                    this.setText(i18n('info-party', name));
+                    this.sizeViewToDom();
+                }
+            },
+            
+            doActivated: function() {
+                const open = V.mode?.id === 'partyChoice';
+                stopNav('');
+                cancelModes();
+                if (!open) V.mode = {id:'partyChoice'};
+                draw();
+                if (this.mouseOver) this.getIDE().blur();
             }
         }),
         
@@ -1065,7 +1142,8 @@
                 
                 self.getIDS().pointerEvents = 'none'; // Let clicks go through to the map.
                 
-                self.selected = new HudLine(self, {label:i18n('info-selected'), valueColor:colorAccent});
+                self.selected = new HudLine(self, {valueColor:colorAccent});
+                self.partyBtn = new PartyBtn(self.selected, {x:HUD_VALUE_X - HUD_BTN_PAD, y:-2});
                 self.turnBtn = new TurnBtn(self.selected, {x:HUD_VALUE_X, y:-2});
                 
                 new View(self, {height:padding/2});
@@ -1078,7 +1156,7 @@
                 
                 new View(self, {height:padding/2});
                 
-                self.mapInfo = new HudLine(self, {label:i18n('info-map')});
+                self.mapInfo = new HudLine(self);
                 
                 new View(self, {height:padding/2});
                 
@@ -1090,9 +1168,12 @@
             update: function() {
                 const self = this,
                     sel = game.getSelected(),
+                    party = sel?.owner === 'player' && game.allPiecesOf('player').length > 1,
                     bars = self.bars;
+                self.partyBtn.setVisible(party);
                 // (And the wind, when it's rising: see Gusts.js)
-                const {name:mapName, def:mapDef, origin} = game.gameMap, wind = game.windRising(...origin);
+                const {name:mapName, def:mapDef, origin} = game.gameMap,
+                    wind = game.windRising(...origin);
                 self.mapInfo.update(!mapDef ? i18n('info-none') : wind === null ? mapName :
                     i18n('info-map-wind', mapName, i18n('way-' + pkg.bridges.DIR_NAMES[wind])));
                 // (Each bar not shown now hidden: see HudBar.show)
@@ -1102,10 +1183,11 @@
                         bar.show(...args);
                     };
                 if (sel) {
-                    // (Your core by its name; another piece by its own, if it has one, or as linked or not.)
-                    const name = sel.id === game.playerCoreId || sel.name ? logName(game.whoOf(sel), true) :
-                        i18n(sel.parentId ? 'info-linked' : 'info-detached');
-                    self.selected.update(i18n('info-selected-value', name, sel.level));
+                    // (With more than one piece of yours, its name's the button to choose
+                    // another: see PartyBtn)
+                    const name = hudName(sel);
+                    if (party) self.partyBtn.setName(name);
+                    self.selected.update(party ? i18n('info-selected-rest', sel.level) : i18n('info-selected-value', name, sel.level));
                     // AP, with a dash at each whole point
                     const pool = game.apMax(sel),
                         dashes = [];
@@ -1143,15 +1225,16 @@
                 }
                 // The turn, after the rest (see TurnBtn), as far along as its text goes (worked
                 // out only when it changes, or once the fonts are in)
-                const value = self.selected._value, turnBtn = self.turnBtn,
-                    after = value.text + '|' + document.fonts?.status;
+                const value = self.selected._value, turnBtn = self.turnBtn;
+                value.setX(party ? self.partyBtn.x + self.partyBtn.width : HUD_VALUE_X);
+                const after = value.text + '|' + value.x + '|' + document.fonts?.status;
                 turnBtn.setTurn(game.turn);
                 turnBtn.setDisabled(game.over);
                 if (self._turnAfter !== after) {
                     self._turnAfter = after;
                     const range = document.createRange();
                     range.selectNodeContents(value.getIDE());
-                    turnBtn.setX(HUD_VALUE_X + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
+                    turnBtn.setX(value.x + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
                 }
                 for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
                 
@@ -1494,6 +1577,20 @@
                 prayMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
                 prayMenu.setVisible(true);
             }
+            // Which of your pieces to select, under the name in the info panel (the partyChoice
+            // mode: see PartyBtn)
+            const partyChoice = V.mode?.id === 'partyChoice';
+            if (partyMenu && !partyChoice) {
+                partyMenu.destroy();
+                partyMenu = null;
+            }
+            if (partyChoice && !partyMenu) partyMenu = makePartyMenu();
+            if (partyMenu) {
+                partyMenu.refresh();
+                partyMenu.setX(infoPanel.x + HUD_VALUE_X);
+                partyMenu.setY(infoPanel.y + infoPanel.selected.y + infoPanel.partyBtn.y + infoPanel.partyBtn.height);
+                partyMenu.setVisible(true);
+            }
             // Throwing what's run out (the last of it gone): attack mode ends
             if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;
             
@@ -1765,8 +1862,7 @@
                     const mine = game.allPiecesOf('player');
                     if (!mine.length) return;
                     const i = mine.findIndex(p => p.id === game.selectedId);
-                    game.selectedId = mine[(i + (e.shiftKey ? mine.length - 1 : 1)) % mine.length].id;
-                    cancelModes();
+                    selectPiece(mine[(i + (e.shiftKey ? mine.length - 1 : 1)) % mine.length]);
                     return;
                 }
                 // In attack mode (or throwing), ending the turn keeps it: for the points back,

@@ -19,7 +19,7 @@ The Inventory tab shows what your character will start with. Confirm, and you're
 <span style="font-size:16px;">TURNS AND ACTION POINTS</span>
 Everything a piece does costs action points. A step, an attack or a jump is an action: 1 point. Smaller things cost a part of a point: taking or dropping something, equipping it, eating or drinking. A piece's pool is 1 + con/10 points, and it gets back 0.5 + agl/40 at the end of each turn. Being thirsty, carrying a heavy load or having just climbed or jumped can lower that. When an enemy first comes into sight, both sides get a little more.
 - Click your piece to select it. Then click a highlighted cell to step there, or use Q E / A D / Z C or the numpad. W and X go straight up and down the board, zigzagging.
-- Tab selects your next piece, if you have more than one.
+- With more than one piece, click the selected one's name, at the top left, to choose another from a list. Tab selects the next. Or click a piece on the board.
 - End Turn is Space (or . or numpad 5). The turn also ends by itself once nothing can act. Then the enemies move.
 - A piece without the points to act is drawn hollow. The thin bar under its HP bar shows its points.
 

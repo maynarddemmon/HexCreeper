@@ -219,7 +219,7 @@ test('the sheet\'s name can be edited after creation: a placed piece can be name
     // (Its title its name, as it's typed: Maynard, 12-18)
     await expect.poll(() => sheetTitle(page)).toBe('Pip');
     await page.keyboard.press('Escape');
-    await expect(page.getByText('Pip · level 1 ·', {exact:true})).toBeVisible();   // the info panel (the turn after it: see TurnBtn)
+    await expect(page.getByText(T('info-party', 'Pip'), {exact:true})).toBeVisible();   // the info panel (a button, there being two: see PartyBtn)
     // Emptied, it has none again; your core keeps its own.
     await page.keyboard.press('h');
     await name.fill('  ');

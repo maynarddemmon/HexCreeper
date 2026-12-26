@@ -20,7 +20,7 @@
         PAGE_WIDTH = 900,                      // the dialog, if the window allows, and its pages, at least
         // (Maynard, 12-26: what's left of the dialog, to see the HUD's bars, wider than that:
         // it grows to it, and gives it up before being narrower)
-        LEFT_MARGIN = 325,
+        LEFT_MARGIN = 300,
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
         TABS = ['character', 'skills', 'inventory'],
         // (A tab's key: H, K or I, see _keyDownCapture)
