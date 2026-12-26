@@ -620,15 +620,15 @@
             SpawnGenerator.spawnGroup; or a follower of yours: see Follow.addFollower): with
             what a character gets for them: skills (see Skills.levelSkills) and stat points,
             spent on whichever costs least of what it attacks with (dex with a bow or a sling
-            in hand, else str), con and agl; and its profile's HP and XP up by as much as a character's
+            in hand, else str), con and agl, with more besides (points); and its profile's HP and XP up by as much as a character's
             max HP would be (the maxHp rule's). */
-        raiseLevel: function(p, n) {
-            if (!(n > 0)) return;
+        raiseLevel: function(p, n, more = 0) {
+            if (!(n > 0 || more > 0)) return;
             const from = p.level, was = this.statRule('maxHp', p), base = {...p.stats},
                 held = this.equippedIn(p, 'weapon'),
                 attacks = held && this.itemKind(held).equip?.attacks?.ranged ? 'dex' : 'str',
                 cost = s => p.stats[s] < this.statRange(p, s)[1] ? this.statPointCost(p.stats[s] + 1, base[s]) : Infinity;
-            let points = 0;
+            let points = more;
             for (let i = 0; i < n; i++) {
                 p.level++;
                 points += Math.max(0, this.statRule('statPointsPerLevel', p));

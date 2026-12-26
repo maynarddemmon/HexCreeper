@@ -17,7 +17,7 @@ JS.Packages(file => {
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.EFFECT_FOCUSING',
         'hc.MODIFIER_WEARINESS','hc.MODIFIER_WASTED','hc.SKILL_LUCK','hc.SKILL_DODGE','hc.SKILL_THROWING','hc.SKILL_UNARMED','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING',
         'hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING','hc.SKILL_CLIMBING','hc.SKILL_SWIMMING','hc.SKILL_WEAPONSMITHING',
-        'hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING','hc.SKILL_HAGGLE',
+        'hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING','hc.SKILL_HAGGLE','hc.SKILL_INFLUENCE',
         'hc.PARENT_DEATHS',
         'hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_FEATURE',
@@ -195,13 +195,14 @@ JS.Packages(file => {
     );
     // (Praying, gods and altars: Maynard, 12-20)
     file(MODEL_ROOT + 'Prayer.js').provides('hc.Prayer','hc.gods').requires('hc.Subtypes','hc.Schedule','hc.EFFECT_FOCUSING');
+    file(MODEL_ROOT + 'Recruits.js').provides('hc.Recruits').requires('hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.SKILL_INFLUENCE','hc.XP_UNIT');
     file(MODEL_ROOT + 'Trade.js').provides('hc.Trade').requires('hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.XP_UNIT');
     file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.check','hc.hex');
     file(MODEL_ROOT + 'Teleporters.js').provides('hc.teleporters').requires('hc.check','hc.hex');
     file(MODEL_ROOT + 'MapCells.js').provides('hc.MapCells').requires('hc.cfg');
     file(MODEL_ROOT + 'GameMap.js').provides('hc.GameMap','hc.World').requires('hc.settings','hc.bridges','hc.teleporters','hc.MapCells');
     file(MODEL_ROOT + 'Spawners.js').provides('hc.Spawners').requires('hc.LocalizedSpawnGenerator');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Signs','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Risks','hc.Durability','hc.Quality','hc.Repair','hc.Prayer','hc.Trade','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Follow','hc.AutoFight','hc.Boons','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Signs','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Risks','hc.Durability','hc.Quality','hc.Repair','hc.Prayer','hc.Trade','hc.Recruits','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Follow','hc.AutoFight','hc.Boons','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.NEEDS','hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS'
     );
@@ -227,6 +228,7 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'MapsDialog.js').provides('hc.MapsDialog').requires(
         'hc.AckDialog','hc.maps','hc.UnderlineBtn','hc.WideView'
     );
+    file(VIEW_ROOT + 'HireDialog.js').provides('hc.HireDialog').requires('hc.AckDialog','hc.Btn','hc.WideView','hc.logText');
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
     // the list it was; 12-18, a page of the character sheet's)
@@ -259,6 +261,6 @@ JS.Packages(file => {
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.MapBrief','hc.CharacterSheet','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.HireDialog','hc.MapBrief','hc.CharacterSheet','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
     );
 });

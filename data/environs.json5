@@ -1025,6 +1025,31 @@
 			"borderColor":"#2c2f35"
 		},
 		
+		// The tavern's (Maynard, 12-26: people standing in it, once they can be talked to; for now
+		// a board): who's looking for work, coming and going (see js/hc/model/Recruits.js)
+		"hiring_board":{
+			"type":"feature",
+			"name":"Adventurers for Hire",
+			"description":"A board in the tavern, notes pinned all over it: who's in town and looking for work. Step into it to read it.",
+			"height":1.8,
+			"shape":"square", "size":0.8,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"forHire":{
+				"people":8, "here":[300, 800], "away":[400, 1200],
+				"names":[
+					"Ansel", "Bram", "Brisa", "Cass", "Corwen", "Dagny", "Doran", "Edda", "Elke", "Fenn", "Finch",
+					"Garrick", "Greta", "Hesper", "Hob", "Ilse", "Jory", "Joss", "Kestrel", "Lark", "Lorne", "Maren",
+					"Moss", "Nell", "Nils", "Orla", "Osric", "Petra", "Quill", "Rook", "Runa", "Sorrel", "Tamsin",
+					"Ulf", "Vesna", "Wren", "Yara", "Zeke"
+				]
+			},
+			"fillColor":"#b08a5a",
+			"borderColor":"#5a4326"
+		},
+		
 		// Leather armor and clothing (Maynard, 12-24)
 		"leather_counter":{
 			"type":"feature",

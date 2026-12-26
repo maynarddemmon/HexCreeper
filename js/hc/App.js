@@ -23,6 +23,7 @@
         settingsDialog,
         characterSheet,
         mapsDialog,
+        hireDialog,
         mapBrief,
         
         upDownSide = 0, // which side W and X go first, 0: left (Q, Z), 1: right (E, C); see stepUpDown
@@ -734,8 +735,18 @@
             a container in the way (a chest), opens it, if it's shut, and the Inventory, at
             its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep); or,
             into a font or an altar, the Inventory at its hex, it selected (Maynard, 12-22:
-            see Fixtures.lookStep). Returns whether it did anything. */
+            see Fixtures.lookStep); or into the tavern's board, who's for hire. Returns whether it did anything. */
         stepInto = (p, x, y) => {
+            // (The tavern's board: Maynard, 12-26, see Recruits.js)
+            const board = game.boardAt(p, x, y);
+            if (board) {
+                hireDialog ??= new pkg.HireDialog(appView, {onDone:() => {
+                    gameView.afterTurn();
+                    draw();
+                }});
+                openWhenClear(() => {hireDialog.show(game, p, board);});
+                return true;
+            }
             const look = game.lookStep(p, x, y), box = look || game.containerStep(p, x, y);
             if (box) {
                 openInventory(p, {

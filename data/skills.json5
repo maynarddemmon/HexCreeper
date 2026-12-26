@@ -263,6 +263,15 @@
 			"abilityExpr":"cha",
 			"useUntrained":true
 		},
+		// (Maynard, 12-26: for now, talking an adventurer for hire into joining you; see
+		// js/hc/model/Recruits.js)
+		"influence":{
+			"name":"Influence",
+			"description":"Bringing people round: talking them into joining you.",
+			"group":"other",
+			"abilityExpr":"cha",
+			"useUntrained":true
+		},
 		"luck":{
 			"name":"Luck",
 			"description":"Things going your way. What you learn with no skill of yours to favor goes here.",

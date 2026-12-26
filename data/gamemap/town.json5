@@ -77,6 +77,8 @@
 				"B":{"solid":"stone_wall", "fixture":"blacksmith_counter", "chance":100},
 				// the leather shop's counter
 				"H":{"solid":"stone_wall", "fixture":"leather_counter", "chance":100},
+				// the tavern's board of adventurers for hire
+				"P":{"solid":"stone_wall", "fixture":"hiring_board", "chance":100},
 				// the signpost at the edge of the square, by the bridge
 				"!":{"fixture":"signpost", "chance":100, "signs":[
 						{"text":"cave", "orientation":"nw", "color":"#a77", "height":1.9},
@@ -190,7 +192,7 @@
 				"N N M M M M M M M M M M M M M G G G f f f f f f f f f f T T T f t t t t . . . . . . , , , , , , W _ @ C _ _ # . t t , t t f f f f f f f f f f f f r q r r r T T T T T T f T G g g M M M M M M M N N",
 				" N N M M M M M M M M M g g G G G T f f f f f f f f f T T T T T t t t t . # # # # # . , , , , . # # # # # # # # . t t , , Y f f f f f f f f f f f f r q q q r r T T T T f f f G g M M M M M M M M N N",
 				"N N M M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T t t . # _ _ _ # # , , , , , , , , , , . . . . t t t t , , f f f f f f f f f f f f f r r q q r T T T f f f G g g M M M M M M M N N",
-				" N N M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T T t t . # _ _ _ E , . # # V # # . # # V # # . t t t t f Y , f f f f f f f f f f f f , , ^ ^ ~ ^ , T T f f f G g M M M M M M M M N N",
+				" N N M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T T t t . # P _ _ E , . # # V # # . # # V # # . t t t t f Y , f f f f f f f f f f f f , , ^ ^ ~ ^ , T T f f f G g M M M M M M M M N N",
 				"N N M M M M M M g g g G G G G T T f f f f f f f f f T T T T T T T T f . # # # # # . . # _ _ _ # . # _ _ _ # . t t t f f f t , , , , , , f f f f f , , f T r q r T T f f f f G g M M M M M M M M N N",
 				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # _ _ _ # . t t f f f T t t f , Y f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
 				"N N M M M M M M g g G G G G G G G f f f f f f f t t t . t T T T f f f f T t t t t t . # # # # # . # # # # # . t f T T T T T T T Y , t t f f f f f f f f r q r f f f f G G g g M M M M M M M M M N N",

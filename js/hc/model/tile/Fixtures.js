@@ -153,6 +153,9 @@
       dropping what was there. It can't be got at but by buying (nothing in it taken,
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
       categories it buys (see items.json5: itemCategories).
+    - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire
+      (Maynard, 12-26: see Recruits.js): how many there are in all, here or away, how many
+      turns each stays here and stays away, [min, max] each, and the names they're given.
     - holds: {"fluid", "capacity", "refill"}: it holds a liquid (a font, a basin): made
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
@@ -403,6 +406,12 @@
             isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) ?
                 {restock:v.restock, buys:[...v.buys]} : undefined,
         
+        // (A board's of adventurers for hire: see above)
+        parseForHire = v => v === undefined ? null :
+            isIntOfAtLeast(v?.people, 1) && [v.here, v.away].every(s => parseSpan(s)?.min >= 1) &&
+            Array.isArray(v.names) && v.names.length && v.names.every(s => optString(s) && !!s) ?
+                {people:v.people, here:parseSpan(v.here), away:parseSpan(v.away), names:[...v.names]} : undefined,
+        
         // (A spring's or a drain's: see above)
         parseFlow = v => v === undefined ? null : pkg.isObj(v) && nonNeg(v.rate ?? 0) ?
             {rate:v.rate ?? 0} : undefined,
@@ -500,6 +509,7 @@
                     workshop:e.workshop === undefined ? null :
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     shop:parseShop(e.shop),
+                    forHire:parseForHire(e.forHire),
                     ramp:e.ramp ?? false,
                     overhang:e.overhang ?? false,
                     deckLines:e.deckLines ?? 4, bands:e.bands ?? 0,
@@ -586,6 +596,7 @@
                         'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
                     ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories)}'],
+                    ['forHire', own.forHire !== undefined, 'should be {people, here, away ([min, max] turns, at least 1), names}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],

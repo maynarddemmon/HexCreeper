@@ -2,6 +2,14 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-26
+
+- **Adventurers for hire** (Maynard, 12-26): a tavern in the town, west of the square, with a board of who's looking for work. Step into it to see them, what each is, and what they think of you; then hire one for gold (150 a level), or try to persuade them. See [Followers](design/followers.md).
+  - Their **attitude**, from -10 to 10, sets both the price and the odds: 1 for each level you're above them, -1 for each below, and -3 each time you fail to persuade them. At -10 they'll have nothing to do with you; at 10 they come for nothing.
+  - A new skill, **Influence**, on charisma, for persuading; nobles, entertainers and merchants start trained in it. Someone you've asked can't be asked again for 100 turns.
+  - There are eight in all, some in town and some off adventuring, who come back later, maybe higher level.
+  - You can have as many followers as a quarter of your character's level: none till level 4. You can part ways with one at the board.
+
 ## 2026-12-25
 
 - **The followers' auto-pilot** (Maynard, 12-25): the first part of the hierarchy's fourth step. Auto in a follower's menu (Shift+A) changes what it does by itself: nothing, follow, or follow and fight. One that fights does it as your turn ends, near its leader.

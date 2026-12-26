@@ -48,6 +48,11 @@
 	"statPointsPerLevel":"1",
 	"multiKillBonusXP":"xp + xp * Math.min(20, killCount - 1) / 20",
 	// (No boons, but where a test sets it: see boons.spec)
+	"followersMost":"floor(level / 4)",
+	"hirePrice":"150 * level * (1 - attitude / 10)",
+	"persuadeChance":"25 + 5 * attitude + 5 * (cha - 10) + 2 * max(0, skill)",
+	"persuadeFailure":3,
+	"persuadeCooldown":100,
 	"boonSize":"0",
 	"boonRange":"1 + rank + Math.max(0, Math.floor((cha - 10) / 2))",
 	// (Skills: XP as it was before them, all of an enemy's xp for killing it, no more or

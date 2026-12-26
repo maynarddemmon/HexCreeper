@@ -22,20 +22,39 @@
     const FOLLOW_NEAR = 1; // how near its leader (hexes) is near enough
     
     pkg.Follow = new JS.Module('Follow', {
-        /*  A new piece of yours at (x, y), which leader leads: a character of species and with
-            backgrounds (a list of ids, for its picks: see Characters.characterBackgrounds),
-            with what they give it, at level (its leader's, if not given), its name name (or
-            its species' and a number). Returns it. */
-        addFollower: function(leader, x, y, {species, backgrounds = [], level = leader.level, name}) {
-            const p = this.addPiece('core', 'player', x, y, leader.id),
-                ch = {species, backgrounds},
+        /*  A new piece of yours at (x, y), which leader leads, made as who says (see
+            makeFollower), at its leader's level if who doesn't. Returns it. */
+        addFollower: function(leader, x, y, who) {
+            const p = this.addPiece('core', 'player', x, y, leader.id);
+            this.makeFollower(p, {level:leader.level, ...who});
+            this.recomputeRanks();
+            return p;
+        },
+        
+        /*  Makes piece p (yours) a character: {species, backgrounds (a list of ids, for its
+            picks: see Characters.characterBackgrounds), level, name (or its species' and a
+            number)}, carrying what they give it. It favors what it fights with, and its stat
+            points are spent (see Characters.raiseLevel). */
+        makeFollower: function(p, {species, backgrounds = [], level = 1, name}) {
+            const ch = {species, backgrounds},
                 ids = this.characterBackgrounds(ch).map(b => b.id);
             this.makeCharacter(p, {
                 ...ch, name:name ?? pkg.species.get(species).name + ' ' + this.pieces.size, description:'',
                 stats:this.baselineStats(species, ids)
             });
-            this.raiseLevel(p, level - p.level);
-            this.recomputeRanks();
+            const held = this.equippedIn(p, 'weapon');
+            this.favorSkill(p, (held && this.itemSkill(held)) ?? this.attackSkill(p, null));
+            this.noteFavorBase(p);
+            const {available, spent} = p.statPoints;
+            p.statPoints = {available:0, spent:spent + available};
+            this.raiseLevel(p, level - p.level, available);
+        },
+        
+        /*  What a follower made as who says (see makeFollower) would be: a piece not on the
+            board, to look at. */
+        followerPiece: function(who) {
+            const p = {type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase};
+            this.makeFollower(p, who);
             return p;
         },
         

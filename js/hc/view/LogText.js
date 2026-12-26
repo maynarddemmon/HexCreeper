@@ -91,6 +91,10 @@
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
                 // (Praying and altars: Maynard, 12-20, see Prayer.js)
                 case 'pray': text = i18n('log-pray', a, e.god); break;
+                // (Followers: see Recruits.js)
+                case 'hire': text = i18n(e.price ? 'log-hire' : 'log-hire-free', a, e.who, e.price); break;
+                case 'persuade': text = i18n(e.success ? 'log-persuade' : 'log-persuade-fail', a, e.who, e.roll, e.chance); break;
+                case 'part': text = i18n('log-part', a); break;
                 case 'altar-open': text = i18n('log-altar-open', e.altar); break;
                 case 'sanctified': text = i18n('log-sanctified', e.altar); break;
                 // (A goal or penalty shown, once what it's after is: see Goals.showObjectives)

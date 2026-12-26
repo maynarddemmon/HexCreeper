@@ -738,7 +738,7 @@
 				"con":[0, -1, 0],
 				"wil":[0, -1, 0]
 			},
-			"trained":["shields","bows","haggle"],
+			"trained":["shields","bows","haggle","influence"],
 			"favored":["long_blades"],
 			"items":[
 				"breeches","long_sword",
@@ -850,7 +850,7 @@
 				"wil":[0, -1, 0],
 				"wis":[0, -1, 0]
 			},
-			"trained":["haggle"],
+			"trained":["haggle","influence"],
 			"favored":["throwing","dodge"],
 			"items":[
 				"breeches",
@@ -870,7 +870,7 @@
 				"str":[0, -1, 0],
 				"con":[0, -1, 0]
 			},
-			"trained":["short_blades","cooking"],
+			"trained":["short_blades","cooking","influence"],
 			"favored":["haggle"],
 			"items":[
 				"breeches", "short_sword", "belt_pouch",

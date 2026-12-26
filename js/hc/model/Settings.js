@@ -208,6 +208,14 @@
             // What a leader's boons are times, and how far they reach, in hexes (see Boons.js)
             rexpr('boonSize', BOON_VARS),
             rexpr('boonRange', BOON_VARS),
+            // Followers (see Recruits.js): the most you can have, what one costs to hire, how
+            // likely it is to be talked into it, what failing to costs and how long till it
+            // can be tried again
+            rexpr('followersMost', STAT_VARS),
+            rexpr('hirePrice', [VAR_LEVEL, 'attitude', 'haggle']),
+            rexpr('persuadeChance', [VAR_LEVEL, 'attitude', 'cha', 'skill', 'value']),
+            rnum('persuadeFailure', 0, 20),
+            rnum('persuadeCooldown', 0, 100000),
             // Skills (see Skills.js): the XP a level takes, the level a trained skill starts
             // at, a skill's value, what untrained and favored skills get of what they earn,
             // an enemy's xp shares (damage, defend, kill), and what stopping an attack pays.

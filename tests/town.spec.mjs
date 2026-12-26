@@ -194,6 +194,28 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
     expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
 });
 
+test('the tavern, across the square from the store, has its board of adventurers for hire (Maynard, 12-26), that can be walked to, some there from the start', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await inTown(page, g => {
+        const boards = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'hiring_board'), [f] = boards,
+            core = g.getPlayerCore(), seen = new Set([g.key(core.x, core.y)]), queue = [[core.x, core.y]];
+        for (const [x, y] of queue) {
+            for (const [nx, ny] of g.neighbors(x, y)) {
+                const k = g.key(nx, ny), t = g.gameMap.fixtures.get(k);
+                if (seen.has(k) || !(g.isOpen(nx, ny) || t?.subtype === 'town_door') || seen.size > 6000) continue;
+                seen.add(k);
+                queue.push([nx, ny]);
+            }
+        }
+        const folk = g.folkAt(f), q = g.followerPiece(folk[0]);
+        return {
+            one:boards.length, near:g.cellDist(f, core) < 25, reached:g.neighbors(f.x, f.y).filter(([x, y]) => seen.has(g.key(x, y))).length > 1,
+            some:folk.length >= 2, low:folk.every(n => n.level <= 2), hp:g.maxHpShown(q) >= 12, none:g.followersMost()
+        };
+    });
+    expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, hp:true, none:0});
+});
+
 // (Where they point, and in what colors, is his to change: Maynard, 12-24)
 test('a signpost at the edge of the square, by the bridge: the cave, the undercroft and the lake (Maynard, 12-24)', async ({page}) => {
     await startGame(page, {realData:true});
