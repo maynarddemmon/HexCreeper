@@ -51,9 +51,8 @@
         LABEL_GAP = 4,   // between a hex and which way it is, at its side (Maynard, 12-19)
         DIM = 0.6,       // how much a hex that can't be got at is covered over
         MIN_SCALE = 0.55,
-        // The dialog, at most, and its areas, at least, before the doll's scaled down
-        // (Maynard, 12-16: 350 px narrower, for smaller windows; to be narrower yet)
-        MAX_WIDTH = 900,
+        // Its areas, at least, before the doll's scaled down (Maynard, 12-16: narrower, for
+        // smaller windows)
         RIGHT_MIN = 340,
         DRAG_START = 6,   // px the pointer moves before a press is a drag
         
@@ -295,7 +294,7 @@
     // (What the Inventory's other files use: see pkg.ragdollKit)
     pkg.ragdollKit = {
         INDENT, SPRING, SAY_LINE, SAY_LINES, SAY_GAP, SLIDE, GLYPH_IN, B, TAG_H, HEX_R, LABEL_GAP, DIM, MIN_SCALE,
-        MAX_WIDTH, RIGHT_MIN, DRAG_START, ICONS, sortRows, COLUMNS, FRAME_IN, UP, HEX_AT, stillMotion, esc, cap,
+        RIGHT_MIN, DRAG_START, ICONS, sortRows, COLUMNS, FRAME_IN, UP, HEX_AT, stillMotion, esc, cap,
         itemIcon, icon, buttonRow, note, mono, card, isLight, mixOf, iconPicture, rowSelector, MENU_GROUPS,
         glyphHtml, InvRow, layoutDoll
     };

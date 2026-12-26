@@ -11,20 +11,24 @@
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
                 colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel,
-                colorAccent, colorBtn, fontSizeMedium, fontFamilyMono
+                colorAccent, colorBtn, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
             },
             cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
         } = pkg,
         
         // (Maynard, 12-18: one dialog, the Inventory's size, its pages under tabs)
-        MAX_WIDTH = 900,                      // the dialog, as wide as the window allows, to this
-        PAGE_WIDTH = 900,                     // what the Character and Skills pages are laid out for
+        PAGE_WIDTH = 900,                      // the dialog, if the window allows, and its pages, at least
+        // (Maynard, 12-26: what's left of the dialog, to see the HUD's bars, wider than that:
+        // it grows to it, and gives it up before being narrower)
+        LEFT_MARGIN = 325,
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
         TABS = ['character', 'skills', 'inventory'],
         // (A tab's key: H, K or I, see _keyDownCapture)
         TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyI:'inventory'},
+        // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
         PANEL_WIDTH = PAGE_WIDTH / 2,          // the Character page's left half: who it is, and how
         COLUMN_WIDTH = PANEL_WIDTH / 2,        // its right half: Stats on the left, Combat on the right
+        SELECT_ARROW = 26,                     // a drop-down's arrow, and room round its text
         LABEL_WIDTH = 110,                     // across the sheet
         STEP_SIZE = 24,                        // a + or − button
         VALUE_X = padding + LABEL_WIDTH,
@@ -110,7 +114,6 @@
                 const self = this,
                     {stat, sheet, labelWidth = LABEL_WIDTH} = attrs,
                     stepper = stat ? delta => sheet.step(stat, delta) : null,
-                    width = parent.width,
                     valueX = padding + labelWidth;
                 delete attrs.stat;
                 delete attrs.sheet;
@@ -120,17 +123,31 @@
                 self.callSuper(parent, attrs);
                 
                 self._label = new Text(self, {x:padding, y:3, width:labelWidth, fontSize:fontSizeMedium, textColor:colorTextMuted});
-                self._value = new Text(self, {x:valueX, y:3, width:width - valueX - padding - (stepper ? 2*STEP_SIZE + 2*spacing : 0), fontSize:fontSizeMedium, textColor:colorText});
+                self._value = new Text(self, {x:valueX, y:3, fontSize:fontSizeMedium, textColor:colorText});
                 if (stepper) {
-                    const step = (icon, delta, x) => new pkg.IconBtn(self, {
-                        x, y:0, width:STEP_SIZE, height:STEP_SIZE, icon, iconSize:14
+                    const step = (icon, delta) => new pkg.IconBtn(self, {
+                        y:0, width:STEP_SIZE, height:STEP_SIZE, icon, iconSize:14
                     }, [{doActivated: () => stepper(delta)}]);
-                    self.minusBtn = step('minus', -1, width - padding - 2*STEP_SIZE - spacing);
-                    self.plusBtn = step('plus', 1, width - padding - STEP_SIZE);
+                    self.minusBtn = step('minus', -1);
+                    self.plusBtn = step('plus', 1);
                     // (Named for what they step: Raise Strength, Lower Strength)
                     self.plusBtn.getIDE().setAttribute('aria-label', i18n('sheet-raise', i18n('stat-' + stat)));
                     self.minusBtn.getIDE().setAttribute('aria-label', i18n('sheet-lower', i18n('stat-' + stat)));
                 }
+                self._fit();
+            },
+            
+            setWidth: function(v) {
+                this.callSuper(v);
+                if (this.inited) this._fit();
+            },
+            
+            /** @private Its value as wide as there's room for, its buttons at its right. */
+            _fit: function() {
+                const {width, _value:value, minusBtn, plusBtn} = this;
+                value.setWidth(width - value.x - padding - (plusBtn ? 2*STEP_SIZE + 2*spacing : 0));
+                minusBtn?.setX(width - padding - 2*STEP_SIZE - spacing);
+                plusBtn?.setX(width - padding - STEP_SIZE);
             },
             
             /*  Shows label, and the value was, or if it would change, now beside it. With
@@ -330,11 +347,20 @@
                 input.getIDE().setAttribute('aria-label', label);
                 // (In the sheet's font, not the browser's for inputs.)
                 input.getIDS().fontFamily = 'inherit';
+            },
+            
+            /** @overrides Its control as wide as there's room for. */
+            setWidth: function(v) {
+                this.callSuper(v);
+                if (this.inited) this.input.setWidth(this.width - VALUE_X - padding);
             }
         });
     
-    /*  The character sheet for one of your pieces (Maynard, 12-18): one dialog, as big as
-        the window allows (to MAX_WIDTH; the Inventory's size), titled with its name, with
+    /*  The character sheet for one of your pieces (Maynard, 12-18): one dialog, as high as
+        the window allows, and as wide as leaves LEFT_MARGIN beside it, or PAGE_WIDTH if
+        that's more and the window allows (Maynard, 12-26), titled with its name, a
+        drop-down of all your pieces if there are more (Maynard, 12-26: to go from one to
+        another without closing it; not while points are put in and not confirmed), with
         three tabs, each a page: Character (H), Skills (K) and Inventory (I). Each key opens
         its tab (see App), switches to it, or, on it, closes the sheet (as Cancel, or
         Close, does: not creating). What's put into stats and skills and not confirmed
@@ -397,7 +423,7 @@
         initNode: function(parent, attrs) {
             const self = this;
             attrs.sizingStrategy = 'fit';
-            attrs.tallWidth = MAX_WIDTH;
+            attrs.tallWidth = PAGE_WIDTH;
             
             self.callSuper(parent, attrs);
             
@@ -432,6 +458,19 @@
                 tab.getIDE().dataset.tab = name;
                 headerLayout.moveSubviewBefore(tab, closeBtn);
             }
+            // (Your pieces, in the name's place if there are more than one: Maynard, 12-26,
+            // see _showPicker)
+            const picker = self._picker = new M.InputSelect(header, {
+                valign:'middle', height:TAB_HEIGHT, visible:false,
+                bgColor:'transparent', textColor:colorText
+            });
+            picker.addDomClass('hc-sheet-picker');
+            // (As the name would be)
+            picker.getIDS().fontFamily = 'inherit';
+            picker.getIDS().fontSize = fontSizeVeryLarge;
+            picker.getIDE().setAttribute('aria-label', i18n('sheet-picker'));
+            picker.getIDE().addEventListener('change', () => self._modeOpts.onPiece(picker.getIDE().value));
+            headerLayout.moveSubviewBefore(picker, self.getPanelView().getTitleView());
             self.getPanelView().getTitleView().setLayoutHint(0);
             headerLayout.moveSubviewBefore(self._titleSpacer = new pkg.Spacer(header), closeBtn);
             headerLayout.update();
@@ -556,10 +595,15 @@
             edited. needsStats(q) is what q's needs add to each of its stats ({stat:n}, or
             null), and needsWhy(q) why, in words: a stat they change shows as it is now, in
             red (see SheetRow.set). inventory is what its Inventory shows (see Ragdoll's
-            open). */
+            open). pieces() gives your pieces to choose from in the title bar ({id, name}),
+            and onPiece(id) shows the one chosen (its id as text). */
         show: function(p, opts) {
-            const self = this;
+            const self = this,
+                // (Showing already, for another piece: Maynard, 12-26, see _showPicker; where
+                // focus goes as it closes is where it was before it showed)
+                back = self.visible ? self.prevFocus : null;
             self.callSuper();
+            if (back) self.prevFocus = back;
             globalThis.addEventListener('resize', self._onResize);
             self._ragdoll.close();
             self._layoutPages();
@@ -579,20 +623,46 @@
         
         setTitle: function(v, tooltip) {
             this.callSuper(v, tooltip);
-            this._fitTitle();
+            this._showPicker();
         },
         
-        /** @private The name in the title bar as wide as it is, but no wider than what the
+        /** @private The drop-down of your pieces in the title bar (Maynard, 12-26), in the
+            name's place, if there are more than one (not creating): choosing one shows it
+            instead. Off while points are put in and not confirmed, which it would lose. */
+        _showPicker: function() {
+            const self = this,
+                {pieces, pieceId} = self._modeOpts,
+                list = pieces?.() ?? [],
+                shown = list.length > 1,
+                picker = self._picker,
+                ide = picker.getIDE();
+            self.getPanelView().getTitleView().setVisible(!shown);
+            picker.setVisible(shown);
+            if (shown) {
+                const pending = self._pending();
+                picker.setOptions(list.map(({id, name}) => ({value:String(id), label:name})));
+                ide.value = String(pieceId);
+                ide.disabled = pending;
+                picker.setTooltip(i18n(pending ? 'tip-sheet-picker-pending' : 'tip-sheet-picker'));
+            }
+            self._fitTitle();
+        },
+        
+        /** @private The name (or the drop-down) in the title bar as wide as it is, but no wider than what the
             tabs and ✕ leave it (then cut short with an ellipsis): the tabs right after it. */
         _fitTitle: function() {
             const self = this,
                 layout = self.getPanelView().getHeaderLayout(),
                 title = self.getPanelView().getTitleView(),
                 shown = layout.subviews.filter(sv => sv.visible),
-                others = shown.filter(sv => sv !== title && sv !== self._titleSpacer).reduce((w, sv) => w + sv.boundsWidth, 0),
+                others = shown.filter(sv => ![title, self._picker, self._titleSpacer].includes(sv)).reduce((w, sv) => w + sv.boundsWidth, 0),
                 // (As the bar's layout has it: padding before, half after, spacing between)
                 room = self.getHeaderView().width - padding - padding / 2 - (shown.length - 1) * spacing - others;
-            title.setWidth(Math.max(0, Math.min(Math.ceil(title.measureNoWrapWidth()), room)));
+            if (self._picker.visible) {
+                self._picker.setWidth(Math.max(0, Math.min(Math.ceil(title.measureNoWrapWidth()) + SELECT_ARROW, room)));
+            } else {
+                title.setWidth(Math.max(0, Math.min(Math.ceil(title.measureNoWrapWidth()), room)));
+            }
             layout.update();
         },
         
@@ -613,7 +683,11 @@
         /*  The Inventory brought up to date, if it's showing (after something's done in it:
             see InventoryControl). */
         refreshInventory: function() {
-            if (this._tab === 'inventory' && this._ragdoll.isOpen()) this._ragdoll.refresh();
+            if (this._tab === 'inventory' && this._ragdoll.isOpen()) {
+                this._ragdoll.refresh();
+                // (A turn ended there may have lost it a follower)
+                this._showPicker();
+            }
         },
         
         /** @private Shows the page named (see selectTab): the Inventory's drawn as it
@@ -639,11 +713,17 @@
             }
         },
         
-        /** @private As big as the window allows (to MAX_WIDTH, as high as it can be), each
-            page the room under the tabs, the Inventory's doll scaled to it. */
+        /** @private As high as the window allows, and as wide as leaves LEFT_MARGIN on its
+            left (Maynard, 12-26), or PAGE_WIDTH if that's more, as far as the window allows;
+            each page the room under the tabs: the Inventory's doll scaled to it, its list
+            what's left, the Character page's three columns a third each of what's over
+            PAGE_WIDTH, the skills' grid as wide as it. */
         _layoutPages: function() {
             const self = this,
-                width = Math.min(MAX_WIDTH, globalThis.innerWidth - 2*padding),
+                {innerWidth} = globalThis,
+                width = Math.max(Math.min(PAGE_WIDTH, innerWidth - 2*padding), innerWidth - padding - LEFT_MARGIN),
+                pageWidth = Math.max(PAGE_WIDTH, width),
+                extra = Math.floor((pageWidth - PAGE_WIDTH) / 3),
                 // (Clear of the header, and as far from the bottom: see ModalDialog's _updateFitHeight)
                 room = Math.max(240, globalThis.innerHeight - 2*(HEADER_HEIGHT + 2) - DIALOG_HEADER_HEIGHT -
                     DIALOG_FOOTER_HEIGHT - 12),
@@ -651,6 +731,14 @@
             self.getPanelView().setWidth(width);
             self._fitTitle();
             for (const t of TABS) self._pages[t].setHeight(pageHeight);
+            self._container.setWidth(pageWidth);
+            self._who.setWidth(PANEL_WIDTH + extra);
+            self._columns.setX(PANEL_WIDTH + extra);
+            self._columns.setWidth(2*(COLUMN_WIDTH + extra));
+            for (const v of [self._left, self._right]) v.setWidth(COLUMN_WIDTH + extra);
+            self._right.setX(COLUMN_WIDTH + extra);
+            self._skillsView.setWidth(pageWidth);
+            self._skillGrid.setWidth(pageWidth - 2*padding);
             self._ragdoll.fitTo(width, pageHeight);
             self.setContentHeightToFit(room);
             self.refreshInventory();
@@ -660,7 +748,7 @@
         _show: function(p, opts) {
             const {
                 title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills,
-                inventory, unseen, onSeen
+                inventory, unseen, onSeen, pieces, onPiece
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
@@ -668,7 +756,7 @@
             self._invOpts = inventory ?? null;
             if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription, skills, unseen, onSeen,
+                describe, onConfirm, onName, onDescription, skills, unseen, onSeen, pieces, onPiece, pieceId:p.id,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
@@ -791,6 +879,7 @@
             footer.spacer.setVisible(editing);
             footer.confirmBtn.setText(editing ? CONFIRM_LABEL : CLOSE_LABEL);
             footer.confirmBtn.setTextColor(editing ? colorSuccess : colorError);
+            self._showPicker();
         },
         
         /** @private The picks' rows for the species chosen: a row for each background

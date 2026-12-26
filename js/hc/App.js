@@ -271,6 +271,15 @@
             sheet.show(p, {
                 tab,
                 title:title(),
+                // (All of yours, in the order Tab goes through them, in every map: Maynard,
+                // 12-26, one chosen is selected on the board too, and shown at the same tab)
+                pieces:() => game.allPiecesOf('player').map(q => ({id:q.id, name:logName(game.whoOf(q), true)})),
+                onPiece:id => {
+                    const q = game.allPiecesOf('player').find(q => String(q.id) === id);
+                    if (!q) return;
+                    game.selectedId = q.id;
+                    openCharacter(q, sheet.getTab());
+                },
                 onDescription:text => {
                     p.description = text;
                 },

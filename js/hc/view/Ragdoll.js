@@ -6,7 +6,7 @@
         {I18N:{get:i18n}} = M,
         {Grid} = pkg,
         {CELL_PAD, ICON_SIZE} = Grid,
-        {MAX_WIDTH, COLUMNS, esc, rowSelector, layoutDoll} = pkg.ragdollKit;
+        {COLUMNS, esc, rowSelector, layoutDoll} = pkg.ragdollKit;
     
     /*  The Inventory (Maynard, 12-16: the Ragdoll, which took the place of the list it
         was): what one of your pieces wears and holds, as a figure (its doll: each part a
@@ -61,7 +61,7 @@
             // (What the quantity dialog gives the focus back to, as it hides: see _act)
             self._focusBack = {focus:() => root.focus({preventScroll:true})};
             // The room it has: {width, height} (see fitTo)
-            self._room = {width:MAX_WIDTH, height:400};
+            self._room = {width:900, height:400};
             // (On the right, one list, all you carry and what's on the hex selected: Maynard,
             // 12-20, were two areas, half of it each. Over it, as wide as it is, what's being
             // done, as a sentence: Maynard, 12-19, see _renderSay; the doll beside it all,

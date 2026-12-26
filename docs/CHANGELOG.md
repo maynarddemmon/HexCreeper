@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **The sheet uses the width there is** (Maynard, 12-26): Character, Skills and Inventory are still on the right, 8 px from the edge, but now as wide as leaves 325 px on the left, for the bars; never under 900 px unless the window is narrower. The room over 900 goes to the Inventory's list, to the Character page's three columns equally, and to the skills' names.
+- **Go from one of your party to another in the sheet** (Maynard, 12-26): with followers, the name in its title bar is a drop-down of all your pieces. Choosing one selects it on the board and shows it at the same tab. It's off while you've points put in and not confirmed.
 - **People** (Maynard, 12-26: "They are people standing in the tavern"): the adventurers for hire stand in the tavern while they're in town. Step into one to talk to them, to hire or persuade them; hired, they join you where they stand. The board lists who's in town and who's away, and your followers, to part ways with.
   - People are neither yours nor enemies (green): nobody can attack or hurt them, and enemies pass them over. They come and go only when none of yours can see the room.
   - The tavern is bigger: a row north and two cells west.

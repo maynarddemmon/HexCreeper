@@ -173,17 +173,97 @@ test('creating a character, its Inventory shows what its backgrounds give it, on
     await expect(sheetTab(page, 'skills')).toBeHidden();
 });
 
-test('the sheet sits on the right, 8 px from the window\'s edge (Maynard, 12-18: more of the HUD\'s bars showing)', async ({page}) => {
-    const edges = () => page.evaluate(() => {
-        const r = document.querySelector('.myt-CharacterSheet .myt-Panel').getBoundingClientRect();
-        return [Math.round(r.left), Math.round(innerWidth - r.right)];
-    });
+// Where the sheet is, left and right, from the window's edges
+const edges = page => page.evaluate(() => {
+    const r = document.querySelector('.myt-CharacterSheet .myt-Panel').getBoundingClientRect();
+    return [Math.round(r.left), Math.round(innerWidth - r.right)];
+});
+
+test('the sheet sits on the right, 8 px from the window\'s edge, and 325 from the left (Maynard, 12-26: the HUD\'s bars showing), 900 wide at least while the window allows', async ({page}) => {
     await page.setViewportSize({width:1600, height:900});
     await page.keyboard.press('i');
     await expect(sheetTab(page, 'inventory')).toBeVisible();
-    // (900 wide, Maynard, 12-18: the rest on the left)
-    await expect.poll(edges).toEqual([1600 - 900 - 8, 8]);
-    // (Narrower than that, as wide as the window lets it be)
+    await expect.poll(() => edges(page)).toEqual([325, 8]);
+    // (The room over 900, the list's: the doll as wide as it was)
+    const widths = () => page.evaluate(() => ['.hc-rag-canvas', '.hc-rag-area'].map(s => document.querySelector(s).offsetWidth));
+    const [doll, list] = await widths();
+    await page.setViewportSize({width:1800, height:900});
+    await expect.poll(() => edges(page)).toEqual([325, 8]);
+    expect(await widths()).toEqual([doll, list + 200]);
+    // (Narrower, 900 wide, the rest on the left; then as wide as the window lets it be)
+    await page.setViewportSize({width:1100, height:700});
+    await expect.poll(() => edges(page)).toEqual([1100 - 900 - 8, 8]);
     await page.setViewportSize({width:900, height:700});
-    await expect.poll(edges).toEqual([8, 8]);
+    await expect.poll(() => edges(page)).toEqual([8, 8]);
+});
+
+test('the Character page\'s three columns share the room over 900 equally (Maynard, 12-26), the skills\' grid taking it all', async ({page}) => {
+    await page.setViewportSize({width:1533, height:900}); // the sheet 1200 wide
+    await page.keyboard.press('h');
+    const widths = () => page.evaluate(() => {
+        let v = document.querySelector('.hc-rag').model;
+        while (!v.isA?.(hc.CharacterSheet)) v = v.parent;
+        return [v._who.width, v._left.width, v._right.width, v._columns.x, v._right.x, v._skillGrid.width];
+    });
+    await expect.poll(widths).toEqual([550, 325, 325, 550, 325, 1184]);
+    await page.setViewportSize({width:1000, height:900});
+    await expect.poll(widths).toEqual([450, 225, 225, 450, 225, 884]);
+});
+
+test('with followers, the name is a drop-down of all your pieces (Maynard, 12-26): one chosen is selected and shown at the same tab', async ({page}) => {
+    const picker = page.locator('select.hc-sheet-picker'),
+        selected = () => page.evaluate(() => hc.app.game.getSelected().name);
+    // (Alone, only its name)
+    await page.keyboard.press('i');
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
+    await expect(picker).toBeHidden();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setGold(1000);
+        g.playerPlace(c.x + 1, c.y, c);
+        c.name = 'Tess';
+        const q = g.pieceAt(c.x + 1, c.y);
+        q.name = 'Lorne <b>';
+        g.addItem(q, g.makeItem('torch', 1), true);
+        hc.view.draw();
+    });
+    await page.keyboard.press('i');
+    await expect(picker).toBeVisible();
+    expect(await picker.locator('option').allTextContents()).toEqual(['Tess', 'Lorne <b>']);
+    await picker.selectOption({label:'Lorne <b>'});
+    expect(await selected()).toBe('Lorne <b>');
+    await expect(sheetTab(page, 'inventory')).toBeVisible();
+    await expect(page.locator('.hc-rag-lrow[data-side="a"]', {hasText:'torch'})).toBeVisible();
+    // (The sheet's keys still work, and what's done there is the one shown's)
+    await page.keyboard.press('h');
+    await expect(sheetTab(page, 'character')).toBeVisible();
+    await expect(page.getByRole('textbox', {name:T('sheet-name')})).toHaveValue('Lorne <b>');
+    await page.getByRole('textbox', {name:T('sheet-name')}).fill('Bram');
+    expect(await selected()).toBe('Bram');
+    expect(await picker.locator('option').allTextContents()).toEqual(['Tess', 'Bram']);
+    await picker.selectOption({label:'Tess'});
+    expect(await selected()).toBe('Tess');
+    await expect(page.getByRole('textbox', {name:T('sheet-name')})).toHaveValue('Tess');
+    // (Closed, the board has the keys again)
+    await page.keyboard.press('Escape');
+    await expect(sheetTab(page, 'character')).toBeHidden();
+    await page.keyboard.press('Tab');
+    expect(await selected()).toBe('Bram');
+});
+
+test('points put in and not confirmed, the drop-down is off, so they aren\'t lost by choosing another', async ({page}) => {
+    const picker = page.locator('select.hc-sheet-picker');
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setGold(1000);
+        g.playerPlace(c.x + 1, c.y, c);
+    });
+    await givePoints(page, 2);
+    await page.keyboard.press('h');
+    await expect(picker).toBeEnabled();
+    await page.getByRole('button', {name:T('sheet-raise', T('stat-str'))}).click();
+    await expect(picker).toBeDisabled();
+    await page.getByRole('button', {name:T('sheet-lower', T('stat-str'))}).click();
+    await expect(picker).toBeEnabled();
 });

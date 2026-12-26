@@ -66,7 +66,7 @@ Enemies come in linked squads: goblins, kobolds, orcs, ogres and worse the furth
 - You see only what your pieces can see, further the wiser they are; walls and shut doors block the view. What's out of sight is dimmed, as you last saw it.
 
 <span style="font-size:16px;">THE CHARACTER SHEET</span>
-The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or press H, K or I, to switch; the showing tab's key closes the sheet.
+The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or press H, K or I, to switch; the showing tab's key closes the sheet. With followers, the name at the top is a list: choose another of your party there to see theirs.
 - Character: your name and description (change them any time), species, level, XP, status, wounds, needs, load, backgrounds, boons (what your backgrounds do for those you lead, further and better the more charisma you have) and traits. On the right, your stats and what they make you in combat: HP, action points, accuracy, defense, damage, penetration and armor. A stat your needs or load are lowering shows in red.
 - Each level gives a stat point and skill points. While you have points to spend, an arrow shows over the piece, and Character (stat points) and Skills (skill points) pulse, each until you've looked at it (the arrow too). Spend them with + and −, then Confirm (Cancel and Confirm show once you've put a point in; until then, Close). What you don't spend keeps; what you've put in stays while you switch tabs, until Confirm or Cancel. A point up a stat costs 1 while it's within 2 of where it started, then 1 more for every 2 after that.
 
