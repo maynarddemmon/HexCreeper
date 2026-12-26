@@ -38,7 +38,8 @@
     - state: {name:value}, true, false or a number: what each fixture of the kind keeps
       (a door's open, say), starting at these. Its formulas can use these names, and hp
       (what it has left, or 0).
-    - composition: the material it's made of: its hardness is the fixture's DR, and its
+    - composition: the material it's made of: its hardness is the fixture's DR (or
+      hardness, if given: Maynard, 12-26, a chest's thick boards and bands), and its
       opacity (times coverage) how much it blocks sight. Without one, it doesn't block
       sight, and has no DR.
     - hp: what it can take (a whole number, at least 1). With hp, it can be attacked, as a
@@ -477,6 +478,7 @@
                     state, names, material,
                     composition:e.composition ?? null,
                     hp:e.hp ?? null,
+                    hardness:e.hardness ?? material?.hardness ?? 0,
                     coverage:parseFormula(e.coverage, 100, names),
                     cover:parseFormula(e.cover, 0, names),
                     defense:parseFormula(e.defense, 0, names),
@@ -540,6 +542,7 @@
                     ['damage', own.damage === null || pkg.Damage.isMap(own.damage, pos, {types:true}),
                         'should be {damage type:points above 0}'],
                     ['hp', own.hp === null || isIntOfAtLeast(own.hp, 1), 'should be a whole number, at least 1'],
+                    ['hardness', nonNeg(own.hardness), 'should be a number, at least 0'],
                     ['coverage', own.coverage !== undefined && (typeof own.coverage !== 'number' || optPercent(own.coverage)),
                         formula('a percentage (0 to 100)')],
                     ['cover', own.cover !== undefined, formula('a number')],
@@ -866,7 +869,7 @@
         },
         
         /*  Whether piece can break fixture f: it's a piece of yours, f has HP, and its most
-            damage is more than f's DR (its material's hardness) after its penetration (see
+            damage is more than f's DR (its kind's hardness) after its penetration (see
             Combat.js). Only Attack hits one (see Game.attackAt): a step into one in the way
             doesn't, so chests you only mean to open don't break (see containerStep); but
             for a creature generator, which a step into attacks, as it would an enemy (see
@@ -874,7 +877,7 @@
         canBreakFixture: function(piece, f) {
             return piece.owner === 'player' && f?.hp != null &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
-                this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).material?.hardness ?? 0, piece, null,
+                this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).hardness, piece, null,
                     {fixture:true}))[1] > 0;
         },
         
@@ -888,7 +891,7 @@
             Skills.settleXp), and the log says so. */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
-                this.guardOf(this.fixtureType(f).material?.hardness ?? 0, attacker, attack, {fixture:true})).total;
+                this.guardOf(this.fixtureType(f).hardness, attacker, attack, {fixture:true})).total;
             if (this.fixtureType(f).spawner && attacker?.owner === 'player') {
                 f.hitBy = attacker.id;
                 f.hitAt = this.turn;
@@ -898,8 +901,8 @@
         
         /*  Fixture f loses dmg HP (what got through its DR; whole), to attacker's attack if
             it's one's (see damageFixture), else to a burst (see Discharges.js), knocking off
-            its material's debris (see Terrain.dropDebris: on its cell). Returns whether that
-            broke it. One that goes off (a discharge with a fuse) does, broken. */
+            its material's debris (see Terrain.dropDebris: on its cell), and harming what's in
+            it that's softer than it (see Durability.jarInside). Returns whether that broke it. One that goes off (a discharge with a fuse) does, broken. */
         hurtFixture: function(f, dmg, attacker = null, attack = null) {
             let broken = false;
             if (dmg > 0) this.rememberFixture(f.x, f.y);
@@ -907,6 +910,7 @@
                 // (What it had left, as spores, if it has them: see Gases.js)
                 const spores = this.fixtureType(f).spores;
                 if (spores) this.releaseGas(f.x, f.y, spores.gas, spores.perDamage * Math.min(dmg, f.hp));
+                if (f.inventory) this.jarInside(f, Math.min(dmg, f.hp), attacker);
                 f.hp -= dmg;
                 this.dropDebris(this.fixtureType(f).material, f, dmg, attacker, false, attack);
                 this.fx(f.x, f.y, `-${dmg}`, '--dmg', {bump:attacker ? {from:attacker} : null});

@@ -694,7 +694,7 @@
                 if (kind) retval = {target:wall, solid:true, hp:wall.hp, dr:kind.dr};
             } else if (f?.hp != null && this.fixtureBlocks(x, y) && !f.inventory && !this.stepOpens(x, y) &&
                 !this.fixtureType(f).spawner) {
-                retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).material?.hardness ?? 0};
+                retval = {target:f, solid:false, hp:f.hp, dr:this.fixtureType(f).hardness};
             }
             return retval;
         },

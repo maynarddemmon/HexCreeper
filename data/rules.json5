@@ -326,6 +326,15 @@
 		// a fumble.
 		"wearChance":"tool ? chance : chance * (solid ? 4 : 1) * Math.max(1, 1 + (hard - own / 2) / 4)",
 		"wearLoss":"fumble ? loss * 5 : (solid && !tool ? loss * 2 : loss)",
+		// How a blow that harms a chest harms each thing in it but money (Maynard, 12-26:
+		// smashing one open should cost something; see js/hc/model/Durability.js, jarInside),
+		// in %: the durability what wears loses, at most (half of it at least), and the chance
+		// of each of the rest to be destroyed. Of the HP the blow took ("dealt") of all the
+		// chest has ("hp"), its hardness ("hard"), the thing's own material's ("own") and
+		// whether it wears ("wears"): over all of a chest's HP, 100 for what has no hardness,
+		// less the nearer it is to the chest's; for what wears, 20 at least, however hard (so
+		// metal weapons and armor lose 10 to 20: Maynard, 12-26).
+		"jarHarm":"100 * (dealt / hp) * Math.max(wears ? 0.2 : 0, 1 - own / hard)",
 		
 		"damageBonus":"(str - 10) / 2 + Math.max(0, skill) / 10",
 		"penetrationBonus":"(str - 10) / 4",

@@ -240,3 +240,85 @@ test('what\'s neither a weapon nor armor is no use in an unusable condition, poo
     expect(r.flask).toEqual(['', 'leaks', 100]);
     expect(r.skills).toEqual(['tinkering', 'tinkering', 'tinkering', 'armorsmithing', 'weaponsmithing', 'tinkering', 'armorsmithing']);
 });
+
+test('a blow that harms a chest jars what\'s in it (Maynard, 12-26): what wears loses durability, metal a little, what\'s softer than it more; the rest that\'s softer may be destroyed, a vial spilling; not coins', async ({page}) => {
+    const r = await page.evaluate(jarHarm => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, {rules} = g.gameMap,
+            [x, y] = g.neighbors(c.x, c.y).find(([x, y]) => g.isOpen(x, y)),
+            put = (...items) => {
+                const f = g.makeFixture(x, y, 'chest', Math.random);
+                f.inventory.items.length = 0;
+                f.state.locked = true;
+                g.gameMap.fixtures.set(g.key(x, y), f);
+                for (const it of items) g.addItem(f, it, true);
+                return f;
+            },
+            inside = f => f.inventory.items.map(it => [it.kind, it.count, g.durabilityOf(it)]);
+        // (Its own hardness, not its oak's)
+        hc.fixtures.get('chest').hardness = 8;
+        const sword = g.makeItem('long_sword'), armor = g.makeItem('leather_armor'), vial = g.makeItem('vial');
+        g.addItem(vial, g.makeItem('holy_water', 50), true);
+        let f = put(sword, armor, vial, g.makeItem('bandage', 3), g.makeItem('gold_coin', 20));
+        out.dr = g.thingDr(f, false);
+        rules.jarHarm = 'own < hard ? 100 : 0';
+        g.combatLog.length = 0;
+        // (Nothing got through: nothing's jarred)
+        g.hurtFixture(f, 0, c);
+        out.none = inside(f).length;
+        g.hurtFixture(f, 5, c);
+        out.all = inside(f).map(([kind,, d]) => [kind, d === null || d]);
+        out.spilled = g.mixAt(x, y).holy_water;
+        out.log = g.combatLog.filter(e => e.kind === 'jarred').map(e => [e.what, e.items]);
+        out.text = hc.logText.logLine(g.combatLog.find(e => e.kind === 'jarred'));
+        // By the data's rule: all its HP lost, by how much softer than it each is
+        rules.jarHarm = jarHarm;
+        const helm = g.makeItem('iron_helm'), bow = g.makeItem('short_bow'), hide = g.makeItem('leather_armor');
+        f = put(helm, bow, hide, g.makeItem('gold_coin', 4000), g.makeItem('bandage', 1), g.makeItem('lock_pick', 5));
+        g.hurtFixture(f, 1000, c);
+        out.gone = !g.gameMap.fixtures.has(g.key(x, y));
+        const left = k => g.groundAt(x, y)?.inventory.items.find(it => it.kind === k);
+        out.left = [100 - g.durabilityOf(helm), 100 - g.durabilityOf(bow), 100 - g.durabilityOf(hide), left('gold_coin').count, !!left('bandage'), left('lock_pick').count];
+        // (Many light blows, as a few heavy ones: rounded by chance)
+        out.light = 0;
+        for (let i = 0; i < 10; i++) {
+            const s = g.makeItem('long_sword');
+            f = put(s);
+            for (let n = 0; n < 20; n++) {
+                g.turn++;
+                g.hurtFixture(f, 1, c);
+            }
+            out.light += (100 - g.durabilityOf(s)) / 10;
+        }
+        return out;
+    }, readData('rules.json5', {real:true}).rules.jarHarm);
+    expect([r.dr, r.none]).toEqual([8, 5]);
+    expect(r.all.map(([k]) => k)).toEqual(['long_sword', 'leather_armor', 'gold_coin']);
+    expect(r.all[0][1]).toBe(100);
+    expect(r.all[1][1]).toBeLessThanOrEqual(50);
+    expect(r.spilled).toBe(50);
+    expect(r.log).toHaveLength(1);
+    expect(r.log[0][1]).toHaveLength(2);
+    expect(r.text).toContain('inside the chest: ');
+    expect(r.text).toContain('3 bandages');
+    expect(r.gone).toBe(true);
+    const [helm, bow, hide, coins, bandage, picks] = r.left;
+    // (Iron, harder than the chest: up to 20; oak's 5 of 8, up to 37.5; leather's 1, up to
+    // 87.5; cloth's 0, sure; steel that doesn't wear, untouched)
+    expect(helm).toBeGreaterThanOrEqual(10);
+    expect(helm).toBeLessThanOrEqual(20);
+    expect(bow).toBeGreaterThanOrEqual(18);
+    expect(bow).toBeLessThanOrEqual(38);
+    expect(hide).toBeGreaterThanOrEqual(43);
+    expect(hide).toBeLessThanOrEqual(88);
+    expect(coins).toBe(4000);
+    expect(bandage).toBe(false);
+    expect(picks).toBe(5);
+    expect(r.light).toBeGreaterThan(10);
+    expect(r.light).toBeLessThan(20);
+});
+
+test('the data\'s chests are harder than the wood they\'re made of, each kind more than the last (Maynard, 12-26)', () => {
+    const {fixtures, materials} = readData('environs.json5', {real:true});
+    expect(['chest', 'iron_bound_chest', 'ornate_chest'].map(k => fixtures[k].hardness)).toEqual([8, 10, 12]);
+    expect([materials.oakwood.hardness, materials.ironwood.hardness]).toEqual([5, 7]);
+});

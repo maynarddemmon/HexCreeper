@@ -433,7 +433,8 @@
 	//     variables (with "hp", what it has left).
 	//   composition, hp, coverage, leaves: as for solids (DR and opacity from the material;
 	//     with hp it can be broken, when it's in the way; leaves is the surface left under
-	//     it when it's gone); coverage may be a formula.
+	//     it when it's gone); coverage may be a formula. hardness: its DR, in place of its
+	//     material's (Maynard, 12-26: a chest's).
 	//   height: how tall it stands, in meters (0 if not given), or [min, max]: each its own,
 	//     rolled when it's made (to the nearest 10 cm): one next to a piece at least
 	//     half as tall as it, with the ground it's on, crowds a weapon that reaches past the
@@ -722,6 +723,8 @@
 			"shape":"rect", "size":0.6, "depth":0.4,
 			"composition":"oakwood",
 			"hp":20,
+			// (Maynard, 12-26: harder to break open than its oak's 5, so there's a use for a lock pick)
+			"hardness":8,
 			"coverage":40,
 			"defense":6,
 			"moveCost":0,
@@ -759,6 +762,7 @@
 			"name":"Iron-bound chest",
 			"description":"An oak chest bound in iron, for something worth keeping.",
 			"hp":40,
+			"hardness":10,
 			"defense":8,
 			"lock":{"chance":60, "difficulty":[20, 45]},
 			"contents":[
@@ -786,6 +790,7 @@
 			"description":"A chest of dark ironwood, carved all over, its corners and hasp gilt. Somebody thought a lot of what's in it.",
 			"composition":"ironwood",
 			"hp":60,
+			"hardness":12,
 			"defense":10,
 			"lock":{"chance":85, "difficulty":[35, 60]},
 			"contents":[

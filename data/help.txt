@@ -78,7 +78,7 @@ Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows,
 - Outside a fight, a skill is a roll against how hard the job is, and you learn from it, more when it goes well:
   - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid.
   - First Aid makes medicine as well: see Steep…, under Thirst, hunger and fatigue.
-  - Lockpicking: some doors and chests are locked (a dot on them). With a lock pick, Use it to try; a pick may break. Iron-bound and ornate chests are harder to open, and to break, and hold better things.
+  - Lockpicking: some doors and chests are locked (a dot on them). With a lock pick, Use it to try; a pick may break. Iron-bound and ornate chests are harder to open, and to break, and hold better things. Breaking a chest open takes a strong arm (a sledgehammer helps) and harms what's inside: cloth, food and glass may be destroyed, leather and wood are worn badly, and metal weapons and armor a little. Coins come to no harm.
   - Camping: lighting a fire, or a torch, with a flint and steel.
   - Cooking: fewer burnt dinners. Anyone can cook on a fire, but half of it comes out burnt.
   - Harvesting: Use on a mushroom patch or a crawler-stalk clump to pick it. It grows back.

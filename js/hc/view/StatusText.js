@@ -181,7 +181,7 @@
                     const opacity = game.fixtureOpacity(fixture);
                     // (By its own name: an altar's god's, Maynard, 12-20, see Prayer.fixtureName)
                     status = i18n('status-solid', game.fixtureName(fixture), other.material.name, fixture.hp, other.hp,
-                        other.material.hardness);
+                        other.hardness);
                     if (opacity > 0 && opacity < 100) {
                         status += i18n('status-opacity', Math.round(opacity));
                     }
@@ -205,6 +205,10 @@
                 const words = fixture ? game.fixtureDescription(fixture) : [];
                 if (words.length) {
                     status = statusLines(status, words.join(', '));
+                }
+                // (Locked, what breaking it open would do: see Durability.jarInside)
+                if (fixture?.hp != null && fixture.inventory && fixture.state?.locked) {
+                    status = statusLines(status, i18n('status-jars'));
                 }
                 // An altar's god, and how long it's open (Maynard, 12-20: see Prayer.js)
                 const god = fixture && game.isAltar(fixture) && fixture.god ? pkg.gods.get(fixture.god) : null;

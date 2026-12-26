@@ -179,6 +179,10 @@
             // kind's loss (loss), those, and whether it's a fumble (fumble)
             rexpr('wearChance', ['chance', 'hard', 'own', 'solid', 'tool']),
             rexpr('wearLoss', ['loss', 'solid', 'tool', 'fumble']),
+            // How a blow on a chest harms what's in it (see Durability.jarInside), in %: of the
+            // HP it lost (dealt) of all it has (hp), its hardness (hard), that of what's in it
+            // (own), and whether that wears (wears: 1 or 0)
+            rexpr('jarHarm', ['dealt', 'hp', 'hard', 'own', 'wears']),
             rexpr('damageBonus', SKILL_USE_VARS),
             rexpr('penetrationBonus', STAT_VARS),
             // Reach, throws and shots (see Attacks.js): their accuracy and damage bonus,

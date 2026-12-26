@@ -168,6 +168,7 @@
                 case 'shovel': text = i18n('log-shovel', a, e.what); break;
                 case 'worn': text = i18n('log-worn', a, e.item, e.condition); break;
                 case 'broke': text = i18n('log-broke', a, e.item); break;
+                case 'jarred': text = i18n('log-jarred', lowerFirst(e.what), e.items.join(', ')); break;
                 case 'repair': text = i18n(e.success ? 'log-repaired' : 'log-repair-failed', a, e.item, e.condition,
                     e.roll, e.chance) + (e.kit ? ' ' + i18n('log-repair-kit', e.kit) : ''); break;
                 case 'pickup': text = i18n('log-pickup', a, e.what); break;

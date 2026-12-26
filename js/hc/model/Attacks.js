@@ -475,7 +475,7 @@
         // In attack mode (or throwing), a wall or a fixture with HP (a barricade, a chest)
         // can be attacked as an enemy is, anywhere in range: its defense (its solid's, or a
         // fixture's: see Solids.js, Fixtures.js) for the hit roll, then damage less its DR
-        // (its material's hardness), after penetration (see Terrain.damageWall,
+        // (its material's hardness, or a fixture's own), after penetration (see Terrain.damageWall,
         // Fixtures.damageFixture), whether or not that could do it any harm. A step into one
         // attacks it only if it could (see Terrain.canBreak).
         
@@ -496,7 +496,7 @@
             return solid ? this.solidOf(t)?.defense ?? 0 : this.fixtureValue(t, 'defense') || 0;
         },
         thingDr: function(t, solid) {
-            return solid ? this.solidOf(t)?.dr ?? Infinity : this.fixtureType(t).material?.hardness ?? 0;
+            return solid ? this.solidOf(t)?.dr ?? Infinity : this.fixtureType(t).hardness;
         },
         
         /*  What wall or fixture t is, for a digging tool's bonus against it (see
@@ -631,7 +631,7 @@
             const hard = id => pkg.solids.getMaterial(id)?.hardness ?? 0,
                 f = this.gameMap.fixtures.get(this.key(x, y)),
                 q = this.pieceAt(x, y),
-                all = [this.floorSolidAt(x, y)?.dr ?? 0, f ? this.fixtureType(f).material?.hardness ?? 0 : 0];
+                all = [this.floorSolidAt(x, y)?.dr ?? 0, f ? this.fixtureType(f).hardness : 0];
             if (q) {
                 all.push(hard(pkg.species.get(q.species)?.material),
                     ...this.equipment(q).filter(it => this.slotOf(it) !== 'weapon').map(it => hard(this.itemKind(it).material)));

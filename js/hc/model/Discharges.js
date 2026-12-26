@@ -208,7 +208,7 @@
                 if (this.world.fixtures.get(this.key(g.x, g.y)) !== g) continue;
                 const share = this.burstShare(f, this.cellDist(g, f)),
                     dealt = Object.values(d.damage).reduce((n, v) => n + this.rollHarmAmount(v) * share, 0);
-                this.hurtFixture(g, Math.max(0, Math.round(dealt - (this.fixtureType(g).material?.hardness ?? 0))));
+                this.hurtFixture(g, Math.max(0, Math.round(dealt - this.fixtureType(g).hardness)));
                 if (this.world.fixtures.get(this.key(g.x, g.y)) === g && this.dischargeOf(g)?.fuse != null) this.lightFuse(g);
             }
         },

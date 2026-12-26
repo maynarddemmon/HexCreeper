@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Chests are harder to break open, and breaking one harms what's in it** (Maynard, 12-26: there was little need for Lockpicking, when anything you'd pick could be smashed open for nothing).
+  - A fixture's kind can have its own `hardness`, in place of its material's: a chest's is 8 (was its oak's 5), an iron-bound one's 10 (was 5), an ornate one's 12 (was its ironwood's 7). A sledgehammer is still the thing for it.
+  - Each blow that harms one (or a cabinet, or a table) jars what's in it, by the new `jarHarm` rule: what wears loses durability, and each of the rest that's softer than it may be destroyed. The softer it is, and the more of the chest's HP the blow took, the worse: smashing a plain chest open ruins most cloth, food and glass, wears leather badly and bows less, and costs metal weapons and armor 10 to 20 durability. Coins are worth as much dinged, so they come to no harm. The log says what broke.
+  - Pointing at a locked chest says so.
 - **The sheet uses the width there is** (Maynard, 12-26): Character, Skills and Inventory are still on the right, 8 px from the edge, but now as wide as leaves 325 px on the left, for the bars; never under 900 px unless the window is narrower. The room over 900 goes to the Inventory's list, to the Character page's three columns equally, and to the skills' names.
 - **Go from one of your party to another in the sheet** (Maynard, 12-26): with followers, the name in its title bar is a drop-down of all your pieces. Choosing one selects it on the board and shows it at the same tab. It's off while you've points put in and not confirmed.
 - **People** (Maynard, 12-26: "They are people standing in the tavern"): the adventurers for hire stand in the tavern while they're in town. Step into one to talk to them, to hire or persuade them; hired, they join you where they stand. The board lists who's in town and who's away, and your followers, to part ways with.

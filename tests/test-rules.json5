@@ -129,6 +129,7 @@
 	"repairCost":"1",
 	"wearChance":"0",
 	"wearLoss":"loss",
+	"jarHarm":"0",
 	"fumbleWear":0,
 	"minThirst":"0",
 	"lowerThirst":"250 * (con / 10)",

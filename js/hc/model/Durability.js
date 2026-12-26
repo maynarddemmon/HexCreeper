@@ -28,6 +28,11 @@
     nothing more goes in it, till it's repaired (see isWornOut, Repair.js). Only a fire wears
     most of those (see Fires.js): what's metal and doesn't stack.
 
+    A blow that harms a chest (or a cabinet, a table: a fixture that holds things) jars what's
+    in it (Maynard, 12-26: so there's a reason to pick its lock): what wears loses
+    durability, metal a little, what's softer than the chest more, and the rest that's softer
+    than it may be destroyed; but not coins, worth as much dinged (see jarInside).
+    
     What's rolled (see Items.rollItems) starts worn: a background's [75, 100], an
     enemy's [50, 90], what's in a fixture [25, 100], or what its entry says. */
 (pkg => {
@@ -37,6 +42,8 @@
         {check, isObj, rollBetween} = pkg,
         // (What each of these checks: see Check.js)
         {text, num, nonNeg, intBetween, range} = check,
+        
+        MONEY = 'money', // the item category that's worth as much however dinged
         
         // The most and least durability
         WHOLE = 100,
@@ -203,6 +210,45 @@
                     return;
                 }
                 r -= a;
+            }
+        },
+        
+        /*  Fixture f, which holds things, is losing dealt HP, to attacker (null for a burst: see
+            Fixtures.hurtFixture): everything in it (and in that) but money is jarred, by
+            the jarHarm rule's %: what wears loses up to that much durability, half of it at
+            least (what's past a whole one, the chance of one more, so many light blows wear
+            it as a few heavy ones do), and of the rest, that's the chance each is destroyed,
+            what was in it left in f, or if it's liquid, spilled. Logged, what's destroyed by
+            name. */
+        jarInside: function(f, dealt, attacker = null) {
+            const {hardness, hp, name} = this.fixtureType(f),
+                rng = this.rngFor('jar', this.key(f.x, f.y), this.turn, f.hp),
+                lost = [],
+                jar = holder => {
+                    for (const it of [...holder.inventory?.items ?? []]) {
+                        const kind = this.itemKind(it), own = pkg.solids.getMaterial(kind.material)?.hardness ?? 0,
+                            wears = this.isDurable(it),
+                            harm = kind.fluid || this.isLiquid(it) || kind.innate || kind.category === MONEY ? 0 :
+                                Math.max(0, Math.min(100, this.rule('jarHarm', {dealt, hp, hard:hardness, own, wears:+wears}) || 0));
+                        jar(it);
+                        if (!harm) continue;
+                        if (wears) {
+                            this.setDurability(it, this.durabilityOf(it) - Math.floor(harm * (1 + rng()) / 2 + rng()));
+                            continue;
+                        }
+                        let n = 0;
+                        for (let i = 0; i < it.count; i++) if (rng() * 100 < harm) n++;
+                        if (!n) continue;
+                        lost.push(this.itemLabel(it, n));
+                        for (const q of this.takeOut(holder, it, n).inventory?.items ?? []) {
+                            if (this.isLiquid(q)) this.addToMix(f.x, f.y, q.parts); else this.addItem(f, q, true);
+                        }
+                    }
+                };
+            jar(f);
+            if (lost.length && (attacker?.owner === 'player' || this.inSight(f.x, f.y))) {
+                this.logCombat({kind:'jarred', a:attacker && this.whoOf(attacker), what:name, items:lost});
+                this.fx(f.x, f.y, i18n('fx-jarred'), '--miss', {});
             }
         },
         
