@@ -15,6 +15,8 @@ const setUp = async page => {
         g.playerWait();
         g.setGold(1000);
         window.ids = {core:core.id, a:g.pieceAt(1, 0).id, b:g.pieceAt(2, 0).id, c:g.pieceAt(-1, 0).id};
+        // (Yours to move, so the turn waits for them: see AutoFight.js)
+        for (const p of g.piecesOf('player')) g.setOrder(p, 'off');
     });
 };
 

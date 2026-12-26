@@ -79,6 +79,7 @@
             this.motions = [];
             this.track = null;            // the squad (its leader's id) acting, or null for you
             this.trackEnds = new Map();   // track -> when its next action may start
+            this.tracksFrom = 0;          // when a track's first action may start (see tracksAfter)
             this.openAction = null;       // the track's action being made: {t0, dur}
             this.fxDelay = 0;             // how long effects made now wait: a missile's flight (see flight)
         },
@@ -89,7 +90,7 @@
             const now = performance.now();
             let t = now;
             if (this.track != null && ANIM.on) {
-                this.openAction ??= {t0:Math.max(now, this.trackEnds.get(this.track) ?? 0), dur:0};
+                this.openAction ??= {t0:Math.max(now, this.trackEnds.get(this.track) ?? this.tracksFrom), dur:0};
                 t = this.openAction.t0;
             }
             return t;
@@ -107,6 +108,10 @@
             }
             this.openAction = null;
         },
+        
+        /*  What acts from now on waits till all that's acting has played: the enemies, for
+            your pieces that fight by themselves (see AutoFight.js). */
+        tracksAfter: function() {this.tracksFrom = Math.max(0, ...this.trackEnds.values());},
         
         // Piece p moved from one cell to another (by a jump, or a step). Nothing to animate
         // with animation off, or for an enemy that's out of your sight before and after.

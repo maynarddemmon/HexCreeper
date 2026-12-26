@@ -45,6 +45,8 @@
                    enemyLevels: see CavernsSpawnGenerator.js)
         swarm      how many more of your pieces there are, linked to the hero (0): a fight
                    is lost when the hero (your core) is
+        followers  the backgrounds (["soldier", "hunter"]) of followers it has, linked to it,
+                   at its level, on auto-pilot (Maynard, 12-25: see AutoFight.js), fighting
         terrain    'open' (the default: plain ground) or 'mixed': surfaces scattered
                    round the arena, a sixth each of loose stone, mud and stream (for
                    footing: see Solids.js)
@@ -66,7 +68,7 @@
         
         DEFAULTS = {
             map:'caverns_1', level:1, fights:200, distance:4, maxTurns:100, seed:1,
-            rules:{}, ai:{}, raise:null, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
+            rules:{}, ai:{}, raise:null, swarm:0, followers:[], terrain:'open', species:'human', background:null, stats:{}, items:null,
             train:null, favor:null, hold:false
         },
         
@@ -135,6 +137,12 @@
                 game.playerPlace(cells[i][0], cells[i][1], hero);
             }
             game.setGold(0);
+            // Its followers, round it, each fighting by itself
+            for (const [i, background] of opts.followers.entries()) {
+                const [dx, dy] = pkg.hex.dirs[(i + 2) % 6],
+                    p = game.addFollower(hero, dx, dy, {species:opts.species, backgrounds:[background]});
+                game.setOrder(p, 'fight');
+            }
             for (const p of game.piecesOf('player')) p.ap = game.actionCost(p);
             // The enemies' turns, timed, and their attacks past the cells next to them counted
             let aiMs = 0, aiTurns = 0;
@@ -160,7 +168,7 @@
             
             while (!game.over && game.piecesOf('enemy').length && game.turn <= opts.maxTurns) {
                 const turn = game.turn;
-                for (const p of game.piecesOf('player')) {
+                for (const p of game.piecesOf('player').filter(q => game.orderOf(q) !== 'fight')) {
                     const going = () => !game.over && game.turn === turn && game.pieces.has(p.id) && game.canMove(p) &&
                         game.piecesOf('enemy').length;
                     while (going() && heroAct(game, p, tally, opts.hold)) {/* (acts while it can) */}
@@ -171,7 +179,7 @@
                 outcome:game.over ? 'lost' : game.piecesOf('enemy').length ? 'timeout' : 'won',
                 // (Of its whole max HP, not what its critical wounds leave it: Maynard, 12-25)
                 turns:game.turn, hp:game.hpShown(hero), maxHp:game.baseMaxHpOf(hero), tally, aiMs, aiTurns,
-                hero:heroIs
+                hero:heroIs, followers:game.piecesOf('player').filter(p => p !== hero).length
             };
         },
         
@@ -305,6 +313,7 @@
                     theirFirst:round(average(results, r => r.tally.first ?? r.turns)),
                     hero:results[0]?.hero ?? '',
                     aiMs:round(sumOf('aiMs') / Math.max(1, sumOf('aiTurns')), 2),
+                    ...opts.followers.length ? {followersLeft:round(average(results, r => r.followers), 2)} : {},
                     groups
                 };
             });

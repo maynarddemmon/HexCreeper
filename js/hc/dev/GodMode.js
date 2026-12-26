@@ -153,15 +153,9 @@
                 console.warn('gm: no follower:', why);
                 return null;
             }
-            const p = g.addPiece('core', 'player', cell.x, cell.y, leader.id);
-            const ch = {species:kind, backgrounds:background ? [background] : g.backgroundIds(core)},
-                ids = g.characterBackgrounds(ch).map(b => b.id);
-            g.makeCharacter(p, {...ch, name:pkg.species.get(kind).name + ' ' + g.pieces.size, description:'', stats:g.baselineStats(kind, ids)});
-            p.level = leader.level;
-            g.levelSkills(p);
-            g.updateMaxHp(p);
-            g.setHp(p, Infinity);
-            g.recomputeRanks();
+            const p = g.addFollower(leader, cell.x, cell.y, {
+                species:kind, backgrounds:background ? [background] : g.backgroundIds(core)
+            });
             g.piecesMoved();
             pkg.app.gameView.afterTurn();
             return p;

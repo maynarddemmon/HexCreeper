@@ -1,11 +1,13 @@
-/*  Your pieces that have a leader (the piece they're linked to) come along after it by
-    themselves, a step at a time (Maynard, 12-25; a module included in Game), so you needn't
-    walk each of them round a map. After each of your actions, and as your turn ends, each
-    that's more than FOLLOW_NEAR from its leader, and has the points, takes a step on its
-    way there, for those points, as if you had moved it: the one next below your piece, then
-    the one below that, each where the last has made room. Lying prone, it stands up.
+/*  Your pieces that go with another (their leader, the piece they're linked to: see
+    AutoFight.js, whose orders say whether they do) come along after it by themselves, a step
+    at a time (Maynard, 12-25; a module included in Game), so you needn't walk each of them
+    round a map. After each of your actions, and as your turn ends, each that's more than
+    FOLLOW_NEAR from its leader, and has the points, takes a step on its way there, for those
+    points, as if you had moved it: the one next below your piece, then the one below that,
+    each where the last has made room. Lying prone, it stands up.
     
-    Not while an enemy (or a creature generator) is in sight: then each is yours to move.
+    Not while an enemy (or a creature generator) is in sight: then each is yours to move
+    (or fights by itself: see AutoFight.js).
     
     It comes only once its leader has gone somewhere, and only till it's caught up
     (piece.trailing, saved with it), or till you have it do something: where you move it
@@ -20,23 +22,46 @@
     const FOLLOW_NEAR = 1; // how near its leader (hexes) is near enough
     
     pkg.Follow = new JS.Module('Follow', {
-        /*  Piece p of yours has gone somewhere: those it leads come along after it (see
+        /*  A new piece of yours at (x, y), which leader leads: a character of species and with
+            backgrounds (a list of ids, for its picks: see Characters.characterBackgrounds),
+            with what they give it, at level (its leader's, if not given), its name name (or
+            its species' and a number). Returns it. */
+        addFollower: function(leader, x, y, {species, backgrounds = [], level = leader.level, name}) {
+            const p = this.addPiece('core', 'player', x, y, leader.id),
+                ch = {species, backgrounds},
+                ids = this.characterBackgrounds(ch).map(b => b.id);
+            this.makeCharacter(p, {
+                ...ch, name:name ?? pkg.species.get(species).name + ' ' + this.pieces.size, description:'',
+                stats:this.baselineStats(species, ids)
+            });
+            this.raiseLevel(p, level - p.level);
+            this.recomputeRanks();
+            return p;
+        },
+        
+        /*  Those of yours that go with piece p, by their orders (see AutoFight.js): those it
+            leads, and with your core, those with no leader too. */
+        goingWith: function(p) {
+            return this.allPiecesOf('player').filter(q => this.guideOf(q) === p && this.orderOf(q) !== 'off');
+        },
+        
+        /*  Piece p of yours has gone somewhere: those that go with it come along after it (see
             above). */
         leads: function(p) {
-            if (p.owner === 'player') for (const q of this.children(p)) q.trailing = true;
+            if (p.owner === 'player') for (const q of this.goingWith(p)) q.trailing = true;
         },
         
         /*  Whether piece p of yours is behind: its leader, on its map, has gone further off
             than FOLLOW_NEAR, and it could come (it's not overloaded, asleep or resting). */
         isBehind: function(p) {
-            const leader = p.owner === 'player' && p.trailing ? this.parent(p) : null;
+            const leader = p.owner === 'player' && p.trailing && this.orderOf(p) !== 'off' ? this.guideOf(p) : null;
             return !!leader && leader.mapId === p.mapId && this.cellDist(p, leader) > FOLLOW_NEAR &&
                 !this.isOverloaded(p) && !this.isDown(p);
         },
         
         /*  The next cell on piece p's way to its leader, [x, y], or null if it has none. */
         followStep: function(p) {
-            const {x, y} = this.parent(p);
+            const {x, y} = this.guideOf(p);
             return this.walkOrJump(p, (gx, gy) => gx === x && gy === y, false)?.[0] ?? null;
         },
         
@@ -47,10 +72,12 @@
             let came = false;
             // (What each does isn't an action of yours: see Game.doAction)
             this.following = true;
-            const list = this.piecesOf('player').filter(p => !this.parent(p));
+            const list = this.piecesOf('player').filter(p => this.orderOf(p) === 'off' || !this.guideOf(p)), had = new Set(list);
             for (let i = 0; i < list.length && !this.over; i++) {
                 const leader = list[i],
-                    led = this.children(leader).sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
+                    led = this.goingWith(leader).filter(p => !had.has(p))
+                        .sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
+                for (const p of led) had.add(p);
                 for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = this.follow(p) || came;
                 list.push(...led.filter(p => this.pieces.has(p.id)));
             }
@@ -65,7 +92,7 @@
             const to = this.followStep(p);
             if (!to || this.pieceAt(...to)) return false;
             const done = this.adjacent(p, {x:to[0], y:to[1]}) ? this.playerAct(p, ...to) : this.playerJump(p, ...to),
-                leader = this.parent(p);
+                leader = this.guideOf(p);
             if (!leader || leader.mapId === p.mapId && this.cellDist(p, leader) <= FOLLOW_NEAR) delete p.trailing;
             return done;
         }

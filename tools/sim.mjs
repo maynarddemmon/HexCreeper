@@ -5,7 +5,7 @@
 //                    [--species human] [--background hunter] [--stat dex=12 ...] [--train bows] [--favor bows]
 //                    [--items long_sword+fine,leather_armor,dart:8]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
-//                    [--rule name=formula ...] [--ai name=value ...] [--raise n] [--swarm n]
+//                    [--rule name=formula ...] [--ai name=value ...] [--raise n] [--swarm n] [--followers soldier,hunter]
 //                    [--terrain open|mixed] [--hold] [--json]
 // e.g. npm run sim -- --level 2 --groups goblin,goblin_pair,goblin_trio --rule "hitMax=90"
 import {spawn} from 'node:child_process';
@@ -46,6 +46,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 }
                 case '--raise': opts.raise = Number(next()); break;
                 case '--swarm': opts.swarm = Number(next()); break;
+                case '--followers': opts.followers = list(next()); break;
                 case '--species': opts.species = next(); break;
                 case '--background': opts.background = next(); break;
                 case '--train': opts.train = next(); break;
@@ -73,6 +74,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                 ['dealt', r => r.dealt], ['taken', r => r.taken], ['hit %', r => r.hits], ['their hit %', r => r.theirHits],
                 ['shots', r => r.shots], ['their shots', r => r.theirShots], ['their 1st', r => r.theirFirst],
                 ['AI ms', r => r.aiMs],
+                ...rows.some(r => r.followersLeft !== undefined) ? [['followers left', r => r.followersLeft]] : [],
                 ['groups', r => Object.entries(r.groups).map(([id, n]) => id + ' ' + n).join(', ')]
             ],
             cells = [cols.map(([h]) => h), ...rows.map(r => cols.map(([, f]) => String(f(r))))],

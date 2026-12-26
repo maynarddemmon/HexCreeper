@@ -88,6 +88,8 @@ test('an exhausted piece gets no points back at the end of the turn; each jump a
     await stayPut(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(), a = g.pieces.get(window.ids.a), out = [];
+        // (a keeps the turn from ending by itself: see AutoFight.js)
+        g.setOrder(a, 'off');
         // Two jumps (there and back): all its points, and two turns exhausted.
         out.push([g.playerJump(core, -2, 1), g.playerJump(core, 0, 0)]);
         const turn = () => {

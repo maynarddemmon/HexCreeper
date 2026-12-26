@@ -68,8 +68,10 @@ test('what a piece can do on the board, each by the game\'s check; the turn ends
         } catch (e) {
             out.unknown = e.message;
         }
-        // Your core steps, carrying a, which can only rally: the turn goes on till it has
+        // Your core steps; a, which does nothing by itself (see AutoFight.js), can only rally:
+        // the turn goes on till it has
         const a = g.addPiece('core', 'player', 1, 0, c.id), turn = g.turn;
+        g.setOrder(a, 'off');
         g.setGold(0);
         g.addWound(a, 'slashing', 1);
         c.ap = g.actionCost(c);

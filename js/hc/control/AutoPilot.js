@@ -122,7 +122,7 @@
                 for it: more than LAG from its leader, with a way to it (see Follow.js); but
                 not more than MOST_WAIT turns running. */
             waitsFor = p => (nav.waited ?? 0) < MOST_WAIT && !game.enemyInSight() &&
-                game.group(p).some(q => q !== p && game.isBehind(q) && game.cellDist(q, game.parent(q)) > LAG && game.followStep(q)),
+                game.piecesOf('player').some(q => q !== p && game.isBehind(q) && game.cellDist(q, game.guideOf(q)) > LAG && game.followStep(q)),
             
             /*  The piece going, or one that comes along with it, that's lying prone (slipped,
                 say: see Prone.js) and can stand up now (the points, the room), the piece going

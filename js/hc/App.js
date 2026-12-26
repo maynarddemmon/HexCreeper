@@ -627,6 +627,18 @@
                         if (game.playerDetach(sel())) gameView.afterTurn();
                         draw();
                     }
+                },{
+                    // Its auto-pilot, the next order each time (Maynard, 12-25: see
+                    // AutoFight.js), and what that is on the status line
+                    id:'auto',
+                    label:() => i18n('btn-auto', i18n('auto-' + game.orderOf(sel()))),
+                    tip:() => i18n('tip-auto', i18n('auto-now-' + game.orderOf(sel()))),
+                    shown:() => !!game.guideOf(sel()),
+                    enabled:() => !game.over && !!game.guideOf(sel()),
+                    run:() => {
+                        const p = sel(), {ORDERS} = pkg, next = ORDERS[(ORDERS.indexOf(game.orderOf(p)) + 1) % ORDERS.length];
+                        if (game.setOrder(p, next)) stopNav('auto-now-' + next);
+                    }
                 }
             ].map(it => ({
                 ...it,
@@ -705,7 +717,7 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            l:'attach', b:'detach', v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
+            l:'attach', b:'detach', A:'auto', v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills',

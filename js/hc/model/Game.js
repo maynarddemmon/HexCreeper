@@ -6,6 +6,7 @@
         Links.js      link trees: ranks, placing pieces, heal flow, detach and attach
         Movement.js   how a swarm steps, swaps and jumps
         Navigation.js, Follow.js      Go to and Explore's routes, your pieces after their leaders
+        AutoFight.js                  your followers' auto-pilot
         Boons.js      what leaders' backgrounds do for those they lead
         Characters.js what a creature is (species, backgrounds, profile), character creation
         Combat.js     stats, levels, attacks, action points, rally
@@ -65,7 +66,7 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.Boons, pkg.Characters, pkg.Combat,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
@@ -766,12 +767,13 @@
         
         /*  Whether the turn goes on after an action of yours (see afterPlayerAction): a piece
             of yours can do something that keeps the turn (see PIECE_ACTIONS), in any map with
-            a piece of yours. (Gold to spend on Place kept it too, but Place is put away for
+            a piece of yours. One seeing to itself doesn't keep it (Maynard, 12-25: see
+            AutoFight.js). (Gold to spend on Place kept it too, but Place is put away for
             now: Maynard, 12-12; see App.js, MENU_KEYS. When it's back: "||
             this.canAffordPlace()" after the some().) */
         keepsTurn: function() {
             return this.liveMaps().some(m => this.withMap(m, () =>
-                this.piecesOf('player').some(p => KEEPS_TURN.some(id => this.canDo(id, p)))));
+                this.piecesOf('player').some(p => !this.seesToItself(p) && KEEPS_TURN.some(id => this.canDo(id, p)))));
         },
         
         playerWait: function() {
@@ -795,6 +797,7 @@
                     return false;
                 };
             this.followLeaders(); // (see Follow.js)
+            if (each(() => this.fightAlone())) return; // (see AutoFight.js)
             this.settleXp();
             const ended = each(() => this.enemyPhase());
             // (What your pieces earned stopping the enemies' attacks)

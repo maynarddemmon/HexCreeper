@@ -615,11 +615,12 @@
             }
         },
         
-        /*  Makes enemy p, just made, n levels higher than its profile has it (Maynard, 12-25:
-            the deeper a map, the higher its enemies: see SpawnGenerator.spawnGroup): with
+        /*  Makes piece p, just made, n levels higher (Maynard, 12-25: an enemy than its
+            profile has it, the deeper a map, the higher its enemies: see
+            SpawnGenerator.spawnGroup; or a follower of yours: see Follow.addFollower): with
             what a character gets for them: skills (see Skills.levelSkills) and stat points,
-            spent on whichever costs least of what it attacks with (dex with a bow or a sling in hand,
-            else str), con and agl; and its profile's HP and XP up by as much as a character's
+            spent on whichever costs least of what it attacks with (dex with a bow or a sling
+            in hand, else str), con and agl; and its profile's HP and XP up by as much as a character's
             max HP would be (the maxHp rule's). */
         raiseLevel: function(p, n) {
             if (!(n > 0)) return;

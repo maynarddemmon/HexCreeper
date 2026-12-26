@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-25
 
+- **The followers' auto-pilot** (Maynard, 12-25): the first part of the hierarchy's fourth step. Auto in a follower's menu (Shift+A) changes what it does by itself: nothing, follow, or follow and fight. One that fights does it as your turn ends, near its leader.
+  - Followers going about it by themselves no longer keep your turn from ending when you're out of action points: with one along, every turn had to be ended by hand.
+  - Told to, a follower with no leader goes with your character.
+  - The simulator can give the hero followers: `--followers soldier,hunter`.
 - **The balance pass** (Maynard, 12-25: an ordinary fight won "nearly always but hurt"): what waits in each cave map is matched to the level you'd be there, by simulating it. See [Balance](design/balance.md).
   - Goblin reavers have their short swords again, and hobgoblin reavers their long swords: they'd had greatswords by accident since 12-12. Goblin packs and hordes are beatable now.
   - The tables of what spawns are laid out again: skirmishers, hobgoblin lines, ogre bands, warbands and hordes come later, and are left out where they'd only kill you.

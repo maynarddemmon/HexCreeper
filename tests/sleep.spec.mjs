@@ -192,6 +192,7 @@ test('a piece of yours next to one asleep can rouse it with Use, for an action',
         g.setGold(100);
         g.playerPlace(1, 0, c);
         const a = g.pieceAt(1, 0);
+        g.setOrder(a, 'off');
         g.setNeed(a, 'fatigue', 50 * hc.VITAL_UNIT);
         g.playerWait();
         out.push(g.useActions(c, 1, 0));

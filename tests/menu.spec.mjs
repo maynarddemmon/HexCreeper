@@ -2,12 +2,12 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from './helpers.mjs';
 
 // The items' ids, each with its key; and their labels, as the game words them (Lay down, as a
-// piece standing has it). (Attach and Detach only with more than one piece: Maynard, 12-25; Dig is Shovel too, with a shovel.)
+// piece standing has it). (Attach and Detach only with more than one piece, and Auto for a follower: Maynard, 12-25; Dig is Shovel too, with a shovel.)
 const IDS = [
     ['sheet', 'H'], ['skills', '⇧K'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
     ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
-    ['sleep', '⇧S'], ['prone', '⇧L'], ['attach', 'L'], ['detach', 'B']
-], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
+    ['sleep', '⇧S'], ['prone', '⇧L'], ['attach', 'L'], ['detach', 'B'], ['auto', '⇧A']
+], ITEMS = IDS.map(([id, key]) => (id === 'auto' ? T('btn-auto', T('auto-follow')) : T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id)) + ` (${key})`);
 
 /*  The core at (0, 0) with a at (1, 0) linked to it, in a new turn, a selected. Pools are
     2 action points, all of it back each turn, so a can jump. */
@@ -42,7 +42,7 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // upper), and lie down; it has a leader, so it can't attach, but can detach (Maynard, 12-25: back in
     // the menu with more than one piece).
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false
+        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
@@ -157,9 +157,9 @@ test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or 
 test('the menu\'s items are what a piece can do on the board, as the game has it (but a move), and its own', async ({page}) => {
     await startGame(page);
     const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
-    // (The menu's own: looking at the piece, going by itself, throwing. Shovel's in
+    // (The menu's own: looking at the piece, going by itself, throwing, its auto-pilot. Shovel's in
     // Dig, with a shovel.)
-    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw'], out = ['move', 'shovel'];
+    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw', 'auto'], out = ['move', 'shovel'];
     expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 
