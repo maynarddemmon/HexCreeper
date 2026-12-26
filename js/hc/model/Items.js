@@ -776,13 +776,13 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
-        // butchered?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, inventory?}, all
+        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, inventory?}, all
         // the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
-            [it.equipped, it.held, it.autocollect, it.left, it.searched, it.butchered].every(optBool) &&
+            [it.equipped, it.held, it.autocollect, it.left, it.searched, it.butchered, it.off].every(optBool) &&
             (it.at === undefined || (Array.isArray(it.at) && it.at.every(s => typeof s === 'string'))) &&
             (it.cooking === undefined || pkg.isCooking(it.cooking)) &&
             (it.decayAt === undefined || Number.isInteger(it.decayAt)) &&
@@ -956,8 +956,9 @@
                 // (And how well it's made, "fine long sword": see Quality.js)
                 name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : this.qualityName(it, it.count === 1 ? k.name : k.plural));
             // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js;
-            // and its condition, "long sword (fair)": see Durability.js)
-            const tags = [this.cookTag(it), this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
+            // its condition, "long sword (fair)": see Durability.js;
+            // and a lamp, "lantern (off)": see Lamps.js)
+            const tags = [it.off ? i18n('item-off') : null, this.cookTag(it), this.soakAdjective(it), this.conditionTag(it)].filter(Boolean),
                 called = it.butchered ? i18n('item-butchered', name) : name;
             return tags.length ? i18n('item-soaked', called, tags.join(', ')) : called;
         },

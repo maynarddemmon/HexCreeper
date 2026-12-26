@@ -2,7 +2,7 @@
     or lying on the ground, dims and flickers with little left, and goes dark with none; it's
     filled as a flask is, with oil and nothing else. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, openMenu, pick} from './helpers.mjs';
 
 /* global fuel, lantern */
 
@@ -143,4 +143,99 @@ test('an adventurer\'s lantern starts full, and the general store sells full one
     expect(r.lamps.every(ml => ml === 500)).toBe(true);
     expect(r.oil).toContainEqual(['canteen', 1000]);
     expect(r.oil).toContainEqual(['flask', 250]);
+});
+
+test('turned off, it\'s dark and burns nothing, and says so, till it\'s turned on (Maynard, 12-26): one worn or held, or on the ground in reach, not one packed away; saved', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {glow} = hc.items.get('lantern'), lamp = lantern(500, ['doll/chest/arm#0/hand|hold|0']), out = {},
+            ap = n => {c.ap = n;};
+        ap(900);
+        out.of = g.lampOf(c) === lamp;
+        const was = c.ap;
+        out.off = [g.playerLamp(c, lamp.id), was - c.ap === g.transferCost(c), lamp.off, g.lightOf(c), g.itemName(lamp)];
+        g.burnLamps();
+        out.kept = fuel(lamp);
+        // (Saved so)
+        const saved = JSON.parse(JSON.stringify(g.exportToObj()));
+        out.saved = hc.Items.isInventory(saved.pieces.find(p => p.id === c.id).inventory) &&
+            JSON.stringify(saved).includes('"off":true');
+        ap(900);
+        out.on = [g.playerLamp(c, lamp.id), lamp.off, g.lightOf(c) === glow, g.itemName(lamp)];
+        g.burnLamps();
+        out.burns = fuel(lamp);
+        ap(0);
+        out.ap = g.lampProblem(c, lamp.id);
+        // Empty: off, it can't be turned on; nor worn out
+        ap(900);
+        g.liquidIn(lamp).parts = {};
+        lamp.off = true;
+        out.empty = g.lampProblem(c, lamp.id);
+        g.setDurability(lamp, 10);
+        out.worn = g.lampProblem(c, lamp.id);
+        // On the ground: under it, next to it, not further; not in a sack
+        c.inventory.items = [];
+        const [here, near, far, packed] = [0, 1, 3].map(d => {
+                const it = lantern(100);
+                g.addItem(g.groundAt(c.x + d, c.y, true), it, true);
+                return it;
+            }).concat(lantern(100)), sack = g.makeItem('small_sack');
+        g.addItem(sack, packed, true);
+        g.addItem(g.groundAt(c.x, c.y, true), sack, true);
+        out.ground = [here, near, far, packed].map(it => [g.lampProblem(c, it.id), g.playerLamp(c, it.id), !!it.off]);
+        g.burnLamps();
+        out.left = [here, near, far, packed].map(fuel);
+        out.dark = [g.itemGlow(here), !!g.itemGlow(far)];
+        out.none = g.lampOf(c);
+        return out;
+    });
+    expect(r.of).toBe(true);
+    expect(r.off).toEqual([true, true, true, null, 'lantern (off)']);
+    expect(r.kept).toBe(500);
+    expect(r.saved).toBe(true);
+    expect(r.on).toEqual([true, undefined, true, 'lantern']);
+    expect(r.burns).toBe(499);
+    expect([r.ap, r.empty, r.worn]).toEqual(['ap', 'lamp-empty', 'lamp-worn']);
+    expect(r.ground).toEqual([['', true, true], ['', true, true], ['missing', false, false], ['missing', false, false]]);
+    expect(r.left).toEqual([100, 100, 99, 100]);
+    expect(r.dark).toEqual([null, true]);
+    expect(r.none).toBe(null);
+});
+
+test('off and on from the board, N or the piece menu, and from its card in the Inventory, one on the ground too (Maynard, 12-26)', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        g.selectedId = c.id;
+        const lying = lantern(100);
+        g.addItem(g.groundAt(c.x, c.y, true), lying, true);
+        hc.view.draw();
+        return {lying:lying.id};
+    });
+    const item = page.getByRole('menuitem').filter({visible:true, hasText:'lantern'});
+    // (Wearing none, it isn't there)
+    await openMenu(page);
+    await expect(item).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    ids.worn = await page.evaluate(() => lantern(100, ['doll/chest/arm#0/hand|hold|0']).id);
+    const off = id => page.evaluate(id => {
+        const g = hc.app.game;
+        return !!g.reachItem(g.getPlayerCore(), id).item.off;
+    }, id);
+    await page.keyboard.press('n');
+    await expect.poll(() => off(ids.worn)).toBe(true);
+    await openMenu(page);
+    await expect(item).toHaveText('Turn on lantern (N)');
+    await item.click();
+    await expect.poll(() => off(ids.worn)).toBe(false);
+    await page.keyboard.press('i');
+    for (const id of [ids.worn, ids.lying]) {
+        await pick(page, id);
+        const card = page.locator(`.hc-rag-card[data-card="${id}"]`);
+        await card.locator('[data-act="lampOff"]').click();
+        await expect.poll(() => off(id)).toBe(true);
+        await expect(page.locator(`.hc-rag-lrow[data-item="${id}"]`)).toContainText('lantern (off)');
+        await card.locator('[data-act="lampOn"]').click();
+        await expect.poll(() => off(id)).toBe(false);
+    }
 });

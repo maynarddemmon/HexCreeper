@@ -92,6 +92,9 @@
                             game.canUseSkill(p, game.repairSkillOf(it))) {
                             actions.repair = why(game.repairProblem(p, it.id));
                         }
+                        // (A lamp it wears or holds, or on the ground, turned off or on: Maynard,
+                        // 12-26, see Lamps.js)
+                        if (!party && !viewOnly && game.lampAt(p, it.id)) actions.lamp = why(game.lampProblem(p, it.id));
                         // (Eating and drinking aren't here either: Maynard, 12-19, they're verbs,
                         // done to the piece itself, at once)
                         // What it carries can be equipped (or unequipped), wherever it is (in a
@@ -354,6 +357,8 @@
                         drinkFrom:sourceTip,
                         // (A rag or sponge: see Absorbents.js)
                         suck:(what, id) => consumeTip('tip-suck', what, game.suckDrink(p, id) ?? {kind:''}),
+                        lampOff:what => i18n('tip-lamp-off', what, cost(game.transferCost(p))),
+                        lampOn:what => i18n('tip-lamp-on', what, cost(game.transferCost(p))),
                         // (To what, with what, how likely, and using what up: see Repair.js)
                         repair:(what, id) => {
                             const odds = game.repairOdds(p, id);
@@ -389,6 +394,7 @@
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :
                             action === 'repair' ? game.playerRepair(p, id) :
+                            action === 'lampOff' || action === 'lampOn' ? game.playerLamp(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :
                             action === 'sell' ? game.playerSell(p, id, count) :
                             // (Turned on, it collects at once, if it can: see Collect.js)

@@ -6,12 +6,16 @@
     It's lit while it's worn, held or lying on the ground, and has any left, and then uses up
     rate of it each turn; packed away it isn't, and doesn't. With less than low left it
     flickers, and gives less light, reaching less far, the less there is, down to GUTTER of it
-    as the last goes; with none it's dark. What's lit is worked out from where it is and what's
-    in it: nothing about it is saved. Only for looks, so far, as all light is. */
+    as the last goes; with none it's dark. A piece of yours can turn one off, and on again,
+    that it wears or holds, or that lies on the ground in its reach (Maynard, 12-26: see
+    playerLamp): off (its off, saved; it's on without it), it's dark and burns nothing, wherever
+    it goes, till it's turned on. Else what's lit is worked out from where it is and what's in
+    it. Only for looks, so far, as all light is. */
 (pkg => {
     'use strict';
     
-    const {isObj, check:{nonNeg}} = pkg,
+    const {I18N:{get:i18n}} = myt,
+        {isObj, check:{nonNeg}} = pkg,
         GUTTER = 0.25,  // how bright one is as the last of what it burns goes, of its full
         NEAR = 0.55,    // ...and how far it reaches
         DREGS = 1e-6;   // less left than this is none, mL
@@ -41,14 +45,53 @@
             if (glow && lit) return this.flameGlow(it, glow);
             if (!glow || !burns) return glow ?? null;
             const left = this.fuelIn(it);
-            // (Nor one worn out: see Durability.js)
-            if (left < DREGS || this.isBroken(it)) return null;
+            // (Nor one turned off, nor one worn out: see Durability.js)
+            if (it.off || left < DREGS || this.isBroken(it)) return null;
             if (left >= burns.low) return glow;
             const share = left / burns.low;
             return {
                 ...glow, strength:glow.strength * (GUTTER + (1 - GUTTER) * share),
                 radius:glow.radius * (NEAR + (1 - NEAR) * share), flickers:true
             };
+        },
+        
+        /*  Whether item it is a lamp (it burns something for its light). */
+        isLamp: function(it) {return !!it && !!this.itemKind(it).burns && !!this.itemKind(it).glow;},
+        
+        /*  The lamp piece p wears or holds that turning one off or on is to be for, with
+            nothing said of which: one that's lit, else one that could be, else any; or null. */
+        lampOf: function(p) {
+            const lamps = p ? this.wornItems(p).filter(it => this.isLamp(it)) : [];
+            return lamps.find(it => this.itemGlow(it)) ?? lamps.find(it => !this.lampProblem(p, it.id)) ?? lamps[0] ?? null;
+        },
+        
+        /*  Lamp id, where piece p can turn it off or on: one it wears or holds, or that lies on
+            the ground in its reach (not in anything: see Reach.reachItem); or null. */
+        lampAt: function(p, id) {
+            const worn = this.wornItems(p).find(it => it.id === id),
+                found = worn ? null : this.reachItem(p, id),
+                it = worn ?? (found && found.holder === found.top.holder && /^(ground|near:)/.test(found.top.ref) ? found.item : null);
+            return this.isLamp(it) ? it : null;
+        },
+        
+        /*  Why piece p can't turn lamp id off, or on if it's off: '' if it can, else 'over',
+            'player' (not yours), 'missing' (see lampAt), 'ap', or to turn it on, 'lamp-worn' (it's
+            worn out) or 'lamp-empty' (it has nothing left to burn). playerLamp does it, if it
+            can, for the transferCost rule's action points, as putting out a torch costs;
+            nothing's needed to light it. Returns whether it did. */
+        lampProblem: function(p, id) {
+            const it = p?.owner === 'player' ? this.lampAt(p, id) : null;
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !it ? 'missing' :
+                it.off && this.isBroken(it) ? 'lamp-worn' : it.off && this.fuelIn(it) < DREGS ? 'lamp-empty' :
+                this.canAfford(p, this.transferCost(p)) ? '' : 'ap';
+        },
+        playerLamp: function(p, id) {
+            return this.doAction(p, !this.lampProblem(p, id), () => this.transferCost(p), () => {
+                const it = this.lampAt(p, id);
+                if (it.off) delete it.off; else it.off = true;
+                this.world.changed(); // (one on the ground, drawn so)
+                this.fx(p.x, p.y, i18n(it.off ? 'fx-lamp-off' : 'fx-lamp-on', this.itemKind(it).name), '--place-ink', {});
+            });
         },
         
         /*  A turn's burning in the current map: each lamp its pieces wear or hold, or lying on
@@ -60,7 +103,7 @@
             }
             for (const g of this.gameMap.own(this.gameMap.ground)) {
                 for (const it of g.inventory.items) {
-                    if (!this.itemKind(it).burns || this.fuelIn(it) < DREGS) continue;
+                    if (!this.itemKind(it).burns || it.off || this.fuelIn(it) < DREGS) continue;
                     this.rememberGround(g);
                     this._burn(it);
                 }
@@ -70,7 +113,7 @@
         /** @private Lamp it, piece p's if given, burns a turn's worth. */
         _burn: function(it, p = null) {
             const {fluid, rate, low} = this.itemKind(it).burns, was = this.fuelIn(it);
-            if (was < DREGS || this.isBroken(it)) return;
+            if (it.off || was < DREGS || this.isBroken(it)) return;
             const liquid = this.liquidIn(it), left = was - Math.min(was, rate);
             if (left < DREGS) {
                 delete liquid.parts[fluid];

@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **A lantern turns off and on** (Maynard, 12-26): N, or Turn off lantern in the piece menu, for one the piece wears or holds; Turn off on its card in the Inventory, for that or one on the ground in reach. Off, it gives no light and burns no oil, wherever it goes, till it's turned on; its name says so, "lantern (off)". It takes what moving an item does (a quarter point), and nothing to light it with.
 - **Giving things to your party** (Maynard, 12-26: "a way to transfer items between party members directly"): a thing's card has **Give to** each of your pieces next to you (with none next to you, Give… is off, saying so). Dragged onto the hex of one of your pieces, or Put… there, it's given to them: it went on the ground at their feet. What you wear comes off for it.
 - **Which altars lead somewhere shows** (Maynard, 12-26): a sanctified altar whose other end is still defiled glows dimly, hardly past itself; once its other end's sanctified, it lights the ground round it, as it did. Pointing at it says so too. Prayed at, it no longer opens onto nothing: it says the altar there is defiled.
 - **Followers come through level bridges** (Maynard, 12-26, a bug: they stopped at them): one follows its leader into another map, through as many bridges as it takes, and one told to fight goes to its leader's side through one.

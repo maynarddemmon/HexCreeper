@@ -407,7 +407,7 @@
         /** @private The thing info's actions (see InventoryControl's rows): {take (Equip or
             Unequip, or Hold or Put away: Maynard, 12-15; with nowhere to put it away, the
             pack and the hands full, Drop in its place, if it has no Drop of its own; else
-            Take), uses ([Buy, Sell, Eat or Drink, what's done with it to something else
+            Take), uses ([Turn off or Turn on (a lamp's), Buy, Sell, Eat or Drink, what's done with it to something else
             (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19, see _startVerb),
             Repair]), drop, gives (Give to…, each of your pieces next to it), move (Maynard, 12-15: then where it goes, as dragging it
             there), collect}, each {action, tip, problem, data, text, on}, or null. */
@@ -427,6 +427,11 @@
                 }
             } else if (a.take != null) {
                 out.take = one('take', tips.take(label, stack), a.take);
+            }
+            // (A lamp's: Maynard, 12-26)
+            if (a.lamp != null) {
+                const action = info.item.off ? 'lampOn' : 'lampOff';
+                out.uses.push(one(action, tips[action](pkg.items.get(info.kind).name), a.lamp));
             }
             for (const [action, problem] of [['buy', a.buy], ['sell', a.sell]]) {
                 if (problem != null) {

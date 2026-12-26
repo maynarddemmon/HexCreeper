@@ -33,6 +33,7 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>Shift+D</b>  Dig (Shovel)            <b>r</b>        Rally
 <b>Shift+R</b>  Rest                    <b>Shift+S</b>  Sleep
 <b>Shift+L</b>  Lie down / stand up     <b>Shift+P</b>  Pray
+<b>N</b>        Lantern off / on
 <b>S</b>        Center on the selected piece
 <b>K</b>        Combat log              <b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
@@ -108,7 +109,7 @@ Click a row or a box to select what's in it: its row opens, with everything you 
 - Auto-collect (the magnet; gold has it on): while no enemy is in sight, more of that stack on or next to you, loose or in a corpse, is picked up as you go. When the stack (or what it's in) is full, a new one is started in your pack, if there's room.
 - Stepping into a chest or cabinet opens it (an action, if it's shut) and the Inventory at its hex. Click a font or an altar next to you, and the Inventory opens at it: drink, fill a flask, pour blood on it, pray. Whatever dies leaves a corpse holding what it had: unequip what it wore before taking it.
 - Point at a signpost to read its signs.
-- The caves are dark. A lantern, on a belt, strapped to your chest or in your hand, lights the way; in a pack, it doesn't. It burns oil, a milliliter a turn of the half liter it holds, and flickers when it's low: fill it as you would a flask (the general store sells oil). Lava, altars and fires give light too. It changes how things look, not what you can see.
+- The caves are dark. A lantern, on a belt, strapped to your chest or in your hand, lights the way; in a pack, it doesn't. It burns oil, a milliliter a turn of the half liter it holds, and flickers when it's low: fill it as you would a flask (the general store sells oil). Turn it off to save its oil, and on again, with N, or on its card in the Inventory (one on the ground next to you too). Lava, altars and fires give light too. It changes how things look, not what you can see.
 - A torch, in a hand, lights the way for 300 turns; put out, it keeps what it has left. Light it with a flint and steel (Light…, in the Inventory), or at a fire. It can't be packed while it's lit, and deep water puts it out.
 - Followers: adventurers for hire stand about in the tavern, west of the town's square: step into one to talk to them. The board there lists who's in town and who's away, and lets you part ways with your followers. Each has an attitude to you, better the more levels you are above them. The better it is, the less they cost, and the likelier you are to persuade them to come for nothing (Influence, and charisma). Fail, and they think less of you, and won't be asked again for a while; at -10 they'll have nothing to do with you. You can have one follower for each 4 levels of your character's. They come and go, so look again.
 - Shops: the general store in the town sells and buys. So do the apothecary, in the building north-east of it, for medicine: tonics, holy water, bandages; the blacksmith, across the bridge, by the forge, for metal weapons and armor; and the leather shop, north-west of the forge, for leather armor, gloves, boots and belts. Drag what you want onto your list, or straight onto a box to wear it; Sell is on your things, opened. Haggle improves your prices.

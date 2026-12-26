@@ -1956,7 +1956,7 @@
 			"category":"tool",
 			"name":"lantern",
 			"inventoryIcon":"lantern",
-			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't, and burns no oil. It holds half a liter, and burns a milliliter a turn; fill it as you would a flask.",
+			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't, and burns no oil. It holds half a liter, and burns a milliliter a turn; fill it as you would a flask, and turn it off to save it.",
 			"value":5,
 			"material":"brass",
 			"volume":900,

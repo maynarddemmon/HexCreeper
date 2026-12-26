@@ -528,6 +528,29 @@
                     enabled:can('use'),
                     run:choose('use')
                 },{
+                    // Its lantern off, or on again (Maynard, 12-26: see Lamps.js), if it wears
+                    // or holds one
+                    id:'lamp',
+                    label:() => {
+                        const it = game.lampOf(sel());
+                        return it ? i18n(it.off ? 'btn-lamp-on' : 'btn-lamp-off', game.itemKind(it).name) : '';
+                    },
+                    tip:() => {
+                        const p = sel(), it = game.lampOf(p), problem = it ? game.lampProblem(p, it.id) : '';
+                        return !it ? '' : (/^lamp-/.test(problem) ? i18n('inv-why-' + problem) + ' ' : '') +
+                            i18n(it.off ? 'tip-lamp-on' : 'tip-lamp-off', game.itemKind(it).name, formatAp(game.transferCost(p)));
+                    },
+                    shown:() => !!game.lampOf(sel()),
+                    enabled:() => {
+                        const p = sel(), it = game.lampOf(p);
+                        return !!it && !game.lampProblem(p, it.id);
+                    },
+                    run:() => {
+                        const p = sel(), it = game.lampOf(p);
+                        if (it && game.playerLamp(p, it.id)) gameView.afterTurn();
+                        draw();
+                    }
+                },{
                     // Dig, or with a shovel equipped, Shovel: one action (Maynard, 12-12), its
                     // mode both, a click on what lies loose shovelling it, on bare ground
                     // digging it (see BoardModes.js, dig)
@@ -731,7 +754,7 @@
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills',
-            i:'inventory', g:'goto', o:'explore', t:'throw'
+            i:'inventory', g:'goto', o:'explore', t:'throw', n:'lamp'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
