@@ -359,10 +359,12 @@
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)
             rafPending:false,
             // What the selected piece is throwing in mode (attack's throwingId: see
-            // BoardModes.js), if it still has it, or null
+            // BoardModes.js), if it still has it to throw, to hand or packed (see
+            // Attacks.throwables, packedThrowables), or null
             throwing:(mode = V.mode) => {
                 const sel = V.game.getSelected(), id = mode?.id === 'attack' ? mode.throwingId ?? null : null;
-                return id === null ? null : sel?.inventory?.items.find(it => it.id === id) ?? null;
+                return id === null || !sel ? null :
+                    [...V.game.throwables(sel), ...V.game.packedThrowables(sel)].find(it => it.id === id) ?? null;
             },
             css,
             draw,

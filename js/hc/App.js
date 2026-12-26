@@ -169,6 +169,7 @@
         LOG_LINES = 8,          // the combat log's height, at most, in lines (scrolled back for more)
         LOG_LINE_HEIGHT = 16,   // a line of it (see index.html's .hc-log)
         LOG_WIDTH = 360,
+        THROW_MENU_WIDTH = 200, // the menu of what to throw's (room for "(packed)")
         
         /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
         // The names of the backgrounds with these ids, in a list ('' for none)
@@ -517,7 +518,7 @@
                 },{
                     id:'throw',
                     label:() => i18n('btn-throw'),
-                    tip:() => i18n('tip-throw'),
+                    tip:() => i18n('tip-throw', sel() ? formatAp(game.unpackCost(sel())) : ''),
                     // (With nothing in range, too: its range shows how near they are; with
                     // nothing to throw, it says so)
                     enabled:() => !game.over && sel()?.owner === 'player',
@@ -682,16 +683,19 @@
             }));
         },
         
-        /*  Throw: piece p throws something it carries (see Attacks.throwables): what, from a
-            menu beside it if there's more than one (the throwChoice mode: see throwMenu),
+        /*  Throw: piece p throws something it carries, to hand or packed (see
+            Attacks.throwables, packedThrowables): what, from a
+            menu beside it if there's more than one (the throwChoice mode: see throwMenu), or
+            if the one is packed and it hasn't the points to get it out (the menu says so),
             then where, in attack mode (its throwingId: see BoardModes.js), its range shown
             whether or not there's an enemy in it. With nothing to throw, it says so. */
         startThrow = p => {
-            const items = p ? game.throwables(p) : [];
+            const items = p ? game.throwables(p) : [],
+                all = p ? [...items, ...game.packedThrowables(p)] : [];
             cancelModes();
-            if (items.length === 1) {
-                throwWith(items[0]);
-            } else if (items.length > 1) {
+            if (all.length === 1 && (items.length || game.canAfford(p, game.throwCost(p, all[0])))) {
+                throwWith(all[0]);
+            } else if (all.length) {
                 V.mode = {id:'throwChoice'};
             } else {
                 stopNav('throw-nothing');
@@ -703,14 +707,25 @@
             draw();
         },
         
-        /*  The menu of what the selected piece, p, can throw now (see Throw). */
+        /*  The menu of what the selected piece, p, can throw now (see Throw): what's to
+            hand, then what's packed, saying so (Maynard, 12-26), if it has the points. */
         makeThrowMenu = p => new pkg.PieceMenu(gameView, {
-            items:game.throwables(p).map(it => ({
-                label:() => game.itemLabel(it),
-                tip:() => i18n('tip-throw-item', game.itemName(it), it.count),
-                enabled:() => game.throwables(p).includes(it),
-                run:() => throwWith(it)
-            })),
+            width:THROW_MENU_WIDTH,
+            items:[
+                ...game.throwables(p).map(it => ({
+                    label:() => game.itemLabel(it),
+                    tip:() => i18n('tip-throw-item', game.itemName(it), it.count, formatAp(game.actionCost(p))),
+                    enabled:() => game.throwables(p).includes(it),
+                    run:() => throwWith(it)
+                })),
+                ...game.packedThrowables(p).map(it => ({
+                    label:() => i18n('throw-packed', game.itemLabel(it)),
+                    tip:() => i18n('tip-throw-packed', game.itemName(it), it.count, formatAp(game.throwCost(p, it)),
+                        game.itemName(game.findItem(p, it.id)?.holder ?? it)), // (its pack)
+                    enabled:() => game.packedThrowables(p).includes(it) && game.canAfford(p, game.throwCost(p, it)),
+                    run:() => throwWith(it)
+                }))
+            ],
             onPick:() => {V.mode = null;}
         }),
         

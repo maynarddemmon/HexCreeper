@@ -28,7 +28,7 @@
         V = pkg.view,
         {game, sameCell} = V,
         
-        {formatDepth, formatRange, formatWeight} = pkg,
+        {formatAp, formatDepth, formatRange, formatWeight} = pkg,
         
         // An attack's chance to hit, in words (see StatusText.js)
         chanceText = (a, d, chance) => pkg.statusText.chanceText(a, d, chance);
@@ -72,7 +72,9 @@
                     t = V.hover && sel && game.attackTargets(sel, throwing).find(c => c.x === V.hover.x && c.y === V.hover.y),
                     attack = t?.attack,
                     thing = t?.solid || t?.fixture;
-                return !t ? (throwing ? i18n('status-throw', game.itemName(throwing)) : i18n('status-attack')) :
+                return !t ? (!throwing ? i18n('status-attack') : i18n(...game.canAfford(sel, game.throwCost(sel, throwing)) ?
+                    ['status-throw', game.itemName(throwing)] :
+                    ['status-throw-ap', game.itemName(throwing), formatAp(game.throwCost(sel, throwing))])) :
                     !t.target ? i18n(attack.kind === 'thrown' ? 'status-throw-at' : 'status-shoot-at', attack.dist) :
                     i18n('status-attack-' + attack.kind,
                         chanceText(sel, thing ? null : t.target, thing ?

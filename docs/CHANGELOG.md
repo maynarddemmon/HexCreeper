@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Throw throws what's in a quiver, a scabbard or a bandolier** (Maynard, 12-26, a bug): the menu listed it, but once picked the board didn't find it, and quietly gave up.
+- **Things in a pack can be thrown too** (Maynard, 12-26: "the pack adds perhaps 0.25 - 0.5 AP"): the Throw menu lists them after what's to hand, "dagger (packed)". One costs the new `unpackCost` rule's more, 0.5, so 1.5 in all, as much as equipping it and then throwing it. Enemies, and followers told to fight, still throw only what's to hand.
 - **Soaking says it's one of a stack** (Maynard, 12-26: "How does the player soak a single rag when it's in a stack?"): it always was, the wet one kept apart from the dry; now its tooltip, its sentence ("Soak one of the rags in your backpack in...") and its button (Soak one) say so.
 - **Choose which of your party is selected from the info panel** (Maynard, 12-26: "Tab works, but an explicit mechanism is needed. Possibly the name in the HUD?"): with more than one piece, the selected one's name at the top left is a button that opens a menu of them all, each with its HP. One chosen that's off the screen is brought into view, as it now is with Tab too.
 - **A lantern turns off and on** (Maynard, 12-26): N, or Turn off lantern in the piece menu, for one the piece wears or holds; Turn off on its card in the Inventory, for that or one on the ground in reach. Off, it gives no light and burns no oil, wherever it goes, till it's turned on; its name says so, "lantern (off)". It takes what moving an item does (a quarter point), and nothing to light it with.

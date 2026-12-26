@@ -354,6 +354,8 @@
             rexpr('dropCost', STAT_VARS),
             rexpr('transferCost', STAT_VARS),
             rexpr('equipCost', STAT_VARS),
+            // (Added to an action's, to throw something that's packed: see Attacks.throwCost)
+            rexpr('unpackCost', STAT_VARS),
             rexpr('consumeCost', STAT_VARS),
             rexpr('fillCost', STAT_VARS),
             rexpr('pourCost', STAT_VARS),

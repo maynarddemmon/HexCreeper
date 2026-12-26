@@ -247,6 +247,7 @@ test('T: a menu of what it can throw (none for one thing), then a click throws',
     expect(await mode()).toEqual([false, null, true]);
     await page.getByText('2 darts', {exact:true}).click();
     expect(await mode()).toEqual([true, ids.darts, false]);
+    await expect(page.getByText('2 darts', {exact:true})).toHaveCount(0); // (the menu gone from over the board)
     const [x, y] = await cellOnPage(page, 3, 0);
     await page.mouse.move(x, y);
     const odds = await page.evaluate(id => {
@@ -432,4 +433,115 @@ test('F in attack mode and T throwing leave it, as Esc does; T in attack mode th
     expect(await mode()).toEqual([true, id]);
     await page.keyboard.press('f');
     expect(await mode()).toEqual([true, null]);
+});
+
+test('T throws what\'s to hand in a quiver or a scabbard (Maynard, 12-26: picked, nothing came of it), and for more, what\'s in a pack', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), wear = kind => {
+                const it = g.makeItem(kind);
+                g.addItem(c, it, true);
+                g.playerEquip(c, it.id);
+                return it;
+            },
+            into = (holder, kind, n = 1) => g.addItem(holder, g.makeItem(kind, n), true);
+        g.gameMap.rules.apPool = '100';
+        g.combatRoll = () => 0;     // (hits: a miss lands astray, see Attacks.landingOf)
+        g.gameMap.enemyAI.takeTurn = () => {};
+        c.ap = 9000;
+        c.inventory.items = [];
+        const pack = wear('small_backpack'), quiver = wear('quiver'), scabbard = wear('small_scabbard');
+        into(pack, 'dagger');
+        into(quiver, 'dart', 2);
+        into(scabbard, 'dagger');
+        c.ap = 9000;    // (after what wearing them took)
+        const e = g.addPiece('core', 'enemy', 2, 0);
+        e.ap = 0;
+        e.fixedHp = 100;
+        g.updateMaxHp(e);
+        g.setHp(e, 100);
+        g.addEffect(e, 'exhausted', 50);
+        g.selectedId = c.id;
+        hc.app.centerOn(false);
+        hc.view.draw();
+    });
+    const choices = page.getByRole('menuitem').filter({visible:true}),
+        thrown = () => page.evaluate(() => {
+            const g = hc.app.game, c = g.getPlayerCore();
+            return ['dart', 'dagger'].map(k => g.countOf(c, k));
+        }),
+        throwing = () => page.evaluate(() => {
+            const it = hc.view.throwing();
+            return it && it.kind;
+        }),
+        // (What each throw took, in hundredths of a point)
+        ap = n => page.evaluate(n => {
+            const c = hc.app.game.getPlayerCore(), was = c.ap;
+            if (n != null) c.ap = n;
+            hc.view.draw();
+            return was;
+        }, n);
+    await page.keyboard.press('t');
+    await expect(choices).toHaveText([/dart/, /^[^(]*dagger[^(]*$/, /dagger.*\(packed\)/]);
+    await choices.nth(1).click();
+    await expect.poll(throwing).toBe('dagger');
+    await expect(choices).toHaveCount(0); // (the menu gone from over it)
+    await page.mouse.click(...await cellOnPage(page, 2, 0));
+    await expect.poll(thrown).toEqual([2, 1]);
+    expect(await ap()).toBe(8900);
+    // (Thrown, the throwing ends)
+    await expect.poll(throwing).toBe(null);
+    await page.keyboard.press('t');
+    await expect(choices).toHaveText([/dart/, /dagger.*\(packed\)/]);
+    await choices.nth(0).click();
+    await expect.poll(throwing).toBe('dart');
+    await expect(choices).toHaveCount(0);
+    await page.mouse.click(...await cellOnPage(page, 2, 0));
+    await expect.poll(thrown).toEqual([1, 1]);
+    expect(await ap()).toBe(8800);
+    // The dagger in the pack takes half a point more: not with a point left
+    await ap(140);
+    await page.keyboard.press('t');
+    await expect(choices.nth(1)).toHaveClass(/disabled/);
+    await ap(150);
+    await expect(choices.nth(1)).not.toHaveClass(/disabled/);
+    await choices.nth(1).click();
+    await expect.poll(throwing).toBe('dagger');
+    await expect(choices).toHaveCount(0);
+    // (Short of it once chosen, there's nowhere to throw it)
+    await ap(140);
+    await expect(page.getByText(T('status-throw-ap', 'dagger', '1.5'))).toBeVisible();
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        return g.attackTargets(g.getPlayerCore(), hc.view.throwing()).length;
+    })).toBe(0);
+    await ap(1000);
+    await page.mouse.click(...await cellOnPage(page, 2, 0));
+    await expect.poll(thrown).toEqual([1, 0]);
+    expect(await ap()).toBe(850);
+    // With only that to throw, straight on to where, or without the points, the menu
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.inventory.items = c.inventory.items.filter(it => it.kind === 'small_backpack');
+        g.addItem(c.inventory.items[0], g.makeItem('dagger'), true);
+    });
+    await ap(140);
+    await page.keyboard.press('t');
+    await expect(choices).toHaveCount(1);
+    await expect(choices).toHaveClass(/disabled/);
+    await page.keyboard.press('Escape');
+    await expect(choices).toHaveCount(0);
+    await ap(150);
+    await page.keyboard.press('t');
+    await expect.poll(throwing).toBe('dagger');
+    // An enemy, or a follower fighting by itself, throws only what's to hand
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = g.pieceAt(2, 0),
+            pack = c.inventory.items.find(it => it.kind === 'small_backpack');
+        const mine = g.packedThrowables(c).map(it => it.kind);
+        c.inventory.items = c.inventory.items.filter(it => it !== pack);
+        e.inventory.items = [pack];
+        return [mine, g.packedThrowables(e), g.throwables(e)];
+    })).toEqual([['dagger'], [], []]);
 });

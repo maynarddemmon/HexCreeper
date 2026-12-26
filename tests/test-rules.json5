@@ -120,6 +120,7 @@
 	"dropCost":"0.15",
 	"transferCost":"0.25",
 	"equipCost":"0.5",
+	"unpackCost":"0.5",
 	"consumeCost":"0.25",
 	"fillCost":"0.5",
 	"pourCost":"0.5",

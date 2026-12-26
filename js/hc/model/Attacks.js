@@ -77,6 +77,28 @@
                 (p.owner !== 'player' || !this.statMisfit(p, it, true).length));
         },
         
+        /*  What your piece p has to throw that isn't to hand (Maynard, 12-26: a dagger in
+            its pack): in anything it carries, at any depth, but what throwables gives. Got
+            out as it's thrown, for more points (see throwCost). The enemies, and your
+            pieces fighting by themselves (see AutoFight.js), throw only what's to hand. */
+        packedThrowables: function(p) {
+            if (p.owner !== 'player') return [];
+            const hand = new Set(this.throwables(p)),
+                all = holder => (holder.inventory?.items ?? []).flatMap(it => [it, ...all(it)]);
+            // (Not what it carries itself: that's to hand, or past its hard limits)
+            return (p.inventory?.items ?? []).flatMap(all).filter(it => !hand.has(it) && this.isThrowable(it) &&
+                !this.statMisfit(p, it, true).length);
+        },
+        
+        /*  Whether piece p can throw item it: it's to hand, or packed (see above). */
+        hasToThrow: function(p, it) {return this.throwables(p).includes(it) || this.packedThrowables(p).includes(it);},
+        
+        /*  What throwing item it costs piece p: an action, and if it isn't to hand (see
+            packedThrowables), the unpackCost rule's more. */
+        throwCost: function(p, it) {
+            return this.actionCost(p) + (this.packedThrowables(p).includes(it) ? this.unpackCost(p) : 0);
+        },
+        
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
         throwIncrements: function(p) {return Math.max(1, this.statRule('throwIncrements', p));},
         
@@ -171,7 +193,7 @@
                 // (With a weapon its stats are past the hard limits of, it can't attack but
                 // by throwing: see Items.isUnusable)
                 armed = !throwing && !innate && !this.isUnusable(p, this.equippedIn(p, 'weapon')),
-                item = throwing && this.throwables(p).includes(throwing) ? throwing : null;
+                item = throwing && this.hasToThrow(p, throwing) ? throwing : null;
             return {
                 sight:this.cellsInSight(), // (null with fog of war off)
                 melee:armed ? melee ?? {range:[1, 1], close:null} : null,

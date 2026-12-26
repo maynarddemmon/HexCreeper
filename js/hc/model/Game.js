@@ -666,9 +666,10 @@
             line of fire, past the cells next to it) with something there to attack (see
             Attacks.thingAt: an enemy, else a fixture with HP, else a solid, whether or not it
             could do it any harm), or throwing, with nothing there (target null: what's
-            thrown lands there). None if it isn't yours or hasn't the points. */
+            thrown lands there). None if it isn't yours or hasn't the points (more, for a
+            throw of something packed: see Attacks.throwCost). */
         attackTargets: function(p, throwing = null) {
-            if (!this.canAct(p)) return [];
+            if (!this.canAct(p) || (throwing && !this.canAfford(p, this.throwCost(p, throwing)))) return [];
             const out = [],
                 reach = Math.max(1, ...(this.rangeBands(p, throwing)?.bands ?? []).map(b => b.to)),
                 kit = this.attackKit(p, throwing),
@@ -709,12 +710,14 @@
         },
         
         /*  Piece p attacks (x, y), if it can (see attackTargets; with throwing, by throwing
-            it), for an action: an enemy (see Combat.strike), a solid or a fixture (see
+            it, for more if it's packed: see Attacks.throwCost), for an action: an enemy (see Combat.strike), a solid or a fixture (see
             Attacks.strikeThing), or throwing at a cell with nothing to hit, one of what it
             throws lands there. Returns whether it did. */
         playerAttack: function(p, x, y, throwing = null) {
-            const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y);
-            return this.doAction(p, !!t, null, () => {
+            const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
+                // (Before it's thrown, while it's where it is)
+                cost = t && throwing ? this.throwCost(p, throwing) : null;
+            return this.doAction(p, !!t, cost === null ? null : () => cost, () => {
                 if (t.target) {
                     this.applyHits(p, [{attacker:p, target:t.target, solid:t.solid, fixture:t.fixture, attack:t.attack}]);
                 } else {

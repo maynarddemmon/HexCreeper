@@ -558,6 +558,7 @@
 		"dropCost":"0.15",                 // and dropping one
 		"transferCost":"0.25",             // and putting one in something (see Inventory)
 		"equipCost":"0.5",                 // equipping an item, or unequipping one
+		"unpackCost":"0.5",                // added to a throw's action for something in a pack, not to hand (Maynard, 12-26)
 		"consumeCost":"0.25",              // eating or drinking (an item's consumeCost if it has one)
 		"fillCost":"0.5",                  // filling a flask (or the like) from a stream or pool
 		"pourCost":"0.5",                  // pouring a liquid out on the ground
