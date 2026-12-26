@@ -207,6 +207,31 @@ test('the Inventory soaks a rag, wrings it out into a flask, or onto the ground,
     expect(await page.evaluate(() => Math.round(hc.app.game.mixAt(0, 1).water))).toBe(80);
 });
 
+test('of a stack, one rag\'s soaked, and it says so (Maynard, 12-26)', async ({page}) => {
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), rags = g.makeItem('rag', 5), canteen = g.makeItem('canteen');
+        g.addItem(c, rags);
+        g.addItem(canteen, g.makeItem('water', 500), true);
+        g.addItem(c, canteen);
+        g.addItem(c, g.makeItem('sponge'));
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:5000}}));
+        return rags.id;
+    });
+    await page.keyboard.press('i');
+    await pick(page, id);
+    const soak = verbBtn(page, 'soak');
+    await expect(soak).toHaveAttribute('title', T('tip-verb-soak-tgt-one', 'rags'));
+    await soak.click();
+    await expect(said(page)).toContainText('Soak one of your rags in [something].');
+    await hexBtn(page, 1).click(); // (lit: the puddle there, chosen)
+    await sayClosed(page);
+    await expect(invRow(page, id)).toContainText('4 rags');
+    await expect(page.locator('.hc-rag-lrow', {hasText:'rag (wet)'})).toHaveCount(1);
+    // Begun from the puddle: which, the sponge, or one of the rags
+    await verbBtn(page, 'soak', 'hex-item').click();
+    await expect(endBtn(page, id)).toHaveText(T('btn-end-soak-tgt-one'));
+});
+
 test('what a rag is soaked with is saved', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), rag = g.makeItem('rag');

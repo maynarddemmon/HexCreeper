@@ -188,6 +188,10 @@
             /*  A name as it's said in a sentence: "altar of Charthex". */
             said = name => name.charAt(0).toLowerCase() + name.slice(1),
             
+            /*  Whether verb, with item it as its role end, is done to one of a stack: soaking
+                (Maynard, 12-26: it wasn't clear; see Absorbents.playerSoak). */
+            soaksOne = (verb, role, it) => verb === 'soak' && role === 'tgt' && it?.count > 1,
+            
             /*  The thing key names, as its sentence says it, which tells two of a kind apart
                 (Maynard, 12-19: two canteens): an item, where it is ("the canteen in your
                 backpack", "the flask in your right hand", "the flask on the goblin corpse
@@ -208,7 +212,8 @@
                 // "the canteen in your backpack (0.9 L water)", "... (empty)")
                 const said = placeOf(info),
                     twin = [...snap.items.values()].some(x => x !== info && x.kind === info.kind && placeOf(x) === said);
-                return twin && info.flask ? i18n('say-holding', said, info.liquidText ?? i18n('say-empty')) : said;
+                return twin && info.flask ? i18n('say-holding', said, info.liquidText ?? i18n('say-empty')) :
+                    soaksOne(verb, role, info.item) ? i18n('say-one-of', said) : said;
             },
             
             /*  Where the item info is of is, as phrase says it. */
@@ -1196,7 +1201,7 @@
                                     verb === 'cook' ? i18n('say-fire') : verb === 'light' ? role === 'src' ? i18n('say-fire') : litName(key) :
                                     thing.kind === 'cell' && role === 'tgt' ? i18n('inv-ground-name').toLowerCase() : cellName(key),
                                 tip = verb === 'eat' ? opts.tips.eat(name, thing.item.id) :
-                                    verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}`, name) :
+                                    verb !== 'drink' ? i18n(`tip-verb-${verb}-${role}` + (soaksOne(verb, role, thing.item) ? '-one' : ''), name) :
                                     thing.kind === 'flask' || thing.kind === 'liquid' ? opts.tips.drink(name, thing.item.id) :
                                     thing.kind === 'absorbent' ? opts.tips.suck(name, thing.item.id) :
                                     opts.tips.drinkFrom(phrase(key, 'src'), game.verbSource(thing));
@@ -1220,7 +1225,8 @@
                     for (const e of game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)) {
                         map.set(e.key, {
                             ok:!e.problem, text:why(e.problem),
-                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && !e.thing.item && !['light', 'cook'].includes(act.verb) ? '-cell' : ''))
+                            label:i18n(`btn-end-${act.verb}-${ask}` + (ask === 'tgt' && !e.thing.item && !['light', 'cook'].includes(act.verb) ? '-cell' :
+                                soaksOne(act.verb, ask, e.thing.item) ? '-one' : ''))
                         });
                     }
                     return {role:ask, map};
