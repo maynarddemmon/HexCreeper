@@ -79,5 +79,26 @@ test('hovering over a named enemy you can see says what it is', async ({page}) =
         hc.app.centerOn(false);
     });
     await page.mouse.move(...await cellOnPage(page, 2, 0));
-    await expect(page.getByText(/^Goblin\nA small humanoid/).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/^Goblin \(level 1\)\nA small humanoid/).filter({visible:true})).toBeVisible();
+});
+
+test('a map can have its enemies some levels higher than their kind (Maynard, 12-25): stronger, more skilled, with more HP and worth more, as a character of that level would be', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, spawns = g.gameMap.spawnGenerator, was = spawns.attrs,
+            made = (id, enemyLevels, x) => {
+                spawns.attrs = {...was, enemyLevels};
+                const [p] = spawns.spawnGroup(id, [[x, 0]]);
+                spawns.attrs = was;
+                const {str, dex, con, agl} = p.stats;
+                return {level:p.level, hp:g.hpShown(p), max:g.maxHpShown(p), xp:p.xpValue, str, dex, con, agl,
+                    hits:g.skillLevel(p, g.attackSkill(p, null)), dodge:g.skillLevel(p, 'dodge')};
+            };
+        return {orc:made('orc', 0, -20), up:made('orc', 6, -26), archer:made('goblin_archer', 0, -32), upArcher:made('goblin_archer', 6, -38)};
+    });
+    expect(r.up.level).toBe(r.orc.level + 6);
+    expect(r.up.hp).toBe(r.up.max);
+    for (const k of ['max', 'xp', 'str', 'con', 'agl', 'hits', 'dodge']) expect([k, r.up[k] > r.orc[k]]).toEqual([k, true]);
+    expect(r.up.dex).toBe(r.orc.dex);
+    expect(r.upArcher.dex).toBeGreaterThan(r.archer.dex);
+    expect(r.upArcher.str).toBe(r.archer.str);
 });

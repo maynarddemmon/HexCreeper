@@ -87,6 +87,11 @@ test('deeper is harder: the Lower Caverns, the basalt, the obsidian, the wind, t
         .toEqual([null, null, '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '12', '13', '14', '9', '10', '11', '6', '7', '8', null, '2', '4']);
 });
 
+test('and the deepest have higher enemies than their kind, more each map down', async () => {
+    expect([ROCK, ICE, BASALT, FIRE, OBSIDIAN, CRYSTAL, EOLIAN, WIND].map(ids => ids.map(id => file(id).spawnGenerator.enemyLevels ?? 0)))
+        .toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 1, 2], [0, 1, 2], [0, 1, 2], [5, 6, 7], [7, 8, 9]]);
+});
+
 for (const id of [...BASALT, ...FIRE]) {
     test(`${id}: there's lava all through it, and it cuts nothing off: every place is reached without touching it, whatever the seed, and still is once it's run a while; none by the start, nor over a bridge`, async ({page}) => {
         test.setTimeout(120000);
@@ -182,3 +187,13 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
         expect(warned).toEqual([]);
     });
 }
+
+test('reavers have the swords they\'re meant to: goblins short ones, hobgoblins long, orcs great', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game;
+        return ['goblin_reaver', 'hobgoblin_reaver', 'orc_reaver'].map((id, i) =>
+            g.equippedIn(g.addPiece('core', 'enemy', -20 - 3 * i, 0, null, id), 'weapon').kind);
+    });
+    expect(r).toEqual(['short_sword', 'long_sword', 'greatsword']);
+});

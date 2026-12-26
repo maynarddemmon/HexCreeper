@@ -1034,7 +1034,9 @@
 			"name":"Goblin Reaver",
 			"backgrounds":[[1, "denizen"], [1, "reaver"]],
 			"description":"A goblin with a cruel blade.",
-			"stats":{"str":14, "con":12},
+			// (Str 11: a reaver of 12 gets a long sword and of 14 a greatsword, which made four
+			// of a goblin pack's more than a match for anyone: Maynard, 12-25)
+			"stats":{"str":11, "con":12},
 			"hp":8,
 			"xp":10,
 			"items":[
@@ -1064,7 +1066,8 @@
 			"quality":{"fine":8},
 			"name":"Hobgoblin Reaver",
 			"description":"A big goblin with a cruel blade.",
-			"stats":{"str":15, "con":13},
+			// (Str 13: its long sword; from 14 it had a greatsword, see "goblin_reaver")
+			"stats":{"str":13, "con":13},
 			"species":"hobgoblin",
 			"backgrounds":[[1, "denizen"], [1, "reaver"]],
 			"level":2,

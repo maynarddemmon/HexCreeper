@@ -35,25 +35,29 @@
                 num('tunnelSpawnChanceModifierOnSuccess', 0, -100, 100),  // and in a tunnel
                 num('tunnelSpawnChanceModifierOnFailure', 15, -100, 100),
                 expr('enemyChallenge', 'level + floor(levels / 3) + floor(distance / 50)', CHALLENGE_VARS),
+                // How many levels higher than their kind's its enemies are (Maynard, 12-25)
+                num('enemyLevels', 0, 0, 50),
                 tiers('challengeTable', [
                     {min:0,  max:2,  table:{creeper:25, goblin:50, goblin_reaver:15, goblin_slinger:10}},
                     {min:3,  max:4,  table:{
-                        creeper:10, goblin:10, goblin_reaver:15, goblin_slinger:10, goblin_bomber:5, goblin_pair:40,
-                        goblin_skirmishers:10
+                        creeper:10, goblin:10, goblin_reaver:15, goblin_slinger:10, goblin_bomber:5, goblin_pair:50
                     }},
                     {min:5,  max:6,  table:{
-                        goblin_reaver:10, hobgoblin:10, hobgoblin_spearman:10, goblin_bomber:10, goblin_pair:40,
-                        goblin_skirmishers:20
+                        goblin_reaver:10, hobgoblin:10, hobgoblin_spearman:10, goblin_bomber:10, goblin_pair:25,
+                        goblin_trio:25, goblin_skirmishers:10
                     }},
                     {min:7,  max:8,  table:{
-                        goblin_reaver:10, hobgoblin_spearman:10, goblin_pair:10, goblin_trio:30, goblin_skirmishers:20,
-                        goblin_bombers:10, hobgoblin_line:10
+                        hobgoblin_reaver:10, hobgoblin_spearman:10, goblin_trio:25, goblin_skirmishers:20,
+                        goblin_bombers:20, orc:15
                     }},
                     {min:9,  max:12, table:{
-                        hobgoblin_reaver:10, goblin_trio:20, goblin_pack:30, hobgoblin_line:20, orc:10, orc_archer:10
+                        hobgoblin_reaver:15, goblin_pack:25, goblin_skirmishers:10, hobgoblin_line:15, orc_archer:10,
+                        orc_band:25
                     }},
-                    {min:13, max:16, table:{goblin_pack:25, goblin_horde:25, hobgoblin_line:15, orc_band:25, ogre:10}},
-                    {min:17, max:20, table:{goblin_horde:40, orc_band:30, ogre_band:20, orc_warband:10}},
+                    {min:13, max:16, table:{goblin_pack:25, hobgoblin_line:25, orc_band:20, ogre:15, ogre_band:15}},
+                    {min:17, max:20, table:{
+                        goblin_pack:20, goblin_horde:10, hobgoblin_line:15, ogre_band:30, orc_warband:25
+                    }},
                     {min:21,         table:{goblin_horde:30, orc_warband:40, ogre_band:30}}
                 ], enemyOptions)
             ]

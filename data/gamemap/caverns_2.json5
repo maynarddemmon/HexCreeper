@@ -58,26 +58,23 @@
 	"spawnGenerator":{
 		"type":"caverns",
 		"challengeTable":[
-			{"min":0,  "max":2,  "table":{"kobold":30, "kobold_pair":30, "goblin":20, "goblin_slinger":10, "kobold_bomber":10}},
-			{"min":3,  "max":4,  "table":{
-				"kobold_pair":25, "kobold_pack":20, "kobold_bomber":10, "goblin_pair":20, "goblin_bomber":10,
-				"goblin_skirmishers":15
-			}},
-			{"min":5,  "max":6,  "table":{
-				"kobold_pack":30, "kobold_bombers":10, "goblin_pair":15, "goblin_bomber":10, "goblin_skirmishers":15,
+			{"min":0,  "max":2,   "table":{"kobold":30, "kobold_pair":30, "goblin":20, "goblin_slinger":10, "kobold_bomber":10}},
+			{"min":3,  "max":4,   "table":{"kobold_pair":25, "kobold_pack":25, "kobold_bomber":10, "goblin_pair":30, "goblin_bomber":10}},
+			{"min":5,  "max":6,   "table":{
+				"kobold_pack":25, "kobold_bombers":15, "goblin_trio":20, "goblin_pair":10, "goblin_bomber":10,
 				"hobgoblin":10, "hobgoblin_spearman":10
 			}},
-			{"min":7,  "max":8,  "table":{
-				"kobold_pack":25, "kobold_bombers":15, "goblin_trio":15, "goblin_bombers":15, "goblin_skirmishers":10,
-				"hobgoblin_line":10, "hobgoblin_spearman":10
+			{"min":7,  "max":8,   "table":{
+				"kobold_pack":15, "kobold_bombers":15, "goblin_trio":15, "goblin_bombers":20,
+				"goblin_skirmishers":15, "orc":10, "hobgoblin_spearman":10
 			}},
-			{"min":9,  "max":12, "table":{
-				"kobold_bombers":20, "goblin_trio":10, "goblin_pack":20, "goblin_bombers":10, "hobgoblin_line":20,
-				"orc":10, "orc_archer":10
+			{"min":9,  "max":12,  "table":{
+				"kobold_bombers":15, "goblin_pack":20, "goblin_bombers":15, "orc_band":20, "hobgoblin_line":10,
+				"hobgoblin_reaver":10, "orc_archer":10
 			}},
-			{"min":13, "max":16, "table":{"goblin_pack":25, "goblin_horde":25, "hobgoblin_line":15, "orc_band":25, "ogre":10}},
-			{"min":17, "max":20, "table":{"goblin_horde":40, "orc_band":30, "ogre_band":20, "orc_warband":10}},
-			{"min":21,           "table":{"goblin_horde":30, "orc_warband":40, "ogre_band":30}}
+			{"min":13, "max":16,  "table":{"goblin_pack":25, "orc_band":20, "hobgoblin_line":25, "ogre":15, "ogre_band":15}},
+			{"min":17, "max":20,  "table":{"goblin_pack":20, "hobgoblin_line":15, "orc_band":15, "ogre_band":30, "orc_warband":20}},
+			{"min":21,            "table":{"goblin_horde":25, "orc_warband":45, "ogre_band":30}}
 		]
 	},
 	"enemyAI":{"type":"squad"},

@@ -41,6 +41,8 @@
         rules      rules to change, {id:value}, over the map's (e.g. {hitChance:'...'})
         ai         the enemy AI's attrs to change, {id:value}, over the map's (e.g.
                    {flankSetup:0}: see SquadAI.js)
+        raise      how many levels higher than their kind's the enemies are (the map's
+                   enemyLevels: see CavernsSpawnGenerator.js)
         swarm      how many more of your pieces there are, linked to the hero (0): a fight
                    is lost when the hero (your core) is
         terrain    'open' (the default: plain ground) or 'mixed': surfaces scattered
@@ -64,7 +66,7 @@
         
         DEFAULTS = {
             map:'caverns_1', level:1, fights:200, distance:4, maxTurns:100, seed:1,
-            rules:{}, ai:{}, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
+            rules:{}, ai:{}, raise:null, swarm:0, terrain:'open', species:'human', background:null, stats:{}, items:null,
             train:null, favor:null, hold:false
         },
         
@@ -103,6 +105,7 @@
                 }
             }
             const tiles = game.gameMap.tileGenerator, spawns = game.gameMap.spawnGenerator;
+            spawns.attrs = {...spawns.attrs, enemyLevels:opts.raise};
             tiles.piecesMoved = spawns.piecesMoved = spawns.turnEnded = () => {};
             game.revealFixtures = () => {};
             // The combat log, tallied rather than kept
@@ -166,7 +169,8 @@
             }
             return {
                 outcome:game.over ? 'lost' : game.piecesOf('enemy').length ? 'timeout' : 'won',
-                turns:game.turn, hp:game.hpShown(hero), maxHp:game.maxHpShown(hero), tally, aiMs, aiTurns,
+                // (Of its whole max HP, not what its critical wounds leave it: Maynard, 12-25)
+                turns:game.turn, hp:game.hpShown(hero), maxHp:game.baseMaxHpOf(hero), tally, aiMs, aiTurns,
                 hero:heroIs
             };
         },
@@ -269,6 +273,7 @@
                     tileGenerator:pkg.Game.NO_MAP.tileGenerator, spawnGenerator:pkg.Game.NO_MAP.spawnGenerator,
                     enemyAI:{...map.enemyAI, attrs:{...map.enemyAI.attrs, ...opts.ai}}},
                 rng = pkg.makeRng(opts.seed);
+            opts.raise ??= spawnAttrs.enemyLevels ?? 0;
             if (!opts.groups && !table) {
                 throw new Error('Simulation: map ' + opts.map + ' has no challengeTable; give groups');
             }

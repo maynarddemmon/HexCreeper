@@ -241,6 +241,7 @@ myt.I18N.setDictionary({
 "status-heat":"Hot, by the $0: $1 damage a turn",
 "status-cold":"Cold, on the $0: $1 damage a turn",
 "status-touch":"Foul underfoot, the $0: up to $1 damage a turn",
+"status-enemy":"$0 (level $1)",
 "status-traits":"Traits: $0",
 "status-led":"From its leaders: $0",
 "status-leads":"Leads: $0, within $1 hexes",

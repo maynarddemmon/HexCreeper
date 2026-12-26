@@ -279,11 +279,12 @@
             shared by its trained skills (not innate ones), a favored one getting two shares
             (Luck, if it has none), and the skill points it would have had (the
             skillPointsPerLevel rule's for each level up to it), spent (see
-            autoSpendSkillPoints). */
-        levelSkills: function(p) {
+            autoSpendSkillPoints). from: the level its skills are at already (see
+            Characters.raiseLevel). */
+        levelSkills: function(p, from = 1) {
             const vars = this.statVars(p);
             let xp = 0, points = 0;
-            for (let level = 1; level < p.level; level++) {
+            for (let level = from; level < p.level; level++) {
                 xp += Math.max(0, Math.round(XP_UNIT * this.rule('xpToLevel', {...vars, level}))) || 0;
                 const n = this.rule('skillPointsPerLevel', {...vars, level:level + 1});
                 points += Math.max(0, Math.floor(n) || 0);

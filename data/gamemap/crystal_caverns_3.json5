@@ -66,6 +66,8 @@
 	"spawnGenerator":{
 		"type":"caverns",
 		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 11",
+		// (Each this many levels above its kind: Maynard, 12-25)
+		"enemyLevels":2,
 		"challengeTable":[
 			{"min":0,  "max":10, "table":{"shock_orc":20, "sonic_orc":20, "shock_orc_archer":15, "sonic_orc_archer":15, "shock_orc_reaver":15, "sonic_orc_reaver":15}},
 			{"min":11, "max":14, "table":{"shock_orc_band":30, "sonic_orc_band":30, "shock_orc_reaver":15, "sonic_orc_reaver":15, "shock_ogre":5, "sonic_ogre":5}},

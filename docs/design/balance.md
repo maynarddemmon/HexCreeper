@@ -12,3 +12,19 @@
   - **A goblin horde (29 goblins) is never beaten** at level 6 or level 10, where an orc band (the same tier) always is, with nearly all HP left.
   - From the third basalt map on, 90–100%, and **the crystal, eolian and wind caves 100% with 92–100% HP left**, even in a chain shirt with a plain long sword at level 16. Enemies' levels are their kind's (an orc's, an ogre's), whatever the depth, and most tables end at challenge 21 to 24, which is passed by the second basalt map.
   - With those enemies' levels raised (level 16, shock orc warband, 16 fights): +4, 100% won with 77% HP left in found gear and 52% in a chain shirt; +8, 100% (60%) and 31%; +12, 100% (52%) and 6%.
+- **The balance pass (2026-12-25, Maynard: an ordinary fight is won "nearly always but hurt").** Measured with a plain swordsman as he'd be at each level (`HERO`: 4 stat points and one a level; a short sword and leather at 1, a long sword, chain shirt, iron helm and shield by 7, fine and masterwork things from 10), from full HP, in the open, against what each map really spawns at the level he'd get there (into 60% of the main path's maps; the elemental ones skipped). Won, and HP left:
+
+  | Map | Level | Before | After |
+  |---|---|---|---|
+  | Deep Caverns | 5 | 61%, 58% | 100%, 81% |
+  | Basalt 1, 2, 3 | 7, 9, 11 | 69%, 65%, 82%; about 50% | 100%, 100%, 95%; about 77% |
+  | Obsidian 1, 2, 3 | 12, 14, 16 | 91%, 100%, 98%; 76 to 93% | 100%; 66, 75, 77% |
+  | Eolian 1, 2, 3 | 17, 18, 19 | 100%; 98 to 100% | 100%; 78, 84, 84% |
+
+  - **Armor** decides it: a chain shirt, helm and shield stop 8 of each blow, so most small things only hurt with a critical. Raised levels work because they bring strength, not only HP.
+  - **Goblin and hobgoblin reavers had greatswords** by accident: since creatures equip the best they carry (12-12), a reaver of str 14 or more swung its background's. Goblins' are back to short swords (str 11), hobgoblins' to long swords (str 13); orc reavers keep theirs. This was most of why packs and hordes were so hard.
+  - **The level at which each is won nearly always, with half to three quarters of your HP left**: goblin pair, reaver, kobold pack 1; trio, bombers, skirmishers, orc 3; pack, orc band 5; hobgoblin line, ogre 7; ogre band 8; orc warband 11; goblin horde (29) 13. The tables follow it. One level more on a warband is about 10% less HP left.
+  - Doing every map, elemental ones too, he's a few levels higher (20 or 21 at the end): 100% everywhere, with 65 to 94% left.
+  - Someone behind on gear (a long sword, chain shirt and iron helm to the end) won 76 to 89% from the first basalt map to the third, and about 60 to 75% after (measured with the eolian a level higher).
+  - The bot's archer does badly from the Deep Caverns on (it stands and clubs with its bow once something's next to it), so nothing here is measured for archers.
+  - The simulator's "HP left" was of the max HP a hero's critical wounds left him, so it said too much before this (here and above); it's of his whole max HP now.

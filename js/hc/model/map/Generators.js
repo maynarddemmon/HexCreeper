@@ -134,7 +134,8 @@
             first. A free cell is open, empty, where it wouldn't hurt the piece (see
             MapCells.hurtsAt: Maynard, 12-12), at least SPAWN_CLEAR from your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
             carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
-            Game.newBand), and one with pieces below it its group's parentDeath (see
+            Game.newBand), are enemyLevels levels higher than their kind's if it has that attr
+            (Maynard, 12-25: see Characters.raiseLevel), and one with pieces below it its group's parentDeath (see
             Enemies.js, Game.parentDeathOf). Returns them, or null if it fits at none of the
             spots. */
         spawnGroup: function(id, spots) {
@@ -180,6 +181,7 @@
                     for (const [node, px, py, parent] of layout) {
                         const p = cells.addEnemy(px, py, parent < 0 ? null : pieces[parent].id, node.enemyId);
                         p.enemyId = node.enemyId;
+                        game.raiseLevel(p, this.attrs?.enemyLevels ?? 0);
                         p.band = band;
                         if (node.below.length) p.parentDeath = node.parentDeath;
                         pieces.push(p);

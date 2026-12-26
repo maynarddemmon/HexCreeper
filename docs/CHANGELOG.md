@@ -4,6 +4,11 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-25
 
+- **The balance pass** (Maynard, 12-25: an ordinary fight won "nearly always but hurt"): what waits in each cave map is matched to the level you'd be there, by simulating it. See [Balance](design/balance.md).
+  - Goblin reavers have their short swords again, and hobgoblin reavers their long swords: they'd had greatswords by accident since 12-12. Goblin packs and hordes are beatable now.
+  - The tables of what spawns are laid out again: skirmishers, hobgoblin lines, ogre bands, warbands and hordes come later, and are left out where they'd only kill you.
+  - Enemies are higher level in the deep maps than their kind (a map's `enemyLevels`): stronger, more skilled, with more HP, and worth more XP. Pointing at one says its level.
+  - The simulator has `--raise`, and says HP left of the whole max HP.
 - **Boons** (Maynard, 12-25): the second part of the hierarchy's rework, and what it's for. Each background does something for every piece its bearer leads that's near enough: an urchin's followers are better with short blades, a denizen's hit harder, a scholar's learn faster, an adventurer gets a share of what they learn...
   - They're bigger, and reach further, with the leader's charisma; and further with its rank. Of the same boon a piece has the best of its leaders'; different ones add up. The one at the top has none.
   - Every enemy is a denizen now, reavers, soldiers and hunters too, so a band's leader is worth 1 damage to each blow of those near it. They plan with it in mind; kill the leader, or get between them.

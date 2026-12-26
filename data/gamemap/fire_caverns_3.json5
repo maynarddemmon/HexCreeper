@@ -63,6 +63,8 @@
 	"spawnGenerator":{
 		"type":"caverns",
 		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 8",
+		// (Each this many levels above its kind: Maynard, 12-25)
+		"enemyLevels":2,
 		"challengeTable":[
 			{"min":0,  "max":8,  "table":{"fire_hobgoblin_line":40, "fire_hobgoblin_reaver":35, "fire_hobgoblin":25}},
 			{"min":9,  "max":12, "table":{"fire_hobgoblin_line":45, "fire_orc":20, "fire_orc_archer":20, "fire_orc_reaver":15}},

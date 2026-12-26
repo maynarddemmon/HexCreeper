@@ -72,6 +72,8 @@
 	"spawnGenerator":{
 		"type":"caverns",
 		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 12",
+		// (Each this many levels above its kind: Maynard, 12-25)
+		"enemyLevels":7,
 		"challengeTable":[
 			{"min":0,  "max":11, "table":{"wind_goblin_archer":25, "wind_goblin_bomber":10, "wind_hobgoblin_crossbowman":25, "wind_goblin_flight":40}},
 			{"min":12, "max":15, "table":{"wind_goblin_flight":30, "wind_bomber_flight":20, "wind_hobgoblin_flight":30, "wind_orc_archer":10, "wind_orc_spearman":10}},

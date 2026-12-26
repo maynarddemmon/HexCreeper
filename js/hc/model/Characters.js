@@ -615,6 +615,37 @@
             }
         },
         
+        /*  Makes enemy p, just made, n levels higher than its profile has it (Maynard, 12-25:
+            the deeper a map, the higher its enemies: see SpawnGenerator.spawnGroup): with
+            what a character gets for them: skills (see Skills.levelSkills) and stat points,
+            spent on whichever costs least of what it attacks with (dex with a bow or a sling in hand,
+            else str), con and agl; and its profile's HP and XP up by as much as a character's
+            max HP would be (the maxHp rule's). */
+        raiseLevel: function(p, n) {
+            if (!(n > 0)) return;
+            const from = p.level, was = this.statRule('maxHp', p), base = {...p.stats},
+                held = this.equippedIn(p, 'weapon'),
+                attacks = held && this.itemKind(held).equip?.attacks?.ranged ? 'dex' : 'str',
+                cost = s => p.stats[s] < this.statRange(p, s)[1] ? this.statPointCost(p.stats[s] + 1, base[s]) : Infinity;
+            let points = 0;
+            for (let i = 0; i < n; i++) {
+                p.level++;
+                points += Math.max(0, this.statRule('statPointsPerLevel', p));
+            }
+            for (;;) {
+                const s = [attacks, 'con', 'agl'].reduce((a, b) => cost(b) < cost(a) ? b : a);
+                if (cost(s) > points) break;
+                points -= cost(s);
+                p.stats[s]++;
+            }
+            this.levelSkills(p, from);
+            const by = Math.max(1, this.statRule('maxHp', p) / Math.max(1, was));
+            if (p.fixedHp != null) p.fixedHp = Math.round(p.fixedHp * by);
+            p.xpValue = Math.round(p.xpValue * by);
+            this.updateMaxHp(p);
+            this.setHp(p, Infinity);
+        },
+        
         /*  The range piece p's stat can be in: [min, max], from its species (with its
             traits: see templateOf). */
         statRange: function(p, stat) {return this.templateOf(p).ranges[stat];},

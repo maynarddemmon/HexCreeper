@@ -51,15 +51,15 @@
 		"type":"caverns",
 		"enemyChallenge":"level + floor(levels / 3) + floor(distance / 50) + 6",
 		"challengeTable":[
-			{"min":0,  "max":8,  "table":{
-				"kobold_bombers":20, "goblin_trio":20, "goblin_bombers":15, "hobgoblin_line":25, "hobgoblin_reaver":20
+			{"min":0,  "max":8,   "table":{"kobold_bombers":20, "goblin_trio":20, "goblin_bombers":20, "orc":25, "hobgoblin_reaver":15}},
+			{"min":9,  "max":12,  "table":{
+				"kobold_bombers":10, "goblin_pack":25, "goblin_bombers":15, "orc_band":20, "orc_archer":20,
+				"hobgoblin_reaver":10
 			}},
-			{"min":9,  "max":12, "table":{
-				"kobold_bombers":15, "goblin_pack":25, "goblin_bombers":10, "hobgoblin_line":20, "orc":15, "orc_archer":15
-			}},
-			{"min":13, "max":16, "table":{"goblin_pack":15, "goblin_horde":25, "hobgoblin_line":15, "orc_band":35, "ogre":10}},
-			{"min":17, "max":20, "table":{"goblin_horde":30, "orc_band":30, "ogre_band":20, "orc_warband":20}},
-			{"min":21,           "table":{"goblin_horde":20, "orc_warband":45, "ogre_band":35}}
+			{"min":13, "max":16,  "table":{"goblin_pack":25, "orc_band":25, "hobgoblin_line":25, "ogre":15, "ogre_band":10}},
+			{"min":17, "max":20,  "table":{"goblin_pack":15, "hobgoblin_line":20, "orc_band":20, "ogre_band":30, "orc_warband":15}},
+			{"min":21, "max":24,  "table":{"goblin_horde":15, "hobgoblin_line":15, "ogre_band":30, "orc_warband":40}},
+			{"min":25,            "table":{"goblin_horde":25, "orc_warband":45, "ogre_band":30}}
 		]
 	},
 	"enemyAI":{"type":"squad"},
