@@ -1,15 +1,16 @@
-/*  The "squad" enemy AI. Each squad (an enemy link tree) gets as many actions as its
-    highest rank, and — like the player — each piece may act at most once. Squads near the
-    player (planRange) plan their whole turn with a small beam search over sequences of
-    single-piece actions (moving a piece carries everything linked below it), scored by
-    the damage they can expect to deal (each strike's hit chance and damage odds, and the
-    chances of a kill: see Combat.js) and how exposed the squad is when the turn ends.
-    That lets them carry a piece into reach, strike with it, then pull it back out of
-    reach by moving an ancestor. Shut doors they can open (Fixtures.stepOpens: not barred
-    ones) are on their paths, and opening one is an action they plan. So are barriers
-    they can break (see Game.barrierAt: a wall, a barricade, a barred
-    door; not a chest), at the cost of the hits it would take, and striking one on the way
-    is an action they plan (and do, marching, when nothing else gets them closer).
+/*  The "squad" enemy AI. Each piece of a squad (an enemy link tree) acts for itself, for its
+    own action points (see Combat.js; Maynard, 12-25: a leader's action carried all those
+    linked below it before, and they struck with it, for its points alone), but they plan
+    together. Squads near the player (planRange) plan their whole turn with a small beam
+    search over sequences of their pieces' actions, scored by the damage they can expect to
+    deal (each strike's hit chance and damage odds, and the chances of a kill: see
+    Combat.js) and how exposed the squad is when the turn ends. That lets one step up to a
+    flank before another strikes, or strike and step back out of reach. Shut doors they can
+    open (Fixtures.stepOpens: not barred ones) are on their paths, and opening one is an
+    action they plan. So are barriers they can break (see Game.barrierAt: a wall, a
+    barricade, a barred door; not a chest), at the cost of the hits it would take, and
+    striking one on the way is an action they plan (and do, marching, when nothing else gets
+    them closer).
     
     Odds go by where the plan puts the pieces: footing (each one's floor: see
     Solids.js) and flanking (see Combat.flanking: a player piece's, by the squad where the
@@ -45,7 +46,8 @@
     
     A plan that goes stale as it's carried out (a strike kills its target, so the next
     attack there would be a step; a climb fails, so the piece isn't where the plan has it)
-    is made again from there. Far-away squads just march as a block, unless one of their
+    is made again from there. Far-away squads just march, each piece a step, keeping together
+    (see marchSquad), unless one of their
     pieces could shoot (or throw at) one of your pieces, or one that has run out has
     missiles to go after.
     
@@ -70,8 +72,7 @@
         euclid2, hex, PIECE_TYPES
     } = pkg,
         
-        // The movement modes squads plan with near the player (see expand, in planSquad).
-        PLAN_MODES = ['fixed', 'free'],
+        MARCH_AHEAD = 2, // how many steps nearer than its leader a piece gets, marching, before it waits (see marchSquad)
         
         // How many of its turns a squad wandering near its creature generator rests (see
         // wander).
@@ -94,10 +95,10 @@
                 num('planRange', 6, 1, 30),        // squads whose nearest piece is within this many steps plan their turn
                 num('beam', 12, 1, 100),           // plans kept per search step
                 num('hit', 10, 0, 100),            // value of each HP of damage a strike can be expected to do to a player piece
-                num('killPer', 6, 0, 100),         // extra value per player piece destroyed (incl. pieces linked below it), times the chance
+                num('killPer', 6, 0, 100),         // extra value per player piece destroyed, times the chance
                 num('coreHit', 15, 0, 100),        // extra value per HP of damage to the player's core
                 num('coreKill', 1000, 0, 10000),   // destroying the core, times the chance
-                // caution: penalty per piece (incl. pieces linked below) the player can be
+                // caution: penalty per piece (with those that die with it) the player can be
                 // expected to destroy next turn, and per HP of damage it can be expected to do
                 num('expose', 12, 0, 50),
                 num('exposeHit', 3, 0, 50, 0.1),
@@ -327,12 +328,15 @@
                                 next = 0,
                                 fresh = true,
                                 ok = true;
+                            // (The pieces stepping at once, shown so: one step each, till
+                            // something else is done)
+                            const stepping = new Set();
                             while (ok && next < plan.length && !this.game.over) {
                                 const a = plan[next++],
                                     pc = this.game.pieces.get(a.id),
                                     planned = a.swap || a.jump || a.leap || a.open || a.break || a.ranged || a.pick,
                                     m = pc && !planned ?
-                                        this.game.findMove(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy), a.mode) : null,
+                                        this.game.findMove(pc, ...this.game.step(pc.x, pc.y, a.dx, a.dy)) : null,
                                     // (a strike past the cells next to it, with its target gone)
                                     gone = a.ranged && this.game.pieceAt(a.x, a.y)?.owner !== 'player';
                                 if ((m && !m.attack !== !a.attack) || gone) {
@@ -346,10 +350,19 @@
                                         fresh = true;
                                     }
                                 } else {
-                                    const knocks = this.game.knocks ?? 0;
+                                    const knocks = this.game.knocks ?? 0,
+                                        steps = !!m && !m.attack;
+                                    if (!steps || stepping.has(a.id)) {
+                                        this.game.endAction();
+                                        stepping.clear();
+                                    }
                                     ok = this.carryOut(a, pc, m);
                                     fresh = false;
-                                    if (ok) this.game.endAction();
+                                    if (steps) {
+                                        stepping.add(a.id);
+                                    } else if (ok) {
+                                        this.game.endAction();
+                                    }
                                     if (ok && (a.attack || a.ranged)) struck.add(a.id);
                                     // (A climb failed, so the piece isn't where the plan has it;
                                     // or a flask was thrown, so what's on the ground isn't what
@@ -432,13 +445,13 @@
                 done = !!pc && this.game.enemyPickUp(pc) > 0;
             } else if (m) {
                 const cost = this.game.moveCost(pc, m);
-                done = this.game.canAfford(pc, cost) && this.game.act(pc, m.x, m.y, a.mode);
+                done = this.game.canAfford(pc, cost) && this.game.act(pc, m.x, m.y);
                 if (done && this.game.pieces.has(pc.id)) this.game.spend(pc, cost);
             }
             return !!done;
         },
         
-        /*  What step r risks and costs, if it climbs (see SkillUses.climbCheck), each piece
+        /*  What step r risks and costs, if it climbs (see SkillUses.climbCheck), its piece
             going from where posOf(id) has it: the chance of failing its hardest climb (see
             Terrain.hardestClimb) times climbFail (going up, the step lost) and the fall's HP
             at exposeHit (from as far as a roll missing by half of what it can falls: see
@@ -476,132 +489,86 @@
                     c.inventory.items.some(it => p.missiles.includes(it.kind))));
         },
         
-        // Far from the player: step the squad one cell along the shortest path (see
-        // distanceField) to targets (your pieces, if not given: what it's going to), keeping
-        // its shape (fixed) if that gets it closer, or else letting
-        // it give (follow, then free) to get through tight places. If no step gets it closer
-        // (a line of holes in the way, say), a piece next to a shut door on the way opens
-        // it, or else one of its pieces jumps, if that gets
-        // the squad's nearest piece closer, or else its pieces closer in all: so the rest
-        // can follow the first over. Only with the action points for it: a leader without
-        // them doesn't step, but the others may jump. A cell counts its own hazard too (see
-        // hazardCost: the field counts the cells on the way, not the one it starts from),
-        // and only where it could well die is out (Maynard, 12-12). With no way to them at all,
-        // it comes as near as it can, but doesn't wait there in the heat (12-22: by a lava
-        // river between them, till it burnt; see Heat.js): it stays off where it's hotter, and
-        // steps back out of it.
-        // If its nearest is as near as it can get till the top piece comes on, any step that
-        // brings that closer does (12-22: a squad with a piece ahead of its leader stood still).
+        /*  Far from the player: each piece of root's squad comes on toward targets (your
+            pieces, if not given: what it's going to), for its own points (see marchPiece),
+            the nearest first, so one behind another can take its place. They keep together:
+            one that's more than MARCH_AHEAD steps (by field) nearer than its leader waits for
+            it, unless the leader, with the points to, can't come on (it's stuck, or they're
+            in its way): then they go on, and those that couldn't try again. */
         marchSquad: function(root, field, targets = this.game.piecesOf('player')) {
-            const game = this.game,
-                members = this.game.group(root),
-                hazard = this.hazardCost(members),
-                at = (x, y) => (field.get(this.game.key(x, y)) ?? Infinity) + hazard(x, y) / 10,
-                fd = p => at(p.x, p.y),
-                cur = Math.min(...members.map(fd)),
-                t = targets.reduce((b, q) => game.cellDist(root, q) < game.cellDist(root, b) ? q : b),
-                heat = moves => cur < Infinity ? 0 : this.heatOf(members, moves),
+            const g = this.game,
+                far = p => field.get(g.key(p.x, p.y)) ?? Infinity,
+                order = g.group(root).map(p => ({p, d:far(p)})).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0),
+                lead = far(root), able = g.canAfford(root),
+                came = new Set(),
+                go = list => {
+                    for (const {p} of list) {
+                        if (!came.has(p) && !g.over && g.pieces.has(p.id) && this.marchPiece(p, field, targets)) came.add(p);
+                    }
+                },
+                waits = ({p, d}) => p !== root && d < lead - MARCH_AHEAD;
+            go(order.filter(o => !waits(o)));
+            if (able && !came.has(root) && order.some(waits)) go(order);
+        },
+        
+        /*  Piece p of a squad far from the player steps a cell along the shortest path (see
+            distanceField) to targets. If no step gets it closer (a line of holes in the way,
+            say): with one of its own side in its way, it waits for that to move; else it
+            opens a shut door on the way next to it, or jumps, if that gets it closer, or
+            strikes a barrier on the way next to it (see Game.barrierAt), or leaps, if it can
+            and comes down nearer (see Traits.js, leap). Only with the action points for it. A
+            cell counts its own hazard too (see hazardCost: the field counts the cells on the
+            way, not the one it starts from), and only where it could well die is out (Maynard,
+            12-12). With no way to them at all, it comes as near as it can, but doesn't wait
+            there in the heat (12-22: by a lava river between them, till it burnt; see
+            Heat.js): it stays off where it's hotter, and steps back out of it. Returns
+            whether it did anything. */
+        marchPiece: function(p, field, targets) {
+            const g = this.game,
+                hazard = this.hazardCost([p]),
+                at = (x, y) => (field.get(g.key(x, y)) ?? Infinity) + hazard(x, y) / 10,
+                cur = at(p.x, p.y),
+                t = targets.reduce((b, q) => g.cellDist(p, q) < g.cellDist(p, b) ? q : b),
+                near = c => g.cellDist(c, t) * 1000 + euclid2(c, t),
+                heat = moves => cur < Infinity ? 0 : this.heatOf([p], moves),
                 hot = heat();
-            let best = null,
-                bestKey = [cur, game.cellDist(root, t) * 1000 + euclid2(root, t)];
-            for (const mode of this.game.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
-                for (const m of this.game.legalMoves(root, mode)) {
-                    if (!m.attack && this.game.canStep(root, m.dx, m.dy, 'lethal', mode) &&
-                        this.game.canAfford(root, this.game.moveCost(root, m))) {
-                        const moved = new Map(m.moves.map(([id, x, y]) => [id, [x, y]])),
-                            k = [
-                                Math.min(...members.map(g => at(...moved.get(g.id) ?? [g.x, g.y]))),
-                                game.cellDist(m, t) * 1000 + euclid2(m, t)
-                            ],
-                            better = cur !== Infinity
-                                ? (k[0] < bestKey[0] || (k[0] === bestKey[0] && (best ? k[1] < bestKey[1] : at(m.x, m.y) < fd(root))))
-                                : (k[0] < bestKey[0] || (k[0] === Infinity && k[1] < bestKey[1]));
-                        const warm = heat(m.moves);
-                        if (better && (!warm || warm < hot)) {
-                            best = m;
-                            bestKey = k;
-                        }
-                    }
-                }
-            }
-            // No step gets it closer, but a door would, opened: a piece with the points next
-            // to it opens it (the step on is a later action's), and that's all.
-            let opened = false;
-            if (!best && cur !== Infinity) {
-                for (const g of members) {
-                    for (const [x, y] of this.game.neighbors(g.x, g.y)) {
-                        const d = field.get(this.game.key(x, y));
-                        if (!opened && d !== undefined && d < fd(g) && this.game.fixtureBlocks(x, y) && this.game.enemyStepAction(g, x, y)) {
-                            opened = true;
-                            best = null;
-                        }
-                    }
-                }
-            }
-            // Nor a jump (below), but breaking a barrier on the way would: a piece with the
-            // points next to it strikes it (see Game.barrierAt).
-            let broke = false, jumped = false;
-            const breakOnWay = () => {
-                for (const g of members) {
-                    for (const [x, y] of this.game.neighbors(g.x, g.y)) {
-                        const d = field.get(this.game.key(x, y));
-                        if (!broke && d !== undefined && d < fd(g)) broke = this.game.enemyBreak(g, x, y);
-                    }
-                }
-            };
-            if (!opened && !best && cur !== Infinity) {
-                // [nearest, total] after a jump of piece g to (x, y)
-                const sumOf = vals => vals.reduce((a, v) => a + v, 0),
-                    after = (g, x, y) => {
-                        const vals = members.map(m => m === g ? at(x, y) : fd(m));
-                        return [Math.min(...vals), sumOf(vals)];
-                    },
-                    // (Not landing where it could well die: see Risks.riskAt)
-                    views = new Map(members.map(g => [g.id, this.game.boardView(g, true)]));
-                let jump = null,
-                    jumpKey = [cur, sumOf(members.map(fd))];
-                for (const g of members) {
-                    if (this.game.canAfford(g)) {
-                        for (const c of this.game.jumpCells(views.get(g.id), g.id, true)) {
-                            const k = after(g, c.x, c.y);
-                            if (k[0] < jumpKey[0] || (k[0] === jumpKey[0] && k[1] < jumpKey[1])) {
-                                jump = [g, c];
-                                jumpKey = k;
-                            }
-                        }
-                    }
-                }
-                if (jump) {
-                    best = null;
-                    if (this.game.jumpPiece(jump[0], jump[1].x, jump[1].y)) {
-                        this.game.spend(jump[0]);
-                        jumped = true;
-                    }
-                } else {
-                    breakOnWay();
-                    if (broke) best = null;
-                }
-            }
-            // Nor does any of that: one that can leaps, if it comes down nearer (see
-            // Traits.js, leap)
-            let leapt = false;
-            if (!opened && !broke && !jumped && !best) {
-                for (const g of members) {
-                    const leap = this.game.leapOf(g);
-                    if (!leap || !this.game.innateReady(g, leap.id) || !this.game.canAfford(g, leap.cost)) continue;
-                    const far = ({x, y}) => [at(x, y), Math.min(...targets.map(q => game.cellDist(q, {x, y})))],
-                        nearer = (p, q) => p[0] < q[0] || p[0] === q[0] && p[1] < q[1],
-                        to = this.game.leapCells(this.game.boardView(g, true), g.id, leap)
-                            .reduce((b, c) => (k => nearer(k, b.k) ? {c, k} : b)(far(c)), {c:null, k:far(g)}).c;
-                    if (to) leapt = this.game.leapPiece(g, to.x, to.y) || leapt;
+            let best = null, bestAt = cur, bestNear = near(p);
+            for (const m of g.canAfford(p) ? g.legalMoves(p) : []) {
+                if (m.attack || !g.canStep(p, m.dx, m.dy, 'lethal') || !g.canAfford(p, g.moveCost(p, m))) continue;
+                const d = at(m.x, m.y), n = near(m), warm = heat(m.moves);
+                if ((d < bestAt || d === bestAt && (cur === Infinity || best) && n < bestNear) && (!warm || warm < hot)) {
+                    best = m;
+                    bestAt = d;
+                    bestNear = n;
                 }
             }
             if (best) {
-                const cost = this.game.moveCost(root, best);
-                if (this.game.act(root, best.x, best.y, best.mode)) this.game.spend(root, cost);
-            } else if (cur === Infinity && !leapt) {
-                this.coolOff(root);
+                const cost = g.moveCost(p, best), done = g.act(p, best.x, best.y);
+                if (done && g.pieces.has(p.id)) g.spend(p, cost);
+                return done;
             }
+            const onWay = cur < Infinity ? g.neighbors(p.x, p.y).filter(([x, y]) => (field.get(g.key(x, y)) ?? Infinity) < cur) : [];
+            if (onWay.some(([x, y]) => g.isOpen(x, y) && g.pieceAt(x, y)?.owner === p.owner)) return false;
+            if (onWay.some(([x, y]) => g.fixtureBlocks(x, y) && g.enemyStepAction(p, x, y))) return true;
+            if (cur < Infinity && g.canAfford(p)) {
+                // (Not landing where it could well die: see Risks.riskAt)
+                const jump = g.jumpCells(g.boardView(p, true), p.id, true)
+                    .reduce((b, c) => (d => d < b.d ? {c, d} : b)(at(c.x, c.y)), {c:null, d:cur}).c;
+                if (jump && g.jumpPiece(p, jump.x, jump.y)) {
+                    if (g.pieces.has(p.id)) g.spend(p);
+                    return true;
+                }
+            }
+            if (onWay.some(([x, y]) => g.enemyBreak(p, x, y))) return true;
+            const leap = g.leapOf(p);
+            if (leap && g.innateReady(p, leap.id) && g.canAfford(p, leap.cost)) {
+                const far = ({x, y}) => [at(x, y), Math.min(...targets.map(q => g.cellDist(q, {x, y})))],
+                    nearer = (a, b) => a[0] < b[0] || a[0] === b[0] && a[1] < b[1],
+                    to = g.leapCells(g.boardView(p, true), p.id, leap)
+                        .reduce((b, c) => (k => nearer(k, b.k) ? {c, k} : b)(far(c)), {c:null, k:far(p)}).c;
+                if (to && g.leapPiece(p, to.x, to.y)) return true;
+            }
+            return cur === Infinity && this.coolDown(p);
         },
         
         /*  How hot it is on pieces (see Risks.riskAt: heat), the HP a turn of all of them,
@@ -613,26 +580,30 @@
             }, 0);
         },
         
-        /*  Root's squad, staying where it is this turn, steps to where it's cooler, if it's
-            hot there (Maynard, 12-22: see Heat.js) and it can. */
+        /*  Root's squad, staying where it is this turn: each piece of it steps to where it's
+            cooler, if it's hot where it is (Maynard, 12-22: see Heat.js) and it can. */
         coolOff: function(root) {
-            const g = this.game, members = g.group(root);
-            let least = this.heatOf(members), best = null;
-            if (!least) return;
-            for (const mode of g.canAfford(root) ? ['fixed', 'follow', 'free'] : []) {
-                for (const m of g.legalMoves(root, mode)) {
-                    if (m.attack || !g.canStep(root, m.dx, m.dy, true, mode) || !g.canAfford(root, g.moveCost(root, m))) continue;
-                    const heat = this.heatOf(members, m.moves);
-                    if (heat < least) {
-                        best = m;
-                        least = heat;
-                    }
+            for (const p of this.game.group(root)) if (this.game.pieces.has(p.id)) this.coolDown(p);
+        },
+        
+        /*  Piece p steps to where it's cooler, if it's hot where it is and it can. Returns
+            whether it did. */
+        coolDown: function(p) {
+            const g = this.game;
+            let least = this.heatOf([p]), best = null;
+            if (!least) return false;
+            for (const m of g.canAfford(p) ? g.legalMoves(p) : []) {
+                if (m.attack || !g.canStep(p, m.dx, m.dy, true) || !g.canAfford(p, g.moveCost(p, m))) continue;
+                const heat = this.heatOf([p], m.moves);
+                if (heat < least) {
+                    best = m;
+                    least = heat;
                 }
             }
-            if (best) {
-                const cost = g.moveCost(root, best);
-                if (g.act(root, best.x, best.y, best.mode)) g.spend(root, cost);
-            }
+            if (!best) return false;
+            const cost = g.moveCost(p, best), done = g.act(p, best.x, best.y);
+            if (done && g.pieces.has(p.id)) g.spend(p, cost);
+            return done;
         },
         
         /*  A squad leashed to a creature generator with none of your pieces to go after
@@ -670,8 +641,8 @@
             }
         },
         
-        // Plan a squad's turn. Returns the actions to carry out in order: {id, dx, dy, mode}
-        // to step ({id, dx, dy, mode, attack:true} to attack), {id, dx, dy, open:true} to
+        // Plan a squad's turn. Returns the actions to carry out in order: {id, dx, dy} to
+        // step ({id, dx, dy, attack:true} to attack), {id, dx, dy, open:true} to
         // open the door there (see Fixtures.stepAction; the plan's steps after go through
         // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, leap:[x, y]}, {id, x, y,
         // ranged:true, item} to strike the player piece at (x, y) past the cells next to it
@@ -684,8 +655,8 @@
         // Strikes aren't sure, so a plan keeps the odds of each player piece's HP it has
         // struck (hp, {id:[chance of each HP]}), and a strike is worth the HP it can be
         // expected to take (hit) and the chances of the kills it makes (killPer, coreKill;
-        // a piece destroyed takes what's linked below it, so the chance a piece is still
-        // there is the chance it and everything above it are). A player piece the plan is
+        // a piece takes those linked below it with it only if that's what its death does:
+        // see Game.parentDeathOf). A player piece the plan is
         // sure to have destroyed is gone (its cell can be stepped into); any other is
         // still in the way, and threatening as much as it's likely to still be there.
         //
@@ -722,8 +693,8 @@
             ids.forEach(sub);
             const inSquad = new Set(ids);
             
-            // Player pieces (static during planning), and each one's line up to its top,
-            // for the chance it's still there.
+            // Player pieces (static during planning), and with each, those above it whose
+            // death would be its own, for the chance it's still there.
             const players = this.game.piecesOf('player'),
                 // (Where it could well die, none of the squad goes: see Risks.js; elsewhere,
                 // each piece by its own risks)
@@ -769,7 +740,7 @@
                 },
                 pLine = new Map(players.map(p => {
                     const line = [];
-                    for (let q = p; q; q = this.game.parent(q)) line.push(q.id);
+                    for (let q = p; q && (q === p || this.game.parentDeathOf(q) === 'death'); q = this.game.parent(q)) line.push(q.id);
                     return [p.id, line];
                 })),
                 fdist = (x, y) => {
@@ -1239,29 +1210,19 @@
                     return v;
                 },
                 
-                // Every action a piece with the points could take next, in fixed and free
-                // (resolveStep, on the positions being tried; the same result in both is
-                // kept once). Follow is only for marching: near the player it would let one
-                // piece bring the whole squad in and still leave the leader's group attack,
-                // which beats striking and pulling back out of reach.
+                // Every action a piece with the points could take next (steps by resolveStep,
+                // on the positions being tried).
                 expand = st => {
                     const out = [],
                         occ = occupiedBySquad(st),
                         view = {
                             posOf: id => st.pos.get(id),
-                            kidsOf: id => kids.get(id),
-                            parentOf: id => {
-                                const pid = byId.get(id).parentId;
-                                return pid && inSquad.has(pid) ? pid : null;
-                            },
                             occupant: (x, y) => {
                                 const sq = occ.get(x + ',' + y),
                                     other = sq === undefined ? this.game.pieceAt(x, y) : null;
                                 return sq ?? (other && !inSquad.has(other.id) ? other.id : undefined);
                             },
                             open: (x, y) => isOpenIn(st, x, y) && !lethal(x, y),
-                            passable: (x, y) => isOpenIn(st, x, y),
-                            harm: lethal,
                             // (Not a player piece too far up or down to reach)
                             target: (id, x, y) => {
                                 const t = livePlayerAt(st, x, y);
@@ -1321,8 +1282,8 @@
                             // pieces: cornered)
                             [px0, py0] = st.pos.get(id),
                             away = flee && PIECE_TYPES[pc.type].steps(pc).some(([dx, dy]) => {
-                                const r = this.game.resolveStep(view, id, dx, dy, 'fixed');
-                                return !!r && !r.attack && r.moves.some(([gid, x, y]) => gid === id && fdist(x, y) > fdist(px0, py0));
+                                const r = this.game.resolveStep(view, id, dx, dy);
+                                return !!r && !r.attack && fdist(r.moves[0][1], r.moves[0][2]) > fdist(px0, py0);
                             });
                         // Swapping with a squad piece next to it that has the points: both
                         // spend them.
@@ -1344,59 +1305,38 @@
                             }
                         }
                         for (const [dx, dy] of PIECE_TYPES[pc.type].steps(pc)) {
-                            const seen = new Set();
-                            for (const mode of PLAN_MODES) {
-                                const r = this.game.resolveStep(view, id, dx, dy, mode),
-                                    sig = r ? (r.attack ? 'a' + r.hits.map(t => t.id).sort() : 'm' + r.moves.map(m => m.join(',')).sort().join(';')) : null,
-                                    // (a step onto dear going, or a climb, costs more, from where
-                                    // each piece is in st: see Combat.moveCost)
-                                    cost = !r || seen.has(sig) ? 0 : r.attack ? costs.get(id) :
-                                        this.game.moveCost(pc, r, gid => st.pos.get(gid));
-                                if (r && !seen.has(sig) && can(st, id, cost) && !(r.attack && away)) {
-                                    seen.add(sig);
-                                    const action = {id, dx, dy, mode};
-                                    if (r.attack) {
-                                        // Worth the HP it can be expected to take, and the
-                                        // chances of the kills it makes.
-                                        const n = {
-                                            pos:st.pos,
-                                            ap:spent(st, id),
-                                            hp:new Map(st.hp),
-                                            opened:st.opened,
-                                            used:st.used,
-                                            picked:st.picked, leapt:st.leapt,
-                                            gain:st.gain - killValue(st),
-                                            actions:[...st.actions, {...action, attack:true}]
-                                        };
-                                        for (const t of r.hits) {
-                                            const h = hpOdds(n, t.id),
-                                                after = struck(h, strikeOn(n, id, t));
-                                            n.hp.set(t.id, after);
-                                            n.gain += (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0)) * (meanOf(h) - meanOf(after));
-                                        }
-                                        n.gain += killValue(n);
-                                        out.push(n);
-                                    } else {
-                                        const pos = new Map(st.pos);
-                                        let hazard = 0;
-                                        for (const [gid, x, y] of r.moves) {
-                                            pos.set(gid, [x, y]);
-                                            hazard += stepRisk(gid, x, y, fdist(x, y) <= 2);
-                                        }
-                                        out.push({
-                                            pos,
-                                            ap:spent(st, id, cost),
-                                            hp:st.hp,
-                                            opened:st.opened,
-                                            used:st.used,
-                                            picked:st.picked, leapt:st.leapt,
-                                            // (Less what a climb risks, see climbRisk, and what
-                                            // where it steps would cost it, see stepRisk)
-                                            gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - hazard,
-                                            actions:[...st.actions, action]
-                                        });
-                                    }
-                                }
+                            const r = this.game.resolveStep(view, id, dx, dy),
+                                // (a step onto dear going, or a climb, costs more, from where
+                                // the piece is in st: see Combat.moveCost)
+                                cost = !r ? 0 : r.attack ? costs.get(id) : this.game.moveCost(pc, r, gid => st.pos.get(gid));
+                            if (!r || !can(st, id, cost) || r.attack && away) continue;
+                            if (r.attack) {
+                                // Worth the HP it can be expected to take, and the chances of
+                                // the kill it makes.
+                                const n = {
+                                        ...st,
+                                        ap:spent(st, id),
+                                        hp:new Map(st.hp),
+                                        gain:st.gain - killValue(st),
+                                        actions:[...st.actions, {id, dx, dy, attack:true}]
+                                    },
+                                    [t] = r.hits,
+                                    h = hpOdds(n, t.id),
+                                    after = struck(h, strikeOn(n, id, t));
+                                n.hp.set(t.id, after);
+                                n.gain += killValue(n) + (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0)) * (meanOf(h) - meanOf(after));
+                                out.push(n);
+                            } else {
+                                const [[, x, y]] = r.moves;
+                                out.push({
+                                    ...st,
+                                    pos:new Map(st.pos).set(id, [x, y]),
+                                    ap:spent(st, id, cost),
+                                    // (Less what a climb risks, see climbRisk, and what where
+                                    // it steps would cost it, see stepRisk)
+                                    gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - stepRisk(id, x, y, fdist(x, y) <= 2),
+                                    actions:[...st.actions, {id, dx, dy}]
+                                });
                             }
                         }
                         // Opening a door next to it (a step into it would: see
@@ -1509,7 +1449,7 @@
                 // While searching, a partial plan also gets credit for strikes it has
                 // set up but not yet made (pieces with the points next to a player piece,
                 // each its best strike's expected damage, the best of them up to the
-                // actions left), so "carry into reach, strike, pull back" survives the
+                // actions left), so "step into reach, strike, step back" survives the
                 // pruning even though its first step looks bad on its own.
                 potential = (st, left) => {
                     const best = [];
@@ -1531,6 +1471,11 @@
                     }
                     return best.sort((a, b) => b - a).slice(0, left).reduce((v, b) => v + b * A.hit, 0);
                 };
+            // What plan st comes to, as text: where it leaves each piece, with how many points,
+            // and what it has done to yours.
+            const outcome = st => ids.map(id => st.pos.get(id) + ':' + st.ap.get(id)).join(';') + '|' +
+                [...st.hp].map(([id, h]) => id + ':' + h.map(c => c.toFixed(4))).sort().join(';') + '|' +
+                [...st.opened, ...st.picked, ...st.leapt, ...[...st.used].flat()].join() + '|' + st.gain.toFixed(4);
             let best = initial,
                 bestV = evaluate(initial),
                 beam = [initial];
@@ -1542,7 +1487,17 @@
                     next.push(n);
                 }
                 next.sort((a, b) => b.rankV - a.rankV);
-                beam = next.slice(0, A.beam);
+                // (Each outcome once: the same actions in another order come to the same)
+                const seen = new Set();
+                beam = [];
+                for (const n of next) {
+                    if (beam.length >= A.beam) break;
+                    const k = outcome(n);
+                    if (!seen.has(k)) {
+                        seen.add(k);
+                        beam.push(n);
+                    }
+                }
                 // the actual choice uses only realized value; prefer the shorter plan on ties
                 for (const n of beam) {
                     if (n.v > bestV + 1e-9) {

@@ -109,7 +109,7 @@ test('a squad that can\'t get at you across lava waits where it\'s cool, and ste
         for (const q of hc.hex.disk(0, 0, 14)) g.gameMap.terrain.set(g.key(q.x, q.y), g.makeTerrain(q.x, q.y, {}));
         // A river of it, too wide to jump, right across
         for (let y = -40; y <= 40; y++) for (let x = 2; x <= 5; x++) wet(x, y, {lava:1000000});
-        const a = g.addPiece('core', 'enemy', 8, 0, null, 'goblin'), b = g.addPiece('link', 'enemy', 7, 0, a.id, 'goblin'),
+        const a = g.addPiece('core', 'enemy', 8, 0, null, 'goblin'), b = g.addPiece('core', 'enemy', 7, 0, a.id, 'goblin'),
             heat = () => [a, b].map(p => g.riskAt(p, p.x, p.y).heat),
             field = () => g.distanceField(g.piecesOf('player'), 30, true, [a, b], ai.hazardCost([a, b]));
         for (let i = 0; i < 6; i++) {

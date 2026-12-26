@@ -115,7 +115,6 @@
             needs two children to rank up). */
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
-            rnum('linkRange', 1, 20),       // the farthest a linked piece can get from the one it's linked to
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Skills.awardXp)
             // Character creation (see Characters.characterProblem): the stat points a character
             // starts with, and how far a stat can go below and above its species' base value.

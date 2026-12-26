@@ -412,8 +412,7 @@
         
         /*  What the selected piece's menu offers, in its order: place (next to it), swap,
             jump, attach, attack and use (which then ask for the cell, or the piece to swap with
-            or attach to), detach, rally, its character sheet, and going places and into
-            formations. */
+            or attach to), detach, rally, its character sheet, and going places. */
         menuItems = () => {
             const sel = () => game.getSelected(),
                 // (Enabled as the game says the piece can, on its turn: see Game.PIECE_ACTIONS)
@@ -594,9 +593,10 @@
                     }
                 }
                 
-                // (Maynard, 12-12: Place, Attach, Detach, Snake and Tree are out of the menu for now,
-                // their keys too (see MENU_KEYS), all the code behind them kept: to re-enable them,
-                // uncomment these, after a comma)
+                // (Maynard, 12-12: Place, Attach and Detach are out of the menu for now, their keys
+                // too (see MENU_KEYS), all the code behind them kept: to re-enable them, uncomment
+                // these, after a comma. 12-25: Attach and Detach come back with followers to lead;
+                // Place doesn't.)
                 // // Squad Organization
                 // {
                 //     id:'place',
@@ -619,21 +619,6 @@
                 //         if (game.playerDetach(sel())) gameView.afterTurn();
                 //         draw();
                 //     }
-                // },
-                //
-                // // Squad Formations
-                // {
-                //     id:'snake',
-                //     label:() => i18n('btn-snake'),
-                //     tip:() => i18n('tip-snake'),
-                //     enabled:() => !game.over && !!sel(),
-                //     run:() => startNav('snake')
-                // },{
-                //     id:'tree',
-                //     label:() => i18n('btn-tree'),
-                //     tip:() => i18n('tip-tree'),
-                //     enabled:() => !game.over && !!sel(),
-                //     run:() => startNav('tree')
                 // }
             ].map(it => ({
                 ...it,
@@ -712,10 +697,9 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            // (Maynard, 12-12: Place (p), Attach (l), Detach (b), Snake (N) and Tree (T) are out
-            // of the menu for now, their keys too: re-enable them with their items, in
-            // menuItems)
-            // p:'place', l:'attach', b:'detach', N:'snake', T:'tree',
+            // (Maynard, 12-12: Place (p), Attach (l) and Detach (b) are out of the menu for now,
+            // their keys too: re-enable them with their items, in menuItems)
+            // p:'place', l:'attach', b:'detach',
             v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
@@ -729,12 +713,12 @@
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
         
-        /*  Your piece p steps (or attacks) into (x, y), in mode (see Game.playerAct); or, into
+        /*  Your piece p steps (or attacks) into (x, y) (see Game.playerAct); or, into
             a container in the way (a chest), opens it, if it's shut, and the Inventory, at
             its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep); or,
             into a font or an altar, the Inventory at its hex, it selected (Maynard, 12-22:
             see Fixtures.lookStep). Returns whether it did anything. */
-        stepInto = (p, x, y, mode) => {
+        stepInto = (p, x, y) => {
             const look = game.lookStep(p, x, y), box = look || game.containerStep(p, x, y);
             if (box) {
                 openInventory(p, {
@@ -742,7 +726,7 @@
                     use:look ? pkg.verbs.useKey(x, y) : null
                 });
             }
-            return box ?? game.playerAct(p, x, y, mode);
+            return box ?? game.playerAct(p, x, y);
         },
         
         // Moves (or attacks with) the selected piece by d, [dx, dy]. Returns whether it did.
@@ -757,7 +741,7 @@
         },
         
         /*  W and X: up or down, going to the left (Q or Z) and right (E or C) in turn so
-            the swarm heads straight up or down, or to the other side if the next one is
+            the piece heads straight up or down, or to the other side if the next one is
             blocked. Each step, from these keys or the others, makes the other side next, so
             W then X comes back to where it started. */
         stepUpDown = up => {
@@ -1494,12 +1478,7 @@
         /*  Go to: the selected piece sets off for cell c. */
         goTo: c => {startNav('goto', [c.x, c.y]);},
         
-        /*  Snake or Tree (kind 'snake' or 'tree'): the selected piece's swarm gets into
-            formation (see AutoPilot.js). (Maynard, 12-12: they're out of the menu for now:
-            see menuItems; the tests start them so.) */
-        formation: kind => {startNav(kind);},
-        
-        stepInto: (p, x, y, mode) => stepInto(p, x, y, mode),
+        stepInto: (p, x, y) => stepInto(p, x, y),
         
         newGame: () => {
             stopNav('');

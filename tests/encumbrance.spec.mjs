@@ -147,54 +147,21 @@ test('overloaded (once something\'s unequipped, say): it can\'t step, jump or sw
     });
 });
 
-test('an overloaded piece stays where it is in its swarm\'s step, with what\'s below it; its link breaks only if it must', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = {};
-        // The core at (0, 0), a east of it, and b east of a: a overloaded
-        g.playerPlace(1, 0, c);
-        const a = g.pieceAt(1, 0);
-        g.playerPlace(2, 0, a);
-        const b = g.pieceAt(2, 0);
-        for (const p of g.piecesOf('player')) p.ap = 1000;
-        g.addItem(a, g.makeItem('iron_helm'), true);
-        g.addItem(a, g.makeItem('iron_helm'), true);
-        g.addItem(a, g.makeItem('iron_helm'), true);
-        out.over = g.isOverloaded(a);
-        const step = (dx, dy) => {
-            const r = g.resolveStep(g.boardView(), c.id, dx, dy, 'fixed');
-            g.moveGroup(c, dx, dy, 'fixed');
-            const name = id => g.pieces.get(id) === a ? 'a' : 'b';
-            return r && r.breaks.map(({id, left}) => [name(id), name(left)]);
-        };
-        // West, twice: the link stays in range (3)
-        out.steps = [step(-1, 0), step(-1, 0)];
-        out.kept = [c.x, a.x, b.x, a.parentId === c.id];
-        // Once more, and it would be 4 away: it breaks
-        out.broke = step(-1, 0);
-        out.after = [c.x, a.x, b.x, a.parentId, b.parentId === a.id, g.combatLog.at(-1).kind, g.leftBehind];
-        return out;
-    });
-    expect(r).toEqual({
-        over:true, steps:[[], []], kept:[-2, 1, 2, true],
-        broke:[['a', 'a']], after:[-3, 1, 2, null, true, 'left', 1]
-    });
-});
-
-test('Go to stops when a piece of the swarm is left behind, and an overloaded piece can\'t go', async ({page}) => {
+test('an overloaded piece doesn\'t come after its leader, its link staying (Maynard, 12-25), and can\'t go anywhere', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.playerPlace(1, 0, c);
         const a = g.pieceAt(1, 0);
         for (let i = 0; i < 3; i++) g.addItem(a, g.makeItem('iron_helm'), true);
         for (const p of g.piecesOf('player')) p.ap = 1000;
-        hc.app.goTo({x:-8, y:0});
+        hc.app.goTo({x:-5, y:0});
     });
     const status = text => page.getByText(text, {exact:true}).filter({visible:true});
-    await expect(status(T('nav-left-behind'))).toBeVisible({timeout:10000});
+    await expect(status(T('nav-arrived'))).toBeVisible({timeout:10000});
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        return [g.getPlayerCore().x < -1, g.pieceAt(1, 0).parentId];
-    })).toEqual([true, null]);
+        return [g.getPlayerCore().x, g.pieceAt(1, 0).parentId === g.playerCoreId];
+    })).toEqual([-5, true]);
     await page.evaluate(() => {
         const g = hc.app.game;
         g.selectedId = g.pieceAt(1, 0).id;

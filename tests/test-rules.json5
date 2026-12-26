@@ -6,7 +6,6 @@
 // {realData:true}).
 {
 	"visionRadius":"12",
-	"linkRange":3,
 	"rankBase":1,
 	"creationPoints":2,
 	"creationNegAdj":2,

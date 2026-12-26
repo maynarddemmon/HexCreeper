@@ -137,7 +137,7 @@
             if (!probes.has(k)) {
                 const p = {
                     id:-1 - probes.size, type:'core', owner:'enemy', x:0, y:0, parentId:null,
-                    mapId:this.gameMap.id, rank:this.gameMap.rules.rankBase, trail:[]
+                    mapId:this.gameMap.id, rank:this.gameMap.rules.rankBase
                 };
                 this.giveProfile(p, profileId);
                 probes.set(k, p);

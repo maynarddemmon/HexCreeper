@@ -54,15 +54,21 @@ for (const kind of ['harm', 'wall', 'hole']) {
     });
 }
 
-test('a squad facing a wall strikes and pulls back out of reach', async ({page}) => {
+test('a squad facing a wall of your pieces steps in, strikes and steps back out of reach, with the points to, if it minds its exposure', async ({page}) => {
     const r = await page.evaluate(adjSrc => {
         const adj = eval(adjSrc), g = hc.app.game, c = g.getPlayerCore();
-        hc.app.game.gameMap.rules.hpPer = 25;   // a sturdy wall, so the test is about the AI, not survival
+        g.gameMap.rules.apPool = g.gameMap.rules.apRecovery = '3';
+        // (Minding its exposure, even fighting)
+        Object.assign(g.gameMap.enemyAI.attrs, {fight:1, expose:30});
         g.setGold(1000);
         let L = c, R = c;
         for (let k = 1; k <= 3; k++) { g.playerPlace(-k, 0, L); L = g.pieceAt(-k, 0); g.playerPlace(k, 0, R); R = g.pieceAt(k, 0); }
         g.setGold(0);
-        for (const p of g.piecesOf('player')) g.setHp(p, Infinity);
+        for (const p of g.piecesOf('player')) {
+            p.fixedHp = 25;     // (a sturdy wall, so the test is about the AI, not survival)
+            g.fixMaxHp(p, 25);
+            g.setHp(p, Infinity);
+        }
         const lead = g.addPiece('core', 'enemy', 0, -4), A = g.addPiece('core', 'enemy', -1, -4, lead.id), B = g.addPiece('core', 'enemy', 1, -4, lead.id);
         g.addPiece('core', 'enemy', -2, -4, A.id); g.addPiece('core', 'enemy', -1, -5, A.id);
         g.addPiece('core', 'enemy', 2, -4, B.id); g.addPiece('core', 'enemy', 1, -5, B.id);
@@ -125,7 +131,7 @@ test('a plan gone stale is made again: once a strike kills a piece, the next one
 test('patience: a squad that can only wait commits within a few turns', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        hc.app.game.gameMap.rules.hpPer = 25; g.recomputeRanks(); g.setHp(c, Infinity);
+        g.gameMap.rules.maxHp = '25'; g.recomputeRanks(); g.setHp(c, Infinity);
         const lead = g.addPiece('core', 'enemy', 0, -4);
         g.addPiece('core', 'enemy', -1, -4, lead.id); g.addPiece('core', 'enemy', 1, -4, lead.id);
         g.recomputeRanks();

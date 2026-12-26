@@ -171,7 +171,7 @@ test('in perspective, a cell out of sight is dimmed, its sides too', {tag:'@webg
     expect(sum(dimmed)).toBeLessThan(sum(lit) * 0.6);
 });
 
-test('in perspective, the range\'s lines and a link range\'s outline go up and down the corners between tops at different heights, unbroken', async ({page}) => {
+test('in perspective, the range\'s lines go up and down the corners between tops at different heights, unbroken', async ({page}) => {
     const lines = () => page.evaluate(() => {
         const g = hc.app.game, V = hc.view, ctx = V.ctx, c = g.getPlayerCore(),
             // (A color as the canvas gives it back)
@@ -180,15 +180,14 @@ test('in perspective, the range\'s lines and a link range\'s outline go up and d
                 t.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
                 return t.strokeStyle;
             };
-        // A piece of yours by your core, selected, with a reach of 2 (its range's lines);
-        // its parent's link range (3) outlined; a wall on each, not on the other
-        g.gameMap.rules.linkRange = 3;
+        // A piece of yours by your core, selected, with a reach of 2 (its range's lines),
+        // a wall on them
         g.setGold(100);
         g.playerPlace(c.x + 1, c.y, c);
         const k = g.pieceAt(c.x + 1, c.y);
         g.selectedId = k.id;
         g.rangeBands = p => p.id === k.id ? {kind:'melee', close:null, bands:[{from:1, to:2}]} : null;
-        for (const [x, y] of [[k.x + 1, k.y - 2], [c.x, c.y - 3]]) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'stone_wall'));
+        g.gameMap.terrain.set(g.key(k.x + 1, k.y - 2), g.makeWall(k.x + 1, k.y - 2, 'stone_wall'));
         V.panTo(...hc.hex.center(c.x - 4, c.y), false);
         // Each line stroked: its color, width and path (a list of points for each moveTo)
         const strokes = [];
@@ -226,9 +225,9 @@ test('in perspective, the range\'s lines and a link range\'s outline go up and d
             }
             return {loose:[...ends.values()].filter(n => n % 2).length, rising:s.path.filter(sub => sub.length > 2).length};
         };
-        return {range:look('--range-line', 3), link:look('--range', 1.5)};
+        return look('--range-line', 3);
     });
-    expect(await lines()).toEqual({range:{loose:0, rising:2}, link:{loose:0, rising:2}});
+    expect(await lines()).toEqual({loose:0, rising:2});
 });
 
 test('in perspective, a piece\'s top is drawn as big as a hex is that high, its foot as one is where it stands (Maynard, 12-22: tokens as tall as they are)', async ({page}) => {

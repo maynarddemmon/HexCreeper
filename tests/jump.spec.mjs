@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, cellOnPage, putFixture, readData, T} from './helpers.mjs';
+import {startGame, clearBoard, cellOnPage, putFixture, readData, stayPut, T} from './helpers.mjs';
 
 /*  Pools of 2 action points, all of it back each turn (unless exhausted), and a jump
     exhausting a piece for a turn. */
@@ -45,7 +45,6 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
             put = (x, y, kind) => g.gameMap.terrain.set(g.key(x, y),
                 kind === 'solid' ? g.makeWall(x, y, T.clumpSolid) : g.makeHole(x, y, T.clumpHole)),
             out = {};
-        hc.app.game.gameMap.rules.linkRange = 3;
         hc.app.game.gameMap.rules.jumpHeight = '2'; // (over a human)
         out.all = cells().length;
         // Over a piece of yours (a, at (1, 0)) and an enemy, and over a hole.
@@ -68,23 +67,9 @@ test('a piece can jump to the twelve cells two away, over holes and pieces but n
     expect(r).toEqual({all:12, overPieceAndHole:true, straightOverSolid:false, besideOneSolid:true, betweenTwoSolids:false, onto:[]});
 });
 
-test('a jump that would leave a link out of range is not allowed', async ({page}) => {
-    await setUp(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, a = g.pieces.get(window.ids.a),
-            cells = () => g.jumpTargets(a).map(c => c.x + ',' + c.y);
-        hc.app.game.gameMap.rules.linkRange = 2;
-        hc.app.game.gameMap.rules.jumpHeight = '2'; // (over a human)
-        const out = [cells().includes('3,0'), cells().includes('2,-2'), cells().includes('-1,0')];
-        hc.app.game.gameMap.rules.linkRange = 3;
-        return out;
-    });
-    // (3, 0) is 3 from the core; (2, -2) and (-1, 0) are within 2.
-    expect(r).toEqual([false, true, true]);
-});
-
 test('a jump moves only the piece, costs it an action, and exhausts it', async ({page}) => {
     await setUp(page);
+    await stayPut(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(), a = g.pieces.get(window.ids.a), out = {};
         out.jumped = g.playerJump(core, -2, 1);
@@ -100,6 +85,7 @@ test('a jump moves only the piece, costs it an action, and exhausts it', async (
 
 test('an exhausted piece gets no points back at the end of the turn; each jump adds a turn of it', async ({page}) => {
     await setUp(page);
+    await stayPut(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(), a = g.pieces.get(window.ids.a), out = [];
         // Two jumps (there and back): all its points, and two turns exhausted.

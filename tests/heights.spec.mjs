@@ -31,7 +31,7 @@ test('a step costs its cell\'s moveCost times its climb: 1 more a meter up, half
     })).toEqual([3, 0, 0.3, 1.3, 1.15, 3, 2, 1, false, true, true]);
 });
 
-test('your pieces\' steps cost their climbs, and a group pays for its dearest step', async ({page}) => {
+test('your pieces\' steps cost their climbs', async ({page}) => {
     await putTops(page, [[1, 0, 5]]);
     expect(await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
@@ -42,19 +42,10 @@ test('your pieces\' steps cost their climbs, and a group pays for its dearest st
         out.push(c.ap);
         g.playerAct(c, 2, 0);                    // and down: 1.25
         out.push(c.ap);
-        // Back, with a piece below it that steps along the flat: the group pays 1.5.
-        g.playerPlace(3, 0, c);
-        g.pieceAt(3, 0).ap = 0;
-        c.ap = 400;
-        g.playerAct(c, 1, 0);
-        out.push(c.ap, g.pieceAt(2, 0) ? 'moved' : 'not');
-        // The core down off it (1.25), its child up onto it (1.5)
-        g.playerAct(c, 0, 0);
-        out.push(c.ap);
         // (Where each steps from can be given: the enemies' planning, from where they'd be)
         out.push(g.moveCost(c, {moves:[[c.id, 2, 0]]}), g.moveCost(c, {moves:[[c.id, 2, 0]]}, () => [1, 0]));
         return out;
-    })).toEqual([250, 125, 250, 'moved', 100, 100, 125]);
+    })).toEqual([250, 125, 100, 125]);
 });
 
 test('a jump lands no more than half a meter higher than it starts, or lower (yours, any way down)', async ({page}) => {

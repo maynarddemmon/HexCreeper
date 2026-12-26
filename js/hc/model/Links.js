@@ -1,6 +1,7 @@
 /*  Link trees (a module included in Game): ranks, the group below a piece, placing a
     new piece linked to one of yours, how a heal's surplus flows along links, and detaching
-    and attaching. */
+    and attaching. A link says who leads whom; it doesn't hold a piece near another
+    (Maynard, 12-25), and lasts till it's broken: a piece detached, or its leader dead. */
 (pkg => {
     'use strict';
     
@@ -153,18 +154,18 @@
         },
         
         // ---- Detach and attach ----
-        // A piece other than the core can be detached from its parent, however far apart
-        // they are, or, with no parent, attached to an adjacent piece of yours (in any
+        // A piece can be detached from its parent, however far apart they are (your core too,
+        // which can be linked below another: Maynard, 12-25), or, with no parent, attached to an adjacent piece of yours (in any
         // group, but not one linked below it, which would make a loop). Either is an
         // action, for the piece's action points. Ranks change to suit: a detached piece
         // keeps its own, but what it was linked to may drop. Only player pieces can do
         // either.
         canDetach: function(p) {
-            return this.canAct(p) && p.id !== this.playerCoreId && !!p.parentId;
+            return this.canAct(p) && !!p.parentId;
         },
         attachTargets: function(p) {
             let targets = [];
-            if (this.canAct(p) && p.id !== this.playerCoreId && !p.parentId) {
+            if (this.canAct(p) && !p.parentId) {
                 const below = new Set(this.group(p).map(g => g.id));
                 targets = this.piecesOf('player').filter(t => !below.has(t.id) && this.adjacent(t, p));
             }

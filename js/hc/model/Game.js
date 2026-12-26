@@ -5,7 +5,7 @@
         Sight.js      fog of war: what your pieces can see
         Links.js      link trees: ranks, placing pieces, heal flow, detach and attach
         Movement.js   how a swarm steps, swaps and jumps
-        Navigation.js, Formation.js   Go to and Explore's routes, Snake and Tree
+        Navigation.js, Follow.js      Go to and Explore's routes, your pieces after their leaders
         Characters.js what a creature is (species, backgrounds, profile), character creation
         Combat.js     stats, levels, attacks, action points, rally
         Effects.js    status effects
@@ -64,7 +64,7 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Formation, pkg.Characters, pkg.Combat,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
@@ -352,8 +352,7 @@
                     id:this.nextId++, 
                     type, owner, x, y, parentId,
                     mapId:this.gameMap.id,  // the map it's in (see placed)
-                    rank:this.gameMap.rules.rankBase, 
-                    trail:[]    // the cells it was on, latest first (see Movement._leaveCell)
+                    rank:this.gameMap.rules.rankBase
                 };
             this.placed(piece);
             this.giveProfile(piece, profileId);
@@ -417,21 +416,20 @@
         },
         
         // Legal actions for a piece: [{x, y, dx, dy, attack, hits}]
-        // The piece and its whole group step together. If any group member would
-        // step onto an opposing piece, the action is an attack instead: every such
-        // member hits its target and nobody moves. For your pieces, only those it has the
-        // action points for (see moveCost), unless afford is false.
-        legalMoves: function(piece, mode = 'fixed', afford = true) {
+        // A step onto an opposing piece is an attack instead: it hits it, and stays where it
+        // is. For your pieces, only those it has the action points for (see moveCost),
+        // unless afford is false.
+        legalMoves: function(piece, afford = true) {
             if (!piece || this.over) return [];
             const mine = piece.owner === 'player' && afford;
             if (mine && !this.canMove(piece)) return [];
             const view = this.boardView(),
                 out = [];
             for (const [dx, dy] of PIECE_TYPES[piece.type].steps(piece)) {
-                const r = this.resolveStep(view, piece.id, dx, dy, mode);
+                const r = this.resolveStep(view, piece.id, dx, dy);
                 if (r && !(mine && !this.canAfford(piece, this.moveCost(piece, r)))) {
                     const [x, y] = this.step(piece.x, piece.y, dx, dy);
-                    out.push({x, y, dx, dy, mode, ...r});
+                    out.push({x, y, dx, dy, ...r});
                 }
             }
             return out;
@@ -440,40 +438,38 @@
         // Has piece p a move it can make now (see legalMoves)?
         hasMoves: function(p) {return this.legalMoves(p).length > 0;},
         
-        // Could `piece` step by (dx, dy) right now, in mode? Same rules as a normal move;
-        // with avoidHarm, refuse to step any piece onto where it would hurt piece (see
+        // Could `piece` step by (dx, dy) right now? Same rules as a normal move;
+        // with avoidHarm, refuse to step onto where it would hurt piece (see
         // Risks.hurtsAt; 'lethal', only where it could well die), or (not climbing) to
         // make a climb (see Terrain.hardestClimb).
-        canStep: function(piece, dx, dy, avoidHarm = false, mode = 'fixed', climbing = true) {
-            const r = this.resolveStep(this.boardView(avoidHarm ? piece : null, avoidHarm === 'lethal'), piece.id, dx, dy, mode);
+        canStep: function(piece, dx, dy, avoidHarm = false, climbing = true) {
+            const r = this.resolveStep(this.boardView(avoidHarm ? piece : null, avoidHarm === 'lethal'), piece.id, dx, dy);
             return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
-        findMove: function(piece, x, y, mode = 'fixed', afford = true) {
-            return this.legalMoves(piece, mode, afford).find(m => m.x === x && m.y === y) || null;
+        findMove: function(piece, x, y, afford = true) {
+            return this.legalMoves(piece, afford).find(m => m.x === x && m.y === y) || null;
         },
         
-        act: function(piece, x, y, mode = 'fixed') {
-            const m = this.findMove(piece, x, y, mode);
+        act: function(piece, x, y) {
+            const m = this.findMove(piece, x, y);
             if (!m) return false;
             if (m.attack) {
                 const {kills, broken} = this.applyHits(piece, m.hits);
                 // Your piece advances into the space cleared, if a piece was destroyed or a
-                // solid or fixture broken, and the whole group can step there (not where it
+                // solid or fixture broken, and it can step there (not where it
                 // would hurt it: Maynard, 12-12, see Risks.hurtsAt; nor a climb). (To attack
                 // without moving, there's Attack: playerAttack.)
                 if ((kills || broken) && piece.owner === 'player' && this.pieces.has(piece.id) &&
-                    this.canStep(piece, m.dx, m.dy, true, mode, false)) {
-                    this.moveGroup(piece, m.dx, m.dy, mode);
+                    this.canStep(piece, m.dx, m.dy, true, false)) {
+                    this.stepBy(piece, m.dx, m.dy);
                 }
             } else {
                 // (Who was prone, who crawls and who may slip: see Prone.stepped)
                 const prone = this.proneOf(m.moves);
-                // A climb is a Climbing check (the step's hardest, if more than one of its
-                // pieces climbs: see SkillUses.climbCheck): failing it up, nothing moves (the
+                // A climb is a Climbing check (see SkillUses.climbCheck): failing it up, nothing moves (the
                 // step's points are spent all the same); failing it either way, the piece
-                // falls, as far as it got (see SkillUses.fallHeight). Each piece that climbs
-                // is exhausted, made or not (see Terrain.climbExhaustion).
+                // falls, as far as it got (see SkillUses.fallHeight). It's exhausted, made or not (see Terrain.climbExhaustion).
                 const climbs = this.climbsOf(m.moves),
                     climb = this.hardestClimb(m.moves),
                     check = climb && this.climbCheck(climb),
@@ -483,7 +479,6 @@
                     seen = !!climber && this.inSight(climber.x, climber.y);
                 if (!check || check.success || climb.rise < 0) {
                     this.applyMoves(piece, m.moves);
-                    this.breakLinks(m.breaks);
                     this.stepped(m.moves, prone);
                 }
                 for (const c of climbs) {
@@ -522,14 +517,12 @@
             return {kills, broken};
         },
         
-        // Moves a piece by (dx, dy) in mode (as resolveStep says), if it can. Returns
-        // whether it did.
-        moveGroup: function(piece, dx, dy, mode = 'fixed') {
-            const r = this.resolveStep(this.boardView(), piece.id, dx, dy, mode);
+        // Moves a piece by (dx, dy), if it can (see resolveStep). Returns whether it did.
+        stepBy: function(piece, dx, dy) {
+            const r = this.resolveStep(this.boardView(), piece.id, dx, dy);
             if (r && !r.attack) {
                 const prone = this.proneOf(r.moves);
                 this.applyMoves(piece, r.moves);
-                this.breakLinks(r.breaks);
                 this.stepped(r.moves, prone);
             }
             return !!r && !r.attack;
@@ -603,10 +596,9 @@
         
         /*  What happens to the pieces linked to piece p when it dies (one of
             PARENT_DEATHS: Maynard, 12-12): an enemy's its group's (piece.parentDeath: see
-            Enemies.js), "detach" if it doesn't say; one of yours, "death". */
-        parentDeathOf: function(p) {
-            return p.owner === 'player' ? 'death' : PARENT_DEATHS.includes(p.parentDeath) ? p.parentDeath : PARENT_DEATHS[0];
-        },
+            Enemies.js), "detach" if it doesn't say; one of yours, "detach" (Maynard, 12-25;
+            before, they all died with it). */
+        parentDeathOf: function(p) {return PARENT_DEATHS.includes(p.parentDeath) ? p.parentDeath : PARENT_DEATHS[0];},
         
         /*  The pieces that die with piece p (it first): all linked below it, if what happens
             to them is death (see parentDeathOf), else only it. */
@@ -625,9 +617,9 @@
         
         // ---- Turn flow ----
         // Your pieces act in any order, each as often as its action points allow (see
-        // Combat.js). Only the piece you choose spends them; pieces it carries keep theirs.
-        // Your piece acts (moves or attacks): in its movement mode, or the one given.
-        playerAct: function(piece, x, y, mode = 'fixed') {
+        // Combat.js).
+        // Your piece acts: moves, or attacks.
+        playerAct: function(piece, x, y) {
             // Into a teleporter next to it: through it, if it can, and nothing else.
             const through = this.teleportStep(piece, x, y);
             if (through !== null) return through;
@@ -637,18 +629,18 @@
             // (A locked door says so: see SkillUses.js, Lockpicking)
             if (step === null) this.noteLocked(this.fixtureAt(x, y));
             if (step !== undefined) return !!step && this.playerUse(piece, x, y, step.action);
-            const m = piece?.owner === 'player' ? this.findMove(piece, x, y, mode) : null;
+            const m = piece?.owner === 'player' ? this.findMove(piece, x, y) : null;
             if (!m) return false;
             // (What it costs from where it is, before it goes)
             const cost = this.moveCost(piece, m);
-            return this.doAction(piece, true, () => cost, () => this.act(piece, x, y, mode));
+            return this.doAction(piece, true, () => cost, () => this.act(piece, x, y));
         },
         
         // ---- Attack ----
         // A piece of yours can attack a cell next to it, for an action, without stepping:
         // an enemy piece there, a wall it can break, or a fixture you know of with HP that
-        // it can damage, in the way or not (see Fixtures.canBreakFixture). Only it attacks
-        // (not what's linked below it), and it doesn't advance after.
+        // it can damage, in the way or not (see Fixtures.canBreakFixture). It doesn't
+        // advance after.
         
         /*  Piece p's attack on (x, y), {attacker, target} (and solid or fixture), or null if
             there's nothing there it can attack. */
@@ -739,11 +731,16 @@
             cost is null; nothing if it's false (it spends at a moment of its own, saying so,
             or it's paid for in gold). Then comes what follows each of your actions (see
             afterPlayerAction). Whatever its checks say, nothing's done once the game's over,
-            or by a piece that isn't yours. Returns whether it did. */
+            or by a piece that isn't yours. A step a piece of yours takes after its leader
+            by itself is none of yours: what follows waits for the action it came after (see
+            Follow.js). Returns whether it did. */
         doAction: function(p, ok, cost, act) {
-            if (!ok || this.over || p?.owner !== 'player' || act() === false) return false;
+            if (!ok || this.over || p?.owner !== 'player') return false;
+            // (Yours to move again, till its leader next does: see Follow.js)
+            if (!this.following) delete p.trailing;
+            if (act() === false) return false;
             if (cost !== false && this.pieces.has(p.id)) this.spend(p, cost?.());
-            this.afterPlayerAction();
+            if (!this.following) this.afterPlayerAction();
             return true;
         },
         
@@ -755,6 +752,7 @@
         },
         
         afterPlayerAction: function() {
+            this.followLeaders(); // (see Follow.js)
             this.settleXp();
             this.noticeEnemies();
             this.autoCollect(); // (see Collect.js)
@@ -795,6 +793,7 @@
                     }
                     return false;
                 };
+            this.followLeaders(); // (see Follow.js)
             this.settleXp();
             const ended = each(() => this.enemyPhase());
             // (What your pieces earned stopping the enemies' attacks)

@@ -488,10 +488,10 @@ test('the link range round a piece by a bridge goes through it, each cell where 
     expect(r).toEqual([true, true, true, false, false, false]);
 });
 
-test('the way through a bridge is the same both ways, so a link across one stays in range or drags', async ({page}) => {
+test('the way through a bridge is the same both ways', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
+        const g = hc.app.game;
         // (The faces are staggered half a cell: near their ends, a line could cross one within
         // its row one way and not the other)
         let asym = 0;
@@ -500,25 +500,9 @@ test('the way through a bridge is the same both ways, so a link across one stays
                 if (g.cellDist({x, y}, {x:u, y:v}) !== g.cellDist({x:u, y:v}, {x, y})) asym++;
             }
         }
-        put(c, 2, -1);
-        g.setGold(100);
-        g.playerPlace(2, -2, c);
-        const k = g.pieceAt(2, -2), range = g.gameMap.rules.linkRange,
-            linkLen = () => g.cellDist(c, k);
-        k.ap = c.ap = 500;
-        // Your piece through the face, then east round the twin's end, where there's no way
-        // back to your core in range: your core follows it (it's dragged); then your core
-        // east, away from the face's end, dragging your piece. The link's always in range.
-        const moves = [];
-        for (const [p, dx, dy] of [[k, 0, -1], [k, 1, 0], [c, 1, 0], [c, 1, 0], [c, 1, 0]]) {
-            moves.push([g.playerAct(p, ...g.step(p.x, p.y, dx, dy)), linkLen() <= range]);
-        }
-        return {asym, moves, core:[c.x, c.y]};
+        return asym;
     });
-    // (Before, one way through it was 2, the other 62: it went there and left your core behind)
-    expect(r.asym).toBe(0);
-    expect(r.moves).toEqual([[true, true], [true, true], [true, true], [true, true], [true, true]]);
-    expect(r.core).not.toEqual([2, -1]);
+    expect(r).toBe(0);
 });
 
 test('selecting a piece seen through a bridge takes the camera to its side; your core, back', async ({page}) => {

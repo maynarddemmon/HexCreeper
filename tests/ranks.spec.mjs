@@ -55,7 +55,7 @@ test('a piece acts while it has the action points (here, once a turn); new piece
     expect(r).toEqual({freshCanMove:false, first:true, again:0, turn:true, ap:0, core:true});
 });
 
-test('destroying a piece destroys everything linked below it and lowers ranks', async ({page}) => {
+test('one of your pieces dead, those linked below it are let go (Maynard, 12-25), and ranks drop', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), D = hc.hex.dirs;
         g.setGold(1000);
@@ -66,11 +66,12 @@ test('destroying a piece destroys everything linked below it and lowers ranks', 
         const before = {pieces:g.piecesOf('player').length, core:c.rank};
         const e = g.addPiece('core', 'enemy', 50, 50);
         const lost = g.damage(a, 99, e);
-        return {before, lost:lost.length, after:{pieces:g.piecesOf('player').length, core:c.rank, max:g.maxHpOf(c)}};
+        return {before, lost:lost.length, free:kids.every(q => g.pieceAt(q.x, q.y).parentId === null), after:{pieces:g.piecesOf('player').length, core:c.rank, max:g.maxHpOf(c)}};
     });
     expect(r.before).toEqual({pieces:5, core:2});
-    expect(r.lost).toBe(3);
-    expect(r.after).toEqual({pieces:2, core:1, max:2});
+    expect(r.lost).toBe(1);
+    expect(r.free).toBe(true);
+    expect(r.after).toEqual({pieces:4, core:1, max:2});
 });
 
 test('losing the core ends the game', async ({page}) => {

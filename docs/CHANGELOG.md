@@ -2,8 +2,21 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-25
+
+- **Every piece acts for itself** (Maynard, 12-25): the first part of the hierarchy's rework. A link between two pieces says who leads whom, and that's all: it doesn't hold them near each other, and lasts till it's broken or the leader dies.
+  - A step moves the piece that takes it, and a step into an enemy is that piece's strike alone. Before, what was linked below went and struck with it, for its points alone: a goblin at the front of a pack could strike on its own points, its trio leader's and the pack leader's.
+  - Enemy squads plan and march so too, each piece for its own points, keeping together on the way.
+  - Those a piece of yours leads come along after it by themselves, for their own points, while no enemy's in sight.
+  - Your leader's death lets those it leads go, as an enemy's does; they died with it before. Being swept off, blown off or teleported breaks no link. A wind that carries you takes only those you lead within 2 hexes.
+  - A gust is stood against piece by piece, not as a group.
+  - Your core can be linked below another piece.
+  - Gone: the movement modes (Fixed, Free, Follow), the link range and its outline, Snake and Tree, and shift-click.
+  - `gm.follower()` (with `?dev`) gives your selected piece one to lead, till there are followers to recruit.
+
 ## 2026-12-24
 
+- The game always starts now: `Schedule.js`, `Verbs.js` and `Heat.js` didn't say in the manifest that they need `hc.js`, so when it was slow to come, one could run before it and nothing after loaded.
 - Up to 40 lights are drawn at once, not 16: with twenty-four altars lit in the undercroft, some were dark.
 - **Temples in the ice, fire, crystal and wind, and a quest for every altar** (Maynard, 12-24). Each of those twelve maps has a temple now, bigger than the Upper Caverns', out in the rock down a winding tunnel, with an altar of its own god's. There are three plans, one for each of a cave's three maps: a pillared **court** round a pool; a hill of **steps** in the middle of a moat, its altar at the top; and a **great temple**, a long nave with four chapels, the cave's hoard behind its altar. Each is built of its cave's own stone (blue marble, black, violet, honey), with its cave's pillars, lights and keepers, and what fills its pool: ice or a chasm, lava, vitriol, a gulf. Each altar opens onto one of its own in the undercroft, among those there were (Maynard's layout).
   - All twenty-four maps have two goals: find the altar, and sanctify it (the Upper Caverns had them already). They're worth more the deeper they are.

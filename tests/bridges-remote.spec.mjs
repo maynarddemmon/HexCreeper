@@ -268,7 +268,7 @@ test('a game saved in a map whose bridged maps weren\'t in play has them once it
     expect(r.joined).toBe(true);
 });
 
-test('a link across the face holds, and a group steps through together', async ({page}) => {
+test('a link across the face holds, and one linked below comes through after its leader (Maynard, 12-25)', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -277,21 +277,21 @@ test('a link across the face holds, and a group steps through together', async (
         // and through
         g.playerPlace(c.x + 1, c.y, c);
         const kid = g.pieceAt(c.x + 1, c.y);
+        kid.ap = 1000;
         g.playerAct(c, c.x, c.y - 1);
         g.playerAct(c, c.x, c.y - 1);
         const through = g.playerAct(c, ...g.step(c.x, c.y, 0, -1)),
-            split = [c.mapId, kid.mapId, kid.parentId === c.id, g.cellDist(c, kid)];
-        // Your core on (in free, alone), and the kid after it, through
-        kid.ap = 500;
-        g.playerAct(c, ...g.step(c.x, c.y, 0, -1), 'free');
-        g.playerAct(kid, ...g.step(kid.x, kid.y, 0, -1), 'free');
+            split = [c.mapId, kid.mapId, kid.parentId === c.id];
+        // Your core on, and the kid through
+        g.playerAct(kid, ...g.step(kid.x, kid.y, 0, -1));
+        g.playerAct(c, ...g.step(c.x, c.y, 0, -1));
+        g.playerAct(kid, ...g.step(kid.x, kid.y, 0, -1));
         return {through, split, kid:[kid.mapId, kid.parentId === c.id]};
     });
     expect(r.through).toBe(true);
     expect(r.split[0]).toBe('b');
     expect(r.split[1]).toBe('a');
     expect(r.split[2]).toBe(true);
-    expect(r.split[3]).toBeLessThanOrEqual(3);
     expect(r.kid).toEqual(['b', true]);
 });
 

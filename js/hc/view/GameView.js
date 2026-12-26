@@ -60,14 +60,12 @@
             draw();
         },
         
-        /*  A click on a cell. Shift-click forces a move: if the selected piece can legally
-            move to the clicked cell (e.g. onto a cell one of its own carried pieces is
-            vacating), it moves instead of selecting the piece there. Alt-click (swap) on a
+        /*  A click on a cell. Alt-click (swap) on a
             piece the selected one can swap with swaps them (see swapAt). Returns whether it
             let go of the selected piece: picked another piece of yours, or did nothing (no
             move, attack, use or other mode's click, nor the menu: so the camera stops
             following it, see View.follow). */
-        handleClick: function(c, force=false, swap=false) {
+        handleClick: function(c, swap=false) {
             // Stops the selected piece going somewhere by itself, and that's all (but not
             // the turns going by while all your pieces are down: see AutoPilot.interrupt).
             if (pkg.app.interrupt(true)) return;
@@ -101,15 +99,7 @@
                         return;
                     }
                 }
-                // Shift (force): a move in Free mode (see clickMoves), else as usual, even onto a
-                // cell one of your pieces is on.
-                const sel = game.getSelected(),
-                    move = force && sel && V.clickMoves(sel, true).find(m => m.x === c.x && m.y === c.y);
-                if (move && game.playerAct(sel, c.x, c.y, move.mode)) {
-                    this.afterTurn();
-                    return;
-                }
-                const clicked = game.pieceAt(c.x, c.y);
+                const sel = game.getSelected(), clicked = game.pieceAt(c.x, c.y);
                 if (clicked && clicked.owner === 'player') {
                     // The selected piece again: its menu.
                     const again = clicked.id === game.selectedId;
@@ -180,9 +170,8 @@
                 V.pointer = [px, py];
                 V.effectTip();
                 const c = cellAt(px, py);
-                if (!sameCell(V.hover, c) || V.shift !== e.shiftKey || V.alt !== e.altKey) {
+                if (!sameCell(V.hover, c) || V.alt !== e.altKey) {
                     V.hover = c;
-                    V.shift = e.shiftKey;
                     V.alt = e.altKey;
                     draw();
                 }
@@ -206,7 +195,7 @@
                 // (A drag, or a click that lets go of the selected piece, stops the camera
                 // following it; any other click, it goes on, back to the piece if the click
                 // stopped a pan on its way: see View.follow)
-                const letGo = wasDrag || self.handleClick(cellAt(...eventPos(e)), e.shiftKey, e.altKey);
+                const letGo = wasDrag || self.handleClick(cellAt(...eventPos(e)), e.altKey);
                 if (V.following()) V.follow(!letGo);
             });
             
@@ -214,22 +203,17 @@
                 if (e.button === 0 && !e.shiftKey && !e.altKey) self.handleDoubleClick(cellAt(...eventPos(e)), before.follow, before.busy);
             });
             
-            // Shift or Alt down or up redraws what a click would do (see clickMoves and
-            // swapAt); losing focus counts as up, as the key up goes elsewhere. (Capture
+            // Alt down or up redraws what a click would do (see swapAt); losing focus counts as up, as the key up goes elsewhere. (Capture
             // phase: myt's global key handling stops keys from bubbling up to the window.)
-            const held = {Shift:'shift', Alt:'alt'},
-                keyTo = (key, on) => {
-                    if (held[key] && V[held[key]] !== on) {
-                        V[held[key]] = on;
-                        draw();
-                    }
-                };
+            const keyTo = (key, on) => {
+                if (key === 'Alt' && V.alt !== on) {
+                    V.alt = on;
+                    draw();
+                }
+            };
             window.addEventListener('keydown', e => keyTo(e.key, true), true);
             window.addEventListener('keyup', e => keyTo(e.key, false), true);
-            window.addEventListener('blur', () => {
-                keyTo('Shift', false);
-                keyTo('Alt', false);
-            });
+            window.addEventListener('blur', () => keyTo('Alt', false));
             
             canvas.addEventListener('pointerleave', () => {
                 V.hover = null;

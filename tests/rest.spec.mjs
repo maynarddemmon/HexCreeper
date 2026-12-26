@@ -84,11 +84,11 @@ test('acting, being moved or being hurt ends settling or resting', async ({page}
         g.playerRest(c);
         g.playerAct(c, -1, 0);
         out.push(resting());
-        // Being moved: a rests, the core steps, and a comes with it
+        // Being moved: a rests, and the core swaps with it
         g.playerWait();
         g.playerRest(a);
         const was = a.x;
-        g.playerAct(c, 0, 0);
+        g.playerSwap(c, a);
         out.push(g.isResting(a), a.x !== was);
         // Being hurt
         g.playerWait();

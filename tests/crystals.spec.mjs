@@ -35,14 +35,14 @@ test('a sonic crystal strikes what steps within 2 of it, is spent, its light com
         const g = hc.app.game, c = g.getPlayerCore(), f = put('sonic_crystal', 0, 0), out = {};
         g.gameMap.rules.knockBack = '0';
         to(c, 4, 0);
-        g.moveGroup(c, -1, 0);
+        g.stepBy(c, -1, 0);
         out.at3 = [hp(c), f.state.spent];
-        g.moveGroup(c, -1, 0);
+        g.stepBy(c, -1, 0);
         out.at2 = [200 - hp(c), f.state.spent, f.awake, f.readyAt - g.turn];
         out.dark = hc.glowLevel(g.glowOf(f).wave, g.turn);
         // (Stepping about while it's spent does nothing)
         const was = hp(c);
-        g.moveGroup(c, 0, 1);
+        g.stepBy(c, 0, 1);
         out.spent = was - hp(c);
         to(c, 5, 0);
         const ready = f.readyAt;
@@ -76,12 +76,12 @@ test('a wall\'s in its way; an enemy sets it off too; an acid one leaves 1 to 4 
         const g = hc.app.game, c = g.getPlayerCore(), f = put('acid_crystal', 0, 0), out = {};
         to(c, 3, 0);
         g.gameMap.terrain.set(g.key(1, 0), g.makeWall(1, 0, 'basalt_wall'));
-        g.moveGroup(c, -1, 0);
+        g.stepBy(c, -1, 0);
         out.wall = [g.isWall(1, 0), hp(c), f.state.spent];
         to(c, 8, 0);
         const e = g.addPiece('core', 'enemy', 0, 3, null, 'goblin');
         g.fixMaxHp(e, 50);
-        g.moveGroup(e, 0, -1);
+        g.stepBy(e, 0, -1);
         out.enemy = [50 - hp(e), f.state.spent, f.readyAt - g.turn];
         out.pool = g.mixAt(e.x, e.y).vitriol;
         out.orc = (() => {
@@ -109,10 +109,10 @@ test('a blast crystal flares when a piece of yours steps beside it, not an enemy
         const e = g.addPiece('core', 'enemy', 2, -1, null, 'goblin');
         g.fixMaxHp(e, 50);
         to(c, 6, 0);
-        g.moveGroup(e, -1, 0);
+        g.stepBy(e, -1, 0);
         out.enemy = f.state.lit;
         to(c, 2, 0);
-        g.moveGroup(c, -1, 0);
+        g.stepBy(c, -1, 0);
         out.lit = [f.state.lit, hp(c), g.glowOf(f).restless];
         to(c, 4, 0);
         on();

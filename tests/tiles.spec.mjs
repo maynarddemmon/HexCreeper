@@ -221,7 +221,7 @@ test.describe('rules', () => {
     
     for (const kind of ['wall', 'hole']) test(`nothing can move onto or be placed on a ${kind}`, async ({page}) => {
         const r = await page.evaluate(kind => {
-            const g = hc.app.game, c = g.getPlayerCore(), [a, b] = hc.hex.dirs,
+            const g = hc.app.game, c = g.getPlayerCore(), [a] = hc.hex.dirs,
                 block = (x, y) => g.gameMap.terrain.set(g.key(x, y),
                     kind === 'wall' ? g.makeWall(x, y) : g.makeHole(x, y));
             g.setGold(100);
@@ -230,17 +230,10 @@ test.describe('rules', () => {
                 move:g.playerAct(c, a[0], a[1]),
                 place:g.placeCells().some(q => q.x === a[0] && q.y === a[1]) || g.playerPlace(a[0], a[1], c)
             };
-            
-            // A group can't move in Fixed if any member would land on one. (A step of yours
-            // that can't then tries Follow.)
-            g.gameMap.terrain.clear();
-            g.playerPlace(a[0], a[1], c);
-            block(a[0] + b[0], a[1] + b[1]);
-            out.groupMove = !!g._resolveStep(g.boardView(), c.id, b[0], b[1], 'fixed');
             out.coreStayed = c.x === 0 && c.y === 0;
             return out;
         }, kind);
-        expect(r).toEqual({move:false, place:false, groupMove:false, coreStayed:true});
+        expect(r).toEqual({move:false, place:false, coreStayed:true});
     });
     
     test('harms stay once every neighboring quadrant is visited', async ({page}) => {

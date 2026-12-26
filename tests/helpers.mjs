@@ -344,6 +344,9 @@ export const framing = async (page, cells) => {
     drawn), so what they test shows at the heights they put things. */
 export const steepPerspective = page => page.evaluate(() => Object.assign(hc.cfg.PERSPECTIVE, {CAMERA:1, CUT:0.2}));
 
+/*  Your pieces don't come along after their leaders by themselves (see Follow.js). */
+export const stayPut = page => page.evaluate(() => {hc.app.game.followLeaders = () => false;});
+
 export const clearBoard = page => page.evaluate(() => {
     const g = hc.app.game,
         sure = (table, id, hp) => table.byId.set(id, {...table.get(id), damage:{bludgeoning:[1, 1]}, penetration:0, armor:0, hp});

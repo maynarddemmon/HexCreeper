@@ -134,13 +134,12 @@ test('blocked the way it runs, pushed the other way round it; blocked both ways,
     expect(r.third).toEqual(r.at[1]);
 });
 
-test('swept into a hole, it falls to its death, and what it had is lost with it; out of range of a piece it\'s linked to, the link breaks', async ({page}) => {
+test('swept into a hole, it falls to its death, and what it had is lost with it; swept off, its links stay (Maynard, 12-25)', async ({page}) => {
     const r = await inWater(page, {}, (g, e, at) => {
         const child = g.addPiece('core', 'enemy', ...at(1), e.id);
-        // (Linked: 3 cells apart, the link range; swept a cell further)
         const far = g.cellDist(e, child), log = g.combatLog.length;
         g.currentStep(e);
-        const apart = {far, parent:child.parentId, log:g.combatLog.slice(log).map(l => l.kind)};
+        const apart = {far, linked:child.parentId === e.id, log:g.combatLog.slice(log).map(l => l.kind)};
         const [x, y] = at(6);
         g.gameMap.terrain.set(g.key(x, y), g.makeHole(x, y, 'chasm', g.gameMap));
         const log2 = g.combatLog.length;
@@ -148,7 +147,7 @@ test('swept into a hole, it falls to its death, and what it had is lost with it;
         return {apart, gone:!g.pieces.has(e.id), log:g.combatLog.slice(log2).map(l => l.kind),
             remains:g.world.ground.get(g.key(x, y))?.inventory.items.length ?? 0};
     });
-    expect(r.apart).toEqual({far:3, parent:null, log:['swept', 'swept-apart']});
+    expect(r.apart).toEqual({far:3, linked:true, log:['swept']});
     expect(r.gone).toBe(true);
     expect(r.log).toEqual(['swept-in', 'destroyed']);
     expect(r.remains).toBe(0);

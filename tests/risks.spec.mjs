@@ -255,8 +255,11 @@ test('followers and spawning by their own risks: a creeper follower takes ichor 
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
             f = g.addPiece('core', 'player', -1, 0, c.id),
             follows = () => {
-                const m = g.resolveStep(g.boardView(), c.id, 1, 0, 'follow');
-                return m?.moves.find(([id]) => id === f.id)?.slice(1) ?? [f.x, f.y];
+                // (The way it would come after your core, a step east of it)
+                g.gameMap.board.delete(g.key(c.x, c.y));
+                c.x = 1;
+                g.gameMap.board.set(g.key(1, 0), c.id);
+                return g.followStep(f);
             };
         // (A creeper: immune to necrotic)
         g.giveProfile(f, null, 'creeper');

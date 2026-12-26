@@ -161,29 +161,6 @@ test('climbing teaches Climbing only when the climb\'s made, as the useXp rule g
     expect(r).toEqual([0, 625, 0]);
 });
 
-test('a step\'s pieces climb as one: one check, for its hardest climb, by the piece making it', async ({page}) => {
-    await putTops(page, [[1, 0, 10], [1, 1, 20]]);
-    await checksGo(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        g.setGold(100);
-        g.playerPlace(0, 1, c);
-        const kid = g.pieceAt(0, 1);
-        let rolls = 0;
-        const roll = g.combatRoll;
-        g.combatRoll = function() {
-            rolls++;
-            return roll.call(this);
-        };
-        // (Fixed: the core and what's below it go by the same step)
-        g.playerAct(c, 1, 0, 'fixed');
-        const climbs = g.combatLog.filter(e => e.kind === 'climb');
-        // (By the piece below it, not your core)
-        return [[c.x, c.y], [kid.x, kid.y], rolls, climbs.map(e => [e.rise, e.a.core])];
-    });
-    expect(r).toEqual([[1, 0], [1, 1], 1, [[2, false]]]);
-});
-
 test('a swap isn\'t a climb, and your piece doesn\'t advance up a climb after a kill', async ({page}) => {
     await putTops(page, [[1, 0, 10], [-1, 0, 5]]);
     const r = await page.evaluate(() => {

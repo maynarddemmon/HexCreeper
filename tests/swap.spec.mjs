@@ -35,13 +35,10 @@ test('two adjacent pieces swap cells, keeping their links; it costs each an acti
     })).toEqual([true, true, 0, 0, true]);
 });
 
-test('no swap that would leave a link out of range, with a piece not next to it, an enemy, or a piece without the points', async ({page}) => {
+test('no swap with a piece not next to it, an enemy, or a piece without the points', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(`(() => {
         const g = hc.app.game, out = [];
-        hc.app.game.gameMap.rules.linkRange = 1;
-        out.push(g.swapTargets(${P('core')}).some(t => t.id === window.ids.a)); // a and core: b would be 2 from a
-        hc.app.game.gameMap.rules.linkRange = 3;
         out.push(g.swapTargets(${P('b')}).length);                           // only a is next to b
         g.addPiece('core', 'enemy', 2, -1);
         out.push(g.swapTargets(${P('b')}).some(t => t.owner === 'enemy'));
@@ -49,7 +46,7 @@ test('no swap that would leave a link out of range, with a piece not next to it,
         out.push(g.swapTargets(${P('core')}).some(t => t.id === window.ids.c));
         return out;
     })()`);
-    expect(r).toEqual([false, 1, false, false]);
+    expect(r).toEqual([1, false, false]);
 });
 
 test('V, then a ringed piece, swaps the selected piece with it', async ({page}) => {

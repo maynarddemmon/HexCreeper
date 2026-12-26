@@ -19,7 +19,7 @@ test.beforeEach(async ({page}) => {
     await clearBoard(page);
 });
 
-test('a group attack hits with every member in line, for no gold; then the group advances', async ({page}) => {
+test('an attack hits with the piece that makes it alone, not those linked below it (Maynard, 12-25), for no gold; then it advances', async ({page}) => {
     const fwd = await setupRow(page);
     const r = await page.evaluate(fwd => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -29,7 +29,7 @@ test('a group attack hits with every member in line, for no gold; then the group
         g.playerAct(c, m.x, m.y);
         return {hits:m.hits.length, gained:g.goldHeld() - s0, left:g.piecesOf('enemy').length, at:[c.x, c.y]};
     }, fwd);
-    expect(r).toEqual({hits:3, gained:0, left:0, at:fwd});
+    expect(r).toEqual({hits:1, gained:0, left:2, at:fwd});
 });
 
 test('killing a squad leader whose group says death destroys the squad and every piece counts as a kill', async ({page}) => {
@@ -67,7 +67,7 @@ test('killing a squad leader that detaches (the default) lets go of those linked
             parents:[a.parentId, b.parentId, kid.parentId === b.id]};
         return out;
     });
-    expect(r.before).toEqual(['detach', 'death', 1]);
+    expect(r.before).toEqual(['detach', 'detach', 1]);
     expect(r.after).toEqual({kills:1, left:3, linked:0, parents:[null, null, true]});
 });
 
@@ -116,33 +116,29 @@ test('a kill with Attack leaves the attacker where it is', async ({page}) => {
     expect(r).toEqual([false, 0, 0]);
 });
 
-test('moving a parent carries its subtree, keeping its shape', async ({page}) => {
+test('a step moves only the piece that takes it (Maynard, 12-25)', async ({page}) => {
     const fwd = await setupRow(page);
     const r = await page.evaluate(fwd => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        const shape = () => g.piecesOf('player').map(p => [p.x - c.x, p.y - c.y].join()).sort().join('|');
-        const before = shape();
-        g.playerAct(c, c.x + fwd[0], c.y + fwd[1]);
-        return {same:shape() === before, moved:c.x === fwd[0] && c.y === fwd[1]};
+        const g = hc.app.game, c = g.getPlayerCore(), others = () => g.piecesOf('player').filter(p => p !== c).map(p => [p.x, p.y]).join(' '),
+            before = others();
+        g.act(c, c.x + fwd[0], c.y + fwd[1]);
+        return {same:others() === before, moved:c.x === fwd[0] && c.y === fwd[1]};
     }, fwd);
     expect(r).toEqual({same:true, moved:true});
 });
 
-test('a linked piece must stay within link range of its parent', async ({page}) => {
+test('a link doesn\'t hold a piece near its leader, however far it goes (Maynard, 12-25)', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), d = hc.hex.dirs[1];
         g.setGold(100); g.playerPlace(d[0], d[1], c);
         const a = g.pieceAt(d[0], d[1]);
-        let steps = 0;
         for (let t = 0; t < 6; t++) {
             g.playerWait();
-            if (!g.playerAct(a, a.x + d[0], a.y + d[1], 'free')) break;  // (as usual, the swarm would follow it)
-            steps++;
+            g.playerAct(a, a.x + d[0], a.y + d[1]);
         }
-        return {dist:hc.hexDist(a, c), steps, range:hc.app.game.gameMap.rules.linkRange};
+        return {dist:hc.hexDist(a, c), linked:a.parentId === c.id};
     });
-    // It starts 1 step away, so it can take (range - 1) steps outward and no more.
-    expect(r).toEqual({dist:r.range, steps:r.range - 1, range:3});
+    expect(r).toEqual({dist:7, linked:true});
 });
 
 test('gold found is kept as a total; spending only lowers what you have', async ({page}) => {
@@ -341,28 +337,23 @@ test('an enemy that dies of something else (a harm) is no one\'s kill: what was 
     expect(r).toEqual([[2, 33], false, 33]);
 });
 
-test('a multi-kill: the kills of one action give each killer the multiKillBonusXP rule\'s of its xp, the count being all of them', async ({page}) => {
-    const fwd = await setupRow(page);
-    const r = await page.evaluate(fwd => {
-        const g = hc.app.game, c = g.getPlayerCore(), mine = g.piecesOf('player');
-        Object.assign(g.gameMap.rules, {xpToLevel:'1000', childXPBonus:'0', parentXPShare:'0'}); // (no sharing)
-        // Your three pieces in a row, each with an enemy in front, worth 5 xp; the middle
-        // one's has two more linked below it, out of the way, that die with it.
-        for (const p of mine) g.addPiece('core', 'enemy', p.x + fwd[0], p.y + fwd[1]).xpValue = 500;
-        const lead = g.pieceAt(c.x + fwd[0], c.y + fwd[1]);
+test('a multi-kill: the kills of one action give the killer the multiKillBonusXP rule\'s of its xp, the count being all of them', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.gameMap.rules.xpToLevel = '1000';
+        // An enemy worth 5 xp, with two more linked below it that die with it
+        const lead = g.addPiece('core', 'enemy', 1, 0);
         lead.parentDeath = 'death';
-        for (const [x, y] of [[c.x + 2 * fwd[0], c.y + 2 * fwd[1]], [c.x + 3 * fwd[0], c.y + 3 * fwd[1]]]) g.addPiece('core', 'enemy', x, y, lead.id).xpValue = 500;
+        lead.xpValue = 500;
+        for (const x of [2, 3]) g.addPiece('core', 'enemy', x, 0, lead.id).xpValue = 500;
         g.recomputeRanks();
-        for (const p of mine) p.xp = 0;
+        c.xp = 0;
         c.ap = 100;
-        g.playerAct(c, c.x + fwd[0], c.y + fwd[1]);
-        return {left:g.piecesOf('enemy').length, xp:mine.map(p => [p === c, p.xp]), log:g.combatLog.filter(e => e.kind === 'multikill').map(e => e.count)};
-    }, fwd);
-    // 5 kills: 5% more for each after the first, 20%. The core killed three (15 xp, 18
-    // with it), the others one each (5, and 6).
-    expect(r.left).toBe(0);
-    expect(r.xp.sort((a, b) => b[0] - a[0])).toEqual([[true, 1800], [false, 600], [false, 600]]);
-    expect(r.log).toEqual([5]);
+        g.playerAct(c, 1, 0);
+        return {left:g.piecesOf('enemy').length, xp:c.xp, log:g.combatLog.filter(e => e.kind === 'multikill').map(e => e.count)};
+    });
+    // 3 kills, 15 xp: 5% more for each after the first, 10%
+    expect(r).toEqual({left:0, xp:1650, log:[3]});
 });
 
 test('a single kill gets its xp as it is, and the multi-kill bonus is a rule', async ({page}) => {

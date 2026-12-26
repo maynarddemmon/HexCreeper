@@ -147,3 +147,20 @@ test('gm.to: a map this game\'s own don\'t go to is loaded first; one there isn\
     await expect.poll(() => warned.length).toBe(1);
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().mapId)).toBe(id);
 });
+
+test('gm.follower gives your selected piece one to lead, of a background, next to it, at its level (Maynard, 12-25)', async ({page}) => {
+    await withDev(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), warn = console.warn, warned = [];
+        c.level = 3;
+        const a = gm.follower('soldier');
+        g.selectedId = a.id;
+        const b = gm.follower();
+        console.warn = (...w) => warned.push(w.length);
+        const none = gm.follower('nobody');
+        console.warn = warn;
+        return {a:[a.parentId === c.id, g.adjacent(a, c), a.level, g.backgroundIds(a).includes('soldier'), g.equipment(a).length > 0],
+            b:[b.parentId === a.id, b.level, g.backgroundIds(b).join() === g.backgroundIds(c).join()], none, warned};
+    });
+    expect(r).toEqual({a:[true, true, 3, true, true], b:[true, 3, true], none:null, warned:[2]});
+});

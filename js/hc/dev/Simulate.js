@@ -50,7 +50,7 @@
                    come on): it attacks what it can, but never steps
     
     The hero is played by a simple bot: each of your pieces in turn attacks the enemy next
-    to it with the least HP (a step into it: with its swarm too), else makes its best
+    to it with the least HP (a step into it), else makes its best
     attack past the cells next to it (a reach, a shot, or a throw of what it carries but
     hasn't equipped, by expected damage: Attack and Throw), else steps toward the nearest
     enemy (unless it holds), while it has the points, then the turn ends. It never throws its weapon, picks
@@ -220,14 +220,14 @@
         
         /*  The hero bot's next action (see above). Returns whether it did something. */
         heroAct = (game, hero, tally, hold = false) => {
-            const moves = game.legalMoves(hero, 'fixed'),
+            const moves = game.legalMoves(hero),
                 // (a move's hits: [{attacker, target}])
                 attacks = moves.filter(m => m.attack && m.hits.some(h => h.target.owner === 'enemy')),
                 hpOf = m =>
                     Math.min(...m.hits.map(h => h.target.vitals ? game.hpOf(h.target) : h.target.hp ?? Infinity));
             if (attacks.length) {
                 const m = attacks.reduce((a, b) => hpOf(b) < hpOf(a) ? b : a);
-                return game.playerAct(hero, m.x, m.y, 'fixed');
+                return game.playerAct(hero, m.x, m.y);
             }
             // Past the cells next to it: its weapon's reach or shot, or a throw, the most
             // damage it can expect (the weakest target on a tie)
@@ -251,7 +251,7 @@
                 near = c => Math.min(...enemies.map(e => hexDist(c, e))),
                 now = near(hero),
                 step = moves.filter(m => !m.attack).reduce((a, b) => !a || near(b) < near(a) ? b : a, null);
-            return !!step && near(step) < now && game.playerAct(hero, step.x, step.y, 'fixed');
+            return !!step && near(step) < now && game.playerAct(hero, step.x, step.y);
         },
         
         average = (rows, f) => rows.length ? rows.reduce((n, r) => n + f(r), 0) / rows.length : 0,

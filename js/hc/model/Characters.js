@@ -546,7 +546,7 @@
             given), not on the board: for the character sheet to show. */
         characterPiece: function(ch, block = this.characterBlock()) {
             const p = {
-                type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase, trail:[]
+                type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase
             };
             this.makeCharacter(p, {name:'', description:'', ...ch}, block);
             return p;

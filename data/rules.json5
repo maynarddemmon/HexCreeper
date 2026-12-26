@@ -46,10 +46,6 @@
 		
 		// Swarms //////////////////////////////////////////////////////////////////////////////////
 		
-		// How far a linked piece can get from its parent while maintaining the link. Can be 
-		// overridden at the map level.
-		"linkRange":3,
-		
 		// The rank of a piece without two children.
 		"rankBase":1,
 		

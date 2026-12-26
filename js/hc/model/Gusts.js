@@ -16,9 +16,8 @@
     What's out of it (see inWind): a piece with a wall, or anything as tall as it is (higher
     ground, a pillar), in one of the SHELTER cells next to it the way the wind's from; one
     lying prone; and one that rides it (with a leap: see Traits.js). So a tunnel the wind
-    blows along has it, and one across it doesn't. Pieces linked to each other hold on to
-    each other: those of a tree that are in it stand firm or go together, by the best of
-    their chances (else each gust would part a swarm).
+    blows along has it, and one across it doesn't. Each piece stands firm or goes by its own
+    chance (Maynard, 12-25: pieces linked to each other held on to each other before).
     
     Only in the maps in play that go on (see Game.liveMaps); a map come back to has its wind
     start over. */
@@ -27,12 +26,7 @@
     
     const {rollBetween, rollD100, TERRAIN_STEPS_PER_METER:STEPS, isNatNum, hex} = pkg,
         {I18N:{get:i18n}} = myt,
-        SHELTER = 2, // how many cells upwind what shelters a piece can be
-        // (The top of the tree piece p's in, on game)
-        topOf = (game, p) => {
-            for (let q = p; q; q = game.parent(p)) p = q;
-            return p;
-        };
+        SHELTER = 2; // how many cells upwind what shelters a piece can be
     
     /*  A map file's gusts (see above), made usable ({every:[least, most], cells}), or null for none;
         undefined if they don't make sense. */
@@ -131,29 +125,19 @@
                     const [x, y] = hex.center(p.x, p.y), [cx, cy] = hex.center(...hex.dirs[from]);
                     return x * (cx - ox) + y * (cy - oy);
                 },
-                blown = list.map(b => ({...b, up:up(b)})).sort((a, b) => a.up - b.up || a.p.id - b.p.id),
-                firm = new Map(), // the top of each tree -> whether it stands firm
-                moved = [];
+                blown = list.map(b => ({...b, up:up(b)})).sort((a, b) => a.up - b.up || a.p.id - b.p.id);
             for (const {p, from, cells} of blown) {
                 if (this.over) return;
                 const way = this.pieces.has(p.id) ? this.windWay(p, from, cells, surely) : null;
                 if (!way) continue;
-                const top = topOf(this, p);
-                if (!firm.has(top)) {
-                    const roll = rollD100(() => this.combatRoll()),
-                        chance = Math.max(...blown.filter(({p:q}) => this.pieces.has(q.id) && topOf(this, q) === top)
-                            .map(({p:q}) => this.knockResistChance(q, cells)));
-                    firm.set(top, roll <= chance);
-                    if (roll <= chance) {
-                        this.fx(p.x, p.y, i18n('fx-stands-firm'), '--miss', {});
-                        this.logCombat({kind:'stands-firm', a:this.whoOf(p), roll, chance});
-                    }
+                const roll = rollD100(() => this.combatRoll()), chance = this.knockResistChance(p, cells);
+                if (roll <= chance) {
+                    this.fx(p.x, p.y, i18n('fx-stands-firm'), '--miss', {});
+                    this.logCombat({kind:'stands-firm', a:this.whoOf(p), roll, chance});
+                    continue;
                 }
-                if (firm.get(top)) continue;
                 this.thrown(p, way, {blown:true});
-                moved.push(p);
             }
-            for (const p of moved) if (this.pieces.has(p.id) && !this.over) this.sweptApart(p);
         }
     });
 })(hc);

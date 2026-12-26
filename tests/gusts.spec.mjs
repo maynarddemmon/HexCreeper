@@ -72,7 +72,7 @@ test('it shoves what\'s in it a hex downwind; not what\'s behind a wall, higher 
     });
 });
 
-test('a swarm goes together, and keeps its links; over a ledge, it falls; it stands firm all together', async ({page}) => {
+test('pieces linked in a row go each a hex, the furthest downwind first, their links staying; over a ledge, one falls; each may stand firm', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
             a = g.addPiece('core', 'player', c.x + 1, c.y, c.id), b = g.addPiece('core', 'player', c.x + 2, c.y, a.id);

@@ -74,7 +74,7 @@
     /*  Piece types: movement (steps) and how each is drawn.
         
         steps(piece): the offsets this type can move by in one action. The Game
-        turns these into legal moves (group movement, link range, attacks). */
+        turns these into legal moves (and attacks). */
     pkg.PIECE_TYPES = {
         core: {
             name:'Core',

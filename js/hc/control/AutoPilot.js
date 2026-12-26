@@ -1,7 +1,6 @@
 /*  Your pieces doing things by themselves, a turn at a time, till they're done or
-    something happens: Go to and Explore (a piece goes somewhere, its swarm following: see
-    Navigation.js), Snake and Tree (its swarm gets into formation: see Formation.js) and
-    Down (the turns go by while all your pieces are down: settling, resting, nodding off or
+    something happens: Go to and Explore (a piece goes somewhere: see Navigation.js; those
+    it leads come along after it: see Follow.js) and Down (the turns go by while all your pieces are down: settling, resting, nodding off or
     sleeping: see Needs.js).
     Only one at a time: starting one stops the last. Each step comes once the last has
     played (see navStep); it stops, saying why, when it's done or can't go on, when one of
@@ -13,33 +12,33 @@
     Turn does), afterTurn() (after an action: GameView.afterTurn) and cancelModes() (ends
     any mode the board is in: Place, Jump...). It gives:
         start(kind, target)  the selected piece starts: kind 'goto' (to target, [x, y]),
-                             'explore', 'snake', 'tree' or 'down'
+                             'explore' or 'down'
         stop(note)           stops, saying why (an i18n key, or '' for nothing)
         interrupt(click)     a key or a click (click true, or a key with the piece menu
                              open): stops, and returns whether it was going. While all
                              your pieces are down, a click (or a key for the menu) doesn't
                              stop the turns going by (and goes on to do what it does).
-        status()             what the status line should say for it: that it's getting
-                             into formation, or why it last stopped (till you point at
-                             another cell), or '' */
+        status()             what the status line should say for it: why it last stopped
+                             (till you point at another cell), or '' */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
         {view:V} = pkg,
         {game, draw} = V,
-        GENERATOR = 'generator:'; // (see enemiesInSight)
+        GENERATOR = 'generator:', // (see enemiesInSight)
+        LAG = 3,     // how far (hexes) one that's coming along falls behind its leader before that waits for it
+        MOST_WAIT = 4; // ...and for how many turns running, at most
     
     pkg.AutoPilot = ({endTurn, afterTurn, cancelModes}) => {
         let nav = null,      // what's going on (see startNav), or null
-            lastForm = null, // the swarm the last formation was for, {root, ids} (see startNav)
             navNote = '',    // why it last stopped, shown until you next press a key or click, or point at another cell
             navNoteAt = null; // the cell pointed at when it stopped (V.hover then)
         
         const
             // ---- Go to and Explore ----
-            // The selected piece goes somewhere by itself, a step a turn in Follow mode, so the
-            // rest of its swarm trails after it (see Navigation.js). After each step the turn
+            // The selected piece goes somewhere by itself, a step a turn (see Navigation.js), and
+            // those it leads come along after it (see Follow.js). After each step the turn
             // ends, and the next step comes once that turn has played (or after a move's time,
             // with animation off). It stops on getting there (Go to), when there's no way on,
             // when one of your pieces is hurt or an enemy comes into view that wasn't in sight
@@ -101,8 +100,6 @@
                     hp = playerHp(),
                     hurt = [...nav.hp].some(([id, was]) => isHurt(id, was, hp.get(id))),
                     seen = (nav.seen = [...enemies].filter(id => !nav.enemies.has(id))).length > 0,
-                    // (A piece of its swarm overloaded and left behind: see Movement.breakLinks)
-                    left = (game.leftBehind ?? 0) !== nav.leftBehind,
                     // (A crystal's about to burst: see Discharges.lightFuse)
                     lit = (game.fusesLit ?? 0) !== nav.fusesLit,
                     // (Food on a fire is done: Maynard, 12-23, see Cooking.js)
@@ -112,50 +109,35 @@
                 nav.enemies = enemies;
                 nav.hp = hp;
                 nav.heat = new Map(game.heatTaken);
-                nav.leftBehind = game.leftBehind ?? 0;
                 nav.fusesLit = game.fusesLit ?? 0;
                 nav.foodReady = game.foodReady ?? 0;
-                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : cooked ? 'nav-cooked' : windy ? 'nav-wind' : left ? 'nav-left-behind' :
+                return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : cooked ? 'nav-cooked' : windy ? 'nav-wind' :
                     seen ? 'nav-enemy' : '';
             },
             
-            // The way on for piece p, going where nav says; and how far it is from each cell.
+            // The way on for piece p, going where nav says.
             navRoute = p => nav.kind === 'goto' ? game.routeTo(p, ...nav.target) : game.exploreRoute(p),
-            navField = p => nav.kind === 'goto' ? game.fieldTo(p, ...nav.target) : game.exploreField(p),
             
-            /*  Does one of the actions in a plan from planUntangle. Returns whether it did. */
-            doPlanned = ({id, kind, x, y, other}) => {
-                const q = game.pieces.get(id);
-                return kind === 'swap' ? game.playerSwap(q, game.pieces.get(other)) :
-                    kind === 'jump' ? game.playerJump(q, x, y) :
-                    game.playerAct(q, x, y, kind);
-            },
+            /*  Whether one of those coming along after piece p has fallen behind, so p waits
+                for it: more than LAG from its leader, with a way to it (see Follow.js); but
+                not more than MOST_WAIT turns running. */
+            waitsFor = p => (nav.waited ?? 0) < MOST_WAIT && !game.enemyInSight() &&
+                game.group(p).some(q => q !== p && game.isBehind(q) && game.cellDist(q, game.parent(q)) > LAG && game.followStep(q)),
             
-            /*  The piece of the swarm going that's lying prone (slipped, say: see Prone.js)
-                and can stand up now (the points, the room), the piece going first; or null. */
+            /*  The piece going, or one that comes along with it, that's lying prone (slipped,
+                say: see Prone.js) and can stand up now (the points, the room), the piece going
+                first; or null. */
             proneToStand = p => [p, ...nav.ids.map(id => game.pieces.get(id))]
                 .find(q => q && game.isProne(q) && game.canToggleProne(q)) ?? null,
             
-            /*  Does an action from formationAction. Returns whether it did. */
-            doFormation = ({kind, id, target, x, y}) => {
-                const q = game.pieces.get(id);
-                return kind === 'detach' ? game.playerDetach(q) :
-                    kind === 'attach' ? game.playerAttach(q, game.pieces.get(target)) :
-                    game.playerAct(q, x, y, 'follow');
-            },
-            
             /*  The next step: plans the way from where the piece is now and takes a step along
-                it in Follow mode (which tries Fixed, then Free, if it can't follow), while it
-                has the action points; without them, it ends the turn and waits for that turn to
-                play. A shut door next on the way, it opens (a step into it does), and steps
-                through it next. Lying prone (it slipped, say), it stands up first, waiting for
-                the turn with the points for it, and so do the pieces of its swarm that can
-                (Maynard, 12-12: a slip doesn't stop it); with no room to stand, it stops. If
-                it can't step, it untangles its swarm (planUntangle), an action at a
-                time, with the points the swarm has, until it can step on, keeping off positions
-                the swarm has been in on the way. Getting into a formation, it takes the next
-                action for it (formationAction), with the points the swarm has, then ends the
-                turn. */
+                it, while it has the action points; without them, it ends the turn and waits for
+                that turn to play. A shut door next on the way, it opens (a step into it does),
+                and steps through it next; one of your own pieces, it swaps with. Lying prone (it
+                slipped, say), it stands up first, waiting for the turn with the points for it,
+                and so do those coming along that can (Maynard, 12-12: a slip doesn't stop it);
+                with no room to stand, it stops. It waits for one of those that has fallen
+                behind (see waitsFor). */
             navStep = () => {
                 const p = game.pieces.get(nav.id),
                     turn = game.turn;
@@ -169,17 +151,6 @@
                         endTurn();
                     } else {
                         stop = 'rest-done';
-                    }
-                } else if (nav.kind === 'snake' || nav.kind === 'tree') {
-                    const action = game.formationAction(nav.ids, nav.root, nav.id, nav.kind);
-                    if (action === 'done' || action === 'stuck') {
-                        stop = 'form-' + action;
-                    } else if (action === 'wait') {
-                        endTurn();
-                    } else if (doFormation(action)) {
-                        did = 'form';
-                    } else {
-                        stop = 'form-stuck';
                     }
                 } else if (nav.kind === 'explore' && game.nextCollect(p)) {
                     // Something on or next to its cell it auto-collects, exploring: it takes
@@ -202,6 +173,9 @@
                     } else {
                         stop = 'nav-blocked';
                     }
+                } else if (waitsFor(p)) {
+                    nav.waited = (nav.waited ?? 0) + 1;
+                    endTurn();
                 } else {
                     const route = navRoute(p);
                     if (!route) {
@@ -211,44 +185,41 @@
                         // see Combat.moveCost). Without the points (an action's too, for a
                         // step onto cheaper going: see ready), the turn ends, to wait for them.
                         const [x, y] = route[0], jumps = !game.adjacent(p, {x, y}),
-                            move = jumps ? null : game.findMove(p, x, y, 'follow', false),
+                            move = jumps ? null : game.findMove(p, x, y, false),
+                            // One of yours in the way: it swaps with it, once both have the points.
+                            mine = jumps ? null : (q => q?.owner === 'player' ? q : null)(game.pieceAt(x, y)),
                             // A shut door on the way: the step opens it (see Fixtures.stepAction).
                             opens = !jumps && game.stepAction(p, x, y);
                         if (jumps && enemiesInSight().size) {
                             stop = 'nav-jump-enemy';
                         } else if (!ready(p, move && !move.attack ? game.moveCost(p, move) : undefined)) {
                             endTurn();
+                        } else if (mine) {
+                            if (game.swapTargets(p).includes(mine) && game.playerSwap(p, mine)) {
+                                did = 'step';
+                            } else if (!game.isOverloaded(mine) && !game.isDown(mine) && !game.canMove(mine)) {
+                                endTurn();
+                            } else {
+                                stop = 'nav-blocked';
+                            }
                         } else if (jumps) {
                             if (game.playerJump(p, x, y)) {
                                 did = 'jump';
                             } else {
                                 stop = 'nav-blocked';
                             }
-                        } else if (opens && game.playerAct(p, x, y, 'follow')) {
+                        } else if (opens && game.playerAct(p, x, y)) {
                             did = 'open';
-                        } else if (move && !move.attack && game.playerAct(p, x, y, 'follow')) {
+                        } else if (move && !move.attack && game.playerAct(p, x, y)) {
                             did = 'step';
                         } else {
-                            const action = game.planUntangle(p, navField(p), nav.visited)?.[0],
-                                q = action && game.pieces.get(action.id);
-                            if (!action) {
-                                stop = 'nav-blocked';
-                            } else if (!ready(q, action.kind === 'jump' || action.kind === 'swap' ? game.actionCost(q) :
-                                game.moveCost(q, game.findMove(q, action.x, action.y, action.kind, false) ?? {})) ||
-                                (action.kind === 'swap' && !game.canMove(game.pieces.get(action.other)))) {
-                                // Its action is in a turn to come.
-                                endTurn();
-                            } else if (doPlanned(action)) {
-                                did = 'untangle';
-                            } else {
-                                stop = 'nav-blocked';
-                            }
+                            stop = 'nav-blocked';
                         }
                     }
                 }
                 if (did) {
                     afterTurn();
-                    if (did === 'step' || did === 'jump' || did === 'untangle') nav.visited.add(game.swarmKey(p));
+                    if (did === 'step' || did === 'jump') nav.waited = 0;
                     if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
                         stop = 'nav-arrived';
                     }
@@ -286,26 +257,19 @@
             },
             
             /*  The selected piece goes: kind 'goto' (to target, [x, y]) or 'explore' (on toward
-                the nearest place you haven't seen, again and again); or its swarm (its whole
-                tree) gets into formation: kind 'snake' (with it at the head) or 'tree'; or
-                the turns go by while all your pieces are down: kind 'down' (see Needs.js). */
+                the nearest place you haven't seen, again and again); or the turns go by while all
+                your pieces are down: kind 'down' (see Needs.js). */
             startNav = (kind, target) => {
                 const p = game.getSelected();
                 stopNav('');
                 cancelModes();
                 if (p && !game.over) {
-                    // The swarm: p's whole tree, and for a formation, the groups cut loose from it
-                    // by the last one, if it stopped before it was done.
-                    const topOf = q => game.parent(q) ? topOf(game.parent(q)) : q,
-                        root = topOf(p),
-                        loose = lastForm?.root === root.id ? lastForm.ids : [],
-                        ids = game.piecesOf('player').filter(q => topOf(q) === root || loose.includes(topOf(q).id)).map(q => q.id);
+                    // (ids: those that come along with it, all that's linked below it)
                     nav = {
                         kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
-                        leftBehind:game.leftBehind ?? 0, fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
-                        timer:null, visited:new Set(), root:root.id, ids
+                        fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
+                        timer:null, ids:game.group(p).filter(q => q !== p).map(q => q.id)
                     };
-                    if (kind === 'snake' || kind === 'tree') lastForm = {root:root.id, ids};
                     navStep();
                 }
             };
@@ -323,7 +287,7 @@
                 // Why it stopped gives way once you point at another cell.
                 if (navNote && !(V.hover?.x === navNoteAt?.x && V.hover?.y === navNoteAt?.y)) navNote = '';
                 // (Going somewhere or resting, what's under the pointer shows, as ever.)
-                return nav?.kind === 'snake' || nav?.kind === 'tree' ? i18n('status-forming') : navNote;
+                return navNote;
             }
         };
     };

@@ -232,7 +232,7 @@ test.skip('Esc cancels choosing where to place', async ({page}) => {
     await expect(page.getByText(/Place piece: choose an empty cell/)).toBeHidden();
 });
 
-test('click selects your piece; shift-click moves onto it instead', async ({page}) => {
+test('click on one of your pieces selects it', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
     await page.evaluate(() => {
@@ -245,43 +245,6 @@ test('click selects your piece; shift-click moves onto it instead', async ({page
         pt = await cellOnPage(page, dx, dy);
     await page.mouse.click(pt[0], pt[1]);
     expect(await page.evaluate(() => hc.app.game.selectedId !== hc.app.game.playerCoreId && hc.app.game.getPlayerCore().x === 0)).toBe(true);
-    await page.evaluate(() => {hc.app.game.selectedId = hc.app.game.playerCoreId;});
-    await page.keyboard.down('Shift');
-    await page.mouse.click(pt[0], pt[1]);
-    await page.keyboard.up('Shift');
-    expect(await page.evaluate(([dx, dy]) => {const c = hc.app.game.getPlayerCore(); return c.x === dx && c.y === dy;}, [dx, dy])).toBe(true);
-});
-
-test('shift-click moves just the piece, in Fixed or Follow', async ({page}) => {
-    await startGame(page);
-    await clearBoard(page);
-    await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        g.setGold(100);
-        g.playerPlace(1, 0, c);
-        g.playerWait();
-        g.selectedId = c.id;
-        hc.app.centerOn(false);
-    });
-    // Where the core and the piece linked to it are, after a shift-click to the core's left
-    const shiftClick = async () => {
-        await page.evaluate(() => {
-            const g = hc.app.game;
-            g.selectedId = g.playerCoreId;
-        });
-        await page.keyboard.down('Shift');
-        await page.mouse.click(...await cellOnPage(page, -1, 0));
-        await page.keyboard.up('Shift');
-        return page.evaluate(() => hc.app.game.piecesOf('player').map(p => [p.x, p.y]).sort());
-    };
-    // Shift down or up, with the pointer still, shows what a click would do.
-    await page.mouse.move(...await cellOnPage(page, -1, 0));
-    const shiftShown = () => page.evaluate(() => hc.view.shift);
-    await page.keyboard.down('Shift');
-    expect(await shiftShown()).toBe(true);
-    await page.keyboard.up('Shift');
-    expect(await shiftShown()).toBe(false);
-    expect(await shiftClick()).toEqual([[-1, 0], [1, 0]]); // the core alone
 });
 
 test('clicking a cell the selected piece can jump to jumps it there', async ({page}) => {

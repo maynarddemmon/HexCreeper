@@ -42,8 +42,8 @@
     restTurns rule's (40), its fatigue not going down and coming up by the
     restingEffectFatigue rule's points (ceil(con / 5)) each turn, up to its upper (or its
     effective max, if weariness has brought that below it), where resting ends. Any action
-    of its (anything it spends action points on: see Combat.spend), being moved (dragged
-    with its swarm, swapped), or being hurt (see Game.damage), ends either, and it has to
+    of its (anything it spends action points on: see Combat.spend), being moved
+    (swapped, swept along), or being hurt (see Game.damage), ends either, and it has to
     start again.
     
     Weariness: as fatigue ticks down (each turn, and for action points spent) at or below
@@ -66,8 +66,8 @@
     Sight.js), thirst and hunger tick at the sleepingNeedsFactor rule's share (0.5), and a
     piece of yours next to it can rouse it (Use: see Fixtures.useActions), for an action.
     Sleeping, it can't act (see Combat.canAfford; the piece menu has only its character
-    sheet and inventory) or be moved (its swarm leaves it behind: see
-    Movement.boardView), and it gets back HP at the hungerHighHp rule's rate (as if its
+    sheet and inventory) or be moved (see Movement.boardView:
+    pinned), and it gets back HP at the hungerHighHp rule's rate (as if its
     hunger were high, which then adds no more).
     
     While all your pieces are down (settling, resting or asleep), the turns go by by

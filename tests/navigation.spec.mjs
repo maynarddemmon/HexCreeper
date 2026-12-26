@@ -46,7 +46,7 @@ test('a route keeps off solids and harms you know of, and may go through cells y
     expect(r).toEqual({around:[4, 0], viaGap:true, offHarm:true, walled:true, onSolid:null, unseen:[0, 30]});
 });
 
-test('a route goes through the piece\'s own swarm, which makes way, but not other pieces', async ({page}) => {
+test('a route goes through your own pieces, which it swaps with, but not enemies', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore();
         hc.cfg.VISION.fog = false;
@@ -60,14 +60,14 @@ test('a route goes through the piece\'s own swarm, which makes way, but not othe
         g.playerPlace(1, 0, core);
         g.playerWait();
         const through = g.routeTo(core, 4, 0),
-            moved = g.playerAct(core, 1, 0, 'follow') && [g.pieceAt(0, 0) && g.pieceAt(0, 0).id !== core.id, core.x];
-        // A detached piece of yours, or an enemy, blocks it.
-        g.playerWait();
-        g.playerDetach(g.pieceAt(0, 0));
-        const detached = g.routeTo(g.pieceAt(0, 0), 4, 0);
-        return {through:through?.length, moved, detached};
+            swaps = g.swapTargets(core).length;
+        // An enemy blocks it (one too tall to jump).
+        g.gameMap.rules.jumpHeight = '0.1';
+        g.removePiece(g.pieceAt(1, 0));
+        g.addPiece('core', 'enemy', 1, 0);
+        return {through:through?.length, swaps, enemy:g.routeTo(core, 4, 0)};
     });
-    expect(r).toEqual({through:4, moved:[true, 1], detached:null});
+    expect(r).toEqual({through:4, swaps:1, enemy:null});
 });
 
 test('exploring heads for the nearest cell you\'ve seen next to one you haven\'t', async ({page}) => {
@@ -100,7 +100,7 @@ test('Go to: G, then a cell; the piece goes there a step a turn, its swarm follo
     expect(await page.evaluate(() => {
         const g = hc.app.game, core = g.getPlayerCore(), other = g.piecesOf('player').find(p => p !== core);
         return {core:[core.x, core.y], follows:hc.hexDist(core, other) === 1, turn:g.turn};
-    })).toEqual({core:[3, 0], follows:true, turn:4}); // turns 2 and 3 ended after the first two steps
+    })).toEqual({core:[3, 0], follows:true, turn:5}); // each step ended its turn, both having spent their points
     // Pointing at another cell then says what's there.
     await page.mouse.move(...await cellOnPage(page, 1, -2));
     await expect(status(page, 'Stone floor\nPlain stone.')).toBeVisible();
@@ -166,46 +166,18 @@ test('Go to: a piece that slips and falls gets up and goes on (Maynard, 12-12); 
     await expect(status(page, 'Stopped: it\'s lying down, with no room to stand up.')).toBeVisible();
 });
 
-// Rows of cells (the 2nd and 4th shifted right): O open, S solid; A leads, B and C are
-// linked to it, D to C. C is as far from A as a link goes, and can only close up through
-// the open cell below it, so A can't step straight down (south). Below is open ground.
-const tangle = page => page.evaluate(() => {
-    const g = hc.app.game, rows = ['ODCSS', 'SOSS', 'OSOOS', 'OOBA'], at = {};
-    for (let y = -3; y < 12; y++) {
-        for (let x = -6; x <= 8; x++) {
-            const ch = rows[y]?.[x + (y - (y & 1)) / 2] ?? (y < 3 ? 'S' : 'O');
-            if (ch === 'S') g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
-            else if (ch !== 'O') at[ch] = [x, y];
-            if (y < 6) g.gameMap.seenCells.add(g.key(x, y));
+test('Go to swaps with one of your own pieces in the way, waiting for its points', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore();
+        hc.cfg.VISION.fog = false;
+        for (let x = -3; x <= 6; x++) {
+            for (let y = -2; y <= 2; y++) if (y !== 0 || x < 0) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
         }
-    }
-    g.removePiece(g.getPlayerCore());
-    const A = g.addPiece('core', 'player', ...at.A),
-        C = g.addPiece('core', 'player', ...at.C, A.id);
-    g.addPiece('core', 'player', ...at.B, A.id);
-    g.addPiece('core', 'player', ...at.D, C.id);
-    g.playerCoreId = A.id;
-    g.selectedId = A.id;
-    g.gameMap.tileGenerator.piecesMoved = () => {};
-    hc.app.centerOn(false);
-    window.A = A;
-});
-
-test('Go to untangles a swarm that can\'t follow it straight on', async ({page}) => {
-    await page.evaluate(() => {hc.cfg.VISION.fog = false;});
-    await tangle(page);
-    expect(await page.evaluate(() => hc.app.game.resolveStep(hc.app.game.boardView(), window.A.id, 0, 1, 'follow'))).toBe(null);
-    await page.keyboard.press('g');
-    await page.mouse.click(...await cellOnPage(page, 2, 7));
+        g.addPiece('core', 'player', 1, 0, core.id).ap = 0;
+        hc.app.goTo({x:3, y:0});
+    });
     await expect(status(page, 'Arrived.')).toBeVisible({timeout:10000});
-});
-
-test('Explore untangles it too', async ({page}) => {
-    await page.evaluate(() => {hc.cfg.VISION.fog = true;});
-    await tangle(page);
-    await page.keyboard.press('o');
-    await expect.poll(() => page.evaluate(() => hc.hexDist(window.A, {x:2, y:3})), {timeout:10000}).toBeGreaterThan(3);
-    await expect(status(page, 'The way is blocked.')).toHaveCount(0);
+    expect(await page.evaluate(() => hc.app.game.piecesOf('player').map(p => p.x).sort())).toEqual([2, 3]);
 });
 
 test('going stops when an enemy comes into view, or one of your pieces is hurt', async ({page}) => {
@@ -270,7 +242,7 @@ test('going, a step onto cheaper going (a dirt path) waits for an action\'s poin
         const g = hc.app.game, core = g.getPlayerCore();
         g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {solid:'path', top:0}));
         core.ap = 80;
-        return [g.surfaceAt(1, 0)?.id, g.moveCost(core, g.findMove(core, 1, 0, 'follow', false)), g.canMove(core)];
+        return [g.surfaceAt(1, 0)?.id, g.moveCost(core, g.findMove(core, 1, 0, false)), g.canMove(core)];
     });
     expect(r).toEqual(['dirt_path', 75, false]);
     await page.evaluate(() => {hc.app.goTo({x:1, y:0});});

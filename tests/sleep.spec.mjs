@@ -104,7 +104,7 @@ test('sleeping, a piece sees nothing, can\'t act or be moved, and being hurt wak
         // (Only the core sees: as far as its vision radius, 12, and no further, as a would.)
         const sight = g.cellsInSight();
         out.push(sight.has(g.key(12, 0)), sight.has(g.key(13, 0)), g.canAfford(a), g.canRest(a));
-        // The core steps away: a is left behind, its link broken
+        // The core steps away: a stays
         for (let i = 0; i < 4; i++) {
             g.playerAct(c, c.x - 1, 0);
             g.playerWait();
@@ -114,7 +114,7 @@ test('sleeping, a piece sees nothing, can\'t act or be moved, and being hurt wak
         out.push(g.isAsleep(a));
         return out;
     });
-    expect(r).toEqual([true, true, false, false, false, [1, 0], false, false]);
+    expect(r).toEqual([true, true, false, false, false, [1, 0], true, false]);
 });
 
 test('nodding off can be called off: acting, being moved or resting wakes it', async ({page}) => {
@@ -130,11 +130,11 @@ test('nodding off can be called off: acting, being moved or resting wakes it', a
         out.push(g.canAfford(c));
         g.playerAct(c, c.x - 1, 0);
         out.push(g.isAsleep(c));
-        // Being moved: a nods off, the core steps on, and a comes with it
+        // Being moved: a nods off, and the core swaps with it
         g.playerWait();
         g.playerSleep(a);
         const was = a.x;
-        g.playerAct(c, c.x - 1, 0);
+        g.playerSwap(c, a);
         out.push(g.isAsleep(a), a.x !== was);
         // Resting
         g.playerWait();

@@ -356,7 +356,6 @@
             // ...its own}, or null (see BoardModes.js): {id:'attack', throwingId}, {id:'shovel',
             // from}...
             mode:null,
-            shift:false, // whether Shift is held: a click moves in Free mode (clickMoves)
             alt:false, // whether Alt (Option) is held: a click swaps (swapAt)
             rafPending:false,
             // What the selected piece is throwing in mode (attack's throwingId: see
@@ -373,17 +372,6 @@
             stepPan,
             followMargin,
             frame,
-            
-            /*  The moves a click can make for piece p: as usual (Fixed); or, with Shift held
-                (or shift true), in Free mode (just it moves), and where that can't go, as usual.
-                As legalMoves gives them. */
-            clickMoves: (p, shift=V.shift) => {
-                const game = V.game,
-                    mine = game.legalMoves(p);
-                if (!shift) return mine;
-                const free = game.legalMoves(p, 'free');
-                return [...free, ...mine.filter(m => !free.some(o => o.x === m.x && o.y === m.y))];
-            },
             
             /*  The piece on cell c, if piece p can swap with it (from swapTargets), else null. */
             swapAt: (p, c) => c && p ? V.game.swapTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,

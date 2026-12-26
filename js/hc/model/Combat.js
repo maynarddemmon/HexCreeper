@@ -47,9 +47,8 @@
     'hit' (a, d, roll, chance, dmg), 'soak' and 'miss' (a, d, roll, chance), 'harm' (d,
     dmg: from a harm tile), 'destroyed' (d, linked: how many linked below it went too),
     'xp' (a, xp: in hundredths, skills: [[id, xp]], what each skill got), 'skill' (a,
-    skill, level: a skill up a level), 'level' (a, level), 'left' (d: overloaded, left behind:
-    see Movement.breakLinks), 'teleport' (a, links: how many links broke; see
-    Movement.teleportStep), 'enter-map' (a, map: the name of the map it went into) and
+    skill, level: a skill up a level), 'level' (a, level), 'teleport' (a, carried: how many linked below it
+    went with it; see Movement.teleportStep), 'enter-map' (a, map: the name of the map it went into) and
     'multikill' (count: the kills of one action, when more than
     one).
     a and d (attacker, defender) are who they were (see whoOf), so an entry still reads
@@ -136,9 +135,8 @@
         costing: function(cost) {return Math.max(MIN_COST, Math.round(cost));},
         
         /*  What piece p spends on move m (from legalMoves or resolveStep): an action for an
-            attack; for a step, an action times the dearest step of the pieces it moves (see
-            Terrain.stepCost: onto dear going, and climbing, and Prone.gripCost: in crampons;
-            a group goes at its slowest), but
+            attack; for a step, an action times what the step costs (see Terrain.stepCost:
+            onto dear going, and climbing, and Prone.gripCost: in crampons), but
             never more than its pool, so dear going and climbs are slow but never a wall.
             posOf(id): where each piece steps from, [x, y] (where it is, if not given: the
             enemies' planning gives where it would be). */

@@ -628,10 +628,6 @@
             const q = mode.id === 'swap' && V.swapAt(sel, V.hover);
             if (q) ghost = [[sel.id, q.x, q.y], [q.id, sel.x, sel.y]];
         } else if (sel) {
-            // Link-range box around the selected piece's parent
-            const par = game.parent(sel);
-            if (par) later.push(() => strokeRegion(par, game.gameMap.rules.linkRange, '--range'));
-            
             // Fill the hex around selected (and descendant of selected) player pieces.
             const group = game.group(sel);
             selGroupIds = new Set(group.map(g => g.id));
@@ -640,12 +636,11 @@
             }
             
             let hoverHits = null, hoverMove = null;
-            for (const m of V.clickMoves(sel)) {
+            for (const m of game.legalMoves(sel)) {
                 const isHover = sameCell(V.hover, m);
                 fillCell(m.x, m.y, m.attack ? (isHover ? '--attack-hover' : '--attack') : (isHover ? '--move-hover' : '--move'));
                 if (isHover && !m.attack) {
                     hoverMove = m;
-                    if (group.length > 1) ghost = m.moves; // where each piece that moves would go
                 }
                 if (isHover && m.attack) hoverHits = m.hits;
             }
@@ -794,6 +789,9 @@
             }
         }
         const chain = p => chains.get(p.id) ?? 1,
+            // (Not to a leader on a map that isn't one of those here: see Game.nearPieces)
+            here = new Set(game.nearPieces()),
+            near = p => here.has(p) ? p : null,
             // Where piece q is drawn, as seen from piece p: through a level bridge, where it
             // is as seen from p's side (so a link across one runs through it)
             bridged = game.world.bridges.byId.size > 0,
@@ -805,7 +803,7 @@
         // Between where the pieces are drawn (placeOf). An enemy's link to a piece out of
         // sight shows as a stub fading into the fog.
         for (const p of game.piecesOf('enemy')) {
-            const par = game.parent(p);
+            const par = near(game.parent(p));
             if (par) {
                 const a = placeOf(p),
                     b = placeFrom(p, par);
@@ -821,7 +819,7 @@
             }
         }
         for (const p of game.piecesOf('player')) {
-            const par = game.parent(p);
+            const par = near(game.parent(p));
             if (par) {
                 const color = selGroupIds.has(p.id) && p.id !== game.selectedId ? '--sel-link' : '--link',
                     b = placeFrom(p, par);

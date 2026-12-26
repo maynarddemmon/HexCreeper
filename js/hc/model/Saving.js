@@ -408,9 +408,8 @@
             this.clearAnimation();
             this.pieces = new Map();
             for (const p of o.pieces) {
-                const trail = isArr(p.trail) && p.trail.every(c => isArr(c) && c.length === 2 && c.every(Number.isInteger)) ? p.trail : [],
-                    piece = {
-                        ...p, trail, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
+                const piece = {
+                        ...p, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
                         skillPoints:{...p.skillPoints},
                         inventory:structuredClone(p.inventory), wounds:p.wounds.map(w => ({...w})),
                         body:structuredClone(p.body ?? {inventory:{items:[]}}),

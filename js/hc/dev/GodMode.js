@@ -14,6 +14,10 @@
                               it isn't. Not where it couldn't stand (a solid, a hole,
                               something in the way, another piece): says why, and nothing
                               moves.
+    gm.follower(background, species)  a new piece of yours next to your selected one (or
+                              your core), which leads it (Maynard, 12-25: till there are
+                              followers to recruit): of that background and species (your
+                              core's, if not given), at its level. Returns it.
     gm.dumpObj(kind, id)      logs one of the game's objects (console.dir), and returns it,
                               to look into: "map" (a map in play, by id; the current one if
                               not given), "def" (its definition), "generator" (its tile
@@ -135,6 +139,34 @@
             return went;
         },
         
+        // A follower for your selected piece, as gm.follower says; or null.
+        follower = (background, species) => {
+            const g = game(),
+                sel = g.getSelected(), core = g.getPlayerCore(),
+                leader = sel?.owner === 'player' ? sel : core,
+                kind = species ?? core?.species,
+                cell = leader && !g.over ? g.placeCells(leader)[0] : null,
+                why = !leader || g.over ? 'the game\'s over' : !cell ? 'there\'s no room next to it' :
+                    !pkg.species.get(kind) ? 'there\'s no species ' + kind :
+                    background && !pkg.backgrounds.get(background) ? 'there\'s no background ' + background : null;
+            if (why) {
+                console.warn('gm: no follower:', why);
+                return null;
+            }
+            const p = g.addPiece('core', 'player', cell.x, cell.y, leader.id);
+            const ch = {species:kind, backgrounds:background ? [background] : g.backgroundIds(core)},
+                ids = g.characterBackgrounds(ch).map(b => b.id);
+            g.makeCharacter(p, {...ch, name:pkg.species.get(kind).name + ' ' + g.pieces.size, description:'', stats:g.baselineStats(kind, ids)});
+            p.level = leader.level;
+            g.levelSkills(p);
+            g.updateMaxHp(p);
+            g.setHp(p, Infinity);
+            g.recomputeRanks();
+            g.piecesMoved();
+            pkg.app.gameView.afterTurn();
+            return p;
+        },
+        
         kinds = {
             map:id => mapOf(id),
             def:id => mapOf(id)?.def,
@@ -151,6 +183,7 @@
             console.log([
                 'gm.revealMap(id)      map id (the current one if not given) all made and seen',
                 'gm.to(id, x, y)       your selected piece goes to cell (x, y) of map id (its start, if not given)',
+                'gm.follower(background, species)  a new follower next to your selected piece, linked to it',
                 'gm.dumpObj(kind, id)  logs and returns: ' + Object.keys(kinds).join(', '),
                 'gm.checkReach(id)     what of map id can\'t be reached on foot from your pieces (or its start)'
             ].join('\n'));
@@ -196,6 +229,8 @@
                 travel(g.mapFor(id), x, y);
             });
         },
+        
+        follower,
         
         dumpObj: (kind = 'game', id) => {
             const get = kinds[kind];

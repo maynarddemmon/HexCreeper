@@ -149,7 +149,7 @@ test('a step into a teleporter lands beyond the other, the way it went; or on a 
     expect(r.kept).toEqual([false, false, false, false, true]);
 });
 
-test('a piece goes alone, its links broken; somewhere taken, it lands beside; nowhere, it can\'t', async ({page}) => {
+test('a piece goes alone, its links staying (Maynard, 12-25); somewhere taken, it lands beside; nowhere, it can\'t', async ({page}) => {
     await teleporting(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {};
@@ -160,9 +160,9 @@ test('a piece goes alone, its links broken; somewhere taken, it lands beside; no
         g.playerPlace(0, 1, kid);
         const grandkid = g.pieceAt(0, 1);
         kid.ap = c.ap = 500;
-        // The kid goes, from (1, 1) north-east into a: its links to the core and the grandkid go
+        // The kid goes, from (1, 1) north-east into a
         out.kid = [
-            g.playerAct(kid, 2, 0), kid.x, kid.y, kid.parentId, grandkid.parentId, [c.x, c.y], [grandkid.x, grandkid.y]
+            g.playerAct(kid, 2, 0), kid.x, kid.y, kid.parentId === c.id, grandkid.parentId === kid.id, [c.x, c.y], [grandkid.x, grandkid.y]
         ];
         // The core into c, going west, but (0, 15) is taken (a solid): it lands beside it, west
         g.gameMap.terrain.set(hc.cellKey(0, 15), g.makeWall(0, 15, 'granite'));
@@ -177,7 +177,7 @@ test('a piece goes alone, its links broken; somewhere taken, it lands beside; no
         out.none = [g.playerAct(c, -2, 0), c.x, c.y, c.ap === ap];
         return out;
     });
-    expect(r.kid).toEqual([true, -29, 19, null, null, [1, 0], [0, 1]]);
+    expect(r.kid).toEqual([true, -29, 19, true, true, [1, 0], [0, 1]]);
     expect(r.beside).toEqual([true, -1, 15]);
     expect(r.none).toEqual([false, -1, 0, true]);
 });
@@ -375,7 +375,7 @@ test('in the ice caverns, the info panel shows their name, and Settings the game
     await expect(elsewhere).toBeVisible();
 });
 
-test('carries "tree": the piece and all linked below it go, keeping their shape; its link above breaks', async ({page}) => {
+test('carries "tree": the piece and those linked below it close to it go, keeping their shape; the links stay', async ({page}) => {
     await teleporting(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
@@ -386,7 +386,9 @@ test('carries "tree": the piece and all linked below it go, keeping their shape;
         const top = g.addPiece('core', 'player', 1, -1),
             mid = g.addPiece('core', 'player', -1, 0, top.id),
             east = g.addPiece('core', 'player', -1, 1, mid.id),
-            far = g.addPiece('core', 'player', 1, 0, c.id);
+            far = g.addPiece('core', 'player', 1, 0, c.id),
+            // (Too far off to be carried)
+            off = g.addPiece('core', 'player', 2, 0, c.id);
         c.parentId = mid.id;
         g.recomputeRanks();
         mid.ap = 500;
@@ -394,15 +396,16 @@ test('carries "tree": the piece and all linked below it go, keeping their shape;
         const went = g.playerAct(mid, -2, 0);
         return {
             went, mid:[mid.x, mid.y], at:[c, far, east].map(p => [p.x - mid.x, p.y - mid.y]),
-            links:[mid.parentId, c.parentId === mid.id, far.parentId === c.id, east.parentId === mid.id],
-            top:[top.x, top.y]
+            links:[mid.parentId === top.id, off.parentId === c.id, c.parentId === mid.id, far.parentId === c.id, east.parentId === mid.id],
+            top:[top.x, top.y], off:[off.x, off.y]
         };
     });
     expect(r.went).toBe(true);
     expect(r.mid).toEqual([0, 15]);
     expect(r.at).toEqual([[1, 0], [2, 0], [0, 1]]);
-    expect(r.links).toEqual([null, true, true, true]);
+    expect(r.links).toEqual([true, true, true, true, true]);
     expect(r.top).toEqual([1, -1]);
+    expect(r.off).toEqual([2, 0]);
 });
 
 test('carries "tree": one that can\'t land where it would lands as near as it can, linked if near', async ({page}) => {

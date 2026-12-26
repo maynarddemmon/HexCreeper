@@ -83,12 +83,10 @@
                 case 'skill': text = i18n('log-skill', a, skillName(e.skill), e.level); break;
                 case VAR_LEVEL: text = i18n('log-level', a, e.level); break;
                 case 'multikill': text = i18n('log-multikill', e.count); break;
-                case 'left': text = i18n('log-left', d); break;
                 case 'teleport':
                     // (By the wind, up or down a level: see Teleporters.js, look)
-                    text = e.look ? i18n('log-' + e.look + (e.carried ? '-carried' : ''), a, e.carried) + (e.links ? i18n('log-wind-cut') : '') : e.carried ?
-                        i18n(e.links ? 'log-teleport-carried-unlinked' : 'log-teleport-carried', a, e.carried) :
-                        i18n(e.links ? 'log-teleport-unlinked' : 'log-teleport', a);
+                    text = e.look ? i18n('log-' + e.look + (e.carried ? '-carried' : ''), a, e.carried) :
+                        i18n(e.carried ? 'log-teleport-carried' : 'log-teleport', a, e.carried);
                     break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
                 // (Praying and altars: Maynard, 12-20, see Prayer.js)
@@ -122,7 +120,6 @@
                 // (Swept along by a current: see Swimming.currentStep)
                 case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
                 case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
-                case 'swept-apart': text = i18n('log-swept-apart', a, d); break;
                 // (A ramp or bridge gone from under it: see Fixtures.rampFell)
                 case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;
                 case 'ramp-fell-in': text = i18n('log-ramp-fell-in', a, e.hole); break;

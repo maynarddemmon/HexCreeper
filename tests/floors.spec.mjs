@@ -52,7 +52,7 @@ test('a floor blocks neither sight nor movement, and a fixture can sit on it', a
     })).toEqual([true, 1, true, 1, 1]);
 });
 
-test('a step onto dear going costs its moveCost times an action; a group pays for its dearest cell', async ({page}) => {
+test('a step onto dear going costs its moveCost times an action', async ({page}) => {
     await mudCosts2(page);
     await putFloors(page, 'mud', [[1, 0], [1, -1]]);
     expect(await page.evaluate(() => {
@@ -65,16 +65,8 @@ test('a step onto dear going costs its moveCost times an action; a group pays fo
         out.push(c.ap);
         g.playerAct(c, 2, 0);                    // onto plain floor: 1
         out.push(c.ap);
-        // Back, with a piece below it that lands on mud: the group pays 2.
-        g.playerPlace(3, 0, c);
-        g.pieceAt(3, 0).ap = 0;
-        c.ap = 400;
-        g.playerAct(c, 1, 0);                    // the core onto mud, its child onto (2, 0)
-        out.push(c.ap, g.pieceAt(2, 0) ? 'moved' : 'not');
-        g.playerAct(c, 0, 0);                    // the core onto plain floor, the child onto mud
-        out.push(c.ap);
         return out;
-    })).toEqual([200, 100, 200, 'moved', 0]);
+    })).toEqual([200, 100]);
 });
 
 test('dear going never costs more than a piece\'s whole pool, but needs all of it', async ({page}) => {
@@ -85,7 +77,7 @@ test('dear going never costs more than a piece\'s whole pool, but needs all of i
         g.gameMap.rules.apPool = '1.5';
         g.gameMap.rules.apRecovery = '0';   // (so the turn ending, once it's spent, gives nothing back)
         c.ap = 140;
-        out.push(g.findMove(c, 1, 0), g.moveCost(c, g.findMove(c, 1, 0, 'fixed', false)));
+        out.push(g.findMove(c, 1, 0), g.moveCost(c, g.findMove(c, 1, 0, false)));
         c.ap = 150;
         out.push(g.playerAct(c, 1, 0), c.ap);
         return out;

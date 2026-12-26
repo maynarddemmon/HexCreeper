@@ -129,8 +129,6 @@
         SKILL_TINKERING:'tinkering',            // a digging tool
         SKILL_HAGGLE:'haggle',                  // what buying and selling earn XP for (see Trade.js)
         
-        // Move Modes (see Movement.js)
-        MOVE_MODES:['fixed', 'free', 'follow'],
         // What happens to a piece's children when it dies (an enemy group's parentDeath:
         // see Enemies.js, Game.hurt): the first, if it doesn't say
         PARENT_DEATHS:['detach', 'death'],

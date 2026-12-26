@@ -52,7 +52,7 @@ test('a piece can be detached however far it is from its parent', async ({page})
     expect(r).toEqual([2, true]);
 });
 
-test('the core, pieces with no parent, pieces that have acted, and enemies can\'t detach', async ({page}) => {
+test('pieces with no parent (the core, say), pieces that have acted, and enemies can\'t detach', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, P = name => g.pieces.get(window.ids[name]),
@@ -87,6 +87,20 @@ test('a piece with no parent attaches to an adjacent piece of yours, for an acti
     expect(await apOf(page, 'a')).toBe(0);
 });
 
+test('your core can be linked below another piece, and detached (Maynard, 12-25)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, P = name => g.pieces.get(window.ids[name]), out = [];
+        g.playerDetach(P('a'));
+        g.playerWait();
+        out.push(g.playerAttach(P('core'), P('a')), P('core').parentId === P('a').id);
+        g.playerWait();
+        out.push(g.canAttach(P('a')), g.playerDetach(P('core')), P('core').parentId);
+        return out;
+    });
+    expect(r).toEqual([true, true, false, true, null]);
+});
+
 test('no attaching to a piece linked below, a piece that isn\'t adjacent, or for a piece with a parent', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
@@ -100,22 +114,6 @@ test('no attaching to a piece linked below, a piece that isn\'t adjacent, or for
         return out;
     });
     expect(r).toEqual([false, false, false]);
-});
-
-test('a detached piece moves freely, carrying what\'s linked below it', async ({page}) => {
-    await setUp(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, a = g.pieces.get(window.ids.a);
-        hc.app.game.gameMap.rules.linkRange = 1;
-        // 2 from the core: out of range (in Free: as usual, the core would follow it)
-        const before = g.legalMoves(a, 'free').some(m => m.x === 2 && m.y === -1);
-        g.playerDetach(a);
-        g.playerWait();
-        const after = g.legalMoves(a).some(m => m.x === 2 && m.y === -1);
-        g.playerAct(a, 2, -1);
-        return [before, after, g.pieces.get(window.ids.b).x, g.pieces.get(window.ids.b).y];
-    });
-    expect(r).toEqual([false, true, 3, -1]);
 });
 
 // (Maynard, 12-12: Attach and Detach are out of the menu for now, their keys too: re-enable this

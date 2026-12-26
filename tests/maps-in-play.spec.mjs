@@ -43,7 +43,7 @@ const twoMaps = async page => {
     });
 };
 
-test('a teleporter to another map makes it, with its own seed, and takes the piece there, alone', async ({page}) => {
+test('a teleporter to another map makes it, with its own seed, and takes the piece there, alone, its links staying (Maynard, 12-25)', async ({page}) => {
     await twoMaps(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), kid = g.pieceAt(0, 1),
@@ -52,7 +52,7 @@ test('a teleporter to another map makes it, with its own seed, and takes the pie
         const b = g.maps.get('b');
         return {
             before, went, maps:[...g.maps.keys()], current:g.gameMap.id,
-            core:own(c), kid:[kid.mapId, kid.parentId, g.maps.get('a').board.get(hc.cellKey(0, 1)) === kid.id],
+            core:own(c), kid:[kid.mapId, kid.parentId === c.id, g.maps.get('a').board.get(hc.cellKey(0, 1)) === kid.id],
             boards:[g.maps.get('a').board.has(hc.cellKey(1, 0)), b.board.get(g.key(c.x, c.y)) === c.id],
             seeds:[g.maps.get('a').seed, Number.isInteger(b.seed) && b.seed !== 99],
             live:g.liveMaps().map(m => m.id), view:g.viewMap().id,
@@ -66,7 +66,7 @@ test('a teleporter to another map makes it, with its own seed, and takes the pie
     expect(r.current).toBe('b');
     // (East into it: east of b's (0, 0), which is free)
     expect(r.core).toEqual(['b', 0, 0]);
-    expect(r.kid).toEqual(['a', null, true]);
+    expect(r.kid).toEqual(['a', true, true]);
     expect(r.boards).toEqual([false, true]);
     expect(r.seeds).toEqual([null, true]);
     expect(r.live).toEqual(['b', 'a']);

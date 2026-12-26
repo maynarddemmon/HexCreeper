@@ -14,8 +14,7 @@
     the way either side; a drop of more than a step, it falls, and stays where it lands,
     taking the fall's damage (see Terrain.fallDamage: a liquid cushions it); a hole, it
     falls to its death. Then the knockProne rule's chance (%), of cells (how far it went)
-    and drop (m, how far it fell), that it ends up prone. A piece shoved out of range of one
-    it's linked to is parted from it (see Swimming.sweptApart). Where it lands it's as if it
+    and drop (m, how far it fell), that it ends up prone. Where it lands it's as if it
     had stepped there: what's sharp cuts it, and crystals notice it (see steppedNear). */
 (pkg => {
     'use strict';
@@ -52,8 +51,7 @@
         },
         
         /*  Piece p goes where way says (see knockWay), and what happens there happens (see
-            above). blown: by the wind (see Gusts.js), so it isn't knocked down unless it falls,
-            and what it's linked to is seen to once they've all been. */
+            above). blown: by the wind (see Gusts.js), so it isn't knocked down unless it falls. */
         thrown: function(p, way, {blown = false} = {}) {
             // (How many times anyone has been: the enemies' plans are made again then, see SquadAI)
             this.knocks = (this.knocks ?? 0) + 1;
@@ -70,7 +68,6 @@
             this.logCombat({kind:blown ? 'blown' : 'knocked', a:this.whoOf(p, seen), cells, height:drop, hp});
             if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
             if (!this.pieces.has(p.id) || this.over) return;
-            if (!blown) this.sweptApart(p);
             if (!this.isProne(p) && (!blown || drop > 0) && rollD100(() => this.combatRoll()) <= this.rule('knockProne', {cells, drop})) {
                 this.goProne(p);
                 this.fx(p.x, p.y, i18n('fx-knocked-down'), '--miss', {});

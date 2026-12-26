@@ -1,7 +1,7 @@
 /*  Slipping, and lying prone (Maynard, 12-12; a module included in Game).
     
     Slipping: a step onto a slick cell (a piece walking or crawling there, or advancing
-    after a kill, or landing a jump: see Game.act, moveGroup; Movement.jumpPiece) is a roll
+    after a kill, or landing a jump: see Game.act, stepBy; Movement.jumpPiece) is a roll
     against the slipChance rule's chance (%), of the cell's slip (see slipAt) and the
     piece's stats (agility helps); failing it, the piece falls prone there (logged). A cell
     is slick with

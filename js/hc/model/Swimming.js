@@ -250,9 +250,8 @@
             nearer the likelier, or the other if that's blocked (a wall, a piece, a fixture
             in the way, a teleporter, a climb up, too low a ceiling); down a drop of more
             than a step, it takes the fall's damage (see Terrain.fallDamage); into a hole, it
-            falls to its death (what it had lost with it, see Items.leaveRemains). Swept
-            out of range of a piece it's linked to, the link breaks. It's moved as a step
-            moves it (see Movement.applyMoves), costing nothing; logged. Returns whether it
+            falls to its death (what it had lost with it, see Items.leaveRemains). It's moved as
+            a step moves it (see Movement.applyMoves), costing nothing; logged. Returns whether it
             was pushed. */
         currentStep: function(p) {
             const current = this.pieces.has(p.id) && !this.over ? this.currentOn(p) : null;
@@ -285,25 +284,9 @@
                 this.fx(x, y, i18n('fx-swept'), '--miss', {});
                 this.logCombat({kind:'swept', a:this.whoOf(p, seen), liquid:name, hp});
                 if (hp > 0) this.damage(p, hp, null, null, {type:DAMAGE_BLUDGEONING});
-                if (this.pieces.has(p.id)) this.sweptApart(p);
                 return true;
             }
             return false;
-        },
-        
-        /*  Piece p has been swept along (see currentStep): its links to the pieces it's
-            linked to (its parent, its children) that are out of the linkRange rule's now
-            break, each logged. */
-        sweptApart: function(p) {
-            const range = this.gameMap.rules.linkRange,
-                parent = this.parent(p),
-                cut = [...parent && this.cellDist(p, parent) > range ? [[p, parent]] : [],
-                    ...this.children(p).filter(c => this.cellDist(p, c) > range).map(c => [c, p])];
-            for (const [child, from] of cut) {
-                child.parentId = null;
-                this.logCombat({kind:'swept-apart', a:this.whoOf(p), d:this.whoOf(child === p ? from : child)});
-            }
-            if (cut.length) this.recomputeRanks();
         },
         
         /*  Whether the liquid on (x, y) hurts what's in it (a fluid with immersion there). */
