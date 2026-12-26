@@ -279,6 +279,28 @@ export const hexBtn = (page, dir) => page.locator(`[data-hex="${dir}"]`);
     'dagger'). */
 export const readName = (file, table, id) => readData(file)[table][id].name;
 
+/*  The tests put down more of your pieces with playerPlace(x, y, parent), once the game's own
+    Place (gone since 12-26), but for the gold: a piece of your core's species and backgrounds
+    on an empty cell next to parent, linked to it, with its HP full and no action points.
+    Returns whether it could. */
+const withPlace = page => page.evaluate(() => {
+    hc.Game.prototype.playerPlace = function(x, y, parent) {
+        const core = this.getPlayerCore();
+        return !this.over && parent?.owner === 'player' && this.adjacent(parent, {x, y}) && this.isOpen(x, y) &&
+            !this.pieceAt(x, y) && (!core || this.roomFor(core, x, y)) && this.doAction(parent, true, false, () => {
+            const p = this.addPiece('core', 'player', x, y, parent.id);
+            if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
+            this.recomputeRanks();
+            this.setHp(p, Infinity);
+            this.fx(x, y, 'placed', '--place-ink', {spawn:true});
+            // (Put through a bridge into another map: the maps bridged to it are in play now)
+            if (p.mapId !== parent.mapId) this.makeBridged();
+            this.landOnFixtures([p]);
+            this.piecesMoved();
+        });
+    };
+});
+
 export const waitForGame = async page => {
     const isReady = () => window.hc?.app?.ready && window.hc.app.game.getPlayerCore() != null,
         start = button(page, START),
@@ -297,6 +319,7 @@ export const waitForGame = async page => {
         // (Till it's ready, or 50 ms, to look for the buttons again.)
         await page.waitForFunction(isReady, null, {polling:'raf', timeout:50}).catch(() => {});
     }
+    await withPlace(page);
 };
 
 /*  No animation, and what's left of it (a beat a turn for Go to, Explore, Rest and

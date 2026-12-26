@@ -59,17 +59,6 @@ test('the damage roll is a rule', async ({page}) => {
     })).toBe(3);
 });
 
-test('the place cost is a formula of your levels', async ({page}) => {
-    await clearBoard(page);
-    expect(await page.evaluate(() => {
-        const g = hc.app.game, out = [g.placeCost()];
-        g.getPlayerCore().level = 3;
-        g.gameMap.rules.placeCost = 'levels * 10';
-        out.push(g.placeCost());
-        return out;
-    })).toEqual([5, 30]);
-});
-
 test('a formula rule is worked out by its id, with the variables declared with it; an id that isn\'t one is a mistake', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, rules = g.gameMap.rules,

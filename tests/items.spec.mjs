@@ -148,21 +148,6 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
     expect(r.slice(2)).toEqual([['long_sword', 'belt_pouch', 'canteen'], 'belt_pouch']);
 });
 
-test('placing a piece spends gold from what its parent carries first, then the others\'', async ({page}) => {
-    await startGame(page);
-    await clearBoard(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore();
-        g.setGold(10);
-        g.playerPlace(1, 0, c);              // 5
-        const p = g.pieceAt(1, 0);
-        g.giveItem(p, g.makeItem('gold_coin', 3));
-        g.playerPlace(2, 0, p);              // 5: p's 3, then 2 of the core's
-        return [g.countOf(c, 'gold_coin'), g.countOf(p, 'gold_coin'), g.goldHeld(), g.placeCost(), g.canAffordPlace()];
-    });
-    expect(r).toEqual([3, 0, 3, 6, false]);
-});
-
 test('your piece takes from the ground under it, and drops there, for the takeCost and dropCost rules\' points', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -378,7 +363,6 @@ test('transfer puts a thing in any holder the piece can get at, for the transfer
     const ids = await putContainers(page);
     const r = await page.evaluate(ids => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         // From the chest into the pouch on the table, then the pouch (with them) into the chest
@@ -469,7 +453,6 @@ test('what\'s on the ground next to a piece can be got at, all of it, and things
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         c.inventory.items.length = 0;
@@ -530,7 +513,6 @@ test('a flask can be drunk from as it is', async ({page}) => {
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
-        g.gameMap.rules.placeCost = '0';
         c.inventory.items.length = 0;
         const flask = g.makeItem('flask'), dry = g.makeItem('flask');
         g.addItem(c, flask);

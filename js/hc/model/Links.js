@@ -1,6 +1,7 @@
-/*  Link trees (a module included in Game): ranks, the group below a piece, placing a
-    new piece linked to one of yours, and detaching and attaching. A link says who leads whom; it doesn't hold a piece near another
-    (Maynard, 12-25), and lasts till it's broken: a piece detached, or its leader dead. */
+/*  Link trees (a module included in Game): ranks, the group below a piece, the
+    cells next to one that another can be put on, and detaching and attaching. A link says who
+    leads whom; it doesn't hold a piece near another (Maynard, 12-25), and lasts till it's
+    broken: a piece detached, or its leader dead. */
 (pkg => {
     'use strict';
     
@@ -27,9 +28,6 @@
             this.settleBoons(); // (see Boons.js)
         },
         
-        // Placing costs more the more levels your pieces have between them.
-        placeCost: function() {return Math.max(0, this.costRule('placeCost'));},
-        
         // The piece plus everything linked below it.
         group: function(p) {
             const out = [p];
@@ -37,16 +35,7 @@
             return out;
         },
         
-        // ---- Placing linked pieces ----
-        canAffordPlace: function() {return this.goldHeld() >= this.placeCost();},
-        
-        /*  A cost rule's formula (placeCost: see Settings.js), of your
-            core's level, your highest and your pieces' levels together, rounded down. */
-        costRule: function(rule) {
-            return Math.floor(this.rule(rule, {coreLevel:this.coreLevel(), maxLevel:this.maxLevel(), levels:this.totalLevels()})) || 0;
-        },
-        // Empty cells adjacent to at least one player piece.
-        // Empty cells a piece could be placed on: next to any of your pieces, or with from
+        // Empty cells one more of your pieces could be put on (see Recruits.js): next to any of your pieces, or with from
         // given, next to that piece; with room for it, and where it wouldn't hurt it (of
         // your core's species: see Terrain.roomFor, Risks.hurtsAt; Maynard, 12-12).
         placeCells: function(from = null) {
@@ -65,34 +54,6 @@
                 }
             }
             return out;
-        },
-        
-        // Player pieces a new piece at (x, y) could link to.
-        
-        playerPlace: function(x, y, parent) {
-            if (this.over || !this.canAffordPlace()) return false;
-            const core = this.getPlayerCore();
-            if (!this.isOpen(x, y) || this.pieceAt(x, y) || !parent || parent.owner !== 'player' ||
-                !this.adjacent(parent, {x, y}) || (core && !this.roomFor(core, x, y))) {
-                return false;
-            }
-            // (Paid for in gold, not action points)
-            return this.doAction(parent, true, false, () => {
-                const cost = this.placeCost();
-                // (From what parent carries first: see Items.spendGold.)
-                this.spendGold(cost, parent);
-                const p = this.addPiece('core', 'player', x, y, parent.id);
-                // (Of your core's species and backgrounds.)
-                if (core) this.giveProfile(p, undefined, core.species, core.backgrounds);
-                this.piecesPlaced++;
-                this.recomputeRanks();
-                this.setHp(p, Infinity);
-                this.fx(x, y, `-${cost} gold`, '--place-ink', { spawn: true });
-                // (Put through a bridge into another map: the maps bridged to it are in play now)
-                if (p.mapId !== parent.mapId) this.makeBridged();
-                this.landOnFixtures([p]);
-                this.piecesMoved();
-            });
         },
         
         // ---- Detach and attach ----

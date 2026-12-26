@@ -145,16 +145,16 @@ test('gold found is kept as a total; spending only lowers what you have', async 
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), [a, b] = hc.hex.dirs;
+        const g = hc.app.game, c = g.getPlayerCore(), [a] = hc.hex.dirs;
         g.removeKind(c, 'gold_coin', Infinity);
         g.addItem(g.groundAt(a[0], a[1], true), g.makeItem('gold_coin', 11), true);
         g.autoCollect();
         const afterFinding = [g.goldHeld(), g.goldFound];
         g.playerWait();
-        g.playerPlace(c.x + b[0], c.y + b[1], c); // costs 5
-        return {afterFinding, afterPlace:[g.goldHeld(), g.goldFound]};
+        g.removeKind(c, 'gold_coin', 5);
+        return {afterFinding, afterSpending:[g.goldHeld(), g.goldFound]};
     });
-    expect(r).toEqual({afterFinding:[11, 11], afterPlace:[6, 11]});
+    expect(r).toEqual({afterFinding:[11, 11], afterSpending:[6, 11]});
 });
 
 

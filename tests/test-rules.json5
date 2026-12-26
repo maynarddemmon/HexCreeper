@@ -203,7 +203,6 @@
 	"groundWeight":10000000,
 	"groundVolume":10000000,
 	"decayStackFactor":2,
-	"placeCost":"4 + ceil(levels / 2)",
 	"corePathLength":250,
 	"bridgeMinSeparation":40,
 	"exploreDetour":8,

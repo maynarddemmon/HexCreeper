@@ -426,9 +426,6 @@
             // Two stacks of a kind that decays are one only if the one with longer to go has
             // no more than this times as long as the other (see Decayable.decayStacks).
             rnum('decayStackFactor', 1, 1000, 0.1),
-            // Costs (see Game.costRule), rounded down: of your core's level, your highest, and
-            // your pieces' together.
-            rexpr('placeCost', ['coreLevel', 'maxLevel', 'levels']),   // to place a piece
             rnum('corePathLength', 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
             // how far apart (hexes) a level bridge and its twin on the same map must be (see Bridges.js)
             rnum('bridgeMinSeparation', 1, 1000),

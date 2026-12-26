@@ -206,6 +206,7 @@
             const [cell] = this.placeCells(p),
                 q = this.addFollower(p, cell.x, cell.y, n);
             q.attitude = n.attitude;
+            this.followersJoined++;
             f.folk.splice(f.folk.indexOf(n), 1);
             this.fx(q.x, q.y, q.name, '--gain', {follow:q.id});
             this.piecesMoved();

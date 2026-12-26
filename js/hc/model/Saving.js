@@ -88,7 +88,7 @@
                 kills:this.kills,
                 combatRolls:this.combatRolls,
                 piecesLost:this.piecesLost,
-                piecesPlaced:this.piecesPlaced,
+                followersJoined:this.followersJoined,
                 goldFound:this.goldFound,
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
@@ -357,7 +357,7 @@
                 isSkills = v => pkg.isObj(v) && Object.values(v).every(s => pkg.isObj(s) && pkg.isNatNum(s.xp) &&
                     typeof s.trained === 'boolean' && typeof s.favored === 'boolean' && pkg.isNatNum(s.bought));
             if (!isNum(o?.turn) || !isNum(o.nextId) || !isNum(o.nextItemId) ||
-                !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.piecesPlaced) || !isNum(o.goldFound) ||
+                !isNum(o.kills) || !isNum(o.piecesLost) || !isNum(o.goldFound) ||
                 !isArr(o.maps) || !o.maps.length || !isArr(o.pieces) ||
                 // (The game's rules; in a save from before they were saved once, the first map
                 // listed's, the current one's: the same as the rest's, unless a map's file had
@@ -400,7 +400,7 @@
             this.combatRolls = Number.isInteger(o.combatRolls) ? o.combatRolls : 0;
             this.combatLog = [];
             this.piecesLost = o.piecesLost;
-            this.piecesPlaced = o.piecesPlaced;
+            this.followersJoined = isNum(o.followersJoined) ? o.followersJoined : 0; // (since 12-26)
             this.goldFound = o.goldFound;
             this.effects = [];
             this.pendingKills = [];

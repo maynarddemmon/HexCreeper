@@ -18,7 +18,7 @@ test.beforeEach(async ({page}) => {
             lowerEncumbrance:25, upperEncumbrance:75,
             unencumberedAPRecovery:1.25, encumberedAPRecovery:0.5, encumbranceAPRecoveryCurve:2,
             unencumberedStats:{agl:'1', dex:'1'}, encumberedStats:{agl:'-1', dex:'-1'},
-            apPool:'10', apRecovery:'1', actionCost:'1', takeCost:'0.25', placeCost:'0'
+            apPool:'10', apRecovery:'1', actionCost:'1', takeCost:'0.25'
         });
         Object.assign(hc.items.get('iron_helm'), {weight:500, volume:100});
         Object.assign(hc.items.get('belt_pouch'), {weight:100, volume:500});

@@ -229,7 +229,7 @@
     
     Gold is an item (ITEM_GOLD, gold coins): the tile generators leave piles of it on the
     ground, the fallen carry it, chests hold it; any piece of yours picks it up (see
-    Collect.js), and placing a piece spends it (see spendGold). Your gold is all your
+    Collect.js), and shops and adventurers for hire take it. Your gold is all your
     pieces carry (see goldHeld); what they've found (Game.goldFound) is all the gold that's
     gone into what they carry from anywhere else (the ground, a corpse, a chest), but what
     one of them left there (see Reach._move, Collect.collectOnce), spent or not.
@@ -1738,19 +1738,6 @@
         /*  The gold your pieces carry. */
         goldHeld: function() {
             return this.piecesOf('player').reduce((n, p) => n + this.countOf(p, ITEM_GOLD), 0);
-        },
-        
-        /*  Spends n of your gold (if you have it), from piece first's first, then from your
-            other pieces', in order. Returns whether it did. */
-        spendGold: function(n, first) {
-            const done = this.goldHeld() >= n;
-            if (done) {
-                let left = n;
-                for (const p of [first, ...this.piecesOf('player').filter(q => q !== first)]) {
-                    if (p && left > 0) left -= this.removeKind(p, ITEM_GOLD, left);
-                }
-            }
-            return done;
         },
         
         /*  Your core carries n gold, and your other pieces none (whatever it can carry):

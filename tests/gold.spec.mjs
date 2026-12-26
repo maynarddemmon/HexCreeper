@@ -79,7 +79,7 @@ test.describe('on a cleared board', () => {
             out.push(stacks(c), g.countOf(g.groundAt(1, 0), 'gold_coin'));
             // Another piece of yours, carrying none, picks it up (at the start of the turn,
             // with the points)
-            g.playerPlace(0, 1, c);                          // (costs 5)
+            g.playerPlace(0, 1, c);
             g.playerWait();
             out.push(stacks(g.pieceAt(0, 1)), g.groundAt(1, 0) ?? null, g.goldFound);
             return out;
@@ -113,8 +113,9 @@ test.describe('on a cleared board', () => {
             g.addItem(g.groundAt(1, 0, true), corpse, true);
             g.playerTake(c, pouch.id);
             out.push(goal());
-            // Spent (placing a piece costs 5 of its 10), it's still found; the rest (in the
-            // pouch) given to that piece isn't found again
+            // 5 of its 10 spent, it's still found; the rest (in the pouch) given to another of
+            // yours isn't found again
+            g.removeKind(c, 'gold_coin', 5);
             g.playerPlace(0, 1, c);
             const q = g.pieceAt(0, 1);
             g.playerTransfer(c, pouch.id, 'party:' + q.id);

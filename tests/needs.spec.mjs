@@ -45,7 +45,6 @@ test('needs go down each turn, and for each action point spent, kept within thei
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
             needsOf = (g, p) => Object.fromEntries(['thirst', 'hunger', 'fatigue'].map(n => [n, g.needValue(p, n)]));
-        g.gameMap.rules.placeCost = '0';
         g.playerWait();
         out.push(needsOf(g, c));                // a turn: -0.25, -0.25, -0.1
         g.spend(c, 200);                        // 2 points: -0.1, -0.1, -0.3
@@ -81,7 +80,6 @@ test('hunger: low, HP lost each turn (in hundredths, and it can kill); high, HP 
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.hungerTurnTick = '0';
         g.fixMaxHp(c, 10);
         g.setNeed(c, 'hunger', 2000);                  // low: -0.25 a turn
@@ -121,7 +119,6 @@ test('eating and drinking: a dose (what\'s left, if less, does less), for the co
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         c.inventory.items.length = 0;
         const jerky = g.makeItem('centipede_jerky', 2), flask = g.makeItem('flask');
@@ -149,7 +146,6 @@ test('fluids go only in what holds fluids; flasks fill from a stream or pool, an
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         const flask = g.makeItem('flask'), pouch = g.makeItem('belt_pouch'), water = g.makeItem('water', 10);
@@ -260,7 +256,6 @@ test('heals, hurts and rests: food can mend (or hurt, less resistance) and rest 
     await pinNeeds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [];
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         c.ap = g.apMax(c);
         g.fixMaxHp(c, 10, 1);   // (fixed, as its max HP is worked out again: see syncMaxHp)
@@ -309,7 +304,6 @@ test('heals and hurts take ranges, rolled, and "crit": a critical wound, or heal
             {hurts:{fire:[5, 1]}}, {hurts:{fire:[1, 5, true]}}, {heals:{ALL:[-1, 5]}}, {hurts:{PHYSICAL:[1, 2]}},
             {heals:5, healsCrit:true}
         ].map(ok));
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         g.fixMaxHp(c, 20, 20);
         g.combatRoll = () => 0.5;

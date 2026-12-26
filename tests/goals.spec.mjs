@@ -110,7 +110,7 @@ test('a map\'s goals and penalties get their defaults, and a bad one is refused'
 test('every value an expression can use is a number, at the start of a game', async ({page}) => {
     await startGame(page);
     const names = await page.evaluate(() => hc.goals.NAMES);
-    expect([...names].sort()).toEqual(['altarsFound', 'bloodOffered', 'bridgesFound', 'coreDist', 'coreHp', 'coreLevel', 'coreMaxHp', 'coreX', 'coreY', 'enemies', 'gold', 'goldFound', 'kills', 'maxLevel', 'pieces', 'piecesLost', 'piecesPlaced', 'quadsVisited', 'teleportersFound', 'teleportersOn', 'totalLevels', 'turn']);
+    expect([...names].sort()).toEqual(['altarsFound', 'bloodOffered', 'bridgesFound', 'coreDist', 'coreHp', 'coreLevel', 'coreMaxHp', 'coreX', 'coreY', 'enemies', 'followersJoined', 'gold', 'goldFound', 'kills', 'maxLevel', 'pieces', 'piecesLost', 'quadsVisited', 'teleportersFound', 'teleportersOn', 'totalLevels', 'turn']);
     // n == n is false for NaN and undefined. Optional, so they don't end the game.
     await playWith(page, names.map(name => goal(`${name} == ${name} && ${name} * 0 == 0`, {required:false})));
     expect((await state(page)).objectives.every(s => s.value)).toBe(true);
@@ -124,9 +124,9 @@ test('every value an expression can use is a number, at the start of a game', as
     })).toEqual([await page.evaluate(() => 1 + hc.app.game.hpOf(hc.app.game.getPlayerCore()) + hc.app.game.gameMap.tileGenerator.visitedQuads.size)]);
 });
 
-test('kills, pieces lost and placed, and the core\'s distance are counted', async ({page}) => {
+test('kills, pieces lost, and the core\'s distance are counted', async ({page}) => {
     await startGame(page);
-    await playWith(page, [goal('kills == 1 && piecesLost == 1 && piecesPlaced == 1 && pieces == 1 && dist(3, 0) == 3 && coreDist == 0')]);
+    await playWith(page, [goal('kills == 1 && piecesLost == 1 && pieces == 1 && dist(3, 0) == 3 && coreDist == 0')]);
     await clearBoard(page); // so (1, 0) is open
     const done = await page.evaluate(() => {
         const g = hc.app.game;
@@ -135,9 +135,9 @@ test('kills, pieces lost and placed, and the core\'s distance are counted', asyn
         g.damage(g.pieceAt(1, 0), 99, null);
         g.damage(g.addPiece('core', 'enemy', 4, 4), 99, null);
         g.afterPlayerAction();
-        return [g.kills, g.piecesLost, g.piecesPlaced, g.outcome];
+        return [g.kills, g.piecesLost, g.outcome];
     });
-    expect(done).toEqual([1, 1, 1, 'won']);
+    expect(done).toEqual([1, 1, 'won']);
 });
 
 test('progress text fills in its expressions as play goes on, and stops once locked', async ({page}) => {

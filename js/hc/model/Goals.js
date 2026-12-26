@@ -21,7 +21,7 @@
             maxLevel:g => g.maxLevel(),
             totalLevels:g => g.totalLevels(),
             piecesLost:g => g.piecesLost,
-            piecesPlaced:g => g.piecesPlaced,
+            followersJoined:g => g.followersJoined,
             goldFound:g => g.goldFound,
             enemies:g => g.piecesOf('enemy').length,
             kills:g => g.kills,

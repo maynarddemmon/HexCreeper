@@ -36,7 +36,6 @@ test('equipping: one in each slot, from anywhere the piece carries it, for its c
         c.stats.str = 12;                           // (what the sword requires)
         hc.items.get('dagger').equip.cost = 0.25;   // (pinned: the data tunes it)
         g.addItem(g.getPlayerCore().inventory.items.find(it => it.kind === 'belt_pouch') ?? give('belt_pouch'), helm);
-        g.gameMap.rules.placeCost = '0';
         g.gameMap.rules.apPool = '10';
         // (Somewhere to put what comes off: Maynard, 12-15)
         c.ap = g.apMax(c);

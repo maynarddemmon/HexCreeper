@@ -14,7 +14,7 @@ test.beforeEach(async ({page}) => {
             fatigueTurnTick:'-1', thirstTurnTick:'-1', hungerTurnTick:'0', fatigueApTick:'-0.5', thirstApTick:'0',
             hungerApTick:'0', minFatigue:'0', lowerFatigue:'25', upperFatigue:'75', maxFatigue:'100',
             fatigueWeariness:'0.1', sleepTurns:20, sleepingEffectFatigue:'4', sleepingEffectWeariness:'1',
-            sleepingNeedsFactor:'0.5', placeCost:'0'
+            sleepingNeedsFactor:'0.5'
         });
         c.stats.con = 10;
         g.syncVitals(c);

@@ -7,7 +7,6 @@ myt.I18N.setDictionary({
 "btn-cancel":"Cancel",
 "btn-acknowledge":"Acknowledge",
 "btn-end-turn":"End Turn",
-"btn-place":"Place · $0",
 "btn-rally":"Rally",
 "btn-rest":"Rest",
 "btn-sleep":"Sleep",
@@ -67,7 +66,6 @@ myt.I18N.setDictionary({
 "lbl-gold":"Gold",
 "tip-end-turn":"End your turn and let the enemies act. (Space)",
 "key-shift":"Shift+$0",
-"tip-place":"Place a piece next to this one, linked to it: choose the empty cell. Costs $0 gold.",
 "tip-attack":"Attack with this piece, without stepping: next to it, an enemy, or something it can break, like a barricade, even one you could walk onto; further off, an enemy its weapon reaches or shoots. Costs an action point.",
 "tip-throw":"Throw something this piece carries (darts, a spear) at an enemy in range: choose what, if there's more than one, then where; its range shows, even with no enemy in it. Costs an action point.",
 "throw-nothing":"Nothing to throw.",
@@ -157,7 +155,6 @@ myt.I18N.setDictionary({
 "objective-optional":"$0 (optional)",
 
 // Status
-"status-place":"Place piece: choose an empty cell next to the selected piece. Esc cancels.",
 "status-swap":"Swap: click a ringed piece to swap the selected piece with. Esc cancels.",
 "status-jump":"Jump: click a highlighted cell to jump the selected piece to. Esc cancels.",
 "status-dig":"Dig: click a highlighted cell, the selected piece's or one next to it, to dig down there. Esc cancels.",

@@ -425,7 +425,7 @@
             gameView.afterTurn();
         },
         
-        /*  What the selected piece's menu offers, in its order: place (next to it), swap,
+        /*  What the selected piece's menu offers, in its order: swap,
             jump, attach, attack and use (which then ask for the cell, or the piece to swap with
             or attach to), detach, rally, its character sheet, and going places. */
         menuItems = () => {
@@ -610,7 +610,7 @@
                 },
                 
                 // Who leads whom (Maynard, 12-25: back with followers to lead, and only once
-                // there's more than one piece of yours; Place, which was here, is gone)
+                // there's more than one piece of yours)
                 {
                     id:'attach',
                     label:() => i18n('btn-attach'),

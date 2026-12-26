@@ -73,6 +73,7 @@ test('hiring takes the gold, and they join you, at their level; no more than a q
         const [q] = g.followers();
         out.paid = gold - g.countOf(core, 'gold_coin') === price;
         out.is = [q.name === n.name, q.level === n.level, q.parentId === core.id, g.cellDist(q, core), g.orderOf(q), q.statPoints.available];
+        out.joined = g.followersJoined;
         out.gone = !g.folkAt(board).includes(n) && board.folk.length === 8;
         g.setGold(1);
         out.poor = g.hireProblem(core, board, m);
@@ -84,7 +85,7 @@ test('hiring takes the gold, and they join you, at their level; no more than a q
         return out;
     });
     expect(r).toEqual({
-        spurned:['spurned', 'spurned'], hired:true, paid:true, is:[true, true, true, 1, 'follow', 0], gone:true,
+        spurned:['spurned', 'spurned'], hired:true, paid:true, is:[true, true, true, 1, 'follow', 0], joined:1, gone:true,
         poor:'gold', second:true, most:[2, 'many'], part:[false, true, 1]
     });
 });

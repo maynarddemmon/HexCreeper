@@ -446,7 +446,7 @@
 		"gold_coin":{
 			"category":"money",
 			"name":"gold coin",
-			"description":"Gold: found lying about and on the fallen, and what placing a piece costs.",
+			"description":"Gold: found lying about and on the fallen, and what shops and adventurers for hire want.",
 			"value":1,
 			"material":"gold",
 			"volume":0.25,

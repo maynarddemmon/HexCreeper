@@ -583,18 +583,12 @@
             // (Its range: drawing through a bridge, only if it's in front of it)
             ranged = !through || (sel && pkg.bridges.acrossOf(through, sel.x, sel.y) >= 1),
             // (What it's choosing a cell or a piece for: see BoardModes.js)
-            mode = sel ? V.mode : null,
-            placing = V.mode?.id === 'place';
+            mode = sel ? V.mode : null;
         let selGroupIds = new Set(),
             ghost = null,
             linkTargets = new Set();
         
-        if (mode?.id === 'place') {
-            // The cells next to the selected piece a piece could be placed on.
-            for (const q of game.placeCells(sel)) {
-                fillCell(q.x, q.y, sameCell(V.hover, q) ? '--place-hover' : '--place');
-            }
-        } else if (mode?.id === 'jump') {
+        if (mode?.id === 'jump') {
             // The cells the selected piece can jump to (over one, red if the jump would hurt:
             // down past a step, see Movement.jumpDamage)
             fillCell(sel.x, sel.y, '--sel-bg');
@@ -849,16 +843,6 @@
                 }
             }
         }
-        // The link a piece placed on the hovered cell would have (across a bridge, from each
-        // end through it, as a piece's link: see placeFrom)
-        if (placing && sel && V.hover && game.placeCells(sel).some(q => sameCell(q, V.hover))) {
-            const way = bridged ? game.wayTo(V.hover, sel) : null,
-                rFrom = linkEndOf(null),
-                rTo = linkEndOf(sel);
-            drawLink(V.hover, way?.bridge ? way.to : sel, '--place-ink', 1, null, rFrom, rTo);
-            if (way?.bridge) drawLink(game.wayTo(sel, V.hover).to, sel, '--place-ink', 1, null, rFrom, rTo);
-        }
-        
         // Effects state per cell (flash)
         const flashAt = new Map();
         for (const f of game.effects) {
@@ -894,8 +878,8 @@
             const place = placeOf(p);
             if (place.cross) {
                 if (!shift[0] && !shift[1]) crossings.set(p.id, {p, place, opts:{
-                    selected: !placing && p.id === game.selectedId,
-                    hl: !placing && selGroupIds.has(p.id),
+                    selected: p.id === game.selectedId,
+                    hl: selGroupIds.has(p.id),
                     root: p.id === game.playerCoreId,
                     linkTarget: linkTargets.has(p.id),
                     spent: p.owner === 'player' && !game.canMove(p)
@@ -926,8 +910,8 @@
             ctx.translate(sx, sy); ctx.scale(scale, scale);
             PIECE_TYPES[p.type].draw(ctx, 0, 0, ps, p, {
                 foot,
-                selected: !placing && p.id === game.selectedId,
-                hl: !placing && selGroupIds.has(p.id),
+                selected: p.id === game.selectedId,
+                hl: selGroupIds.has(p.id),
                 root: p.id === game.playerCoreId,
                 linkTarget: linkTargets.has(p.id),
                 spent: p.owner === 'player' && !game.canMove(p),

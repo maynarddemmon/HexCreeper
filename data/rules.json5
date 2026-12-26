@@ -55,8 +55,6 @@
 		"boonSize":"1 + Math.max(0, Math.floor((cha - 10) / 2))",
 		"boonRange":"1 + rank + Math.max(0, Math.floor((cha - 10) / 2))",
 		
-		// What placing a new piece costs based on your core level. FIXME:rework needed.
-		"placeCost":"4 + ceil(levels / 2)",
 		
 		
 		// Character Creation //////////////////////////////////////////////////////////////////////

@@ -86,7 +86,7 @@
         CHARACTER_DESCRIPTION_MAX:1024, // and its description
         
         // Items (see Items.js)
-        ITEM_GOLD:'gold_coin', // gold: found on the ground and on the fallen; placing a piece costs it
+        ITEM_GOLD:'gold_coin', // gold: found on the ground and on the fallen, and what things and followers cost
         ITEM_BANDAGE:'bandage', // what First Aid uses (see SkillUses.js)
         ITEM_LOCK_PICK:'lock_pick', // what Lockpicking uses
         // Where a piece can equip things (an item kind's equip.slot: see Items.js)

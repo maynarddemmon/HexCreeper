@@ -110,26 +110,10 @@ test('Rally in the menu (or R) rallies the selected piece, if it\'s hurt', async
     expect(await rallying()).toEqual([false, true]);
 });
 
-// (Maynard, 12-12: Place is out of the menu for now, its key too: re-enable this with it)
-test.skip('Place in the menu (or P) offers only the empty cells next to the selected piece, and links the new piece to it', async ({page}) => {
-    await setUp(page);
-    await openMenu(page);
-    await menuItem(page, 'Place · 5').click();
-    await expect(page.getByText(T('status-place'))).toBeVisible();
-    await page.mouse.click(...await cellOnPage(page, -1, 0));   // next to the core, not a: cancels
-    expect(await page.evaluate(() => [hc.app.game.pieceAt(-1, 0), hc.view.mode?.id === 'place'])).toEqual([null, false]);
-    await page.keyboard.press('p');
-    await page.mouse.click(...await cellOnPage(page, 2, 0));
-    expect(await page.evaluate(() => {
-        const g = hc.app.game, p = g.pieceAt(2, 0);
-        return p && p.parentId === g.pieceAt(1, 0).id;
-    })).toBe(true);
-});
-
 test('each board mode (see BoardModes.js) says what it\'s choosing, and Esc, or a click where it can do nothing, ends it', async ({page}) => {
     await setUp(page);
     // (Go to by Esc only, as a click sets it off)
-    const modes = [{id:'place'}, {id:'attach'}, {id:'swap'}, {id:'jump'}, {id:'goto'}, {id:'attack'}, {id:'use'}, {id:'dig'},
+    const modes = [{id:'attach'}, {id:'swap'}, {id:'jump'}, {id:'goto'}, {id:'attack'}, {id:'use'}, {id:'dig'},
         {id:'shovel'}, {id:'shovel', from:{x:1, y:0}}];
     // (The status in the mode: something, and not what it says without one)
     const start = mode => page.evaluate(mode => {

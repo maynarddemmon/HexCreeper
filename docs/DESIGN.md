@@ -17,7 +17,7 @@ Each topic is a file in `design/`:
 - [Action points](design/action-points.md)
 - [Status effects](design/status-effects.md)
 - [Piece types](design/piece-types.md)
-- [Actions that cost gold](design/gold-actions.md)
+- [Rally](design/gold-actions.md)
 - [The swarm](design/swarm.md)
 - [Map components](design/map-components.md)
 - [Named enemies](design/named-enemies.md)

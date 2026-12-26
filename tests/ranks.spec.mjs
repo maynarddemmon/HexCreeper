@@ -10,33 +10,16 @@ test('rank needs two children; it sets neither max HP (level does) nor action po
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), [d0, d1] = [hc.hex.dirs[0], hc.hex.dirs[3]];
         g.setGold(100);
-        const before = {rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c), cost:g.placeCost()};
+        const before = {rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c)};
         g.playerPlace(d0[0], d0[1], c);
         const oneChild = c.rank;
         g.playerPlace(d1[0], d1[1], c);
-        return {before, oneChild, after:{rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c), cost:g.placeCost()}, gold:g.goldHeld()};
+        return {before, oneChild, after:{rank:c.rank, hp:g.hpOf(c), max:g.maxHpOf(c), pool:g.apMax(c)}};
     });
-    expect(r.before).toEqual({rank:1, hp:2, max:2, pool:100, cost:5});
+    expect(r.before).toEqual({rank:1, hp:2, max:2, pool:100});
     expect(r.oneChild).toBe(1);
-    // Rank 2, but the same max HP and pool. Place cost follows the 3 pieces' levels.
-    expect(r.after).toEqual({rank:2, hp:2, max:2, pool:100, cost:6});
-    expect(r.gold).toBe(90);
-});
-
-test('placing costs 4, plus 1 for every 2 of your pieces (rounded up), whatever their ranks', async ({page}) => {
-    const costs = await page.evaluate(() => {
-        const g = hc.app.game, out = [g.placeCost()];
-        g.setGold(1000);
-        for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, -1]]) {
-            g.playerPlace(x, y, g.getPlayerCore());
-            out.push(g.placeCost());
-        }
-        g.playerWait();
-        g.playerDetach(g.pieceAt(1, 0));       // detaching changes ranks, not the cost
-        out.push(g.getPlayerCore().rank, g.placeCost());
-        return out;
-    });
-    expect(costs).toEqual([5, 5, 6, 6, 7, 7, 2, 7]);
+    // Rank 2, but the same max HP and pool.
+    expect(r.after).toEqual({rank:2, hp:2, max:2, pool:100});
 });
 
 test('a piece acts while it has the action points (here, once a turn); new pieces start with none', async ({page}) => {

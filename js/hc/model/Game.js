@@ -3,7 +3,7 @@
     game:
         Terrain.js    what's open, floors, solids and barriers, the enemies' distance field
         Sight.js      fog of war: what your pieces can see
-        Links.js      link trees: ranks, placing pieces, heal flow, detach and attach
+        Links.js      link trees: ranks, detach and attach
         Movement.js   how a swarm steps, swaps and jumps
         Navigation.js, Follow.js      Go to and Explore's routes, your pieces after their leaders
         AutoFight.js                  your followers' auto-pilot
@@ -121,7 +121,7 @@
             this.combatRolls = 0;            // rolls made in combat, for the next (see Combat.js)
             this.combatLog = [];             // what happened in combat (see Combat.js; not saved)
             this.piecesLost = 0;             // player pieces destroyed
-            this.piecesPlaced = 0;
+            this.followersJoined = 0;
             this.goldFound = 0;              // gold your pieces have picked up, spent or not (see Items.js)
             this.effects = [];               // transient visuals (floating text, flashes)
             this.pendingKills = [];          // kills of this action, their xp not given yet (see Skills.settleXp)
@@ -395,11 +395,6 @@
         piecesOf: function(owner) {return this.nearPieces().filter(p => p.owner === owner);},
         parent: function(p) {return p.parentId ? this.pieces.get(p.parentId) : null;},
         children: function(p) {return [...this.pieces.values()].filter(c => c.parentId === p.id);},
-        
-        coreLevel: function() {
-            const c = this.getPlayerCore();
-            return c ? c.level : 0;
-        },
         
         // Has this piece the action points to act (see Combat.js)?
         canMove: function(p) {return this.canAfford(p);},
@@ -768,9 +763,7 @@
         /*  Whether the turn goes on after an action of yours (see afterPlayerAction): a piece
             of yours can do something that keeps the turn (see PIECE_ACTIONS), in any map with
             a piece of yours. One seeing to itself doesn't keep it (Maynard, 12-25: see
-            AutoFight.js). (Gold to spend on Place kept it too, but Place is put away for
-            now: Maynard, 12-12; see App.js, MENU_KEYS. When it's back: "||
-            this.canAffordPlace()" after the some().) */
+            AutoFight.js). */
         keepsTurn: function() {
             return this.liveMaps().some(m => this.withMap(m, () =>
                 this.piecesOf('player').some(p => !this.seesToItself(p) && KEEPS_TURN.some(id => this.canDo(id, p)))));

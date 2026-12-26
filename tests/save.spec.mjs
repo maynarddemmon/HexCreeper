@@ -90,13 +90,13 @@ test('a game\'s rules are saved with it, whatever its map now says', async ({pag
     await startGame(page);
     expect(await page.evaluate(() => {
         const g = hc.app.game;
-        g.gameMap.rules.placeCost = '9 * coreLevel';
+        g.gameMap.rules.followersMost = '9 * level';
         const data = JSON.parse(JSON.stringify(g.exportToObj()));
         g.reset();
-        const before = g.gameMap.rules.placeCost;
+        const before = g.gameMap.rules.followersMost;
         g.importFromObj(data);
-        return [before, g.gameMap.rules.placeCost];
-    })).toEqual(['4 + ceil(levels / 2)', '9 * coreLevel']);
+        return [before, g.gameMap.rules.followersMost];
+    })).toEqual(['floor(level / 4)', '9 * level']);
 });
 
 test('pieces\' status effects are saved with them', async ({page}) => {

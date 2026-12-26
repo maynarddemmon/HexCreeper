@@ -20,7 +20,7 @@
         pray to (prayChoice: see makePrayMenu; Maynard, 12-20).
         
         So a new mode is an entry here, a way to start it, and anything it draws of its own
-        (see Render.js: place's link, a jump's colors and ghost, attack's range and label,
+        (see Render.js: a jump's colors and ghost, attack's range and label,
         attach and swap's rings). */
     const {I18N:{get:i18n}} = myt,
         
@@ -33,14 +33,6 @@
         chanceText = (a, d, chance) => pkg.statusText.chanceText(a, d, chance);
     
     pkg.boardModes = {
-        // Place: a piece on an empty cell next to the selected one, linked to it (a click
-        // anywhere else cancels)
-        place:{
-            status:() => i18n('status-place'),
-            cells:sel => game.placeCells(sel),
-            click:(sel, c) => !!sel && game.placeCells(sel).some(q => sameCell(q, c)) && game.playerPlace(c.x, c.y, sel)
-        },
-        
         // Attach: the selected piece to one of yours next to it (see Links.js)
         attach:{
             status:() => i18n('status-attach'),
