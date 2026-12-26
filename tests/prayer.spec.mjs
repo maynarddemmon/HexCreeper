@@ -123,10 +123,10 @@ test('an altar\'s glow lights the ground round it in its color, less further off
         V.follow(false);
         V.panTo(...hc.hex.center(-2, -3), false, 70);
         V.stopPan();
-        const strength = g.fixtureType(f).glow[1].strength;
-        g.fixtureType(f).glow[1].strength = 0;
+        const glow = g.fixtureType(f).glow.find(q => q.when === 'sanctified'), {strength} = glow;
+        glow.strength = 0;
         out.off = look();
-        g.fixtureType(f).glow[1].strength = strength;
+        glow.strength = strength;
         out.on = look();
         out.still = hc.renderKit.turning.glow;
         hc.cfg.ANIM.on = true;
@@ -176,7 +176,7 @@ test('praying: an action point, then focusing for 5 turns, fatigue going faster;
 test('an altar: defiled, praying does nothing; blood sanctifies it; prayed to its god, it opens for 25 to 50 turns, then shuts', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await putFixture(page, 1, 0, 'altar', {god:'charthex', to:{map:'endless', place:'x'}});
+    await putFixture(page, 1, 0, 'altar', {god:'charthex'});
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), f = g.fixtureAt(1, 0), out = {};
         const pray = god => {
@@ -236,13 +236,28 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
     await startGame(page, {realData:true});
     await inUndercroft(page, 'charthex', 'caverns_2');
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), {altar, far} = window.at, out = {};
+        const g = hc.app.game, c = g.getPlayerCore(), {altar, far} = window.at, out = {},
+            glows = () => (({color, radius}) => [color, radius])(g.glowOf(altar)),
+            other = [...g.gameMap.own(g.gameMap.fixtures)].find(f => f.god === 'yadultha');
         out.start = [altar.state.sanctified, far.subtype, far.god, far.state.sanctified];
         c.ap = 900;
+        // (No way through, the far one defiled: it doesn't open, and hardly glows: Maynard,
+        // 12-26; nor does one whose far one's map isn't in play yet)
         g.playerPray(c, 'charthex');
+        out.shut = [!!altar.state.open, g.hasWay(altar), g.maps.has(other.to.map), g.hasWay(other)];
+        out.dim = [glows(), g.glowOf(other).radius];
+        out.says = hc.statusText.statusAt(altar.x, altar.y);
+        // (Open all the same, a step into it goes nowhere)
+        g.openAltar(altar);
         c.ap = 900;
         out.closed = [g.playerAct(c, altar.x, altar.y), c.mapId];
-        far.state = {...far.state, sanctified:true};
+        altar.state = {...altar.state, open:false};
+        delete altar.openUntil;
+        g.offerAt(far.x, far.y, {blood:60});
+        out.bright = [glows(), g.hasWay(altar)];
+        c.ap = 900;
+        g.playerPray(c, 'charthex');
+        out.open = altar.state.open;
         c.ap = 900;
         out.went = [g.playerAct(c, altar.x, altar.y), c.mapId, g.gameMap.id, hc.hexDist(c, far)];
         // (Back: the caverns' altar prayed at, open, the undercroft's sanctified as ever)
@@ -262,7 +277,15 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
         return out;
     });
     expect(r.start).toEqual([true, 'altar', 'charthex', false]);
+    expect(r.shut).toEqual([false, false, false, false]);
+    expect(r.says).toContain('no way through yet');
     expect(r.closed).toEqual([false, 'undercroft']);
+    expect(r.open).toBe(true);
+    // (Its god's color either way, but reaching half as far)
+    expect(r.dim[0][0]).toBe(r.bright[0][0]);
+    expect(r.dim[0][1]).toBe(r.dim[1]);
+    expect(r.dim[0][1]).toBeLessThanOrEqual(r.bright[0][1] / 2);
+    expect(r.bright[1]).toBe(true);
     expect(r.went).toEqual([true, 'caverns_2', 'caverns_2', 1]);
     expect(r.back).toEqual([true, true, 'undercroft', 1]);
     expect(r.loaded).toEqual([true, true]);
@@ -358,7 +381,7 @@ test('the undercroft\'s end of the bridge, seen from in front with the view off 
 test('Pray… in the piece menu: the gods by the altar next to it first; one clicked, it prays', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
-    await putFixture(page, 1, 0, 'altar', {god:'yadultha', to:{map:'endless', place:'x'}, state:{sanctified:true, open:false}});
+    await putFixture(page, 1, 0, 'altar', {god:'yadultha', state:{sanctified:true, open:false}});
     await page.evaluate(() => {
         const g = hc.app.game;
         g.getPlayerCore().ap = 500;

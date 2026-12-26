@@ -22,6 +22,7 @@ myt.I18N.setDictionary({
 "pray-god-kind":"$0, $1, $2",
 "altar-of":"$0 of $1",
 "status-altar-god":"Its god, $0: $1. Next to it, pray to $0 to open it, once it's sanctified.",
+"status-altar-no-way":"The altar it opens onto is still defiled, so there's no way through yet.",
 "status-altar-open":"Open for $0 more turns: step into it to go through.",
 "btn-lay-down":"Lay down",
 "btn-stand-up":"Stand up",

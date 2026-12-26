@@ -491,7 +491,8 @@
 	//     off, the first whose when holds (always, without one): a color ("god": its god's,
 	//     an altar's), how many meters it reaches (2), how strong it is (0.6; 1 is bright),
 	//     "restless":true if it writhes rather than slowly swelling, and "steady":true if it
-	//     does neither (cheaper: the board isn't drawn again and again for it). It pushes
+	//     does neither (cheaper: the board isn't drawn again and again for it). An altar's
+	//     "when" can also use "far", whether the altar it opens onto is sanctified. It pushes
 	//     back the dark of a dark map (a map file's "light"). Only for looks.
 	//   lock: {"chance":n, "difficulty":[min, max]}: n% of them are made locked (their
 	//     "locked" state, which it must have, true), each with a difficulty rolled from the
@@ -1268,8 +1269,10 @@
 				{"when":"open", "text":"open"}
 			],
 			// (Maynard, 12-22: its god's color, brighter open; defiled, a sickly green that
-			// writhes)
+			// writhes. Maynard, 12-26: sanctified, but with the altar it opens onto still defiled
+			// (not "far"), hardly past itself)
 			"glow":[
+				{"when":"sanctified && !far", "color":"god", "radius":1.1, "strength":0.4},
 				{"when":"open", "color":"god", "radius":3.5, "strength":1},
 				{"when":"sanctified", "color":"god", "radius":2.8, "strength":0.7},
 				{"when":"!sanctified", "color":"#a6c22a", "radius":2.6, "strength":0.75, "restless":true}

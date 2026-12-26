@@ -14,11 +14,13 @@
     turns (rolled: 25 to 50), till f.openUntil (on the schedule: 'altar-close'). While it's
     open, a step of a piece of yours into it goes through it, as into a teleporter (see
     Movement.teleportStep, portalAt), alone, to beside the altar it opens onto, if that one's
-    sanctified too (one on a map not in play yet, as its file says it starts); else the way's
-    closed. Prayed at unsanctified, it says it's defiled, and nothing opens. The undercroft,
+    sanctified too (one on a map not in play yet, as its file says it starts); if it isn't,
+    there's no way through, and prayed at, it says so and doesn't open (Maynard, 12-26).
+    Prayed at unsanctified, it says it's defiled, and nothing opens. The undercroft,
     under the town, has an altar for each of the caverns' (one per destination: a hub), so
     any two altars, both sanctified, are two steps apart. A sanctified altar glows in its
-    god's color, brighter open; a defiled one a restless, sickly green (its kind's glow: see
+    god's color, brighter open, and hardly past itself while there's no way through it
+    (Maynard, 12-26: to see which can be opened, in the undercroft); a defiled one a restless, sickly green (its kind's glow: see
     Fixtures.glowOf; Maynard, 12-22). */
 (pkg => {
     'use strict';
@@ -85,7 +87,8 @@
         /*  Piece p of yours prays to god (its id), if it can (see prayProblem), for the
             prayCost rule's points: it's focusing (see above), and the altars next to it of
             that god open, if they're sanctified (see openAltar; one that isn't says it's
-            defiled). Returns whether it prayed. */
+            defiled) and the ones they open onto are (else it says so: see hasWay). Returns
+            whether it prayed. */
         playerPray: function(p, god) {
             return this.doAction(p, !this.prayProblem(p, god) && !!pkg.gods.get(god), () => this.prayCost(p), () => {
                 this.addEffect(p, EFFECT_FOCUSING, Math.max(1, Math.floor(this.gameMap.rules.prayFocusTurns)));
@@ -93,10 +96,10 @@
                 this.fx(p.x, p.y, i18n('fx-pray', name), '--place-ink', {});
                 this.logCombat({kind:'pray', a:this.whoOf(p), god:name});
                 for (const f of this.altarsBy(p).filter(a => a.god === god)) {
-                    if (f.state?.sanctified) {
+                    if (f.state?.sanctified && this.hasWay(f)) {
                         this.openAltar(f);
                     } else {
-                        this.fx(f.x, f.y, i18n('fx-altar-defiled'), '--miss', {delay:300});
+                        this.fx(f.x, f.y, i18n(f.state?.sanctified ? 'fx-altar-closed-far' : 'fx-altar-defiled'), '--miss', {delay:300});
                     }
                 }
             });
@@ -129,6 +132,10 @@
             return this.isAltar(f) && f.state?.open && f.to ?
                 {x, y, mapId:(this.mapAt(x, y) ?? this.gameMap).id, to:f.to, carries:'alone', on:true, altar:f} : null;
         },
+        
+        /*  Whether there's a way through altar f, once it's open: the altar it opens onto is
+            sanctified (see farSanctified), or it isn't said to open onto any. */
+        hasWay: function(f) {return !f.to || this.farSanctified(f);},
         
         /*  Whether the altar that open altar t (see portalAt) opens onto is sanctified: on
             its map, if that's in play; else as its map's file says it starts (see

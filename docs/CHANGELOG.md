@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Which altars lead somewhere shows** (Maynard, 12-26): a sanctified altar whose other end is still defiled glows dimly, hardly past itself; once its other end's sanctified, it lights the ground round it, as it did. Pointing at it says so too. Prayed at, it no longer opens onto nothing: it says the altar there is defiled.
 - **Followers come through level bridges** (Maynard, 12-26, a bug: they stopped at them): one follows its leader into another map, through as many bridges as it takes, and one told to fight goes to its leader's side through one.
 - **Chests are harder to break open, and breaking one harms what's in it** (Maynard, 12-26: there was little need for Lockpicking, when anything you'd pick could be smashed open for nothing).
   - A fixture's kind can have its own `hardness`, in place of its material's: a chest's is 8 (was its oak's 5), an iron-bound one's 10 (was 5), an ornate one's 12 (was its ironwood's 7). A sledgehammer is still the thing for it.

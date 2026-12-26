@@ -669,6 +669,8 @@ test('a click on a font or an altar next to your piece opens the Inventory at it
     await putFixture(page, -1, 0, 'altar', {god:'yadultha', to:{map:'endless', place:'x'}, state:{sanctified:true, open:false}});
     await page.evaluate(() => {
         hc.app.game.getPlayerCore().ap = 1000;
+        // (As if the altar it opens onto, which there isn't, were sanctified)
+        hc.app.game.hasWay = () => true;
         hc.app.centerOn(false);
         hc.view.draw();
     });

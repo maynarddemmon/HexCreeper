@@ -98,8 +98,9 @@
     - glow: [{when, color, radius, strength, restless, steady, cycle}]: the light it gives off (Maynard,
       12-22: an altar), the first of them whose when (a formula of its state; always, if
       not given) isn't 0, if any: color, any CSS color, or "god", its god's (see
-      Prayer.js); radius, how far it reaches (meters: a cell's one across; 2 if not given);
-      strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
+      Prayer.js), whose formulas can also use far, whether the altar it opens onto is
+      sanctified (Maynard, 12-26; see Prayer.hasWay); radius, how far it reaches (meters: a
+      cell's one across; 2 if not given); strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
       unevenly, in place of a slow swell; steady, whether it does neither (so the board
       isn't drawn over and over for it); cycle, [least, most] turns (Maynard, 12-23: the
       Obsidian Passages' crystals): it waxes and wanes, from dark to its full strength and
@@ -493,7 +494,7 @@
                     orientable:e.orientable ?? false,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
-                    glow:parseGlow(e.glow, names),
+                    glow:parseGlow(e.glow, e.portal === undefined ? names : [...names, 'far']),
                     inventory:e.inventory === undefined ? null : parseLimits(e.inventory) ?? undefined,
                     contents:parseItemList(e.contents), takesLoot:e.takesLoot ?? false,
                     access:parseFormula(e.access, 1, names),
@@ -977,8 +978,10 @@
             pkg.glowLevel; or spent, {at, to}: from when it was to when it's ready, see
             Discharges.js; else null)}, or null for none. */
         glowOf: function(f) {
-            const kind = this.fixtureType(f), vars = kind.glow.length ? {...kind.state, ...f.state, hp:f.hp ?? 0} : null,
-                glow = kind.glow.find(g => g.strength > 0 && pkg.attrs.evaluate(String(g.when), kind.names, vars));
+            const kind = this.fixtureType(f), {portal} = kind,
+                vars = kind.glow.length ? {...kind.state, ...f.state, hp:f.hp ?? 0, ...portal ? {far:+this.hasWay(f)} : {}} : null,
+                names = portal ? [...kind.names, 'far'] : kind.names,
+                glow = kind.glow.find(g => g.strength > 0 && pkg.attrs.evaluate(String(g.when), names, vars));
             if (!glow) return null;
             const {cycle, ...rest} = glow, rng = cycle ? pkg.makeRng(pkg.hashString('glow|' + f.x + ',' + f.y)) : null;
             return {

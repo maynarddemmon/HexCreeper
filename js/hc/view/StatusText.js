@@ -215,7 +215,8 @@
                 if (god) {
                     const left = game.altarTurnsLeft(fixture);
                     status = statusLines(status, i18n('status-altar-god', god.name, god.domains.join(', ')),
-                        left > 0 && i18n('status-altar-open', left));
+                        left > 0 && i18n('status-altar-open', left),
+                        fixture.state?.sanctified && !game.hasWay(fixture) && i18n('status-altar-no-way'));
                 }
                 // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
                 if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
