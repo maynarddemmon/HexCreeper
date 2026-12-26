@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **People** (Maynard, 12-26: "They are people standing in the tavern"): the adventurers for hire stand in the tavern while they're in town. Step into one to talk to them, to hire or persuade them; hired, they join you where they stand. The board lists who's in town and who's away, and your followers, to part ways with.
+  - People are neither yours nor enemies (green): nobody can attack or hurt them, and enemies pass them over. They come and go only when none of yours can see the room.
+  - The tavern is bigger: a row north and two cells west.
 - **Place is gone** (it's been out of the menu since 12-12): its board mode, its cost and its rule (`placeCost`). Followers are hired instead. A map's goals can use `followersJoined`, for those who've joined you, in place of `piecesPlaced`.
 - **Adventurers for hire** (Maynard, 12-26): a tavern in the town, west of the square, with a board of who's looking for work. Step into it to see them, what each is, and what they think of you; then hire one for gold (150 a level), or try to persuade them. See [Followers](design/followers.md).
   - Their **attitude**, from -10 to 10, sets both the price and the odds: 1 for each level you're above them, -1 for each below, and -3 each time you fail to persuade them. At -10 they'll have nothing to do with you; at 10 they come for nothing.

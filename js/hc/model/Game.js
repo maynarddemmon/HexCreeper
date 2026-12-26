@@ -70,7 +70,7 @@
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
-            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
             pkg.Traits, pkg.Dolls
         ],
@@ -209,8 +209,11 @@
             if (m) p.mapId = m.id;
         },
         
-        /*  The pieces in map m (the current map by default). */
-        mapPieces: function(m = this.gameMap) {return [...this.pieces.values()].filter(p => p.mapId === m.id);},
+        /*  The pieces in map m (the current map by default), but the people, whom nothing
+            happens to (see People.js). */
+        mapPieces: function(m = this.gameMap) {
+            return [...this.pieces.values()].filter(p => p.mapId === m.id && !this.isPerson(p));
+        },
         
         /*  Every piece of owner's, in every map. */
         allPiecesOf: function(owner) {return [...this.pieces.values()].filter(p => p.owner === owner);},
@@ -532,6 +535,7 @@
         // skill (the id of the skill attacker hit it with), a piece of yours earns of an
         // enemy's damage share, by the HP it took (see Skills.damaged).
         damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING} = {}) {
+            if (this.isPerson(target)) return []; // (see People.js)
             const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min),
                 parts = Array.isArray(dmg) ? dmg : [{type, crit:0, dmg}];
             // (When it was last struck by the other side, and from past the cells next to
@@ -646,7 +650,7 @@
                 wall = this.wallAt(x, y),
                 f = this.fixtureAt(x, y);
             let hit = null;
-            if (t && t.owner !== p.owner) {
+            if (t && this.isFoe(t, p)) {
                 hit = {attacker:p, target:t};
             } else if (this.canBreak(p, wall)) {
                 hit = {attacker:p, target:wall, solid:true};
@@ -830,6 +834,7 @@
                 this.tickEffects();
                 this.noticeEnemies();
                 this.autoCollect();
+                this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.evaluateObjectives();
             });
             // (Its stats, or its leader's, not what they were, maybe: see Boons.js)

@@ -35,10 +35,15 @@
         whoText = q => i18n('hire-who', q.level, pkg.species.get(q.species)?.name.toLowerCase() ?? '',
             (q.backgrounds ?? []).filter(b => b.picked).map(b => pkg.backgrounds.get(b.id)?.name.toLowerCase()).join(', '));
     
-    /*  Adventurers for hire (Maynard, 12-26: see js/hc/model/Recruits.js): those the board
-        lists now, each with what they are, what they think of the piece reading it and why,
-        and buttons to Hire or Persuade them; then your followers, each with Part ways (pressed
-        twice). onDone() is called after each thing done, for the board to catch up. */
+    // What a person for hire, or a follower, is, and its attitude, for the status too
+    pkg.hireText = {whoText, moodText:n => signed(n) + ', ' + moodOf(n)};
+    
+    /*  Adventurers for hire (Maynard, 12-26: see js/hc/model/Recruits.js), one of two things:
+        - showPerson: one of them, talked to: what they are, what they think of the piece
+          talking and why, and buttons to Hire or Persuade them;
+        - showBoard: the tavern's board: who's in town and who's away, then your followers,
+          each with Part ways (pressed twice).
+        onDone() is called after each thing done, for the board to catch up. */
     pkg.HireDialog = new JSClass('HireDialog', pkg.AckDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
@@ -59,17 +64,31 @@
         
         
         // Methods /////////////////////////////////////////////////////////////
+        /*  Shows person q, talked to by piece p of game's. */
+        showPerson: function(game, p, q) {
+            Object.assign(this, {_game:game, _p:p, _f:null, _q:q});
+            this._open(q.name);
+        },
+        
         /*  Shows board f, as piece p of game's reads it. */
-        show: function(game, p, f) {
-            this.callSuper();
-            Object.assign(this, {_game:game, _p:p, _f:f, _said:'', _good:true, _parting:null});
+        showBoard: function(game, p, f) {
+            Object.assign(this, {_game:game, _p:p, _f:f, _q:null});
+            this._open(i18n('dlg-hire-title'));
+        },
+        
+        /** @private */
+        _open: function(title) {
+            this.show();
+            this.setTitle(title);
+            Object.assign(this, {_said:'', _good:true, _parting:null});
             this._build();
         },
         
         /** @private Everything in it, made again (after each thing done). */
         _build: function() {
-            const {_container:all, _game:game, _p:p, _f:f} = this,
-                most = game.followersMost(), core = game.getPlayerCore(), gold = game.countOf(p, ITEM_GOLD);
+            const {_container:all, _game:game, _p:p, _f:f, _q:q} = this,
+                most = game.followersMost(), core = game.getPlayerCore(), gold = game.countOf(p, ITEM_GOLD),
+                heading = text => {new Text(all, {...ABOUT, textColor:colorText, fontSize:fontSizeLarge, text});};
             for (const view of [...all.getSubviews()]) view.destroy();
             // (The first level at which there can be one)
             let from = core?.level ?? 1;
@@ -77,13 +96,29 @@
             new Text(all, {...ABOUT, textColor:colorText, text:i18n(most < 1 ? 'hire-count-none' : most === 1 ? 'hire-count-one' : 'hire-count',
                 game.followers().length, most, core?.level ?? 1, gold, from)});
             if (this._said) new Text(all, {...ABOUT, textColor:this._good ? colorSuccess : colorError, text:this._said});
-            for (const n of game.folkAt(f)) this._person(n);
-            const mine = game.followers();
-            if (mine.length) {
-                new Text(all, {...ABOUT, textColor:colorText, fontSize:fontSizeLarge, text:i18n('hire-followers')});
-                for (const q of mine) this._follower(q);
+            if (q) {
+                const who = game.forHireOf(q);
+                if (who) this._person(q, who.n); else this._row(q.name, q, [], []);
+            } else {
+                heading(i18n('hire-here'));
+                for (const n of game.folkAt(f)) this._listed(n);
+                heading(i18n('hire-away'));
+                new Text(all, {...ABOUT, text:game.folkAway(f).map(n => n.name).join(', ') || i18n('hire-away-none')});
+                const mine = game.followers();
+                if (mine.length) {
+                    heading(i18n('hire-followers'));
+                    for (const c of mine) this._follower(c);
+                }
             }
             this.setContentHeightToFit(all.height);
+        },
+        
+        /** @private One of the board's who's here, n: what they are, and what they think of
+            you. */
+        _listed: function(n) {
+            const {_game:game, _p:p} = this;
+            new Text(this._container, {...ABOUT, text:i18n('hire-listed', n.name,
+                whoText({...n, backgrounds:n.backgrounds.map(id => ({id, picked:true}))}), pkg.hireText.moodText(game.attitudeOf(p, n).attitude))});
         },
         
         /** @private A person: name, what they are (q), more lines, and buttons ([{text, tip,
@@ -109,28 +144,28 @@
             return problem && i18n('hire-no-' + problem, problem === 'cooldown' ? this._game.askAgainIn(n) : '') + ' ';
         },
         
-        /** @private One for hire, n. */
-        _person: function(n) {
-            const {_game:game, _p:p, _f:f} = this,
+        /** @private Person q, for hire, whose record's n. */
+        _person: function(q, n) {
+            const {_game:game, _p:p} = this,
                 {attitude, why} = game.attitudeOf(p, n), price = game.hirePrice(p, n),
-                noHire = game.hireProblem(p, f, n), noTalk = game.persuadeProblem(p, f, n),
-                mood = signed(attitude) + ', ' + moodOf(attitude),
+                noHire = game.hireProblem(p, q), noTalk = game.persuadeProblem(p, q),
+                mood = pkg.hireText.moodText(attitude),
                 done = (said, good) => {
-                    Object.assign(this, {_said:said, _good:good, _parting:null});
+                    Object.assign(this, {_said:said, _good:good});
                     this.onDone?.();
                     this._build();
                 };
-            this._row(n.name, game.followerPiece(n), [
+            this._row(n.name, q, [
                 why.length ? i18n('hire-attitude-why', mood, why.map(([k, v]) => i18n('hire-why-' + k, signed(v))).join('; ')) :
                     i18n('hire-attitude', mood)
             ], [{
                 text:price ? i18n('btn-hire', price) : i18n('btn-hire-free'),
                 tip:this._whyNot(noHire, n) + i18n('tip-hire', n.name, price), can:!noHire,
-                run:() => {if (game.playerHire(p, f, n)) done(i18n('hire-hired', n.name), true);}
+                run:() => {if (game.playerHire(p, q)) done(i18n('hire-hired', n.name), true);}
             }, {
                 text:i18n('btn-persuade', game.persuadeChance(p, n)), tip:this._whyNot(noTalk, n) + i18n('tip-persuade', n.name), can:!noTalk,
                 run:() => {
-                    const r = game.playerPersuade(p, f, n);
+                    const r = game.playerPersuade(p, q);
                     if (r) done(i18n(r.success ? 'hire-persuaded' : 'hire-refused', n.name), r.success);
                 }
             }]);

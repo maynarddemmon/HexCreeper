@@ -329,6 +329,7 @@
             OWNERS:{
                 player:{fill:'--core',  stroke:'--core-dark'},
                 enemy: {fill:'--enemy', stroke:'--enemy-dark'},
+                person:{fill:'--person', stroke:'--person-dark'} // (neither: see People.js)
             },
             
             // Gameplay //

@@ -130,7 +130,13 @@
                 fixture = game.seenFixtureAt(x, y),
                 other = fixture ? game.fixtureType(fixture) : game.isHoleRecord(tile) ? game.surfaceOf(tile) : null,
                 known = !game.cellsInSight() || game.gameMap.seenCells.has(game.key(x, y));
-            if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
+            if (game.isPerson(at) && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
+                // Somebody (see People.js): who, and if they're for hire, what they think of
+                // the selected piece
+                const who = sel?.owner === 'player' && game.forHireOf(at), {whoText, moodText} = pkg.hireText;
+                status = statusLines(at.name, whoText(at), who && i18n('hire-attitude', moodText(game.attitudeOf(sel, who.n).attitude)),
+                    i18n('status-talk'));
+            } else if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
                 // With one of your pieces selected, then how it and the enemy
                 // would do against each other.
                 // (Its traits, by name: see Traits.js; Maynard, 12-14)

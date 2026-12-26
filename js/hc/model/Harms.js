@@ -95,7 +95,7 @@
             harm from within: food, an effect; see Game.damage, Needs.changeHp). Returns
             the pieces destroyed (see Game.hurt), or []. */
         dealHarm: function(p, harm, {bleeds = true} = {}) {
-            if (!this.pieces.has(p.id)) return [];
+            if (!this.pieces.has(p.id) || this.isPerson(p)) return [];
             for (const type of harm.shrugged ?? []) {
                 this.logCombat({kind:'shrug', a:this.whoOf(p), type});
                 this.fx(p.x, p.y, i18n('fx-shrug'), '--miss', {});

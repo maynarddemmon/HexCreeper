@@ -317,7 +317,7 @@
                 {x = d.x, y = d.y} = where,
                 hostileAt = where.hostileAt ?? ((hx, hy) => {
                     const q = this.pieceAt(hx, hy);
-                    return !!q && q.owner !== d.owner && this.meleeReaches(q, hx, hy, d, x, y);
+                    return !!q && this.isFoe(q, d) && this.meleeReaches(q, hx, hy, d, x, y);
                 }),
                 // (Next to it through a bridge too: see Terrain.step)
                 at = this.neighbors(x, y).map(([hx, hy], i) => hostileAt(hx, hy) ? i : -1).filter(i => i >= 0),

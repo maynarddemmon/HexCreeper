@@ -358,7 +358,7 @@
                         wall = this.wallAt(x, y),
                         f = t || wall ? null : this.fixtureAt(x, y);
                     let hit = null;
-                    if (t && t.owner !== g.owner) {
+                    if (t && this.isFoe(t, g)) {
                         if (this.meleeReaches(g, g.x, g.y, t)) hit = {attacker:g, target:t};
                     } else if (this.canBreak(g, wall)) {
                         hit = {attacker:g, target:wall, solid:true};

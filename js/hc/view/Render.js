@@ -299,6 +299,8 @@
         // light gray for the part of a point past its whole ones), out of its pool, with a
         // tick at each whole point.
         drawBars = (p, cx, cy, s) => {
+            // (Nothing hurts people: see People.js)
+            if (game.isPerson(p)) return;
             const w = s * 0.56,
                 h = Math.max(3, s * 0.06),
                 x = cx - w / 2,

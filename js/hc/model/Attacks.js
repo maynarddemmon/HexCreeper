@@ -115,7 +115,7 @@
                 dist = way.dist,
                 // (Past the cells next to it, the enemy's end in your sight)
                 end = p.owner === 'player' ? d : p;
-            if (dist < 1 || d.owner === p.owner || (dist > 1 && !(kit.sight?.has(this.key(end.x, end.y)) ?? true))) return null;
+            if (dist < 1 || d.owner === p.owner || this.isPerson(d) || (dist > 1 && !(kit.sight?.has(this.key(end.x, end.y)) ?? true))) return null;
             // (Inside its least range, its close accuracy, if it has one)
             const within = (min, close) => dist >= min ? 0 : close,
                 ranged = (increment, max, min, close) => {
@@ -486,7 +486,7 @@
             const q = this.pieceAt(x, y),
                 f = this.fixtureAt(x, y),
                 wall = this.wallAt(x, y);
-            return q ? (q.owner !== p.owner ? {target:q} : null) :
+            return q ? (this.isFoe(q, p) ? {target:q} : null) :
                 f && f.hp != null ? {target:f, fixture:true} :
                 this.solidOf(wall) ? {target:wall, solid:true} : null;
         },

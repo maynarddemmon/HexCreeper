@@ -207,13 +207,18 @@ test('the tavern, across the square from the store, has its board of adventurers
                 queue.push([nx, ny]);
             }
         }
-        const folk = g.folkAt(f), q = g.followerPiece(folk[0]);
+        const folk = g.folkAt(f), people = g.allPiecesOf('person');
         return {
             one:boards.length, near:g.cellDist(f, core) < 25, reached:g.neighbors(f.x, f.y).filter(([x, y]) => seen.has(g.key(x, y))).length > 1,
-            some:folk.length >= 2, low:folk.every(n => n.level <= 2), hp:g.maxHpShown(q) >= 12, none:g.followersMost()
+            some:folk.length >= 2, low:folk.every(n => n.level <= 2), none:g.followersMost(),
+            // (The room, its floor but for the board, within its walls; each standing in it, with a way to it)
+            room:g._spots(f).length,
+            standing:people.length === folk.length && people.every(q => g._spots(f).some(([x, y]) => x === q.x && y === q.y) &&
+                g.neighbors(q.x, q.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
+            hp:people.every(q => g.maxHpShown(q) >= 8)
         };
     });
-    expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, hp:true, none:0});
+    expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, none:0, room:14, standing:true, hp:true});
 });
 
 // (Where they point, and in what colors, is his to change: Maynard, 12-24)

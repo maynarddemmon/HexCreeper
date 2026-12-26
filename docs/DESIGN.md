@@ -12,6 +12,7 @@ Each topic is a file in `design/`:
 - [Rank (both sides)](design/rank.md)
 - [Boons](design/boons.md)
 - [Followers](design/followers.md)
+- [People](design/people.md)
 - [Stats and combat](design/combat.md)
 - [Skills](design/skills.md)
 - [Action points](design/action-points.md)

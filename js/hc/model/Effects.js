@@ -80,6 +80,7 @@
         /*  Piece p gets effect id for turns more turns (none if turns is under 1; one that
             lasts, till it's ended, whatever turns is: see lasts, above). */
         addEffect: function(p, id, turns) {
+            if (this.isPerson(p)) return; // (see People.js)
             if (pkg.effects.get(id)?.lasts) {
                 if (!this.effectOn(p, id)) (p.effects ??= []).push({id, countdown:1});
             } else if (turns >= 1) {
