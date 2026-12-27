@@ -37,6 +37,29 @@ test('walking out of a cell of blood carries a tenth of it on, and so on, less e
     expect(r.settling).toBe(true);
 });
 
+test('nothing off a bridge: what\'s under its deck isn\'t touched (Maynard, 12-27)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), water = x => Math.round(g.mixAt(x, 0).water ?? 0), out = [];
+        for (const x of [1, 2]) {
+            g.gameMap.terrain.set(g.key(x, 0), g.makeGround(x, 0, 'pool'));
+            const f = g.makeFixture(x, 0, 'wooden_bridge');
+            Object.assign(f, {facing:0, low:0, high:0, revealedAt:0});
+            g.gameMap.fixtures.set(g.key(x, 0), f);
+        }
+        out.push(!!g.rampAt(1, 0), [1, 2, 3].map(water));
+        for (const x of [1, 2, 3, 4]) {
+            g.playerAct(c, x, 0);
+            if (c.x !== x) out.push('stopped at ' + c.x);
+        }
+        out.push([1, 2, 3, 4].map(water));
+        // (Off its feet, wading, it does)
+        g.gameMap.fixtures.delete(g.key(2, 0));
+        if (g.pickUpTrack(c, 2, 0)) out.push('wet');
+        return out;
+    });
+    expect(r).toEqual([true, [400000, 400000, 0], [400000, 400000, 0, 0], 'wet']);
+});
+
 test('no more than a quarter of a liter, out of a pool laid down too', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();

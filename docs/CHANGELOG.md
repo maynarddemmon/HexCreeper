@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Dry feet on a bridge** (Maynard, 12-27): a piece walking off a bridge (or a ramp) no longer carries on its feet the water or mud under its deck, and leaves no wet trail.
+- **Critical wounds on a piece's HP bar** (Maynard, 12-27): the bar over the board is as long as its base max HP, and what critical wounds have taken off that is its right end, in a dimmer red, as in the info panel.
 - **Gear on corpses comes to scraps** (Maynard, 12-27). When an enemy dies, three quarters of its leather (packs, pouches, quivers, belts, scabbards, slings, gloves, boots, armor) comes to **leather scraps** (new), and half of its metal weapons, armor and tools to metal scraps: one for most, two or three for leather armor or a greatsword, up to six for plate. Sacks, breeches and robes still leave one rag, nine times in ten. Coins, ammo, jewelry, lanterns, flasks, canteens and water skins, anything magic, and anything fine or masterwork are left whole, as is what your own had.
 - **Fashioning things out of scraps** (Maynard, 12-27; `model/Crafts.js`, `crafts` in `data/recipes.json5`): with Lockpicking, a lock pick from a metal scrap; Armorsmithing, an armorsmith's kit from a metal and a leather scrap; Weaponsmithing, a weaponsmith's kit from 2 metal scraps; Fletching, 5 arrows or 5 bolts from a wood and a metal scrap. Each is a button on the scraps' card in the Inventory ("Fashion lock pick"), for an action, and goes well 50 to 70% of the time for one newly trained. It's all used up either way; gone wrong, there's a metal splinter left. Fletching has a use at last.
 

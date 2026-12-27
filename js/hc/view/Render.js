@@ -295,7 +295,16 @@
             return [0, 2, 4].map(i => parseInt(long.slice(i, i + 2), 16) || 0);
         },
         
-        // Under the HP bar (red), a thinner one for the piece's action points (white, and
+        // The HP bar's color for what critical wounds have taken off a piece's max HP, as the
+        // info panel's (see App.js, HudBar: 35% of the bar's color over its track's)
+        hpLostColor = () => {
+            const track = cssRgb('--grid'), color = cssRgb('--hp-bar');
+            return `rgb(${track.map((v, i) => Math.round(v + (color[i] - v) * 0.35)).join()})`;
+        },
+        
+        // The HP bar (red), as long as the piece's max HP or its base max, if that's more:
+        // what critical wounds have taken off that at its right end, in a dimmer red
+        // (Maynard, 12-27). Under it, a thinner one for the piece's action points (white, and
         // light gray for the part of a point past its whole ones), out of its pool, with a
         // tick at each whole point.
         drawBars = (p, cx, cy, s) => {
@@ -311,7 +320,15 @@
                     ctx.fillStyle = css(color);
                     ctx.fillRect(x, by, w * clamp(frac, 0, 1), bh);
                 };
-            if (p.vitals.hp.effectiveMax > VITAL_UNIT) bar(y, h, p.vitals.hp.fraction(), '--hp-bar');
+            const {value, effectiveMax, baseMax} = p.vitals.hp, whole = Math.max(effectiveMax, baseMax);
+            if (whole > VITAL_UNIT) {
+                bar(y, h, value / whole, '--hp-bar');
+                if (effectiveMax < whole) {
+                    const from = w * clamp(effectiveMax / whole, 0, 1);
+                    ctx.fillStyle = hpLostColor();
+                    ctx.fillRect(x + from, y, w - from, h);
+                }
+            }
             const pool = game.apMax(p);
             if (pool > 0) {
                 const ay = y + h + 1,

@@ -87,8 +87,11 @@
             how tall p is: see Characters.heightOf) of that, each part in its share; and from a
             surface that tracks a loose material (mud, dirt: see environs.json5) with none of
             it lying there (a dirt floor's mud), as much of it again as it carries, from the
-            floor itself. Returns what it carries, {part:mL}, or null: nothing. See trackOn. */
+            floor itself. Nothing off a bridge or a ramp, whose deck is over what lies there
+            (Maynard, 12-27). Returns what it carries, {part:mL}, or null: nothing. See
+            trackOn. */
         pickUpTrack: function(p, x, y) {
+            if (this.rampAt(x, y)) return null;
             const carries = part => (kind => !kind?.loose || !!kind.spill && !pkg.liquids.isDeposit(part))(pkg.items.get(part)),
                 mix = this.mixAt(x, y),
                 ml = Parts.total(mix, carries);

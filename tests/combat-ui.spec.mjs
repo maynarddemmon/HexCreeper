@@ -111,6 +111,41 @@ test('pointing at an enemy with your piece selected shows how each would do agai
     )).toBeVisible();
 });
 
+test('a piece\'s HP bar shows what critical wounds have taken off its max at its right end, dimmer (Maynard, 12-27)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view, fill = V.ctx.fillRect, out = [];
+        g.gameMap.rules.maxHp = '20';
+        c.wounds = [];
+        g.refreshVitals?.(c);
+        // The parts of its HP bar as drawn: [red, green, blue, from (% of its length), length (%)]
+        const bar = () => {
+            const drawn = [];
+            V.ctx.fillRect = function(x, y, w, h) {
+                drawn.push([this.fillStyle, x, y, w]);
+                return fill.call(this, x, y, w, h);
+            };
+            V.render(performance.now());
+            V.ctx.fillRect = fill;
+            const i = drawn.findIndex(d => d[0] === '#ee3333'), [, x0, y0, all] = drawn[i - 1];
+            return drawn.slice(i).filter(d => d[2] === y0).map(([color, x, , w]) => [color, Math.round(100 * (x - x0) / all), Math.round(100 * w / all)]);
+        };
+        const max = g.maxHpOf(c);
+        out.push(bar());
+        g.addWound(c, 'slashing', max / 4);
+        out.push(bar());
+        g.addWound(c, 'slashing', max / 4, true);
+        out.push(bar(), g.maxHpOf(c) / max);
+        return out;
+    });
+    expect(r[0]).toEqual([['#ee3333', 0, 100]]);
+    expect(r[1]).toEqual([['#ee3333', 0, 75]]);
+    expect(r[2]).toEqual([['#ee3333', 0, 50], [expect.any(String), 75, 25]]);
+    expect(r[2][1][0]).not.toBe('#ee3333');
+    expect(r[3]).toBe(0.75);
+});
+
 test('a piece\'s status effects show as icons above it, where its bars are below', async ({page}) => {
     // How many white pixels (the icon's strokes: --effect-icon) are in the square where the
     // first icon goes above the piece at (x, y) (see Render.js: drawEffects).
