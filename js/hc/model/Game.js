@@ -21,6 +21,7 @@
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
         Spawners.js   creature generators, and what they spawn staying near them
+        Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
         Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
@@ -67,7 +68,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Spawners, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -545,6 +546,7 @@
             if (attacker && attacker.owner !== target.owner) {
                 target.struckOn = this.turn;
                 if (this.cellDist(attacker, target) > 1) target.shotOn = this.turn;
+                this.alertBand(target); // (see Stealth.js)
             }
             for (const part of parts) if (part.crit > 0) this.addWound(target, part.type, part.crit, true);
             for (const part of parts) if (part.dmg > 0) this.addWound(target, part.type, part.dmg);

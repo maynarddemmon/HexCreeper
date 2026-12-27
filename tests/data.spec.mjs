@@ -1,14 +1,15 @@
 import {test, expect} from '@playwright/test';
-import {startGame, BASE_URL} from './helpers.mjs';
-
-// Serves data/<file> as it is, but for what change makes of its text.
-const rewrite = (page, file, change) => page.route('**/data/' + file, async route => {
-    const response = await route.fetch();
-    route.fulfill({response, body:change(await response.text())});
-});
+import fs from 'node:fs';
+import path from 'node:path';
+import {startGame, BASE_URL, ROOT} from './helpers.mjs';
 
 // Serves data/<file> as text.
 const serve = (page, file, text) => page.route('**/data/' + file, route => route.fulfill({status:200, contentType:'text/plain', body:text}));
+
+// Serves data/<file> as it is, but for what change makes of its text. (Read from disk, not
+// fetched: the page asks for it twice, as it starts and for the test, and a fetch for the
+// first still going as the test ended failed it.)
+const rewrite = (page, file, change) => serve(page, file, change(fs.readFileSync(path.join(ROOT, 'data', file), 'utf8')));
 
 test('the data is init.json5\'s tables and those of the files it includes: rules, environs, items, skills, entities, gods and recipes', async ({page}) => {
     await startGame(page);

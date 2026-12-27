@@ -25,6 +25,18 @@
 		// map level.
 		"visionRadius":"1 + Math.floor(4 * (wis / 3))",
 		
+		// Noticing (Maynard, 12-27: see js/hc/model/Stealth.js). An enemy that hasn't noticed
+		// your pieces sees as far as perceptionRadius (as yours do: 11 for a goblin, 14 at
+		// wis 10). Each turn it notices one it sees with noticeChance (%), of distance
+		// (hexes), range (its perceptionRadius), its level, and your piece's Stealth's value
+		// (stealth): all of 100 right next to it, falling off faster at first, less a point
+		// for each of Stealth. Seeing 11 hexes, at 8, 6, 4 and 2 hexes that's 21, 40, 62 and
+		// 86% with no Stealth. Getting a step nearer than it's been, unnoticed, earns
+		// Stealth stealthXp, of that chance.
+		"perceptionRadius":"1 + Math.floor(4 * (wis / 3))",
+		"noticeChance":"100 * Math.pow(1 - (distance - 1) / range, 1.5) - stealth",
+		"stealthXp":"chance / 20",
+		
 		// How far out of its way in steps an "explore" will go to pick up what it collects
 		// (gold always: see js/hc/model/Collect.js) or enter a heal tile.
 		"exploreDetour":8,
@@ -133,7 +145,7 @@
 		// skill not here). An untrained skill's level is this, not 0, plus what it's earned.
 		"untrainedPenalties":{
 			"short_blades":-3, "long_blades":-3, "axes":-3, "clubs":-2, "staves":-3, "polearms":-3, "unarmed":-3,
-			"bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
+			"stealth":-10, "bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
 			// (For lighting a fire, all it does untrained: Maynard, 12-23)
 			"camping":-20,
 			// (Anyone can cook a little)

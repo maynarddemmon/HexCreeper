@@ -129,6 +129,7 @@
         SKILL_TINKERING:'tinkering',            // a digging tool
         SKILL_HAGGLE:'haggle',                  // what buying and selling earn XP for (see Trade.js)
         SKILL_INFLUENCE:'influence',            // talking people into things (see Recruits.js)
+        SKILL_STEALTH:'stealth',                // not being noticed (see Stealth.js)
         
         // What happens to a piece's children when it dies (an enemy group's parentDeath:
         // see Enemies.js, Game.hurt): the first, if it doesn't say

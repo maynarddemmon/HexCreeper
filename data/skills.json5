@@ -249,7 +249,7 @@
 		},
 		"stealth":{
 			"name":"Stealth",
-			"description":"Going unseen and unheard.",
+			"description":"Not being noticed: a point off the chance an enemy has to, each turn, for each of its value.",
 			"group":"stealth",
 			"abilityExpr":"agl",
 			"useUntrained":true

@@ -96,8 +96,9 @@
             }
         },
         
-        /*  The enemies in your sight. @private */
-        foesOf: function() {return this.piecesOf('enemy').filter(e => this.inSight(e.x, e.y));},
+        /*  The enemies in your sight that have noticed your pieces: it doesn't start a fight
+            with those that haven't (see Stealth.js). @private */
+        foesOf: function() {return this.piecesOf('enemy').filter(e => this.inSight(e.x, e.y) && !this.isUnaware(e));},
         
         /*  Piece p does the next thing it would (see above), if it has the points. Returns
             whether it did. @private */

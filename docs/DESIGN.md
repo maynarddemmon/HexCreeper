@@ -14,6 +14,7 @@ Each topic is a file in `design/`:
 - [Followers](design/followers.md)
 - [People](design/people.md)
 - [Stats and combat](design/combat.md)
+- [Stealth: who's noticed whom](design/stealth.md)
 - [Skills](design/skills.md)
 - [Action points](design/action-points.md)
 - [Status effects](design/status-effects.md)

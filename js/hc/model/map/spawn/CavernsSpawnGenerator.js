@@ -10,12 +10,15 @@
         distance how far from the start (in steps) the piece that went in is
         size     how many cells the cavern or tunnel has
     rounded to a whole number. It spawns where you can't see, as far from the piece that
-    went in as it can (else as far from your pieces as it can), clear of your pieces. */
+    went in as it can (else as far from your pieces as it can), clear of your pieces. It
+    hasn't noticed them (Maynard, 12-27: see Stealth.js), and stays there, roams, or roams
+    till it finds a place of its own, by bandsPost, bandsRoam and bandsSettle, a weight for
+    each (all 0: it comes for them at once). */
 (pkg => {
     'use strict';
     
     const {
-            attrs:{num, expr, tiers, evaluate, pickTier},
+            attrs:{num, expr, tiers, evaluate, pick, pickTier},
             hexDist, clamp,
             VAR_LEVEL
         } = pkg,
@@ -38,6 +41,8 @@
                 expr('enemyChallenge', 'level + floor(levels / 3) + floor(distance / 50)', CHALLENGE_VARS),
                 // How many levels higher than their kind's its enemies are (Maynard, 12-25)
                 num('enemyLevels', 0, 0, 50),
+                // How its bands spend their time till they notice your pieces (see above)
+                num('bandsPost', 1, 0, 100), num('bandsRoam', 1, 0, 100), num('bandsSettle', 1, 0, 100),
                 tiers('challengeTable', [
                     {min:0,  max:2,  table:{creeper:25, goblin:50, goblin_reaver:15, goblin_slinger:10}},
                     {min:3,  max:4,  table:{
@@ -124,6 +129,8 @@
                         leaps = !!tg.perchAt && (pkg.enemyTrees(id) ?? []).every(t => game.leapOf(game.probeOf(t.enemyId))),
                         high = ([x, y]) => tg.perchAt(x + ',' + y) > 0;
                     pieces = this.spawnGroup(id, leaps ? [...spots.filter(high), ...spots.filter(s => !high(s))] : spots);
+                    const how = pieces && pick({post:a.bandsPost, roam:a.bandsRoam, settle:a.bandsSettle}, rng);
+                    if (how) game.setUnaware(pieces, how);
                 }
             }
             const change = a[kind + 'SpawnChanceModifierOn' + (pieces ? 'Success' : 'Failure')];

@@ -27,7 +27,7 @@
         
         // What an entry is about, by its kind, for its color (Maynard, 12-19: fighting red,
         // XP green, gold yellow; see logKind)
-        FIGHTING = new Set(['hit', 'soak', 'miss', 'fumble', 'destroyed', 'multikill', 'generator-broken']),
+        FIGHTING = new Set(['noticed', 'hit', 'soak', 'miss', 'fumble', 'destroyed', 'multikill', 'generator-broken']),
         LEARNING = new Set([VAR_XP, 'skill', VAR_LEVEL]),
         
         /*  What an entry of the combat log is about: 'combat', 'xp', 'gold' (gold
@@ -45,6 +45,7 @@
             let text;
             switch (e.kind) {
                 case 'hit': text = i18n(e.crit ? 'log-crit' : 'log-hit', a, d, e.roll, e.chance, e.dmg); break;
+                case 'noticed': text = i18n('log-noticed', a, d); break;
                 case 'soak': text = i18n(e.crit ? 'log-crit-soak' : 'log-soak', a, d, e.roll, e.chance); break;
                 case 'fumble': text = i18n('log-fumble-' + e.what, a, e.item); break;
                 case 'miss': text = i18n('log-miss', a, d, e.roll, e.chance); break;

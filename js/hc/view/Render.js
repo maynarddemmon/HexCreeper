@@ -1312,6 +1312,7 @@
             if (s >= 22) {
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
+                if (game.isUnaware(p)) drawUnaware(sx, sy, s);
             }
         }
     };
@@ -1337,8 +1338,26 @@
             if (shows) {
                 drawBars(p, sx, sy, s);
                 drawEffects(p, sx, sy, s);
+                if (game.isUnaware(p)) drawUnaware(sx, sy, s);
             }
         }
+    };
+    
+    /*  By an enemy that hasn't noticed your pieces (Maynard, 12-27: see Stealth.js), drawn
+        at (sx, sy), s px a hex: a question mark, up to its right. */
+    const drawUnaware = (sx, sy, s) => {
+        const size = Math.max(11, s * 0.34), x = sx + s * 0.32, y = sy - s * 0.3;
+        ctx.save();
+        ctx.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = css('--bg');
+        ctx.strokeText('?', x, y);
+        ctx.fillStyle = css('--unaware');
+        ctx.fillText('?', x, y);
+        ctx.restore();
     };
     
     /*  Over each cell with food on a fire, a pot (Maynard, 12-23: "a note... on the map saying

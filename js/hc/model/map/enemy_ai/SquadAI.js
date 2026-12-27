@@ -63,7 +63,10 @@
     A squad leashed to a creature generator (Maynard, 12-11: what one spawned; see
     Spawners.js) goes after only those of your pieces its leash lets it (near the
     generator, or threatening it: Spawners.leashTargets), planning and marching by its
-    own distances to them; with none, it wanders near the generator (see wander). */
+    own distances to them; with none, it wanders near the generator (see wander).
+    
+    A band that hasn't noticed your pieces (Maynard, 12-27: see Stealth.js) does none of
+    this: it stays where it is, roams, or wanders near its generator (see idle). */
 (pkg => {
     'use strict';
     
@@ -80,6 +83,11 @@
         // How many of its turns a squad wandering near its creature generator rests (see
         // wander).
         WANDER_REST = 0.5,
+        
+        // A band roaming (see roam) goes to somewhere from ROAM_NEAR to ROAM_FAR steps off,
+        // resting ROAM_REST of its turns; and one looking for a place of its own stays
+        // where there's no other enemy within SETTLE_CLEAR hexes.
+        ROAM_NEAR = 6, ROAM_FAR = 16, ROAM_REST = 0.25, SETTLE_CLEAR = 10,
         
         // A piece keeps its distance (see standoff, in planSquad) only if the best it could
         // strike from there is at least this much of what it would next to its target
@@ -275,7 +283,11 @@
                     // (Its own map's squads: those of maps bridged to it are seen, but have
                     // their own turn, see Game.Maps in play)
                     mapId = this.game.gameMap.id,
-                    roots = enemies.filter(e => !this.game.parent(e) && e.mapId === mapId),
+                    tops = enemies.filter(e => !this.game.parent(e) && e.mapId === mapId);
+                // (Those that haven't noticed your pieces look for them first: see Stealth.js)
+                this.game.enemiesLook(tops);
+                const roots = tops.filter(r => !this.game.isUnaware(r)),
+                    unaware = tops.filter(r => this.game.isUnaware(r)),
                     // the most actions a squad has the points for
                     // (How many actions a squad has the points for: with an attack of its own ready
                     // that costs less than an action, that one too; see Traits.js, attack)
@@ -319,6 +331,8 @@
                         if (stance === FLIGHT && this.rallies(root, squad)) stance = this.stanceOf(root, squad);
                         root.turnWas = this.game.turn;
                         if (!targets.length) {
+                            // (It has lost them: see Stealth.js)
+                            this.game.setUnaware(squad, 'leash');
                             this.wander(root);
                             continue;
                         }
@@ -427,7 +441,81 @@
                         }
                     }
                 }
+                this.idle(unaware);
             }
+        },
+        
+        /*  The squads of roots, whose bands haven't noticed your pieces (see Stealth.js), go
+            about their business, each band as its first squad's top piece's unaware says: they
+            stay where they are (but out of the heat), wander near what they're leashed to,
+            or roam. */
+        idle: function(roots) {
+            const g = this.game, bands = new Map();
+            for (const r of roots) {
+                const id = r.band ?? 'squad:' + r.id;
+                bands.set(id, [...bands.get(id) ?? [], r]);
+            }
+            for (const all of bands.values()) {
+                const band = all.filter(r => g.pieces.has(r.id) && g.isUnaware(r));
+                if (g.over) return;
+                if (!band.length) continue;
+                const how = band[0].unaware;
+                for (const r of band) r.turnWas = g.turn;
+                if (how === 'leash') {
+                    for (const r of band) this.atOnce(r, () => this.wander(r));
+                } else if (how === 'post' || !this.roam(band, how)) {
+                    for (const r of band) this.atOnce(r, () => this.coolOff(r));
+                }
+            }
+        },
+        
+        /** @private What fn does is squad root's (see Game.enemyPhase). */
+        atOnce: function(root, fn) {
+            this.game.endAction();
+            this.game.track = root.id;
+            fn();
+        },
+        
+        /*  Band (the top pieces of its squads) roams: toward a cell picked at random from
+            those it can get to (roam, on the first, saved with it), a step a turn but for
+            those it rests, till it's there, then to another. It doesn't open doors or break
+            anything on the way, or leave its map. With how 'settle', once it's there it
+            stays, if there's no other enemy near (see SETTLE_CLEAR). Returns whether it
+            went on. */
+        roam: function(band, how) {
+            const g = this.game, lead = band[0], squad = band.flatMap(r => g.group(r)),
+                rng = g.rngFor('roam', lead.id, g.turn),
+                map = g.mapOf(lead), cost = this.hazardCost(squad), jump = this.jumpOf(squad),
+                // (Only over what's been made: see TileGenerator.isMade)
+                risk = (x, y) => g.mapAt(x, y) === map && map.isMade(x, y) ? cost(x, y) : Infinity,
+                fieldFrom = (c, far) => g.distanceField([c], far, false, [], risk, jump);
+            if (lead.roam && g.cellDist(lead, lead.roam) <= 1) {
+                delete lead.roam;
+                if (how === 'settle' && !g.piecesOf('enemy').some(e => !squad.includes(e) && g.cellDist(e, lead) <= SETTLE_CLEAR)) {
+                    g.setUnaware(squad, 'post');
+                    return false;
+                }
+            }
+            if (rng() < ROAM_REST) return false;
+            if (!lead.roam) {
+                const cells = [...fieldFrom(lead, ROAM_FAR)].filter(([, d]) => d >= ROAM_NEAR).map(([k]) => pkg.keyCell(k))
+                    .filter(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && !squad.some(q => g.hurtsAt(q, x, y, true)));
+                if (!cells.length) return false;
+                const [x, y] = cells[Math.floor(rng() * cells.length)];
+                lead.roam = {x, y};
+            }
+            // (The way there, kept while nothing on the maps changes: it's slow to work out)
+            const goal = lead.roam, ways = this._ways ??= new Map(),
+                sig = [goal.x, goal.y, g.world.version, g.world.airs, squad.length].join(),
+                was = ways.get(lead.id), field = was?.sig === sig ? was.field : fieldFrom(goal, 2 * ROAM_FAR);
+            for (const id of ways.keys()) if (!g.pieces.has(id)) ways.delete(id);
+            ways.set(lead.id, {sig, field});
+            if (field.get(g.key(lead.x, lead.y)) === undefined) {
+                delete lead.roam;
+                return false;
+            }
+            for (const r of band) this.atOnce(r, () => this.marchSquad(r, field, [goal]));
+            return true;
         },
         
         /*  Carries out planned action a (see planSquad) with piece pc, if it has the points

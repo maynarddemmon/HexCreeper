@@ -147,7 +147,11 @@
                     (had => had && i18n('status-led', had))(pkg.boonText(game.boonsHad(at).map(b => [b.key, b.n]))),
                     (gives => gives && i18n('status-leads', gives, game.boonRange(at)))(
                         game.children(at).length ? pkg.boonText(game.boonsGiven(at), game.boonSize(at)) : ''),
-                    formatEffects(at));
+                    formatEffects(at),
+                    // (That it hasn't noticed your pieces, and how likely its band is to notice
+                    // the one selected this turn: see Stealth.js)
+                    game.isUnaware(at) && (sel?.owner === 'player' ?
+                        i18n('status-unaware-chance', game.bandNoticeChance(at, sel).chance) : i18n('status-unaware')));
                 if (sel?.owner === 'player') {
                     status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
                         formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),

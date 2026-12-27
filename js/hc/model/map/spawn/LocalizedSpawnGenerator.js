@@ -57,6 +57,7 @@
                 id = pkg.attrs.pick(s.spawns, rng),
                 pieces = id ? this.spawnGroup(id, this.spots(rng)) : null;
             if (pieces) {
+                this.game.setUnaware(pieces, 'leash'); // (see Stealth.js)
                 for (const p of pieces) {
                     p.leash = {
                         x:f.x, y:f.y,

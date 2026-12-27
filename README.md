@@ -11,6 +11,7 @@ It runs in a desktop browser with WebGL 2. Save keeps one game in the browser; E
 - **One character to start with**, of a species and a background: stats, skills that improve as you use them, wounds, gear that wears out, and thirst, hunger and fatigue to keep up with. If it dies, the game is over.
 - **Everything costs action points.** A step, an attack or a jump is one; smaller things, a part of one. Then the enemies move.
 - **Combat** is a roll of your weapon's skill against the target's defense, with damage by type, armor, critical hits and fumbles, flanking, high ground, reach, throwing and shooting.
+- **Enemies have to notice you**: they stay put or roam till one sees you, and Stealth lets you get closer first.
 - **Enemies come in squads** (goblins, kobolds, orcs, ogres and worse) that plan together: they flank, keep out of what would hurt them, hang back to shoot, and break up when their leader falls.
 - **The town** has shops, a fire to cook on, and a tavern where adventurers for hire come and go. From level 4 you can hire them for gold or talk them into coming. They follow you and fight by themselves, or do as you say.
 - **Leaders make those they lead better**, by their background, while they're near enough. So who leads whom matters, on both sides.

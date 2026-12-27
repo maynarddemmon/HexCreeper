@@ -734,6 +734,7 @@
                 [x, y] = this.landingOf(a, attack, [d.x, d.y], roll, chance, outcome);
             // (What a throw or a shot does shows once it lands: see Animation.flight)
             return this.flight(a, attack, x, y, () => {
+                this.alertBand(d); // (hit or miss: see Stealth.js)
                 let lost = [], broken = false;
                 const crit = outcome === OUTCOME_CRIT,
                     entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}};

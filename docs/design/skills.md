@@ -34,4 +34,4 @@
 - **First Aid** makes medicine too (Maynard, 12-23; `Recipes.js`: see [Items](items.md)): wormwood tonic, so far.
 - **Camping** (Maynard, 12-23), so far: lighting a fire with flint and steel (`Lighting.js`: see [Items](items.md)), which can be tried untrained too, at −20.
 - **Cooking** (Maynard, 12-23), so far: plain cooking on a fire, which anyone can do (`Cooking.js`: see [Items](items.md)). "What cooking will mostly do is imbue foods with special properties": recipes, to come.
-- **Next steps**: Camping (a camp), Cooking's recipes (raw meat and mushrooms), Fletching, Swimming, Climbing and Stealth; keys for locks. Luck will become a small factor in many rules.
+- **Next steps**: Camping (a camp), Cooking's recipes (raw meat and mushrooms), Fletching, Swimming and Climbing; keys for locks. Luck will become a small factor in many rules.

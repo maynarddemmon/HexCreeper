@@ -6,6 +6,10 @@
 // {realData:true}).
 {
 	"visionRadius":"12",
+	// (An enemy that sees one of yours notices it: see stealth.spec for how likely it is)
+	"perceptionRadius":"30",
+	"noticeChance":"100",
+	"stealthXp":"0",
 	"rankBase":1,
 	"creationPoints":2,
 	"creationNegAdj":2,

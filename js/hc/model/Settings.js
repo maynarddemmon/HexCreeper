@@ -115,6 +115,14 @@
             needs two children to rank up). */
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
+            // How far an unaware enemy sees your pieces, of its stats; how likely (in %) it is
+            // to notice one in a turn, of how many hexes off it is (distance), how far it sees
+            // (range), its level, and your piece's Stealth's value (stealth); and the XP
+            // Stealth earns for getting a step nearer unnoticed, of that chance (see
+            // Stealth.js: Maynard, 12-27)
+            rexpr('perceptionRadius', STAT_VARS),
+            rexpr('noticeChance', ['distance', 'range', 'stealth', VAR_LEVEL]),
+            rexpr('stealthXp', ['chance']),
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Boons.js)
             // Character creation (see Characters.characterProblem): the stat points a character
             // starts with, and how far a stat can go below and above its species' base value.

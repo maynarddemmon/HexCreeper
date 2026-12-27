@@ -142,6 +142,7 @@
                     const [hx, hy] = mc.at(x, y),
                         leash = {x:hx, y:hy, wander:rollBetween(...e.wander, rng), aggro:rollBetween(...e.aggro, rng), guard:false};
                     for (const p of pieces) p.leash = {...leash};
+                    this.game.setUnaware(pieces, 'leash'); // (see Stealth.js)
                 }
             }
         },
