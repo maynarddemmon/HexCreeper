@@ -14,7 +14,7 @@
 (pkg => {
     'use strict';
     
-    const {isObj, isNatNum, isIntOfAtLeast} = pkg,
+    const {isObj, isNatNum} = pkg,
         
         // How long a value shown in a message can be
         SHOW_MAX = 60,
@@ -106,7 +106,6 @@
         pos:says(v => Number.isFinite(v) && v > 0, 'a number above 0'),
         int:says(Number.isInteger, 'a whole number'),
         nat,
-        intAtLeast:min => says(v => isIntOfAtLeast(v, min), `a whole number, at least ${min}`),
         between:(min, max) => says(v => Number.isFinite(v) && v >= min && v <= max, `a number from ${min} to ${max}`),
         intBetween:(min, max) => says(v => Number.isInteger(v) && v >= min && v <= max,
             `a whole number from ${min} to ${max}`),

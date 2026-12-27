@@ -19,6 +19,7 @@
         TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS,
         rollBetween, clamp
     } = pkg,
+        {cellOf} = pkg.hex,
         
         // Relief (see reliefAt): how much of it is the finer field (a 2.5th the scale), and
         // how much the field is stretched (most of it comes out well short of -1 to 1), so
@@ -281,7 +282,7 @@
         
         // The keys of a quadrant's six borders.
         bordersOf: function(q) {
-            const [i, j] = q.split(',').map(Number);
+            const [i, j] = cellOf(q);
             return this.quads.neighbors(i, j).map(([a, b]) => ProximityTileGenerator.borderKey(q, a + ',' + b));
         },
         

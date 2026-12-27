@@ -41,6 +41,7 @@
             FIXTURE_FEATURE, fixtureOptions, ITEM_GOLD,
             TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
+        {cellOf} = pkg.hex,
         
         {floor, max, min} = Math,
         
@@ -160,7 +161,7 @@
             // Its rock, the walls between tubes, and its floor
             const rock = new Set();
             for (const k of plan.floor.keys()) {
-                const [x, y] = k.split(',').map(Number);
+                const [x, y] = cellOf(k);
                 for (const c of hex.disk(x, y, RING)) {
                     const q = keyOf(c.x, c.y);
                     if (!plan.floor.has(q)) rock.add(q);
@@ -170,7 +171,7 @@
             }
             const open = (x, y) => plan.floor.has(keyOf(x, y));
             for (const k of rock) {
-                const [x, y] = k.split(',').map(Number);
+                const [x, y] = cellOf(k);
                 if (cells.hasTerrain(x, y)) continue;
                 // (A pane: open on opposite sides of it, and not round a bridge)
                 const pane = !plan.rock.has(k) && [0, 1, 2].some(d => {
@@ -181,7 +182,7 @@
             }
             this.furnish(plan);
             for (const k of plan.floor.keys()) {
-                const [x, y] = k.split(',').map(Number), top = plan.holes.has(k) ? 0 : this.reliefAt(x, y);
+                const [x, y] = cellOf(k), top = plan.holes.has(k) ? 0 : this.reliefAt(x, y);
                 if (top) cells.raise(x, y, top);
             }
             this.layDecks(plan);
@@ -214,7 +215,7 @@
                     if (f) blocked.add(keyOf(x, y));
                     return f;
                 },
-                floorCells = [...plan.floor.keys()].map(k => k.split(',').map(Number)).filter(c => ground(...c)),
+                floorCells = [...plan.floor.keys()].map(cellOf).filter(c => ground(...c)),
                 many = per => Math.round(floorCells.length * per / 1000),
                 shuffled = floorCells.map(c => [rng(), c]).sort((p, q) => p[0] - q[0]).map(([, c]) => c),
                 walls = (x, y) => hex.dirs.filter(([dx, dy]) => !plan.floor.has(keyOf(x + dx, y + dy))).length,

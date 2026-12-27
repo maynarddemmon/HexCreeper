@@ -51,6 +51,7 @@
             attrs:{pick}, hex, hexDist, rollBetween,
             cavernsKit:{MIN_REACH, MAX_STEP, approach, meander, sweep}
         } = pkg,
+        {cellOf} = pkg.hex,
         
         {sqrt, sin, cos, atan2, hypot, floor, max, min} = Math,
         
@@ -63,7 +64,6 @@
         BAD = 1000,              // what it costs to take a cell it mustn't (see layoutApart)
         
         key = (x, y) => x + ',' + y,
-        cellOf = k => k.split(',').map(Number),
         nearStart = (x, y) => hexDist({x, y}, {x:0, y:0}) <= 1;
     
     pkg.CavernsLayouts = new JS.Module('CavernsLayouts', {

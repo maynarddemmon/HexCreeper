@@ -39,8 +39,7 @@
             show the piece's range) and whether being able to keeps the turn from ending by
             itself (keepsTurn: see afterPlayerAction; resting and sleeping cost nothing, so
             they don't). The turn's end asks them in this order. The menu's other items look
-            at the piece, send it off by itself, throw, place a piece (which keeps the turn
-            while there's gold for one) or form up. */
+            at the piece, send it off by itself, or throw. */
         PIECE_ACTIONS = {
             move:{can:'hasMoves', keepsTurn:true},
             detach:{can:'canDetach', keepsTurn:true},
@@ -209,6 +208,9 @@
             if (m) p.mapId = m.id;
         },
         
+        /*  The map piece p is in; the current one, with no piece. */
+        mapOf: function(p) {return this.maps.get(p?.mapId) ?? this.gameMap;},
+        
         /*  The pieces in map m (the current map by default), but the people, whom nothing
             happens to (see People.js). */
         mapPieces: function(m = this.gameMap) {
@@ -250,10 +252,7 @@
         },
         
         /*  The map shown: the selected piece's (or your core's), or the current one. */
-        viewMap: function() {
-            const p = (this.selectedId ? this.pieces.get(this.selectedId) : null) ?? this.getPlayerCore();
-            return (p && this.maps.get(p.mapId)) ?? this.gameMap;
-        },
+        viewMap: function() {return this.mapOf(this.pieces.get(this.selectedId) ?? this.getPlayerCore());},
         
         /*  Whether what happens in map m is seen: it's the one shown (see viewMap), or one
             bridged to it (see nearMaps). */
@@ -771,12 +770,12 @@
         },
         
         /*  Whether the turn goes on after an action of yours (see afterPlayerAction): a piece
-            of yours can do something that keeps the turn (see PIECE_ACTIONS), in any map with
-            a piece of yours. One seeing to itself doesn't keep it (Maynard, 12-25: see
+            of yours can do something that keeps the turn (see PIECE_ACTIONS), whatever map
+            it's in. One seeing to itself doesn't keep it (Maynard, 12-25: see
             AutoFight.js). */
         keepsTurn: function() {
-            return this.liveMaps().some(m => this.withMap(m, () =>
-                this.piecesOf('player').some(p => !this.seesToItself(p) && KEEPS_TURN.some(id => this.canDo(id, p)))));
+            return this.allPiecesOf('player').some(p => !this.seesToItself(p) &&
+                this.withMap(this.mapOf(p), () => KEEPS_TURN.some(id => this.canDo(id, p))));
         },
         
         playerWait: function() {

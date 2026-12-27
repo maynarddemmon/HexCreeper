@@ -74,6 +74,9 @@
         
         MARCH_AHEAD = 2, // how many steps nearer than its leader a piece gets, marching, before it waits (see marchSquad)
         
+        FAR = 30,        // how far a squad looks for its way to your pieces, steps
+        ALIKE = 2,       // what a cell costs two squads that go by one's distances differs by no more (see fieldTo), tenths of a step
+        
         // How many of its turns a squad wandering near its creature generator rests (see
         // wander).
         WANDER_REST = 0.5,
@@ -140,12 +143,6 @@
         },
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  What squad's risks (see Risks.riskOf) go by: its kinds of piece, by species and
-            height, and how high it jumps (squads alike share a field: see takeTurn). */
-        riskKey: function(squad) {
-            return [...new Set(squad.map(p => p.species + '|' + this.game.heightOf(p)))].sort().join(',') + '|' + this.jumpOf(squad);
-        },
-        
         /*  How high all of squad can jump, in meters (Maynard, 12-22: see
             Terrain.jumpHeightOf): the least of its pieces', so none's left behind where the
             rest go over; down to a quarter, so squads much alike share a field. */
@@ -158,6 +155,27 @@
             there worth harm / approach steps; Infinity where it could well die. */
         hazardCost: function(squad) {
             return this.game.riskStepCost(squad, {hpSteps:this.attrs.harm / Math.max(0.05, this.attrs.approach)});
+        },
+        
+        /*  How far it is to targets for squad, by its own risks and jumps, through what
+            breakers can break (see Terrain.distanceField). With fields (what this gave other
+            squads for the same targets and breakers, this turn), one of those, if that squad
+            jumped as high and what's risky on the way (few cells are) costs this one about as
+            much: working one out is slow. */
+        fieldTo: function(targets, squad, breakers, fields = []) {
+            const g = this.game, cost = this.hazardCost(squad), jump = this.jumpOf(squad),
+                alike = ({x, y, v}) => cost(x, y) === v || Math.abs(cost(x, y) - v) <= ALIKE;
+            let same = fields.find(f => f.jump === jump && f.risky.every(alike));
+            if (!same) {
+                const risky = new Map(),
+                    field = g.distanceField(targets, FAR, true, breakers, (x, y) => {
+                        const v = cost(x, y);
+                        if (!g.isHarmless(x, y)) risky.set(g.key(x, y), {x, y, v});
+                        return v;
+                    }, jump);
+                fields.push(same = {jump, risky:[...risky.values()], field});
+            }
+            return same.field;
         },
         
         /*  How squad (its pieces; root, its leader) stands this turn (Maynard, 12-13: fight
@@ -252,20 +270,12 @@
                 // (Through the doors they'd open: see Fixtures.stepOpens. Each squad by its own
                 // risks, Maynard, 12-12, see Risks.js: squads alike, one field.)
                 const enemies = this.game.piecesOf('enemy'),
-                    fields = new Map(),
-                    fieldOf = squad => {
-                        const k = this.riskKey(squad);
-                        if (!fields.has(k)) {
-                            fields.set(k, this.game.distanceField(players, 30, true, enemies, this.hazardCost(squad), this.jumpOf(squad)));
-                        }
-                        return fields.get(k);
-                    },
-                    fd = (p, field) => field.get(this.game.key(p.x, p.y)) ?? Infinity,
-                    front = squad => Math.min(...squad.map(p => fd(p, fieldOf(squad)))),
+                    fields = [], fieldBy = new Map(), nearness = new Map(),
+                    nearest = (squad, field) => Math.min(...squad.map(p => field.get(this.game.key(p.x, p.y)) ?? Infinity)),
                     // (Its own map's squads: those of maps bridged to it are seen, but have
                     // their own turn, see Game.Maps in play)
                     mapId = this.game.gameMap.id,
-                    roots = this.game.piecesOf('enemy').filter(e => !this.game.parent(e) && e.mapId === mapId),
+                    roots = enemies.filter(e => !this.game.parent(e) && e.mapId === mapId),
                     // the most actions a squad has the points for
                     // (How many actions a squad has the points for: with an attack of its own ready
                     // that costs less than an action, that one too; see Traits.js, attack)
@@ -282,7 +292,12 @@
                         }
                         return n + most;
                     }, 0);
-                roots.sort((a, b) => front(this.game.group(a)) - front(this.game.group(b)));
+                for (const root of roots) {
+                    const squad = this.game.group(root), field = this.fieldTo(players, squad, enemies, fields);
+                    fieldBy.set(root, field);
+                    nearness.set(root, nearest(squad, field));
+                }
+                roots.sort((a, b) => nearness.get(a) - nearness.get(b));
                 for (const root of roots) {
                     if (this.game.over) return;
                     if (this.game.pieces.has(root.id)) {
@@ -307,10 +322,8 @@
                             this.wander(root);
                             continue;
                         }
-                        const sf = leash ? this.game.distanceField(targets, 30, true, squad, this.hazardCost(squad), this.jumpOf(squad)) :
-                                fieldOf(squad),
-                            near = Math.min(...squad.map(p => sf.get(this.game.key(p.x, p.y)) ?? Infinity)) <=
-                                this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
+                        const sf = leash ? this.fieldTo(targets, squad, squad) : fieldBy.get(root),
+                            near = nearest(squad, sf) <= this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
                         if (near) {
                             // Patience: the longer a nearby squad goes without landing a hit, the
                             // less it cares about exposure, so it can't hang back forever. Once
@@ -700,12 +713,8 @@
                 // each piece by its own risks)
                 risk = this.game.riskOf(squad),
                 lethal = (x, y) => risk(x, y).lethal,
-                risks = new Map(),
-                riskTo = (id, x, y) => {
-                    const p = byId.get(id), k = p.species + '|' + this.game.heightOf(p);
-                    if (!risks.has(k)) risks.set(k, this.game.riskOf(p));
-                    return risks.get(k)(x, y);
-                },
+                risks = new Map(squad.map(p => [p.id, this.game.riskOf(p)])),
+                riskTo = (id, x, y) => risks.get(id)(x, y),
                 // What stepping onto (x, y) costs squad piece id (see above), from (fx, fy)
                 proneDefense = Math.abs(this.game.gameMap.rules.proneMeleeDefense ?? 0),
                 stepRisk = (id, x, y, near) => {
@@ -1236,6 +1245,13 @@
                 // on the positions being tried).
                 expand = st => {
                     const out = [],
+                        // Another state to try, which it gives: st once piece id has done action, for
+                        // cost (an action's, if not given), with what else of it that changes
+                        next = (id, action, change, cost) => {
+                            const n = {...st, ap:spent(st, id, cost), actions:[...st.actions, {id, ...action}], ...change};
+                            out.push(n);
+                            return n;
+                        },
                         occ = occupiedBySquad(st),
                         view = {
                             posOf: id => st.pos.get(id),
@@ -1260,21 +1276,17 @@
                                 s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t, true) : null;
                             if (s) {
                                 const src = s.kit.src,
-                                    n = {
-                                        ...st,
-                                        ap:spent(st, id, s.kit.cost),
+                                    n = next(id, {x:t.x, y:t.y, ranged:true, item:s.kit.item?.id, innate:s.kit.innate?.id}, {
                                         hp:new Map(st.hp),
                                         used:src === null ? st.used :
                                             new Map(st.used).set(id + ':' + src, usedOf(st, id, src) + 1),
-                                        gain:st.gain - killValue(st) - (s.kit.weaponThrow ? A.throwWeapon : 0),
-                                        actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:s.kit.item?.id, innate:s.kit.innate?.id}]
-                                    },
+                                        gain:st.gain - killValue(st) - (s.kit.weaponThrow ? A.throwWeapon : 0)
+                                    }, s.kit.cost),
                                     h = hpOdds(n, t.id),
                                     after = struck(h, s);
                                 n.hp.set(t.id, after);
                                 n.gain += killValue(n) + (meanOf(h) - meanOf(after)) *
                                     (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0));
-                                out.push(n);
                             }
                         }
                     };
@@ -1283,14 +1295,11 @@
                         const leap = leaps.get(id);
                         if (leap && !st.leapt.has(id) && can(st, id, leap.cost)) {
                             for (const {x, y} of this.game.leapCells(view, id, leap)) {
-                                out.push({
-                                    ...st,
+                                next(id, {leap:[x, y]}, {
                                     pos:new Map(st.pos).set(id, [x, y]),
-                                    ap:spent(st, id, leap.cost),
                                     leapt:new Set(st.leapt).add(id),
-                                    gain:st.gain - A.leap - stepRisk(id, x, y, fdist(x, y) <= 2),
-                                    actions:[...st.actions, {id, leap:[x, y]}]
-                                });
+                                    gain:st.gain - A.leap - stepRisk(id, x, y, fdist(x, y) <= 2)
+                                }, leap.cost);
                             }
                         }
                         if (!can(st, id)) {
@@ -1311,18 +1320,9 @@
                         // spend them.
                         for (const other of ids) {
                             if (other > id && can(st, other) && this.game.swapOk(view, id, other)) {
-                                const pos = new Map(st.pos);
-                                pos.set(id, st.pos.get(other));
-                                pos.set(other, st.pos.get(id));
-                                out.push({
-                                    pos,
-                                    ap:spent(st, id, costs.get(id), other),
-                                    hp:st.hp,
-                                    opened:st.opened,
-                                    used:st.used,
-                                    picked:st.picked, leapt:st.leapt,
-                                    gain:st.gain,
-                                    actions:[...st.actions, {id, swap:other}]
+                                next(id, {swap:other}, {
+                                    pos:new Map(st.pos).set(id, st.pos.get(other)).set(other, st.pos.get(id)),
+                                    ap:spent(st, id, undefined, other)
                                 });
                             }
                         }
@@ -1335,30 +1335,20 @@
                             if (r.attack) {
                                 // Worth the HP it can be expected to take, and the chances of
                                 // the kill it makes.
-                                const n = {
-                                        ...st,
-                                        ap:spent(st, id),
-                                        hp:new Map(st.hp),
-                                        gain:st.gain - killValue(st),
-                                        actions:[...st.actions, {id, dx, dy, attack:true}]
-                                    },
+                                const n = next(id, {dx, dy, attack:true}, {hp:new Map(st.hp), gain:st.gain - killValue(st)}),
                                     [t] = r.hits,
                                     h = hpOdds(n, t.id),
                                     after = struck(h, strikeOn(n, id, t));
                                 n.hp.set(t.id, after);
                                 n.gain += killValue(n) + (A.hit + (t.id === this.game.playerCoreId ? A.coreHit : 0)) * (meanOf(h) - meanOf(after));
-                                out.push(n);
                             } else {
                                 const [[, x, y]] = r.moves;
-                                out.push({
-                                    ...st,
+                                next(id, {dx, dy}, {
                                     pos:new Map(st.pos).set(id, [x, y]),
-                                    ap:spent(st, id, cost),
                                     // (Less what a climb risks, see climbRisk, and what where
                                     // it steps would cost it, see stepRisk)
-                                    gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - stepRisk(id, x, y, fdist(x, y) <= 2),
-                                    actions:[...st.actions, {id, dx, dy}]
-                                });
+                                    gain:st.gain - this.climbRisk(r, gid => st.pos.get(gid)) - stepRisk(id, x, y, fdist(x, y) <= 2)
+                                }, cost);
                             }
                         }
                         // Opening a door next to it (a step into it would: see
@@ -1369,32 +1359,14 @@
                             const [tx, ty] = this.game.step(px, py, dx, dy),
                                 k = tx + ',' + ty;
                             if (!st.opened.has(k) && can(st, id) && fdist(tx, ty) < fdist(px, py) && this.game.stepAction({owner:pc.owner, x:px, y:py}, tx, ty)) {
-                                out.push({
-                                    pos:st.pos,
-                                    ap:spent(st, id),
-                                    hp:st.hp,
-                                    opened:new Set(st.opened).add(k),
-                                    used:st.used,
-                                    picked:st.picked, leapt:st.leapt,
-                                    gain:st.gain + A.approach,
-                                    actions:[...st.actions, {id, dx, dy, open:true}]
-                                });
+                                next(id, {dx, dy, open:true}, {opened:new Set(st.opened).add(k), gain:st.gain + A.approach});
                             }
                             // Striking a barrier there on the way (see Game.barrierAt), for an
                             // action: the plan doesn't count it broken, so it's worth a step of
                             // approach, as opening a door is.
                             if (can(st, id) && fdist(tx, ty) < fdist(px, py) && !this.game.isOpen(tx, ty) &&
                                 this.game.canBreakBarrier({...pc, x:px, y:py}, tx, ty)) {
-                                out.push({
-                                    pos:st.pos,
-                                    ap:spent(st, id),
-                                    hp:st.hp,
-                                    opened:st.opened,
-                                    used:st.used,
-                                    picked:st.picked, leapt:st.leapt,
-                                    gain:st.gain + A.approach,
-                                    actions:[...st.actions, {id, dx, dy, break:true}]
-                                });
+                                next(id, {dx, dy, break:true}, {gain:st.gain + A.approach});
                             }
                         }
                         // Jumping: only it moves, two cells, for an action, but it's exhausted
@@ -1406,17 +1378,8 @@
                         const [x0, y0] = st.pos.get(id),
                             near = players.some(p => there(st, p.id) > 1e-9 && this.game.cellDist(p, {x:x0, y:y0}) <= A.jumpClose);
                         for (const {x, y} of near ? [] : this.game.jumpCells(view, id, true)) {
-                            const pos = new Map(st.pos);
-                            pos.set(id, [x, y]);
-                            out.push({
-                                pos,
-                                ap:spent(st, id),
-                                hp:st.hp,
-                                opened:st.opened,
-                                used:st.used,
-                                picked:st.picked, leapt:st.leapt,
-                                gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2),
-                                actions:[...st.actions, {id, jump:[x, y]}]
+                            next(id, {jump:[x, y]}, {
+                                pos:new Map(st.pos).set(id, [x, y]), gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2)
                             });
                         }
                         strikePast(id, x0, y0, away);
@@ -1429,14 +1392,11 @@
                                     b = dist > 1 && dist <= kit.reach && there(st, t.id) > 1e-9 ?
                                         bombOn(st, id, x0, y0, t, kit) : null;
                                 if (!b) continue;
-                                const n = {
-                                    ...st,
-                                    ap:spent(st, id),
+                                const n = next(id, {x:t.x, y:t.y, ranged:true, item:kit.item.id, splash:true}, {
                                     hp:new Map(st.hp),
                                     used:new Map(st.used).set(id + ':' + kit.src, usedOf(st, id, kit.src) + 1),
-                                    gain:st.gain - killValue(st) - A.throwFlask,
-                                    actions:[...st.actions, {id, x:t.x, y:t.y, ranged:true, item:kit.item.id, splash:true}]
-                                };
+                                    gain:st.gain - killValue(st) - A.throwFlask
+                                });
                                 for (const [q, strike] of [[t, b.s], ...b.players.map(e => [e.q, splashStrike(e)])]) {
                                     const h = hpOdds(n, q.id),
                                         after = struck(h, strike);
@@ -1449,20 +1409,16 @@
                                         Math.min(1, hp / chance / Math.max(1, this.game.hpOf(q)));
                                 }
                                 n.gain += killValue(n);
-                                out.push(n);
                             }
                         }
                         // Picking up its missiles on its cell and next to it, once: pickup
                         // for each (up to 5), and rearm more if it has run out.
                         const count = st.picked.has(id) ? 0 : pickupAt(id, x0, y0);
                         if (count && can(st, id, takeCosts.get(id))) {
-                            out.push({
-                                ...st,
-                                ap:spent(st, id, takeCosts.get(id)),
+                            next(id, {pick:true}, {
                                 picked:new Set(st.picked).add(id),
-                                gain:st.gain + A.pickup * Math.min(count, 5) + (outOf(st, id) ? A.rearm : 0),
-                                actions:[...st.actions, {id, pick:true}]
-                            });
+                                gain:st.gain + A.pickup * Math.min(count, 5) + (outOf(st, id) ? A.rearm : 0)
+                            }, takeCosts.get(id));
                         }
                     }
                     return out;

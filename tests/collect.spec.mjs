@@ -214,13 +214,13 @@ test('a flagged stack in a quiver with no room left starts another where the pie
         // Nowhere else for it either (nothing it carries things in, as it is)
         const targets = g.stowTargets;
         g.stowTargets = () => [];
-        const isGoal = () => g.exploreGoal(c).isGoal;
-        out.none = [g.nextCollect(c), isGoal()(1, 0) || isGoal()(0, 0)];
+        const goesTo = (x, y) => g.detoursFor(c).has(g.key(x, y));
+        out.none = [g.nextCollect(c), goesTo(1, 0) || goesTo(0, 0)];
         g.autoCollect();
         out.noneLeft = g.countOf(g.groundAt(1, 0), 'arrow');
         // With room where it carries things: a new stack, flagged, not in a hand
         g.stowTargets = targets;
-        out.some = isGoal()(0, 0);
+        out.some = goesTo(0, 0);
         g.autoCollect();
         const others = [];
         const look = h => (h.inventory?.items ?? []).forEach(i => {

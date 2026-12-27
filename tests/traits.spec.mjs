@@ -73,6 +73,34 @@ test('a creature has its species\', backgrounds\', profile\'s and own traits, ea
     ]);
 });
 
+test('what comes of a creature\'s traits is worked out once, and again when they change, or what gives them, or the data', async ({page}) => {
+    const r = await page.evaluate(TRY => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {};
+        hc.traits.define(TRY);
+        out.once = [g.traitIds(c) === g.traitIds(c), g.templateOf(c) === g.templateOf(c), Object.isFrozen(g.traitIds(c))];
+        const has = id => [g.hasTrait(c, id), g.traitIds(c).includes(id)], was = has('tough');
+        g.gainTrait(c, 'tough');
+        out.gained = [was, has('tough')];
+        // (A copy of it, elsewhere say, and one of another species)
+        out.copy = [g.traitIds({...c}).join() === g.traitIds(c).join(), g.templateOf({...c, species:'ogre'}).id];
+        c.species = 'goblin';
+        out.species = [g.templateOf(c).id, g.heightOf(c) < 1.5];
+        // (The trait's gone from the data; back, it has it again)
+        const {tough, ...rest} = TRY;
+        hc.traits.define(rest);
+        out.data = [has('tough')];
+        hc.traits.define({...rest, tough});
+        out.data.push(has('tough'));
+        g.loseTrait(c, 'tough');
+        out.lost = has('tough');
+        return out;
+    }, TRY);
+    expect(r).toEqual({
+        once:[true, true, true], gained:[[false, false], [true, true]], copy:[true, 'ogre'], species:['goblin', true],
+        data:[[false, false], [true, true]], lost:[false, false]
+    });
+});
+
 test('traits add: resistance, armor; immunities combine as chances; a range is rolled once for each', async ({page}) => {
     const r = await page.evaluate(TRY => {
         const g = hc.app.game, c = g.getPlayerCore(), before = {armor:g.armorFor(c, 'slashing')};

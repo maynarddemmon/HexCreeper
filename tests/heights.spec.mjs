@@ -104,7 +104,7 @@ test('a piece reaches as far up as it\'s tall, and down half that; further down,
             g.groundAt(1, -1)?.inventory.items.map(it => it.kind));
         // Drinking and filling only from pools in reach; pouring anywhere not too far up
         out.push(g.fluidSources(c).map(s => s.ref), g.playerFill(c, flask.id, 'source:-1,0'));
-        out.push(g.pourTargets(c, flask.id).map(q => q.x + ',' + q.y).sort());
+        out.push(g.cellsAround(c, 'down').filter(q => !g.pourProblem(c, flask.id, q.x, q.y)).map(q => q.x + ',' + q.y).sort());
         // The cells round it (its own first), all, those in reach by hand, and those in reach
         // only down too
         const cells = reach => g.cellsAround(c, reach).map(q => q.x + ',' + q.y);

@@ -89,6 +89,8 @@
         // A need's name as it is in its rules' names: "Thirst"
         cap = need => need[0].toUpperCase() + need.slice(1),
         
+        NOTHING = Object.freeze(Object.fromEntries(STATS.map(s => [s, 0]))), // what a need in the middle does to stats
+        
         LEVELS = ['min', 'low', 'mid', 'high']; // what a need's value can make it (see needLevel)
     
     AbsoluteMaxModifier.register(MODIFIER_WEARINESS, Weariness);
@@ -192,18 +194,17 @@
             HighStats rule, of its own level and stats; low at its min, times its
             MinMultiplier), all 0 in the middle, or without needs. */
         needStats: function(p, need) {
-            const level = this.needLevel(p, need),
-                rule = level === 'high' ? 'HighStats' : level === 'low' || level === 'min' ? 'LowStats' : null,
-                times = level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1,
-                vars = {level:p.level, ...p.stats},
-                table = rule ? this.ruleTable(need + rule, vars) : {};
+            const level = this.needLevel(p, need);
+            if (!level || level === 'mid') return NOTHING;
+            const times = level === 'min' ? this.needRule(need + 'MinMultiplier', p) : 1,
+                table = this.ruleTable(need + (level === 'high' ? 'HighStats' : 'LowStats'), {level:p.level, ...p.stats});
             return Object.fromEntries(STATS.map(s => [s, (table[s] || 0) * times]));
         },
         
         /*  What all piece p's needs do to each of its stats: {stat:n}. */
         needsStats: function(p) {
-            const all = this.hasNeeds(p) ? NEEDS.map(n => this.needStats(p, n)) : [];
-            return Object.fromEntries(STATS.map(s => [s, all.reduce((n, t) => n + t[s], 0)]));
+            const all = NEEDS.map(n => this.needStats(p, n)).filter(t => t !== NOTHING);
+            return all.length ? Object.fromEntries(STATS.map(s => [s, all.reduce((n, t) => n + t[s], 0)])) : NOTHING;
         },
         
         /*  Piece p's max HP follows what its needs do to its stats (con, fatigued): worked

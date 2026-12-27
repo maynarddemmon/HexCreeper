@@ -207,46 +207,41 @@
             }
         },
         
-        /*  A teleporter's rings (see drawTeleporter), turning, on the top of an open altar,
-            its middle (cx, cy) on the screen, ts the scale there, size its kind's. */
-        drawPortal = ([cx, cy], ts, size) => {
-            const spin = ANIM.on ? performance.now() / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
+        /*  A teleporter's three open rings, round (cx, cy) on the screen: s the scale there, the
+            i-th radius(i) of that; turning, if they do (at the time now), each the other way
+            from the next (with moves animated, see TELEPORTER: the frame asks to be drawn
+            again, see render). */
+        drawRings = (cx, cy, s, radius, turns, now) => {
+            const spin = turns && ANIM.on ? now / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
             if (spin) turning.on = true;
-            ctx.save();
             ctx.strokeStyle = css('--teleporter');
-            ctx.lineWidth = Math.max(1, ts * 0.035);
+            ctx.lineWidth = Math.max(1, s * 0.035);
             for (let i = 0; i < 3; i++) {
-                const r = ts * size * HEX_APOTHEM * (0.9 - i * 0.25), a = i * 2.1 + (i % 2 ? -spin : spin);
+                const a = i * 2.1 + (i % 2 ? -spin : spin);
                 ctx.beginPath();
-                ctx.arc(cx, cy, r, a, a + Math.PI * 1.5);
+                ctx.arc(cx, cy, s * radius(i), a, a + Math.PI * 1.5);
                 ctx.stroke();
             }
+        },
+        
+        /*  A teleporter's rings, turning, on the top of an open altar, its middle (cx, cy) on
+            the screen, ts the scale there, size its kind's. */
+        drawPortal = ([cx, cy], ts, size) => {
+            ctx.save();
+            drawRings(cx, cy, ts, i => size * HEX_APOTHEM * (0.9 - i * 0.25), true, performance.now());
             ctx.restore();
         },
         
-        // A teleporter (see Teleporters.js): its hex tinted, and three open rings in it,
-        // each smaller; on, they turn (at the time now), each the other way from the next,
-        // with moves animated (see TELEPORTER: the frame asks to be drawn again, see
-        // render); off, it's dim and they're still.
+        // A teleporter (see Teleporters.js): its hex tinted, and its rings in it (see
+        // drawRings), turning if it's on; off, it's dim and they're still.
         drawTeleporter = (t, now) => {
-            const s = sizeAt(t.x, t.y),
-                [cx, cy] = cellCenter(t.x, t.y),
-                spin = t.on && ANIM.on ? now / 1000 * TELEPORTER.SPIN * 2 * Math.PI : 0;
-            if (spin) turning.on = true;
             ctx.save();
             if (!t.on) ctx.globalAlpha = 0.4;
             ctx.beginPath();
             addCellPath(t.x, t.y, 1);
             ctx.fillStyle = css('--teleporter-bg');
             ctx.fill();
-            ctx.strokeStyle = css('--teleporter');
-            ctx.lineWidth = Math.max(1, s * 0.035);
-            for (let i = 0; i < 3; i++) {
-                const r = s * (0.36 - i * 0.1), a = i * 2.1 + (i % 2 ? -spin : spin);
-                ctx.beginPath();
-                ctx.arc(cx, cy, r, a, a + Math.PI * 1.5);
-                ctx.stroke();
-            }
+            drawRings(...cellCenter(t.x, t.y), sizeAt(t.x, t.y), i => 0.36 - i * 0.1, t.on, now);
             ctx.restore();
         },
         

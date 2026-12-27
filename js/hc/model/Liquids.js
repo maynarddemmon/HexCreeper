@@ -196,12 +196,6 @@
             return named?.name ?? (main ? pkg.items.get(main)?.name ?? main : pkg.items.get(LIQUID).name);
         },
         
-        /*  What liquid it is, in words: its name's description, or its main fluid's. */
-        liquidDescription: function(it) {
-            const named = pkg.liquids.nameFor(this.liquidShares(it)), main = this.mainFluid(it);
-            return named?.description ?? (main ? pkg.items.get(main)?.description ?? '' : '');
-        },
-        
         /*  How much of liquid it is drunk at once, in milliliters: its name's dose, or its
             main fluid's (see Items.parseItem: dose, as many of it as its volume is). */
         liquidDose: function(it) {

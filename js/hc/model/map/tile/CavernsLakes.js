@@ -5,6 +5,7 @@
     'use strict';
     
     const {hex, hexDist, TERRAIN_STEPS_PER_METER:STEPS, cavernsKit:{DEADLY_APART, MIN_REACH, sweep}} = pkg,
+        {cellOf} = pkg.hex,
         ISLAND_LEAST = 3,        // the least cells an island has: fewer, it's under
         LAKE_LEAST = 4,          // the least cells a lake has: fewer, it's left floor
         ISLAND_SCALE = 3,        // how far apart islands are (see smoothNoise), cells
@@ -38,7 +39,6 @@
             if (!full || !this.network) return;
             if (this.shelving) this.shelfAt('0,0'); // (worked out now: this.lowest, this.ramps)
             const mix = pkg.surfaceMix(a.lakeMix),
-                cellOf = k => k.split(',').map(Number),
                 round = k => {
                     const [x, y] = cellOf(k);
                     return hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy));

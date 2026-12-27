@@ -77,6 +77,9 @@
         keyDirs:KEY_DIRS,
         dist: (a, b) => hexDist(a.x - b.x, a.y - b.y),
         center: (q, r) => [q + r / 2, r * HALF_SQRT3],
+        // What a text key "x,y" (as [x, y].join() makes one: the map generators') is of, a cell,
+        // a block of them or a cavern: [x, y]. (The game's keys are numbers: see cellKey.)
+        cellOf: k => k.split(',').map(Number),
         cellAtWorld: (wx, wy) => {
             const r = wy / HALF_SQRT3;
             return cubeRound(wx - r / 2, r);

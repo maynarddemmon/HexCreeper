@@ -5,6 +5,7 @@
     'use strict';
     
     const {hex, TERRAIN_STEPS_PER_METER:STEPS, cavernsKit:{POOL_GRADE, VALLEY, MIN_REACH}} = pkg,
+        {cellOf} = pkg.hex,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         {hypot, ceil, floor, max} = Math,
@@ -107,7 +108,7 @@
                     return out;
                 },
                 centerOf = key => {
-                    const s = this.site(...key.split(',').map(Number)), c = hex.cellAtWorld(s.wx, s.wy);
+                    const s = this.site(...cellOf(key)), c = hex.cellAtWorld(s.wx, s.wy);
                     return [c.x, c.y];
                 },
                 height = new Map(),
@@ -194,14 +195,14 @@
                 // Its pools: site key -> the keys of its cells
                 pools = new Map();
             for (const k of wet) {
-                const [i, j] = k.split(',').map(Number),
+                const [i, j] = cellOf(k),
                     cavern = this.cavern(i, j);
                 // (Not where it drains away)
                 if (cavern.size && rng() * 100 < spec.pools && !sinks.includes(k) && !avoided.has(k)) {
                     const s = this.site(i, j),
                         size = spec.poolSize[0] + rng() * (spec.poolSize[1] - spec.poolSize[0]),
                         cells = [...cavern].map(ck => {
-                            const [wx, wy] = hex.center(...ck.split(',').map(Number));
+                            const [wx, wy] = hex.center(...cellOf(ck));
                             return [ck, hypot(wx - s.wx, wy - s.wy)];
                         }).sort((p, q) => p[1] - q[1] || (p[0] < q[0] ? -1 : 1));
                     pools.set(k, new Set(cells.slice(0, max(1, Math.round(cells.length * size / 100))).map(([ck]) => ck)));
@@ -213,7 +214,7 @@
             // start's or a place's (0), raised above it upstream. So the ground falls along
             // it, and its bed's carved a step or two into it.
             const fixed = k => this.isFixedSite(k),
-                level = k => this.levelOf(...k.split(',').map(Number)),
+                level = k => this.levelOf(...cellOf(k)),
                 fall = tk => {
                     const path = this.tunnel(tk).path;
                     return BED_FALL * path[path.length - 1].s / STEPS;
@@ -306,7 +307,7 @@
             cells.sort((p, q) => p[1][0] - q[1][0]);
             for (const [k, [d, tk]] of cells) {
                 if (level.has(k)) continue;
-                const w = this.water.get(k), [x, y] = k.split(',').map(Number),
+                const w = this.water.get(k), [x, y] = cellOf(k),
                     depth = c => (c.mix?.[spec.liquid] ?? 0) / PER_MM,
                     ground = w.top * 1000 / STEPS,
                     below = hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy))
@@ -321,7 +322,7 @@
                 const flat = [k];
                 if (w.pool) {
                     for (let i = 0; i < flat.length; i++) {
-                        const [qx, qy] = flat[i].split(',').map(Number);
+                        const [qx, qy] = cellOf(flat[i]);
                         for (const [dx, dy] of hex.dirs) {
                             const n = (qx + dx) + ',' + (qy + dy), c = this.water.get(n);
                             if (c?.pool && !flat.includes(n)) {
@@ -359,7 +360,7 @@
         bedOf: function(spec, edges, pools, rng) {
             const {tunnelWidthMax} = this.attrs,
                 carve = new Map(edges.map(([, , tk]) => [tk, spec.carve[0] + floor(rng() * (spec.carve[1] - spec.carve[0] + 1))])),
-                lineAt = k => this.levelOf(...k.split(',').map(Number)) * STEPS,
+                lineAt = k => this.levelOf(...cellOf(k)) * STEPS,
                 poolAt = new Map(), // cell key -> its pool's site key
                 poolLevel = new Map(), // pool site key -> its level (steps)
                 beds = new Map(),   // cell key -> the least level it's carved to
@@ -416,14 +417,14 @@
             if (spec.bankSteps > 1) {
                 for (const k of new Set([...beds.keys(), ...poolAt.keys()])) {
                     if (!inBed(k)) continue;
-                    const [x, y] = k.split(',').map(Number);
+                    const [x, y] = cellOf(k);
                     if (hex.dirs.some(([dx, dy]) => !inBed((x + dx) + ',' + (y + dy)))) {
                         inFrom.set(k, 1);
                         queue.push(k);
                     }
                 }
                 for (let i = 0; i < queue.length; i++) {
-                    const [x, y] = queue[i].split(',').map(Number), n = inFrom.get(queue[i]) + 1;
+                    const [x, y] = cellOf(queue[i]), n = inFrom.get(queue[i]) + 1;
                     for (const [dx, dy] of hex.dirs) {
                         const q = (x + dx) + ',' + (y + dy);
                         if (inBed(q) && !inFrom.has(q)) {
@@ -449,7 +450,7 @@
                 const level = poolLevel.get(site);
                 if (level === undefined) continue;
                 // (Its ground, and round it, at its banks')
-                const [x, y] = k.split(',').map(Number),
+                const [x, y] = cellOf(k),
                     // (Shallower toward its edge: see poolDepth; with bankSteps, its banks
                     // stepping down to it, its carve and depth together, to all of them
                     // bankSteps and POOL_GRADE cells in, those near its edge above its level,

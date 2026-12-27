@@ -63,8 +63,8 @@
             if (T.network) {
                 let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
                 for (const site of T.network.sites.keys()) {
-                    for (const k of T.cavern(...site.split(',').map(Number))) {
-                        const [x, y] = k.split(',').map(Number);
+                    for (const k of T.cavern(...pkg.hex.cellOf(site))) {
+                        const [x, y] = pkg.hex.cellOf(k);
                         [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
                     }
                 }
@@ -75,10 +75,10 @@
                     for (let y = y0 - pad; y <= y1 + pad; y++) blocks.add(T.blocks.of(x, y).join());
                 }
                 g.withMap(m, () => {
-                    for (const b of blocks) T.makeBlock(...b.split(',').map(Number));
+                    for (const b of blocks) T.makeBlock(...pkg.hex.cellOf(b));
                 });
                 for (const b of blocks) {
-                    for (const {x, y} of T.blocks.cells(...b.split(',').map(Number))) keys.add(g.key(x + ox, y + oy));
+                    for (const {x, y} of T.blocks.cells(...pkg.hex.cellOf(b))) keys.add(g.key(x + ox, y + oy));
                 }
             } else {
                 for (const [sx, sy] of startsOf(m)) {

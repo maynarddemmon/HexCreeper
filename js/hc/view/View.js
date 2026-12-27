@@ -574,17 +574,6 @@
                 draw();
             },
             
-            strokeCell: (x, y, color, width, insetPx=2, dash=null) => {
-                ctx.beginPath();
-                addCellPath(x, y, insetPx);
-                ctx.closePath(); // (one cell: its first corner joined)
-                ctx.strokeStyle = typeof color === 'string' && color.startsWith('--') ? css(color) : color;
-                ctx.lineWidth = width;
-                if (dash) ctx.setLineDash(dash);
-                ctx.stroke();
-                if (dash) ctx.setLineDash([]);
-            },
-            
             // The keys of the cells within `range` steps of `c` (through level bridges too: see
             // Terrain.step), a Set.
             regionCells: (c, range) => {

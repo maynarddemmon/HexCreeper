@@ -8,6 +8,7 @@
             attrs:{pick}, hex,
             cavernsKit:{TAU, CELL_AREA, JITTER, JUNCTION_JITTER, WOBBLE, WOBBLE_MAX, MIN_REACH, MAX_STEP, wander, loop, sweep}
         } = pkg,
+        {cellOf} = pkg.hex,
         
         {sqrt, sin, cos, atan2, hypot, ceil, floor, max, PI} = Math,
         
@@ -56,12 +57,12 @@
                 findsPlaces = Object.keys(this.places ?? {}).length > this.placesFound.size,
                 size = n.cells.size,
                 caverns = findsPlaces ?
-                    n.order.filter(k => !this.site(...k.split(',').map(Number)).junction).length : 0;
+                    n.order.filter(k => !this.site(...cellOf(k)).junction).length : 0;
             n.sites.set(key, {parent, deadEnd:false});
             n.order.push(key);
             if (parent) {
                 n.edges.add(CTG.tunnelKey(key, parent.join()));
-                n.sites.get(key).deadEnd = this.wantsDeadEnd(i, j) && n.order.some(k => k !== key && this.growable(...k.split(',').map(Number)).length > 0);
+                n.sites.get(key).deadEnd = this.wantsDeadEnd(i, j) && n.order.some(k => k !== key && this.growable(...cellOf(k)).length > 0);
                 if (!n.sites.get(key).deadEnd) {
                     for (const [di, dj] of hex.dirs) {
                         const nk = (i + di) + ',' + (j + dj),
@@ -96,7 +97,7 @@
             let done = false;
             while (!done && n.cells.size < budget) {
                 const options = n.order.map(key => {
-                        const [i, j] = key.split(',').map(Number);
+                        const [i, j] = cellOf(key);
                         return {from:[i, j], to:this.growable(i, j, within)};
                     }).filter(o => o.to.length),
                     pairs = options.flatMap(o => o.to.map(to => [o.from, to]));
@@ -332,7 +333,7 @@
         // arrives. Its width varies as it goes.
         tunnel: function(tk) {
             if (!this.tunnels.has(tk)) {
-                const [a, b] = tk.split('|').map(k => this.site(...k.split(',').map(Number))),
+                const [a, b] = tk.split('|').map(k => this.site(...cellOf(k))),
                     joined = this.isJoined([a.i, a.j], [b.i, b.j]),
                     rng = this.game.rngFor('cave-tunnel', tk),
                     {tunnelWidthMin:w0, tunnelWidthMax:w1} = this.attrs,

@@ -313,7 +313,7 @@ test('while going (or exploring), pointing at a cell says what\'s there, as ever
     expect(await page.evaluate(() => hc.app.game.getPlayerCore().x)).toBeLessThan(8);   // (still going)
 });
 
-// ---- Explore's detours (see Navigation.exploreGoal) ----
+// ---- Explore's detours (see Navigation.detoursFor) ----
 // Fog on, nothing seen but round the core, so the nearest edge is a step or two away; a
 // fixture you know of (or gold on the ground you've seen) further off, within the detour.
 const seeAround = page => page.evaluate(() => {

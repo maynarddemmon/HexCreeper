@@ -79,6 +79,10 @@
             return out;
         },
         
+        /*  Whether what top (one of a piece's reachHolders) holds is yours: carried by it, or by
+            another of your pieces next to it. */
+        isYours: top => top.ref === 'piece' || top.ref.startsWith('party:'),
+        
         /*  Item id, wherever piece p can get at it (not in a fixture that isn't open, nor
             below it: see reachHolders): {item, holder (what holds it), top (the reachHolders
             entry it's in)}, or null. */
@@ -185,7 +189,7 @@
                 retval = p;
             } else if (typeof ref === 'number') {
                 const top = this.reachItem(p, ref)?.top;
-                retval = top?.ref === 'piece' || top?.ref.startsWith('party:') ? top.holder : null;
+                retval = top && this.isYours(top) ? top.holder : null;
             } else if (ref?.startsWith('party:')) {
                 retval = this.reachHolders(p).find(t => t.ref === ref)?.holder ?? null;
             }
@@ -198,7 +202,7 @@
             weight is what's in it too, so that's for what goes into one). */
         carrierRoom: function(p, found, ref) {
             const carrier = this._carrierOf(p, ref),
-                from = found.top.ref === 'piece' || found.top.ref.startsWith('party:') ? found.top.holder : null;
+                from = this.isYours(found.top) ? found.top.holder : null;
             if (!carrier || carrier === from) return Infinity;
             const left = this.inventoryLimits(carrier).weight - this.inventoryTotals(carrier).weight,
                 each = this.itemWeight(found.item) / found.item.count;
@@ -218,27 +222,30 @@
             } : null;
         },
         
+        /** @private N of the item found (see reachItem) are taken out of where they are, to go
+            somewhere else, no longer equipped or held (the rest of a stack held still is).
+            The gold in them is found (see Items.js: goldFound) if none of your pieces had it,
+            nor left it there, and one will carry it now (carried). Returns them. */
+        _takeFound: function({item, holder, top}, n, carried) {
+            const finds = carried && !this.isYours(top) && !item.left, taken = this.takeOut(holder, item, n);
+            this.unequip(taken);
+            if (finds) this.goldFound += this.countOf({inventory:{items:[taken]}}, ITEM_GOLD);
+            return taken;
+        },
+        
         /** @private Piece p moves item id into the holder ref names, as much as fits (or no
             more than count, if given: moveProblem has said it can; what it costs is spent by
-            its caller). Returns what it moved, in words (see itemLabel). The gold in it is
-            found (see Items.js: goldFound) if it goes from anywhere but your pieces into what
-            one of them carries, and none of them left it there. */
+            its caller). Returns what it moved, in words (see itemLabel). */
         _move: function(p, id, ref, count = Infinity) {
-            const found = this.reachItem(p, id),
-                {item, holder} = found,
-                yours = found.top.ref === 'piece' || found.top.ref.startsWith('party:'),
-                finds = !yours && !item.left && !!this._carrierOf(p, ref),
+            const found = this.reachItem(p, id), {item} = found, carried = !!this._carrierOf(p, ref),
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
-                to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), found.item),
+                to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), item),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this.carrierRoom(p, found, ref), count)),
-                label = this.itemLabel(item, n);
-            const moved = this.takeOut(holder, item, n);
-            this.unequip(moved); // (it's no longer carried as it was; the rest of a stack held, still held)
-            if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
+                label = this.itemLabel(item, n), moved = this._takeFound(found, n, carried);
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
             // one, it can be again: see Collect.js)
-            if (this._carrierOf(p, ref)) {
+            if (carried) {
                 delete moved.left;
             } else {
                 moved.left = true;
@@ -356,24 +363,14 @@
         
         /** @private Piece p moves item id onto the stack onto, as many as it can (see
             stackCount), no more than count (stackProblem has said it can; what it costs is
-            spent by its caller), the two one stack (what they're soaked with pooled; going
-            off when the sooner would: see addItem). Returns what it moved, in words. Gold,
-            found, as _move finds it. */
+            spent by its caller), the two one stack (see joinStack). Returns what it moved,
+            in words. */
         _stack: function(p, id, onto, count = Infinity) {
-            const found = this.reachItem(p, id), place = this._stackPlace(p, onto),
-                {item, holder} = found, there = place.at.item,
-                yours = found.top.ref === 'piece' || found.top.ref.startsWith('party:'),
+            const found = this.reachItem(p, id), place = this._stackPlace(p, onto), there = place.at.item,
                 carried = !!this._carrierOf(p, place.ref),
-                finds = !yours && !item.left && carried,
                 n = Math.max(1, Math.min(this.stackCount(p, id, onto).fits, count)),
-                label = this.itemLabel(item, n),
-                moved = this.takeOut(holder, item, n);
-            this.unequip(moved); // (the rest of a stack held, still held)
-            if (finds) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
-            this.decayIn(moved, place.at.holder);
-            this.moveSoaked(moved, there, n, n);
-            there.count += n;
-            this.soonerDecay(there, moved);
+                label = this.itemLabel(found.item, n);
+            this.joinStack(place.at.holder, there, this._takeFound(found, n, carried));
             // (Left where none of your pieces carries it: see _move)
             if (!carried) there.left = true;
             this.tidyAround(p);

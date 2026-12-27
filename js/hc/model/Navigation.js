@@ -15,7 +15,7 @@
     ground it hasn't seen that's no further. A jump is a cell on the route that isn't next
     to the one before.
     
-    Explore goes out of its way (see exploreGoal), up to the exploreDetour
+    Explore goes out of its way (see detoursFor), up to the exploreDetour
     rule's steps (8), for what it would pick up (on the ground, more of what it
     auto-collects, gold always, or a corpse it hasn't looked in: see Collect.js, which picks
     it up once it's next to it) and, while any of its swarm is hurt, a heal tile; Go to
@@ -159,21 +159,22 @@
         // (see walkOrJump), or null.
         routeTo: function(p, x, y) {return this.walkOrJump(p, this._isAt(x, y), true);},
         
-        // A route for piece p to where it explores next (see exploreGoal), through cells
-        // you've seen, or null (jumping, only with nothing left to walk to).
+        /*  A route for piece p to where it explores next, through cells you've seen: a detour,
+            if there's one within the exploreDetour rule's steps (see detoursFor); else to
+            the nearest that's next to one you haven't (where there's more to see), jumping
+            only with nothing left to walk to; or null. */
         exploreRoute: function(p) {
-            const {isGoal, radius} = this.exploreGoal(p);
-            return radius < RADIUS ? this.searchRoute(p, isGoal, false, radius) : this.walkOrJump(p, isGoal, false);
+            const goals = this.detoursFor(p);
+            return goals.size && this.searchRoute(p, (x, y) => goals.has(this.key(x, y)), false, this.gameMap.rules.exploreDetour) ||
+                this.walkOrJump(p, this._isEdge(), false);
         },
         
-        /*  Where piece p, exploring, heads next: {isGoal(x, y), radius}. A detour, if
-            there's one within the exploreDetour rule's steps: a cell on or next to ground
-            you've seen with something it would collect (see _collectOn; next to it, only
-            one it would be in reach of from there: see Terrain.reachOf), or, while any of
-            its swarm (its whole tree) is hurt, a heal tile you know of with something left in
-            it. Else the nearest cell you've seen that's next to one you haven't (where
-            there's more to see). */
-        exploreGoal: function(p) {
+        /*  The cells piece p, exploring, would go out of its way to, if they're near enough
+            (their keys): on or next to ground you've seen with something it would collect
+            (see _collectOn; next to it, only one it would be in reach of from there: see
+            Terrain.reachOf), or, while any of its swarm (its whole tree) is hurt, a heal
+            tile you know of with something left in it. */
+        detoursFor: function(p) {
             const reach = this.gameMap.rules.exploreDetour ?? 0,
                 goals = new Set();
             if (reach > 0) {
@@ -196,9 +197,7 @@
                     }
                 }
             }
-            const detour = (x, y) => goals.has(this.key(x, y));
-            return goals.size && this.searchRoute(p, detour, false, reach) ? {isGoal:detour, radius:reach} :
-                {isGoal:this._isEdge(), radius:RADIUS};
+            return goals;
         },
         
         /*  Whether on ground g there's something piece p, collecting into its stacks (see

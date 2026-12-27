@@ -11,6 +11,7 @@
             TERRAIN_STEPS_PER_METER:STEPS, clamp, rollBetween, Parts,
             cavernsKit:{DEADLY_APART, isLiquid, POOL_GRADE, VALLEY}
         } = pkg,
+        {cellOf} = pkg.hex,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         {sin, cos, atan2, hypot, floor, max} = Math,
@@ -54,8 +55,8 @@
                 retval = null;
                 const a = this.attrs,
                     rng = this.game.rngFor('cave-door', key),
-                    [i, j] = end.split(',').map(Number),
-                    other = tk.split('|').find(k => k !== end).split(',').map(Number),
+                    [i, j] = cellOf(end),
+                    other = cellOf(tk.split('|').find(k => k !== end)),
                     s = this.site(i, j);
                 if (a.doorChance > 0 && rng() * 100 < a.doorChance && !s.junction && !this.isJoined([i, j], other) &&
                     !this.isWetTunnel(tk)) {
@@ -129,7 +130,7 @@
                             }).filter(m => m >= 0),
                             once = through.includes(n) && through.at(-1) - through[0] === through.length - 1,
                             ok = once && t.cells.has(doorKey) && [doorKey, ...walls, ...beyond].every(k => {
-                                const [x, y] = k.split(',').map(Number);
+                                const [x, y] = cellOf(k);
                                 return !elsewhere(k) && hexDist({x, y}, {x:0, y:0}) > 1;
                             }) && neighborOpen([0, 1]) && neighborOpen([3, 4]);
                         if (ok) retval = {door:doorKey, facing, subtype, walls};
@@ -201,7 +202,7 @@
                 retval = this.regions.get(id);
                 if (!retval) {
                     const {kind, cells} = this.regionsAround(x, y).find(r => r.id === id),
-                        own = new Set([...cells].filter(c => this.regionIdAt(...c.split(',').map(Number)) === id));
+                        own = new Set([...cells].filter(c => this.regionIdAt(...cellOf(c)) === id));
                     retval = {kind, id, cells:own, size:own.size, start:cells.has('0,0')};
                     this.regions.set(id, retval);
                 }
@@ -248,7 +249,7 @@
             they're not made yet: so what's open there is known, as before spawning there. */
         makeRegion: function(region) {
             for (const k of region.cells) {
-                this.makeBlock(...this.blocks.of(...k.split(',').map(Number)));
+                this.makeBlock(...this.blocks.of(...cellOf(k)));
             }
         },
         
@@ -325,9 +326,6 @@
             }
             return retval;
         },
-        
-        // The surface cell (x, y) is in a patch of (the nearest patch's), or undefined.
-        patchSurfaceAt: function(x, y) {return this.patchAt(x, y)?.subtype;},
         
         // The patch cell (x, y) is in (the nearest: see surfacePatchAt), {subtype, radius, x,
         // y (where it starts)}, or null.

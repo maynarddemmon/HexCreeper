@@ -23,7 +23,16 @@
     
     const {I18N:{get:i18n}} = myt,
         {EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, Parts} = pkg,
-        CARRY_NEAR = 2; // how near a piece (hexes) what's linked below it goes with it, by a teleporter that carries it
+        CARRY_NEAR = 2, // how near a piece (hexes) what's linked below it goes with it, by a teleporter that carries it
+        
+        // (See jumpOffsets)
+        JUMPS = pkg.hex.dirs.flatMap(([ax, ay], i, dirs) => {
+            const [bx, by] = dirs[(i + 1) % 6];
+            return [
+                {dx:2 * ax, dy:2 * ay, over:[[ax, ay]]},
+                {dx:ax + bx, dy:ay + by, over:[[ax, ay], [bx, by]]}
+            ];
+        });
     
     pkg.Movement = new JS.Module('Movement', {
         /*  Whether piece p is kept out of (x, y): an enemy, out of a safe map (see GameMap:
@@ -230,16 +239,7 @@
         
         /*  The twelve jumps from a cell, [{dx, dy, over}]: two steps away, straight over one
             cell or between two, with the offsets of the cells passed over. */
-        jumpOffsets: function() {
-            const dirs = pkg.hex.dirs;
-            return dirs.flatMap(([ax, ay], i) => {
-                const [bx, by] = dirs[(i + 1) % 6];
-                return [
-                    {dx:2 * ax, dy:2 * ay, over:[[ax, ay]]},
-                    {dx:ax + bx, dy:ay + by, over:[[ax, ay], [bx, by]]}
-                ];
-            });
-        },
+        jumpOffsets: () => JUMPS,
         
         /*  The jumps from (x, y), [{x, y, over}]: where each lands, and the cells ([[x, y],
             ...]) it passes over (see jumpOffsets), each a step on from the last (see
@@ -247,8 +247,11 @@
             and is one only if it lands on the same cell by either (near the end of a
             bridge's face, it might not). */
         jumpsFrom: function(x, y) {
+            if (!this.nearBridge(x, y)) {
+                return JUMPS.map(({dx, dy, over}) => ({x:x + dx, y:y + dy, over:over.map(([ox, oy]) => [x + ox, y + oy])}));
+            }
             const out = [];
-            for (const {over} of this.jumpOffsets()) {
+            for (const {over} of JUMPS) {
                 const [[ax, ay], [bx, by] = [ax, ay]] = over,
                     a = this.step(x, y, ax, ay),
                     [lx, ly] = this.step(...a, bx, by);
@@ -452,10 +455,8 @@
             this.applyMoves(p, [...landed].map(([q, [lx, ly]]) => [q.id, lx, ly]), 'teleport');
             for (const q of landed.keys()) this.fx(q.x, q.y, q === p ? i18n(look ? 'fx-' + look : 'fx-teleported') : '', '--place-ink', {});
             this.logCombat({kind:'teleport', a:this.whoOf(p), carried:landed.size - 1, ...look ? {look} : {}});
-            // (Into another map: its name, over it, and in the log; and the maps bridged
-            // to it are in play, see Game.makeBridged)
+            // (Into another map: its name, over it, and in the log)
             if (target !== was) {
-                this.makeBridged();
                 this.fx(p.x, p.y, target.name ?? '', '--place-ink', {delay:400, follow:p.id});
                 this.logCombat({kind:'enter-map', a:this.whoOf(p), map:target.name ?? ''});
             }

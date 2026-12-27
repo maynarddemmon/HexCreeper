@@ -339,29 +339,9 @@
             'player', 'missing', 'unabsorbent', 'wrung' (nothing to get out of it),
             'inedible', 'needless' or 'ap' (the consumeCost rule's). */
         suckProblem: function(p, id) {
-            const found = p?.owner === 'player' ? this.findItem(p, id) : null,
-                drink = this.suckDrink(p, id);
-            let retval;
-            if (this.over) {
-                retval = 'over';
-            } else if (p?.owner !== 'player') {
-                retval = 'player';
-            } else if (!found) {
-                retval = 'missing';
-            } else if (!this.absorbsOf(found.item)) {
-                retval = 'unabsorbent';
-            } else if (!drink) {
-                retval = 'wrung';
-            } else if (!this.isConsumable(drink)) {
-                retval = 'inedible';
-            } else if (!this.hasNeeds(p)) {
-                retval = 'needless';
-            } else if (!this.canAfford(p, this.consumeCostOf(p, drink))) {
-                retval = 'ap';
-            } else {
-                retval = '';
-            }
-            return retval;
+            const found = p?.owner === 'player' ? this.findItem(p, id) : null, drink = this.suckDrink(p, id);
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !found ? 'missing' :
+                !this.absorbsOf(found.item) ? 'unabsorbent' : !drink ? 'wrung' : this._consumeWhy(p, drink);
         },
         
         /*  Piece p drinks from item id (see suckDrink), if it can (see suckProblem): it

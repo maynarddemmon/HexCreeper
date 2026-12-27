@@ -1399,13 +1399,13 @@
             back up, and what goes after a countdown: see holds, duration), emitters (what
             gives off gas: see emits), burnable (what can burn: see Fires.js), spawners (the
             creature generators), discharges (what strikes at what comes near: see
-            Discharges.js)}, found again only when its fixtures have changed (see
-            World.fixturesVersion: Maynard, 12-13, so a turn needn't look at every one, the
-            town's trees and all). */
+            Discharges.js), boards (who's for hire: see Recruits.js)}, found again only when
+            its fixtures have changed (see World.fixturesVersion: Maynard, 12-13, so a turn
+            needn't look at every one, the town's trees and all). */
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -1413,8 +1413,9 @@
                     if (kind.material?.burns) burnable.push(f);
                     if (kind.spawner) spawners.push(f);
                     if (kind.discharge) discharges.push(f);
+                    if (kind.forHire) boards.push(f);
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards};
             }
             return m._toTick;
         },

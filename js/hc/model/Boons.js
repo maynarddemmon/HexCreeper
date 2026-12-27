@@ -24,10 +24,7 @@
     'use strict';
     
     const isNum = n => Number.isFinite(n) && n >= 0,
-        AMOUNTS = ['damage', 'hp', 'xp', 'share'],
-        
-        // piece -> what it was last worked out from, and the boons its traits give (see boonsGiven)
-        given = new WeakMap();
+        AMOUNTS = ['damage', 'hp', 'xp', 'share'];
     
     /*  A trait's boon as the data has it (see above), made usable, as a Map: 'damage', 'hp',
         'xp', 'share' and 'skill:<id>' -> n, and 'use:<id>' -> 1 for a skill it lets them use
@@ -47,14 +44,13 @@
         /*  The boons piece p's traits give those it leads, before its boon size: a Map (see
             parseBoon), the best of each. */
         boonsGiven: function(p) {
-            const was = given.get(p);
-            if (was && was.backgrounds === p.backgrounds && was.traits === p.traits && was.species === p.species) return was.boons;
-            const boons = new Map();
-            for (const id of this.traitIds(p)) {
-                for (const [k, n] of pkg.traitById(id)?.boon ?? []) if (!(boons.get(k) >= n)) boons.set(k, n);
-            }
-            given.set(p, {backgrounds:p.backgrounds, traits:p.traits, species:p.species, boons});
-            return boons;
+            return this.keptOf(p, 'boons', () => {
+                const boons = new Map();
+                for (const id of this.traitIds(p)) {
+                    for (const [k, n] of pkg.traitById(id)?.boon ?? []) if (!(boons.get(k) >= n)) boons.set(k, n);
+                }
+                return boons;
+            });
         },
         
         /*  Piece p's boon size, and how far its boons reach (hexes): the boonSize and

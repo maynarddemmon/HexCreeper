@@ -47,6 +47,26 @@
         NONE = Object.freeze({enter:0, stay:0, heat:0, ap:0, lethal:false});
     
     pkg.Risks = new JS.Module('Risks', {
+        /*  Whether nothing on cell (x, y), over it or near enough to it could cost any piece
+            anything (see riskAt: so most cells are), so a route needn't weigh it for each. As
+            the board is now: each cell's looked at once, till what's on the board or in the
+            air changes (see World.version, airs). */
+        isHarmless: function(x, y) {
+            const {world} = this, {version, airs} = world, k = this.key(x, y);
+            let c = this._harmless;
+            if (c?.version !== version || c.airs !== airs) c = this._harmless = {version, airs, cells:new Map()};
+            let retval = c.cells.get(k);
+            if (retval === undefined) {
+                const f = world.fixtures.get(k), {blows, lifts} = f ? this.fixtureType(f) : {}, {cuts, hurts} = this.surfaceAt(x, y) ?? {},
+                    lies = Object.keys(this.terrainAt(x, y)?.mix ?? this.mixAt(x, y) ?? {}).map(id => pkg.items.get(id));
+                retval = !(world.gases.has(k) || f?.type === FIXTURE_HARM || blows || lifts || cuts || hurts ||
+                    lies.some(part => part?.fluid || part?.slip > 0) || this.neighbors(x, y).some(([nx, ny]) => this.givesHeat(nx, ny)) ||
+                    this.dischargesNear(x, y, d => d.range).length);
+                c.cells.set(k, retval);
+            }
+            return retval;
+        },
+        
         /*  What cell (x, y) would cost piece p, on average (see above): {enter (HP, the
             step onto it), stay (HP, ending its turn there), heat (HP, by the heat there,
             likewise, but apart from it: see above), ap (action points: standing up
@@ -54,7 +74,8 @@
             there: a liquid it can't swim in over its head, a current over the brink, or as
             many HP as it has left)}. */
         riskAt: function(p, x, y) {
-            if (!p) return NONE;
+            // (What's weighed here, isHarmless looks for too)
+            if (!p || this.isHarmless(x, y)) return NONE;
             const height = this.heightOf(p),
                 liquid = this.liquidOn(x, y);
             let enter = 0, stay = 0, ap = 0, lethal = false;
@@ -132,8 +153,7 @@
             without one) would be, not on the board, kept for each: to weigh where one could
             go before it's there (see MapCells.hurtsAt: spawning). */
         probeOf: function(profileId) {
-            const probes = this._probes ??= new Map(),
-                k = profileId ?? '';
+            const {probes} = this.world, k = profileId ?? '';
             if (!probes.has(k)) {
                 const p = {
                     id:-1 - probes.size, type:'core', owner:'enemy', x:0, y:0, parentId:null,

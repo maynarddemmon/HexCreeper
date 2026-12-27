@@ -255,6 +255,11 @@
         } = pkg,
         {optString, nonNeg, natRange, optBool} = check,
         
+        // The weight of a load of the most that can be carried, and whether it's more than can
+        // be, by weight or volume (see weighLoad)
+        shareOf = ({totals, limits}) => limits.weight > 0 ? totals.weight / limits.weight : totals.weight > 0 ? Infinity : 0,
+        isOver = ({totals, limits}) => totals.weight > limits.weight || totals.volume > limits.volume,
+        
         DEFAULT_CORPSE = 'corpse', // what a species leaves when it dies, if it doesn't say
         NO_CORPSE = 'none',        // a species that leaves no corpse
         
@@ -1101,18 +1106,10 @@
         
         /*  How encumbered piece p is: the weight it carries over the most it can (1 for all
             it can; more, overloaded), or null if it isn't yours. */
-        encumbrance: function(p) {
-            if (p?.owner !== 'player') return null;
-            const {totals:{weight}, limits:{weight:most}} = this.weighLoad(p);
-            return most > 0 ? weight / most : weight > 0 ? Infinity : 0;
-        },
+        encumbrance: function(p) {return p?.owner === 'player' ? shareOf(this.weighLoad(p)) : null;},
         
         /*  Whether piece p (yours) carries more than it can, by weight or volume. */
-        isOverloaded: function(p) {
-            if (p?.owner !== 'player') return false;
-            const {totals, limits} = this.weighLoad(p);
-            return totals.weight > limits.weight || totals.volume > limits.volume;
-        },
+        isOverloaded: function(p) {return p?.owner === 'player' && isOver(this.weighLoad(p));},
         
         /*  What piece p carries, and the most it can: {totals, limits} (see
             inventoryTotals, inventoryLimits), with its stats as they'd be without what its
@@ -1132,10 +1129,9 @@
         /*  Piece p's encumbrance, in a word: 'over' (overloaded), 'high' (from
             upperEncumbrance), 'low' (up to lowerEncumbrance), 'mid', or null (not yours). */
         encumbranceLevel: function(p) {
-            const e = this.encumbrance(p),
-                upper = this.gameMap.rules.upperEncumbrance / 100;
-            return e === null ? null : this.isOverloaded(p) ? 'over' : e >= upper ? 'high' :
-                e <= this.gameMap.rules.lowerEncumbrance / 100 ? 'low' : 'mid';
+            if (p?.owner !== 'player') return null;
+            const load = this.weighLoad(p), share = shareOf(load), {lowerEncumbrance, upperEncumbrance} = this.gameMap.rules;
+            return isOver(load) ? 'over' : share >= upperEncumbrance / 100 ? 'high' : share <= lowerEncumbrance / 100 ? 'low' : 'mid';
         },
         
         /*  What piece p's action point recovery is times, for its encumbrance: 1 from the
@@ -1251,7 +1247,7 @@
                 there = this.liquidIn(holder);
             let retval = '';
             // (A liquid's by its main fluid, Maynard, 12-15: blood with a little alcohol in it is blood)
-            const main = this.isLiquid(it) ? Object.entries(it.parts).sort((a, b) => b[1] - a[1])[0]?.[0] : null,
+            const main = this.isLiquid(it) ? this.mainFluid(it) : null,
                 of = main ? pkg.items.get(main) ?? {id:main} : k;
             // (A lamp takes what it burns, and nothing else: Maynard, 12-23, see Lamps.js)
             // (Nor does what leaks take any more: worn out, see Durability.js)
@@ -1333,10 +1329,8 @@
                 for (const i of items) {
                     if (left > 0 && this.stacksWith(i, it) && i.count < k.stack) {
                         const n = Math.min(left, k.stack - i.count);
-                        this.moveSoaked(it, i, n, left); // (n of left's share of what it's soaked with)
-                        i.count += n;
+                        this.joinStack(holder, i, it, n, left);
                         left -= n;
-                        this.soonerDecay(i, it); // (the stack decays when the sooner would)
                     }
                 }
                 let next = it;
@@ -1353,6 +1347,17 @@
                 }
             }
             return problem;
+        },
+        
+        /*  N of item it (all of it, if not given; of: as many as it stands for, if not its
+            count) join stack, which is in holder, whatever its room: what they're soaked with
+            pooled (see Absorbents.js), to decay when the sooner of the two would there (see
+            Decayable.js). (What becomes of it is the caller's to see to.) */
+        joinStack: function(holder, stack, it, n = it.count, of = it.count) {
+            this.decayIn(it, holder);
+            this.moveSoaked(it, stack, n, of);
+            stack.count += n;
+            this.soonerDecay(stack, it);
         },
         
         /*  Takes count of item it (all of it if not given) out of holder: it, or for some

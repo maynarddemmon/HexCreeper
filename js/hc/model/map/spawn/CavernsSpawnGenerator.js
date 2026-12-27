@@ -19,6 +19,7 @@
             hexDist, clamp,
             VAR_LEVEL
         } = pkg,
+        {cellOf} = pkg.hex,
         CHALLENGE_VARS = [VAR_LEVEL, 'levels', 'distance', 'size'],
         KINDS = ['cavern', 'tunnel'],
         // The enemies and groups a table can name
@@ -136,7 +137,7 @@
         spots: function(region, p) {
             const mc = this.mapCells,
                 players = mc.nearPlayers(),
-                cells = [...region.cells].map(k => k.split(',').map(Number)),
+                cells = [...region.cells].map(cellOf),
                 fromP = ([x, y]) => hexDist(p, {x, y}),
                 fromAll = ([x, y]) => Math.min(...players.map(q => hexDist(q, {x, y}))),
                 hidden = cells.filter(([x, y]) => !mc.inSight(x, y)),

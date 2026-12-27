@@ -5,8 +5,7 @@
 (pkg => {
     'use strict';
     
-    const {I18N:{get:i18n}} = myt,
-        {ITEM_GOLD} = pkg;
+    const {I18N:{get:i18n}} = myt;
     
     pkg.Equipment = new JS.Module('Equipment', {
         /*  What piece p has equipped: what it wears or holds (equipped: true, and at: the
@@ -120,9 +119,7 @@
                     const n = Math.min(it.count, k.stack - x.count);
                     if (n <= 0) continue;
                     const one = part(n);
-                    this.moveSoaked(one, x, n, n);
-                    x.count += n;
-                    this.soonerDecay(x, one);
+                    this.joinStack(p, x, one);
                     if (one === it) return 0;
                 }
                 for (const t of hold ? [] : this.stowTargets(p, it)) {
@@ -371,14 +368,10 @@
         },
         
         /** @private Piece p takes all of the item found (see Reach.reachItem: something it
-            can get at, which it doesn't carry) to equip it, carried as it is for now: the
-            gold in it is found, as it would be taken (see Reach._move). Returns it. */
+            can get at, which it doesn't carry) to equip it, carried as it is for now.
+            Returns it. */
         _takeToEquip: function(p, found) {
-            const {item, holder, top} = found,
-                yours = top.ref === 'piece' || top.ref.startsWith('party:'),
-                moved = this.takeOut(holder, item);
-            this.unequip(moved);
-            if (!yours && !moved.left) this.goldFound += this.countOf({inventory:{items:[moved]}}, ITEM_GOLD);
+            const moved = this._takeFound(found, found.item.count, true);
             delete moved.left;
             this.decayIn(moved, p);
             (p.inventory ??= {items:[]}).items.push(moved);

@@ -42,10 +42,7 @@
         BACK_MOST = 2,     // ...and gains up to this many
         HUMANS = 3,        // how many times as likely as another species a human is
         ROOM = 5,          // how far from the board they stand, at most
-        STEP = 0.5,        // how much higher or lower (m) the next cell of a room can be
-        
-        // The boards in a map, by its fixtures: {size, boards} (see settleBoards)
-        boardsOf = new WeakMap();
+        STEP = 0.5;        // how much higher or lower (m) the next cell of a room can be
     
     pkg.Recruits = new JS.Module('Recruits', {
         // ---- Who's there ----
@@ -70,14 +67,7 @@
         
         /*  As a turn ends: who's come and gone, at the current map's boards. */
         settleBoards: function() {
-            const {fixtures} = this.gameMap;
-            // (Found again only when there are more fixtures, or fewer: a town has thousands)
-            let found = boardsOf.get(fixtures);
-            if (found?.size !== fixtures.size || found.boards.some(f => fixtures.get(this.key(f.x, f.y)) !== f)) {
-                found = {size:fixtures.size, boards:[...fixtures.values()].filter(f => this.fixtureType(f).forHire)};
-                boardsOf.set(fixtures, found);
-            }
-            for (const f of found.boards) this.settleFolk(f);
+            for (const f of this.fixturesToTick().boards) this.settleFolk(f);
         },
         
         /*  Who's come and gone at board f, by now (see above), each standing where it is, or
@@ -305,7 +295,7 @@
             if (this.over || !this.followers().includes(q)) return false;
             for (const c of this.children(q)) c.parentId = null;
             this.logCombat({kind:'part', a:this.whoOf(q)});
-            this.withMap(this.maps.get(q.mapId) ?? this.gameMap, () => this.removePiece(q));
+            this.withMap(this.mapOf(q), () => this.removePiece(q));
             this.recomputeRanks();
             this.piecesMoved();
             return true;

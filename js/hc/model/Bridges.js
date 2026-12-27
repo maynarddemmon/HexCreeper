@@ -200,7 +200,9 @@
             const out = routeOneWay(b, a, t);
             return out && routeOneWay(b.twin, t, a) ? out : null;
         },
-        distVia = (b, a, t) => route(b, a, t)?.dist ?? Infinity,
+        
+        // How far it would be from cell a to cell t through bridge b, if there's a way (see route)
+        distVia = (b, a, t) => hexDist({x:a.x + b.move[0], y:a.y + b.move[1]}, t),
         
         /*  Why bridge b and its twin (on the same map, shape's) don't make a pair: '' if
             they do. minSeparation: the bridgeMinSeparation rule's. */
@@ -311,8 +313,7 @@
         bestRoute: (bridges, a, b) => {
             let best = {dist:hexDist(a, b), to:b, bridge:null};
             for (const x of bridges.byId.values()) {
-                const r = x.twin ? route(x, a, b) : null;
-                if (r && r.dist < best.dist) best = r;
+                if (x.twin && distVia(x, a, b) < best.dist) best = route(x, a, b) ?? best;
             }
             return best;
         },
@@ -398,7 +399,7 @@
         dist: (bridges, a, b) => {
             let d = hexDist(a, b);
             for (const x of bridges.byId.values()) {
-                if (x.twin) d = Math.min(d, distVia(x, a, b));
+                if (x.twin && distVia(x, a, b) < d && route(x, a, b)) d = distVia(x, a, b);
             }
             return d;
         },

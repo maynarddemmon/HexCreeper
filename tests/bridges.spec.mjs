@@ -227,6 +227,30 @@ test('a step into a bridge\'s face comes out in front of its twin, and steps bac
     expect(r.back).toEqual([1, -2]);
 });
 
+test('far from a bridge, what\'s next to a cell is worked out without it, and comes to the same: steps, jumps, how far', async ({page}) => {
+    await bridged(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, {dirs} = hc.hex, {nearBridges, bridges} = g.world, wrong = [], out = {near:0, far:0},
+            cells = [[1, -2], [60, -3]].flatMap(([x, y]) => hc.hex.disk(x, y, 7)).filter(({x, y}) => !bridges.at.has(g.key(x, y))),
+            all = () => cells.map(({x, y}) => JSON.stringify([g.neighbors(x, y), g.jumpsFrom(x, y).map(j => [j.x, j.y, j.over]),
+                dirs.map(([dx, dy]) => g.adjacent({x, y}, {x:x + dx, y:y + dy}))])),
+            // (The long way through each joined bridge, however far)
+            longWay = (a, t) => Math.min(hc.hexDist(a, t), ...[...bridges.byId.values()].map(q => hc.bridges.route(q, a, t)?.dist ?? Infinity));
+        for (const {x, y} of cells) out[nearBridges.has(g.key(x, y)) ? 'near' : 'far']++;
+        const quick = all();
+        g.nearBridge = () => true;
+        all().forEach((slow, i) => {if (slow !== quick[i]) wrong.push([cells[i], quick[i], slow]);});
+        for (const a of cells) for (const t of cells) {
+            const d = longWay(a, t);
+            if (g.cellDist(a, t) !== d || g.wayTo(a, t).dist !== d) wrong.push([a, t, d, g.cellDist(a, t), g.wayTo(a, t).dist]);
+        }
+        return {...out, wrong:wrong.slice(0, 5)};
+    });
+    expect(r.wrong).toEqual([]);
+    expect(r.near).toBeGreaterThan(20);
+    expect(r.far).toBeGreaterThan(100);
+});
+
 test('through a bridge: flanking, jumps, reach and the enemies\' distance field', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {

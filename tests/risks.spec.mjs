@@ -138,8 +138,16 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
             fc = field(creeper), fg = field(goblin);
         out.through = [fc.get(g.key(5, 0)), fg.get(g.key(5, 0)), fg.get(g.key(3, 0)) ?? null];
         out.squad = [g.riskStepCost([creeper, goblin])(3, 0), g.riskStepCost([creeper])(3, 0)];
-        out.key = g.gameMap.enemyAI.riskKey([creeper, goblin, g.addPiece('core', 'enemy', 9, 7, null, 'goblin')]);
-        out.tall = g.heightOf(creeper);
+        // One field for squads whose risks on the way are alike: a goblin's for another, not a
+        // creeper's; nor for one that jumps higher
+        const ai = g.gameMap.enemyAI, enemies = g.piecesOf('enemy'), fields = [],
+            fieldTo = p => ai.fieldTo([c], [p], enemies, fields), other = g.addPiece('core', 'enemy', 9, 7, null, 'goblin'), leaper = g.addPiece('core', 'enemy', 9, 6, null, 'goblin');
+        g.jumpHeightOf = p => p === leaper ? 2 : 1;
+        out.shared = [fieldTo(goblin) === fieldTo(other), fieldTo(goblin) === fieldTo(creeper), fieldTo(goblin) === fieldTo(leaper), fields.length];
+        // With nothing risky on the way, one for all that jump as high
+        for (let y = -4; y <= 4; y++) for (const x of [3, 4]) g.gameMap.terrain.delete(g.key(x, y));
+        fields.length = 0;
+        out.plain = [fieldTo(goblin) === fieldTo(creeper), fieldTo(goblin) === fieldTo(leaper)];
         return out;
     });
     // (Through it, 5 steps; round its end, more; on it, never)
@@ -147,9 +155,44 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
     expect(r.through[1]).toBeGreaterThan(5);
     expect(r.through[2]).toBe(null);
     expect(r.squad).toEqual([Infinity, 0]);
-    // (A creeper's height somewhere in its species' range: Maynard, 12-14)
-    // (And how high they all jump, the least of them, the jumpHeight rule: Maynard, 12-22)
-    expect(r.key).toBe(`creeper|${r.tall},goblin|1.1|1`);
+    expect(r.shared).toEqual([true, false, false, 3]);
+    expect(r.plain).toEqual([true, false]);
+});
+
+test('a cell where nothing could cost any piece anything is told at a glance (isHarmless): never one that has a risk', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {isHarmless} = g,
+            // (Cells with each thing a risk could come of, a column of them each, bare ones between)
+            put = (x, y, fields) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {still:true, ...fields})),
+            kinds = hc.items.list().filter(k => k.fluid || k.loose).map(k => k.id), fixtures = hc.fixtures.list().filter(f => !f.inventory).map(f => f.id),
+            solids = hc.solids.list().filter(s => s.composition).map(s => s.id), all = [];
+        const at = i => [3 * (i % 30) - 45, 3 * Math.floor(i / 30) - 40];
+        let n = 0;
+        for (const kind of kinds) for (const ml of [60, 5000, 900000]) put(...at(n++), {mix:{[kind]:ml}});
+        for (const gas of hc.gases.list()) for (const much of [3, 60]) g.addGas(...at(n++), gas.id, much);
+        for (const f of fixtures) {
+            const [x, y] = at(n++), made = g.makeFixture(x, y, f);
+            made.revealedAt = 1;
+            g.gameMap.fixtures.set(g.key(x, y), made);
+        }
+        for (const s of solids) put(...at(n++), {solid:s});
+        const who = [c, ...['creeper', 'goblin', 'ogre'].map((id, i) => g.addPiece('core', 'enemy', 70 + i, 0, null, id))];
+        const out = {harmless:0, risky:0, wrong:[]};
+        for (let x = -50; x <= 50; x++) {
+            for (let y = -44; y <= 30; y++) all.push([x, y, isHarmless.call(g, x, y)]);
+        }
+        g.isHarmless = () => false; // (each worked out the long way)
+        for (const [x, y, harmless] of all) {
+            const risks = who.filter(p => p.x !== x || p.y !== y).map(p => g.riskAt(p, x, y)), any = risks.some(r => r.enter || r.stay || r.heat || r.ap || r.lethal);
+            if (any) out.risky++;
+            if (harmless) out.harmless++;
+            if (harmless && any) out.wrong.push([x, y, g.surfaceAt(x, y)?.id, g.fixtureAt(x, y)?.subtype]);
+        }
+        return {...out, cells:all.length};
+    });
+    expect(r.wrong).toEqual([]);
+    expect(r.risky).toBeGreaterThan(50);
+    expect(r.harmless).toBeGreaterThan(r.cells / 2);
 });
 
 test('squads weigh hazards: a cost by HP on their way, out only where lethal; in plans, round a puddle, through it to strike, never into what could kill', async ({page}) => {

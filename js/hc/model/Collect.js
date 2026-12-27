@@ -20,7 +20,7 @@
     pieces carries it) is marked left, and isn't collected till one of your pieces takes it
     again. A corpse is marked searched once one of your pieces has been on or next to it
     while it could collect (so Explore detours to the corpses it hasn't looked in yet: see
-    Navigation.exploreGoal). */
+    Navigation.detoursFor). */
 (pkg => {
     'use strict';
     
@@ -155,9 +155,7 @@
                     taken.autocollect = true;
                     this.putItem(p, taken); // (where it carries things: see Equipment.stow)
                 } else {
-                    this.moveSoaked(taken, stack.item, count); // (see Absorbents.js)
-                    stack.item.count += count;
-                    this.soonerDecay(stack.item, taken);
+                    this.joinStack(stack.holder, stack.item, taken);
                 }
                 if (taken.kind === ITEM_GOLD) this.goldFound += count;
                 this.tidyAround(p);

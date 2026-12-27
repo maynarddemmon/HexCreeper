@@ -230,6 +230,30 @@ test('what turns to something lying on the ground (bones, mold cake: dust) keeps
     ]);
 });
 
+test('put with a stack of it that\'s carried, taken by hand or auto-collected, it keeps too: the stack has the fewer turns left', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), own = g.makeItem('mold_cake', 2), out = [],
+            lying = left => {
+                const it = g.makeItem('mold_cake');
+                g.addItem(g.groundAt(0, 0, true), it, true);
+                g.setDecayAt(it, g.turn + left);
+                return it;
+            }, now = () => [own.count, own.decayAt ?? null, own.decayLeft];
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        c.inventory = {items:[]};
+        g.setDecayAt(own, g.turn + 90);
+        g.addItem(c, own, true);
+        out.push(now());
+        out.push(g.playerTake(c, lying(70).id), now());
+        own.autocollect = true;
+        lying(60);
+        out.push(g.collectOnce(c), now());
+        return out;
+    });
+    expect(r).toEqual([[2, null, 90], true, [3, null, 70], true, [4, null, 60]]);
+});
+
 test('parsing places: a sort, or item or fixture with what after a dot; nothing else', async ({page}) => {
     const r = await page.evaluate(() => {
         const p = places => hc.Decayable.parseDecay({byCountdown:5, insideOf:places})?.insideOf;

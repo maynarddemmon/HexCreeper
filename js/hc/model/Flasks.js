@@ -70,15 +70,6 @@
             return out;
         },
         
-        /*  The fluid sources piece p could fill item id from (see fluidSources): those in
-            reach whose liquid would go in it (see addProblem), [] if none (or it isn't in
-            reach). */
-        fillSources: function(p, id) {
-            const item = p?.owner === 'player' ? this.reachItem(p, id)?.item : null,
-                fits = s => !this.addProblem(item, this.liquidOfShares(s.shares, 1), 1);
-            return item ? this.fluidSources(p).filter(fits) : [];
-        },
-        
         /** @private The fluid source piece p would fill item from: the one ref names (see
             fluidSources), or without one the first whose liquid would go in it (see
             addProblem), else the first; or null if there's none in reach. */
@@ -117,7 +108,7 @@
         
         /*  Why piece p can't pour out what's in item id (a flask, or a liquid, that it can
             get at: see consumeTarget) on cell (x, y), its own or one next to it, or without
-            one, on any of them (see pourTargets): '' if it can, else 'over', 'player',
+            one, on any of them: '' if it can, else 'over', 'player',
             'missing', 'empty' (no liquid: a flask with nothing in it), 'ap' (the pourCost
             rule's), 'nowhere' (a wall, or out of its reach) or 'unmixable' (it, or what's
             there, has a fluid that doesn't mix: lava; without a cell, wherever it could). */
@@ -167,12 +158,6 @@
                 this.transferProblem(p, liquid.id, ref);
         },
         
-        /*  What piece p could pour what's in item id into (see pourIntoProblem): the flasks
-            it can get at (see Absorbents._flasksInReach; not your other pieces'). */
-        pourIntoTargets: function(p, id) {
-            return this._flasksInReach(p).filter(f => f.id !== id && !this.pourIntoProblem(p, id, f.id));
-        },
-        
         /*  Piece p pours what's in item id into item ref (see pourIntoProblem): a transfer
             of it, as much as fits (with ml, no more than that many milliliters: Maynard,
             12-19, see Verbs.js), for the transferCost rule's action points, if it can.
@@ -180,13 +165,6 @@
         playerPourInto: function(p, id, ref, ml = null) {
             return !this.pourIntoProblem(p, id, ref) &&
                 this.playerTransfer(p, this.liquidIn(this.reachItem(p, id).item).id, ref, ml ?? undefined);
-        },
-        
-        /*  The cells piece p could pour out what's in item id on (see pourProblem), its own
-            first: [{x, y}]. */
-        pourTargets: function(p, id) {
-            const it = this.pourProblem(p, id) ? null : this.consumeTarget(p, id).item;
-            return it ? this.cellsAround(p, 'down').filter(c => !this.pourAtProblem(c.x, c.y, it)) : [];
         },
         
         /*  Piece p pours out all of what's in item id (see pourProblem; with ml, no more

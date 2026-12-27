@@ -6,6 +6,7 @@
     'use strict';
     
     const {hex, hexDist} = pkg,
+        {cellOf} = pkg.hex,
         
         {sqrt, sin, cos, floor, ceil, min, max, abs, PI} = Math,
         ROW = sqrt(3) / 2,          // how far apart rows of cells are (world units)
@@ -44,7 +45,6 @@
         CUT_OFF_MOST = 6,
         SPAN_MOST = 4,
         
-        cellOf = k => k.split(',').map(Number),
         keyOf = (x, y) => x + ',' + y,
         whole = (rng, [least, most]) => pkg.rollBetween(least, most, rng),
         among = (rng, list) => list[floor(rng() * list.length)],

@@ -13,13 +13,13 @@
     'use strict';
     
     const {hex, hexDist, TERRAIN_STEPS_PER_METER:STEPS, cavernsKit:{sweep}} = pkg,
+        {cellOf} = pkg.hex,
         PATH_CLEAR = 1.6,        // how far either side of a tunnel's path no perch is (world units)
         PLACE_CLEAR = 4,         // ...and how far from the start and the places, cells
         LEDGE_DEEP = 2,
         LEDGE_SCALE = 5,         // how far apart ledges come and go, cells (see smoothNoise)
         TABLE_SCALE = 2.6,       // ...and tables
         LEAST = 2,               // the least cells one has: fewer, there's none
-        cellOf = k => k.split(',').map(Number),
         round = k => {
             const [x, y] = cellOf(k);
             return hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy));

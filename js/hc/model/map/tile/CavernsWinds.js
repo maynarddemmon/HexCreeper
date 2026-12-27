@@ -19,6 +19,7 @@
     'use strict';
     
     const {hex, hexDist, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS, attrs:{pick}, cavernsKit:{MIN_REACH, sweep}} = pkg,
+        {cellOf} = pkg.hex,
         GAIN = 8, WALK = 40,     // (how much further round, and how far it's looked for: steps)
         ROWS_APART = 5,
         CLEAR = 3,               // how far from the start and the places, cells
@@ -26,8 +27,7 @@
         LANE_LEAST = 5,          // the fewest cells of open ground a lane has
         ACROSS = 3,
         STEP = 0.8 * STEPS,      // what's walked up or down without a climb, or a fall
-        TRIES = 40,              // ...a lane or a row, looking for somewhere for it
-        cellOf = k => k.split(',').map(Number);
+        TRIES = 40;              // ...a lane or a row, looking for somewhere for it
     
     pkg.CavernsWinds = new JS.Module('CavernsWinds', {
         /*  Lays its updrafts, then its winds (see above). */

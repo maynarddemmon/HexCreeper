@@ -4,6 +4,15 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Mold cake keeps in a pack** (12-26, a bug): more of it auto-collected from the ground onto what a piece carried set all of it crumbling there, as it does on the ground.
+- **Tidying** (12-26): nothing else plays any differently.
+  - What joins a stack does it one way (`Items.joinStack`), and so does what's taken from anywhere in reach (`Reach._takeFound`), which each had three or four copies; the enemies' plans (`SquadAI.planSquad`), why something can't be eaten or drunk, a teleporter's rings and the map generators' keys (`hex.cellOf`) likewise.
+  - Gone, as nothing used them: `Flasks.fillSources`, `pourTargets` and `pourIntoTargets`, `Follow.followerPiece`, `Cooking.hasCookable`, `Liquids.liquidDescription`, `CavernsCells.patchSurfaceAt`, `View.strokeCell`.
+  - A trait gained or lost changes max HP and needs as well as stats, as a level does (nothing in the game does that yet). What spawning tries places out with is made for each game, not kept from the last.
+- **Turns are quicker, most of all with many enemies about** (12-26; the same games, played by a script, before and after, came out the same to the last roll): with a hundred enemies on the endless map a turn took two thirds of a second here, and takes under a fifth of one; in the hedge maze and the Warrens, much the same; in the town and the caves, a tenth to a fifth less than it did.
+  - Squads look for their way to you together, where what's risky on the way would cost them about as much (each creature being its own height, nearly every squad worked out its own). A cell with nothing on it or beside it that could hurt anybody is found so once, not once for each kind of creature.
+  - What a creature's traits come to (its species as it is for it, its boons) is worked out once, till they change. A load is weighed once, not twice, each time a piece's stats are asked for.
+  - What's next to a cell only looks through level bridges near one. Exploring looks for a detour once, not twice, each step.
 - **Bugs found reading through the code** (12-26: a pass over all of it, with a script that played random turns on every map, checking that nothing threw, that nothing was made or lost, and that a saved game loaded as it was):
   - **A game could be lost on loading**: a flask with part of a milliliter in it (filled with the last of something, poured from another, or a lantern's oil) made the whole save fail its check, and a save that fails is cleared. Any amount of a liquid is fine now. And a save this version should be able to read, but can't, is kept (and said to be), so a fixed version can load it; one of another version is still cleared.
   - Equipping something from a sack held in the hand it goes in, with nowhere to put the sack, left one of it in the sack too.

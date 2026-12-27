@@ -47,13 +47,6 @@
         /*  Whether item it could be put on a fire: it cooks, and isn't on one. */
         isCookable: function(it) {return !!this.itemKind(it).cooks && !it.cooking;},
         
-        /*  Whether piece p carries something to cook. */
-        hasCookable: function(p) {
-            let any = false;
-            this.eachItem(p, it => {any ||= this.isCookable(it);});
-            return any;
-        },
-        
         /*  Whether there's fire enough on (x, y) to cook on, and room to put things there. */
         cooksAt: function(x, y) {return this.fireOn(x, y) >= COOKS && !this.isWall(x, y) && !this.fixtureBlocks(x, y);},
         

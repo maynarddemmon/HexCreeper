@@ -340,8 +340,7 @@ test('enemies jump what\'s in their way if all their squad can (Maynard, 12-22):
         }
         const field = (h, squad = []) => g.distanceField([c], 30, false, squad, null, h).get(g.key(6, 0));
         const ogre = g.addPiece('core', 'enemy', 7, 0, null, 'ogre'), kobold = g.addPiece('core', 'enemy', 8, 0, null, 'kobold'), ai = g.gameMap.enemyAI;
-        return {none:field(0), low:field(1), high:field(1.25), jumps:[ai.jumpOf([ogre]) >= 1.25, ai.jumpOf([kobold]) < 0.75, ai.jumpOf([ogre, kobold]) === ai.jumpOf([kobold])],
-            keys:ai.riskKey([ogre]) !== ai.riskKey([kobold])};
+        return {none:field(0), low:field(1), high:field(1.25), jumps:[ai.jumpOf([ogre]) >= 1.25, ai.jumpOf([kobold]) < 0.75, ai.jumpOf([ogre, kobold]) === ai.jumpOf([kobold])]};
     });
     expect(r.none).toBeUndefined();
     expect(r.low).toBeUndefined();

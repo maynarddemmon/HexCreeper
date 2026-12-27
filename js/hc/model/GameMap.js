@@ -135,8 +135,11 @@
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
                         (key -> {bridge, k})}, as a map's (see Bridges.index)
+            nearBridges the keys of the cells in their rows, or no more than two from one (see
+                        Terrain.nearBridge)
             teleporters every map's placed teleporters: key -> teleporter
             fixedCells  the keys of the bridges' and the teleporters' cells (see Fixed)
+            probes      profile id -> a piece like one of it would be (see Risks.probeOf)
             fixturesVersion  a number that goes up whenever a fixture's put or taken away
                         (see Fixtures.fixturesToTick)
             version     a number that changes whenever what may change what's seen does
@@ -152,6 +155,7 @@
             this.maps = [];
             this.fixedCells = new Set();
             this.bridges = {byId:new Map(), at:bridgeAt};
+            this.nearBridges = new Set();
             this.teleporters = new Map();
             // (A bridge's cell is only ever a wall of the level_bridge solid, which stays; a
             // teleporter's, open ground: see GameMap.classOf)
@@ -176,6 +180,7 @@
             this.rememberedGround = new Map();
             this.rememberedFixtures = new Map();
             this.gases = new Map();
+            this.probes = new Map();
             this.airs = 0; // (goes up each time what's in the air changes: see Sight.cellsInSight)
         }
         
@@ -206,6 +211,7 @@
                 const key = pkg.cellKey(c.x, c.y);
                 this.bridges.at.set(key, {bridge:b, k});
                 this.fixedCells.add(key);
+                for (const {x, y} of pkg.hex.disk(c.x, c.y, 2)) this.nearBridges.add(pkg.cellKey(x, y));
             });
         }
         
@@ -360,15 +366,7 @@
                     continue;
                 }
                 this.world.addTeleporter(t);
-                // (Open ground, as high as it's made there)
-                if (this.classOf(this.terrain.get(k)) !== 'ground') {
-                    const top = this.reliefAt(c.x, c.y);
-                    if (top) {
-                        this.terrain.set(k, game.makeTerrain(c.x, c.y, {top}));
-                    } else {
-                        this.terrain.delete(k);
-                    }
-                }
+                this._openAt(c.x, c.y, game);
                 this.fixtures.delete(k);
                 this.ground.delete(k);
             }
@@ -386,14 +384,7 @@
                     console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
                     continue;
                 }
-                if (this.terrain.get(k) && this.classOf(this.terrain.get(k)) !== 'ground') {
-                    const top = this.reliefAt(c.x, c.y);
-                    if (top) {
-                        this.terrain.set(k, game.makeTerrain(c.x, c.y, {top}));
-                    } else {
-                        this.terrain.delete(k);
-                    }
-                }
+                this._openAt(c.x, c.y, game);
                 this.fixtures.delete(k);
                 const f = ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')), pf.own ?? {});
                 // (Its own contents and lock: a cave's hoard, Maynard, 12-24)
@@ -401,6 +392,14 @@
                 if (pf.locked !== undefined) game.lockFixture(f, pf.locked, game.rngFor('rolls', k, 'lock'));
                 this.fixtures.set(k, f);
             }
+        },
+        
+        /** @private Cell (x, y) is open ground now, if it wasn't, as high as it's made there (by
+            game). */
+        _openAt: function(x, y, game) {
+            const k = pkg.cellKey(x, y), t = this.terrain.get(k), top = this.reliefAt(x, y);
+            if (!t || this.classOf(t) === 'ground') return;
+            if (top) this.terrain.set(k, game.makeTerrain(x, y, {top})); else this.terrain.delete(k);
         },
         
         /*  Where teleporter t sends a piece, {x, y}, or null (see Teleporters.destOf). */

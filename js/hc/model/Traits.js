@@ -250,7 +250,10 @@
         },
         
         // The ids of the traits there are with a count in counts, in its order
-        idsOf = counts => [...counts].filter(([id, n]) => n > 0 && pkg.traitById(id)).map(([id]) => id);
+        idsOf = counts => [...counts].filter(([id, n]) => n > 0 && pkg.traitById(id)).map(([id]) => id),
+        
+        // piece → what's kept of its traits, and where they came from then (see keptOf)
+        kept = new WeakMap();
     
     pkg.traits = new Subtypes('trait', parseTrait);
     
@@ -368,14 +371,22 @@
             ].filter(l => l?.length);
         },
         
+        /*  What make makes of piece p's traits, called what: made once, and kept for as long
+            as they come from the same (see traitLists: each list of its own is made anew,
+            not changed), and the data's the same. Asked for all the time, as nearly all of
+            a piece goes by its traits. */
+        keptOf: function(p, what, make) {
+            const from = [p.species, p.owner, p.enemyId, p.backgrounds, p.traits,
+                pkg.traits.byId, pkg.backgrounds.byId, pkg.species.byId, pkg.enemies.byId];
+            let c = kept.get(p);
+            if (!c || from.some((v, i) => v !== c.from[i])) kept.set(p, c = {from, made:{}});
+            return c.made[what] ??= make();
+        },
+        
         /*  The ids of the traits piece p has (see above), each once, in the order it came
-            to have them: those there are. */
+            to have them: those there are. (Kept: not to be changed.) */
         traitIds: function(p) {
-            const lists = this.traitLists(p);
-            if (!lists.length) return [];
-            const counts = new Map();
-            for (const l of lists) countTraits(counts, l);
-            return idsOf(counts);
+            return this.keptOf(p, 'ids', () => Object.freeze(idsOf(this.traitLists(p).reduce(countTraits, new Map()))));
         },
         
         /*  Whether piece p has the trait with this id (see traitIds). */
@@ -426,12 +437,13 @@
             down as far as its base one does (Maynard, 12-14: a Ring of Strength's
             statsAdj {"str":[0, 2, 2]}, worn, 2 more str, and 2 more at most; taken off,
             2 less), so it's as if it had started with them (see Characters.templateOf;
-            its creation points and stat points stay on top). */
+            its creation points and stat points stay on top), its max HP and its needs
+            following (see Combat.changeStats). */
         changeTraits: function(p, change) {
             const was = this.templateOf(p).base, had = this.traitIds(p);
             change();
             const now = this.templateOf(p).base, has = this.traitIds(p);
-            if (p.stats) for (const s of STATS) p.stats[s] += (now[s] ?? 0) - (was[s] ?? 0);
+            this.changeStats(p, Object.fromEntries(STATS.map(s => [s, (now[s] ?? 0) - (was[s] ?? 0)])));
             // (What's innate comes and goes with its trait: see bodyItems)
             if (p.body) {
                 const gone = new Set(had.filter(id => !has.includes(id)));

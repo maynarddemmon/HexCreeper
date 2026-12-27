@@ -93,6 +93,7 @@
             TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, Parts,
             cavernsKit:{CELL_AREA, DEADLY_APART, isLiquid, JITTER, JUNCTION_JITTER, WOBBLE_MAX, MIN_REACH, MAX_STEP, approach, meander, sweep}
         } = pkg,
+        {cellOf} = pkg.hex,
         
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
@@ -680,7 +681,7 @@
                 // (Every open cell, those with no record of their own too; and the doors, which
                 // open)
                 const doors = new Set([...this.doorways.values()].map(w => w?.door)),
-                    dry = [...this.madeBlocks].flatMap(b => [...this.blocks.cells(...b.split(',').map(Number))])
+                    dry = [...this.madeBlocks].flatMap(b => [...this.blocks.cells(...cellOf(b))])
                         .filter(({x, y}) => (cells.isOpen(x, y) || doors.has(x + ',' + y)) && !gap(x, y)).map(({x, y}) => [x, y]),
                     joinWith = s => {
                         if (!s.row.every(([x, y]) => free(x, y)) || !lay(s)) return false;
@@ -690,12 +691,12 @@
                 // (Again with those laid, while there's more to join: one can be in another's way)
                 for (let n = -1; n < decks.size;) {
                     n = decks.size;
-                    this.joinParts([...dry, ...[...decks.keys()].map(k => k.split(',').map(Number))],
+                    this.joinParts([...dry, ...[...decks.keys()].map(cellOf)],
                         (x, y, d) => bank(x, y) || decks.has(x + ',' + y) ? spanFrom(x, y, d, JOIN_SPAN, true) : null, joinWith);
                 }
             }
             for (const k of records.keys()) {
-                const [gx, gy] = k.split(',').map(Number);
+                const [gx, gy] = cellOf(k);
                 if (!gap(gx, gy)) continue;
                 for (let d = 0; d < 6; d++) {
                     const [dx, dy] = hex.dirs[d], ax = gx - dx, ay = gy - dy;
@@ -830,7 +831,7 @@
         // when true too late, or all those after it had one already) get the last cavern
         // added without one, not the start's; or if each has, the last (Maynard, 12-22).
         placeLeftBridges: function() {
-            const caverns = this.network.order.map(k => k.split(',').map(Number))
+            const caverns = this.network.order.map(cellOf)
                 .filter(([i, j]) => (i || j) && this.cavern(i, j).size).reverse();
             for (const name of Object.keys(this.bridgePlaces ?? {})) {
                 if (this.places?.[name]?.cavern !== 'next' || this.placesFound.has(name) || this.pendingBridges.has(name) || !caverns.length) continue;
@@ -917,7 +918,6 @@
                 cells = this.mapCells,
                 d = B.DIR_NAMES.indexOf(dir),
                 start = ([x, y]) => hexDist({x, y}, {x:0, y:0}) <= 1,
-                cellOf = k => k.split(',').map(Number),
                 // (World units: along the row, and out of its face)
                 vec = e => hex.center(...hex.dirs[e % 6]),
                 sign = B.shape({id:'', from:[0, 0], dir, length, face, to:{}}).sign,
@@ -978,7 +978,7 @@
             if (this.network) {
                 const blocks = new Set(tries.flatMap(t => [...t.row, ...t.rock])
                     .map(k => this.blocks.of(...cellOf(k)).join()));
-                for (const bk of blocks) this.settleNear(...bk.split(',').map(Number));
+                for (const bk of blocks) this.settleNear(...cellOf(bk));
             }
             // How bad it is for cell key k to be the row or rock round it: 1 if it's open
             // already, far more if it's a tunnel's path, another bridge's way in or the start
@@ -1094,7 +1094,7 @@
                 // in the same cavern two would be the same cell, the Caverns' altar on its way
                 // down's teleporter, and left out)
                 found = [...this.placesFound.values()],
-                cells = [...this.cavern(i, j)].map(k => k.split(',').map(Number))
+                cells = [...this.cavern(i, j)].map(cellOf)
                     .filter(([x, y]) => hexDist({x, y}, {x:0, y:0}) > 1 && found.every(p => hexDist({x, y}, p) > PLACE_APART))
                     .map(([x, y]) => {
                         const [wx, wy] = hex.center(x, y);
@@ -1163,13 +1163,13 @@
             this.woken = new Set(Array.isArray(state.woken) ? state.woken.filter(name => typeof name === 'string') : []);
             if (n) {
                 for (const [key, parent, deadEnd] of saved.sites) {
-                    n.sites.set(key, {parent:parent === null ? null : parent.split(',').map(Number), deadEnd:!!deadEnd});
+                    n.sites.set(key, {parent:parent === null ? null : cellOf(parent), deadEnd:!!deadEnd});
                     n.order.push(key);
                 }
                 saved.excluded.forEach(key => n.excluded.add(key));
                 saved.edges.forEach(tk => n.edges.add(tk));
                 saved.wetEdges.forEach(tk => n.wetEdges.add(tk));
-                for (const key of n.order) this.addCells(...key.split(',').map(Number));
+                for (const key of n.order) this.addCells(...cellOf(key));
                 this.shelving = this.attrs.bowlDepth > 0;
                 this.perching = this.attrs.perchMax > 0;
             }

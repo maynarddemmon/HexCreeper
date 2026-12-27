@@ -312,7 +312,7 @@ test('with more than one source in reach, a flask fills from the one chosen', as
         g.gameMap.terrain.set(g.key(0, 0), g.makeGround(0, 0, 'brine_pool'));
         g.gameMap.terrain.set(g.key(1, 0), g.makeGround(1, 0, 'pool'));
         const brine = {...g.mixAt(0, 0)};
-        out.push(g.fillSources(c, flask.id).map(s => s.ref), g.fillProblem(c, flask.id, 'source:1,0'),
+        out.push(g.fluidSources(c).map(s => s.ref).filter(ref => !g.fillProblem(c, flask.id, ref)), g.fillProblem(c, flask.id, 'source:1,0'),
             g.fillProblem(c, flask.id, 'source:2,0'));
         out.push(g.playerFill(c, flask.id, 'source:1,0'), g.itemName(flask.inventory.items[0]), g.mixAt(1, 0).water,
             JSON.stringify(g.mixAt(0, 0)) === JSON.stringify(brine));
@@ -328,7 +328,8 @@ test('pouring a flask out puts what\'s in it on a cell, its own or one next to i
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
             canteen = g.makeItem('canteen'), pot = g.makeItem('ceramic_vessel'), flask = g.makeItem('flask'),
-            cells = list => list.map(q => q.x + ',' + q.y);
+            // (The cells it could be poured on)
+            onto = it => g.cellsAround(c, 'down').filter(q => !g.pourProblem(c, it.id, q.x, q.y)).map(q => q.x + ',' + q.y);
         g.gameMap.rules.apPool = '10';
         g.gameMap.rules.pourCost = '0.5';
         c.ap = g.apMax(c);
@@ -339,13 +340,13 @@ test('pouring a flask out puts what\'s in it on a cell, its own or one next to i
         g.gameMap.terrain.set(g.key(0, 0), g.makeTerrain(0, 0, {solid:'earth'}));
         const ap = c.ap;
         // (Not the wall east, nor two cells off)
-        out.push(cells(g.pourTargets(c, canteen.id)), g.pourProblem(c, canteen.id, 1, 0),
+        out.push(onto(canteen), g.pourProblem(c, canteen.id, 1, 0),
             g.pourProblem(c, canteen.id, 2, 0));
         out.push(g.surfaceAt(0, 0).id, g.playerPour(c, canteen.id, 0, 0));
         out.push(canteen.inventory.items.length, g.mixAt(0, 0), g.surfaceAt(0, 0).id, (ap - c.ap) / hc.AP_UNIT);
         out.push(g.pourProblem(c, canteen.id), g.playerPour(c, canteen.id, 0, 0));
         // Lava, on the mud too (what's wet of it boils away)
-        out.push(g.pourProblem(c, pot.id, 0, 0), cells(g.pourTargets(c, pot.id)));
+        out.push(g.pourProblem(c, pot.id, 0, 0), onto(pot));
         // Into a hole: it holds it, as open ground does.
         out.push(g.playerPour(c, flask.id, -1, 0), g.mixAt(-1, 0), g.isHoleRecord(g.terrainAt(-1, 0)));
         return out;
@@ -455,9 +456,9 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     const r = await page.evaluate(({canteen, flask, pouch}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.pourIntoProblem(c, canteen, flask), g.pourIntoProblem(c, canteen, canteen), g.pourIntoProblem(c, canteen, pouch),
-            g.pourIntoProblem(c, flask, canteen), g.pourIntoTargets(c, canteen).map(f => f.id === flask)];
+            g.pourIntoProblem(c, flask, canteen)];
     }, ids);
-    expect(r).toEqual(['', 'there', 'fluid', 'empty', [true]]);
+    expect(r).toEqual(['', 'there', 'fluid', 'empty']);
     await page.keyboard.press('i');
     await pick(page, ids.canteen);
     const pour = verbBtn(page, 'pour');

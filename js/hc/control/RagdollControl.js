@@ -229,7 +229,7 @@
                         parent ? i18n('say-in-your', name, inside) : i18n('say-your', name);
                 } else {
                     const top = String(info.top), where = ofYou(snap.holders.get(info.top)?.dir ?? -1),
-                        [fx, fy] = top.startsWith('fixture:') ? top.slice(8).split(',').map(Number) : [],
+                        [fx, fy] = top.startsWith('fixture:') ? pkg.hex.cellOf(top.slice(8)) : [],
                         fixture = fx != null ? game.fixtureAt(fx, fy) : null;
                     // (What's worn on something, or on what's left of a creature: on it)
                     retval = parent ? i18n(it.at?.length || game.itemKind(parent).category === 'remains' ? 'say-on-the' : 'say-in-the',
@@ -789,7 +789,7 @@
                     kind === 'stack' ? phrase(key, 'tgt') :
                     kind === 'party' ? holder.title :
                     kind === 'holder' ? i18n('say-into-it', i18n('say-the',
-                        game.fixtureType(game.fixtureAt(...v.slice(8).split(',').map(Number))).name.toLowerCase(), ofYou(holder.dir ?? -1))) :
+                        game.fixtureType(game.fixtureAt(...pkg.hex.cellOf(v.slice(8)))).name.toLowerCase(), ofYou(holder.dir ?? -1))) :
                     '';
             },
             
@@ -1025,7 +1025,7 @@
                 const {SkillUses} = pkg;
                 let at = null;
                 if (key.startsWith('use:')) {
-                    const [x, y] = key.slice(4).split(',').map(Number);
+                    const [x, y] = pkg.hex.cellOf(key.slice(4));
                     at = {x, y, names:game.useActions(p, x, y)
                         .filter(n => n !== 'rouse' && !game.treatOf(n) && !n.startsWith(SkillUses.BUTCHER))};
                 } else if (key.startsWith('item:')) {

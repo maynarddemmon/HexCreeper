@@ -43,6 +43,7 @@
             TileGenerator:{optionsOf},
             FIXTURE_FEATURE, TERRAIN_BOTTOM, TERRAIN_CEILING, TERRAIN_STEPS_PER_METER:STEPS, isObj, hex
         } = pkg,
+        {cellOf} = pkg.hex,
         
         OUTSIDE_RING = 2,   // how many cells round its rows are outside (see above)
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000, // mL a mm deep on a cell
@@ -132,18 +133,18 @@
                 // (A row and its column, as the map's cells: the start's (0, 0))
                 const {axial} = pkg.layoutKit,
                     [sq, sr] = axial(...starts[0] ?? [0, 0]),
-                    cellOf = (col, r) => {
+                    cellAt = (col, r) => {
                         const [q, rr] = axial(col, r);
                         return [q - sq, rr - sr];
                     },
                     cells = new Map();
                 for (let r = -OUTSIDE_RING; r < rows.length + OUTSIDE_RING; r++) {
-                    for (let col = -OUTSIDE_RING; col < cols + OUTSIDE_RING; col++) cells.set(cellOf(col, r).join(), out);
+                    for (let col = -OUTSIDE_RING; col < cols + OUTSIDE_RING; col++) cells.set(cellAt(col, r).join(), out);
                 }
-                for (const [col, r, e] of found) cells.set(cellOf(col, r).join(), e ?? out);
+                for (const [col, r, e] of found) cells.set(cellAt(col, r).join(), e ?? out);
                 this._laid = {
                     cells, out,
-                    places:Object.fromEntries([...named].map(([name, [col, r]]) => [name, cellOf(col, r)]))
+                    places:Object.fromEntries([...named].map(([name, [col, r]]) => [name, cellAt(col, r)]))
                 };
             }
             return this._laid;
@@ -158,7 +159,7 @@
                 beds = new Map(), // stream name -> [[x, y, entry]]
                 bridges = [];     // [[x, y, kind]]
             for (const [k, e] of cells) {
-                const [x, y] = k.split(',').map(Number),
+                const [x, y] = cellOf(k),
                     stream = e.stream && !e.hole ? this.streams.find(s => s.name === e.stream) : null;
                 if (e.stream && !e.hole && !stream) console.warn('Layout: no stream', e.stream, 'in its file\'s streams: plain ground');
                 if (stream) {
@@ -194,7 +195,7 @@
             if (this._laidFixtures?.seed !== seed) {
                 const out = new Map();
                 for (const [k, e] of this.laidOut().cells) {
-                    const [x, y] = k.split(',').map(Number),
+                    const [x, y] = cellOf(k),
                         stream = e.stream && !e.hole && this.streams.some(s => s.name === e.stream);
                     if (stream || !e.fixture || e.wall || e.hole) continue;
                     const rng = this.rngAt(k, seed);
@@ -340,7 +341,7 @@
                     // the pool it's in, up to where it runs out)
                     const keys = [...branch];
                     for (let i = 0; i < keys.length; i++) {
-                        for (const [nx, ny] of round(...keys[i].split(',').map(Number))) {
+                        for (const [nx, ny] of round(...cellOf(keys[i]))) {
                             const nk = nx + ',' + ny;
                             if (at.has(nk) && !branch.has(nk) && spill.get(nk) === lip && bed.get(nk) < lip) {
                                 branch.add(nk);
@@ -349,7 +350,7 @@
                         }
                     }
                     for (const k of keys) {
-                        const [x, y] = k.split(',').map(Number);
+                        const [x, y] = cellOf(k);
                         level.set(k, Math.max(bed.get(k) + full,
                             Math.min(bankOf(x, y), lip + full - Math.max(0, up.get(k) - least))));
                     }

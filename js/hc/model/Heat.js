@@ -84,6 +84,13 @@
             return foul.length ? [...out, ...foul] : out;
         },
         
+        /*  Whether something on cell (x, y) radiates heat, or could with enough of it (see
+            heatOn: to the cells next to it, or up from under a bridge). */
+        givesHeat: function(x, y) {
+            return Object.keys(this.gasAt(x, y) ?? {}).some(id => pkg.gases.get(id)?.radiates) ||
+                Object.keys(this.terrainAt(x, y)?.mix ?? {}).some(id => pkg.items.get(id)?.radiates);
+        },
+        
         /*  What the surface on cell (x, y) does to a piece that steps onto it (see above), a
             harm, or null. */
         cutsAt: function(x, y) {

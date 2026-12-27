@@ -26,6 +26,7 @@
     'use strict';
     
     const {hex, hexDist, TERRAIN_STEPS_PER_METER:STEPS, clamp, cavernsKit:{MIN_REACH, sweep}} = pkg,
+        {cellOf} = pkg.hex,
         {atan2, cos, sin, floor, max, min, round, hypot, PI} = Math,
         RAMP = 3,                // the most a way on foot goes up or down a step, in terrain steps (an orc's step, and a human's, is 4)
         SHELF_WIDTH = [1.4, 2.6], // about how many cells across a shelf is, at the least and the most
@@ -37,7 +38,6 @@
         LEDGE_SCALE = 5,         // how far apart its ledges come and go, cells
         RAMP_MARGIN = 0.3,       // how far a ramp keeps from the paths either side of it, radians
         RAMP_LEAST = 1,          // the least angle a ramp goes round, radians
-        cellOf = k => k.split(',').map(Number),
         round6 = k => {
             const [x, y] = cellOf(k);
             return hex.dirs.map(([dx, dy]) => (x + dx) + ',' + (y + dy));

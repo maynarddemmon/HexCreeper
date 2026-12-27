@@ -83,10 +83,13 @@
             return through ? [through.x, through.y] : [x + dx, y + dy];
         },
         
+        /*  Whether a step or a jump from (x, y) could go through a bridge: it's no more than two
+            cells from one's row (see World.nearBridges). (Most cells aren't, and don't look.) */
+        nearBridge: function(x, y) {return this.world.nearBridges.has(this.key(x, y));},
+        
         /*  The six cells next to (x, y) (see step), in the order of hex.dirs: [[x, y], ...]. */
         neighbors: function(x, y) {
-            return this.world.bridges.at.size ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) :
-                DIRS.map(([dx, dy]) => [x + dx, y + dy]);
+            return this.nearBridge(x, y) ? DIRS.map(([dx, dy]) => this.step(x, y, dx, dy)) : DIRS.map(([dx, dy]) => [x + dx, y + dy]);
         },
         
         /*  How far it is from cell a to cell b (each {x, y}): see bridges.dist. */
@@ -121,8 +124,7 @@
         
         /*  Whether cells a and b (each {x, y}) are next to each other (see step). */
         adjacent: function(a, b) {
-            return this.world.bridges.at.size ? this.neighbors(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) :
-                hexDist(a, b) === 1;
+            return this.nearBridge(a.x, a.y) ? this.neighbors(a.x, a.y).some(([x, y]) => x === b.x && y === b.y) : hexDist(a, b) === 1;
         },
         
         // ---- What's on a cell ----
@@ -831,9 +833,6 @@
                 // ...] (the second cell jumped over the same as the first for a straight jump).
                 steps = pkg.hex.dirs.flat(),
                 jumpSteps = this.jumpOffsets().flatMap(({dx, dy, over}) => [dx, dy, ...over[0], ...(over[1] ?? over[0])]),
-                // (With bridges on the map, the steps and jumps through them: see step, and
-                // Movement.jumpsFrom. Without, as quick as can be.)
-                bridged = this.world.bridges.at.size > 0,
                 // How high a jump over (x, y), of kind k, has to go, in steps (see jumpTop;
                 // each cell's worked out once), and whether one from (jx, jy) goes over it
                 tops = new Map(),
@@ -879,7 +878,9 @@
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. One of the cells it goes over has to be low enough (see
                         // Movement.jumpClears).
-                        if (bridged) {
+                        if (this.nearBridge(x, y)) {
+                            // (The steps and jumps through a bridge too. Elsewhere, as quick as
+                            // can be.)
                             for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface, noClimb);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);

@@ -161,25 +161,15 @@
             or drunk), 'needless' (p has no needs) or 'ap'. */
         consumeProblem: function(p, id) {
             const found = p?.owner === 'player' ? this.consumeTarget(p, id) : null;
-            let retval;
-            if (this.over) {
-                retval = 'over';
-            } else if (p?.owner !== 'player') {
-                retval = 'player';
-            } else if (!found) {
-                retval = 'missing';
-            } else if (!found.item) {
-                retval = 'empty';
-            } else if (!this.isConsumable(this.consumedAs(found.item))) {
-                retval = 'inedible';
-            } else if (!this.hasNeeds(p)) {
-                retval = 'needless';
-            } else if (!this.canAfford(p, this.consumeCostOf(p, found.item))) {
-                retval = 'ap';
-            } else {
-                retval = '';
-            }
-            return retval;
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !found ? 'missing' : !found.item ? 'empty' :
+                this._consumeWhy(p, found.item);
+        },
+        
+        /** @private Why piece p, with item it to hand, can't eat or drink it: 'inedible',
+            'needless' or 'ap' (see consumeProblem), or '' if it can. */
+        _consumeWhy: function(p, it) {
+            return !this.isConsumable(this.consumedAs(it)) ? 'inedible' : !this.hasNeeds(p) ? 'needless' :
+                !this.canAfford(p, this.consumeCostOf(p, it)) ? 'ap' : '';
         },
         
         /*  Piece p eats or drinks item id (a dose of it, or what's left), for its consume
@@ -213,23 +203,7 @@
             reach), 'inedible', 'needless' or 'ap' (the consumeCost rule's). */
         drinkProblem: function(p, ref) {
             const drink = this.sourceDrink(p, ref);
-            let retval;
-            if (this.over) {
-                retval = 'over';
-            } else if (p?.owner !== 'player') {
-                retval = 'player';
-            } else if (!drink) {
-                retval = 'nowhere';
-            } else if (!this.isConsumable(drink)) {
-                retval = 'inedible';
-            } else if (!this.hasNeeds(p)) {
-                retval = 'needless';
-            } else if (!this.canAfford(p, this.consumeCostOf(p, drink))) {
-                retval = 'ap';
-            } else {
-                retval = '';
-            }
-            return retval;
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !drink ? 'nowhere' : this._consumeWhy(p, drink);
         },
         
         /*  Piece p drinks a dose from the fluid source ref names, if it can (see

@@ -51,14 +51,6 @@
             this.raiseLevel(p, level - p.level, available);
         },
         
-        /*  What a follower made as who says (see makeFollower) would be: a piece not on the
-            board, to look at. */
-        followerPiece: function(who) {
-            const p = {type:'core', owner:'player', x:0, y:0, parentId:null, rank:this.gameMap.rules.rankBase};
-            this.makeFollower(p, who);
-            return p;
-        },
-        
         /*  Those of yours that go with piece p, by their orders (see AutoFight.js): those it
             leads, and with your core, those with no leader too. */
         goingWith: function(p) {
@@ -105,7 +97,7 @@
             let came = false;
             // (Each in its own map: one that's further behind than the maps next to this one
             // isn't in play here)
-            const inOwn = (p, fn) => this.withMap(this.maps.get(p.mapId) ?? this.gameMap, fn);
+            const inOwn = (p, fn) => this.withMap(this.mapOf(p), fn);
             // (What each does isn't an action of yours: see Game.doAction)
             this.following = true;
             try {
