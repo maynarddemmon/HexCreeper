@@ -226,6 +226,7 @@
                         // Gods (see Prayer.js: Maynard, 12-20)
                         pkg.gods.define(data.gods);
                         pkg.recipes.define(data.recipes);
+                        pkg.crafts.define(data.crafts);
                         
                         // Items (after the materials they're made of; their categories first,
                         // what they give their kinds)
@@ -322,6 +323,11 @@
                                 if (!pkg.items.get(id)?.fluid) console.warn('Recipe', r.id, 'takes or makes', id, 'which is no fluid');
                             }
                         }
+                        for (const r of pkg.crafts.list()) {
+                            const unknown = [...Object.keys(r.from).filter(id => !pkg.items.get(id)), ...pkg.Items.unknownIn(r.into),
+                                ...pkg.Items.unknownIn(r.spoiled)];
+                            if (unknown.length) console.warn('Craft', r.id, 'takes or makes', unknown.join(', '), 'which there is none of');
+                        }
                         for (const e of pkg.effects.list()) {
                             for (const id of [e.wakesAt, e.rousableAt].filter(Boolean)) {
                                 if ((pkg.effects.get(id)?.bloodAlcohol ?? null) === null) {
@@ -374,8 +380,8 @@
                         pkg.defineSkills(data.skills, data.skillGroups);
                         pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
                             'The untrainedPenalties rule');
-                        for (const r of pkg.recipes.list()) {
-                            if (!pkg.skills.get(r.skill)) console.warn('Recipe', r.id, 'takes the skill', r.skill, 'which there is none of');
+                        for (const r of [...pkg.recipes.list(), ...pkg.crafts.list()]) {
+                            if (!pkg.skills.get(r.skill)) console.warn(pkg.crafts.get(r.id) === r ? 'Craft' : 'Recipe', r.id, 'takes the skill', r.skill, 'which there is none of');
                         }
                         for (const s of pkg.skills.list()) {
                             for (const sub of s.subcategories) {

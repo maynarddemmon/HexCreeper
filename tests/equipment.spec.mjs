@@ -87,8 +87,8 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
-        // (Its pouch left whole: see items.spec for what's torn up)
-        hc.items.get('belt_pouch').tatters = null;
+        // (What it had left whole: see items.spec for what's broken up)
+        for (const k of ['belt_pouch', 'long_sword']) hc.items.get(k).tatters = null;
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 1, 0, null, 'hobgoblin_reaver'),
             out = [g.equipment(e).map(it => it.kind), g.damageRange(e)[1] - Math.max(0, g.statRule('damageBonus', e))];

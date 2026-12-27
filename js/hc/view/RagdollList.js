@@ -429,6 +429,10 @@
             } else if (a.take != null) {
                 out.take = one('take', tips.take(label, stack), a.take);
             }
+            // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
+            for (const craft of info.crafts) {
+                out.uses.push(one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n('btn-rag-craft', craft.name)));
+            }
             // (A lamp's: Maynard, 12-26)
             if (a.lamp != null) {
                 const action = info.item.off ? 'lampOn' : 'lampOff';

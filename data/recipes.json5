@@ -21,5 +21,35 @@
 			"into":"wormwood_tonic",
 			"spoiled":"bitter_brew"
 		}
+	},
+	
+	// Crafts (Maynard, 12-27; see js/hc/model/Crafts.js): what's fashioned out of scraps, by a
+	// button on their cards in the Inventory, for an action. Each has a name, and
+	//   skill:       the skill it takes, trained (skills.json5)
+	//   from:        what it takes, all used up either way: {"<item>":how many}
+	//   into:        what it makes: a list of items (see items.json5)
+	//   spoiled:     what's left if it goes wrong: a list of items ([] if not given)
+	//   difficulty:  of the check (rules.json5's skillCheck)
+	"crafts":{
+		"lock_pick":{
+			"name":"lock pick", "skill":"lockpicking", "difficulty":8,
+			"from":{"metal_scraps":1}, "into":["lock_pick"], "spoiled":["metal_splinters"]
+		},
+		"armorsmith_kit":{
+			"name":"armorsmith's kit", "skill":"armorsmithing", "difficulty":8,
+			"from":{"metal_scraps":1, "leather_scraps":1}, "into":["armorsmith_kit"], "spoiled":["metal_splinters"]
+		},
+		"weaponsmith_kit":{
+			"name":"weaponsmith's kit", "skill":"weaponsmithing", "difficulty":8,
+			"from":{"metal_scraps":2}, "into":["weaponsmith_kit"], "spoiled":[{"kind":"metal_splinters", "count":2}]
+		},
+		"arrow":{
+			"name":"arrows", "skill":"fletching", "difficulty":8,
+			"from":{"wood_scraps":1, "metal_scraps":1}, "into":[{"kind":"arrow", "count":5}], "spoiled":["metal_splinters"]
+		},
+		"bolt":{
+			"name":"bolts", "skill":"fletching", "difficulty":8,
+			"from":{"wood_scraps":1, "metal_scraps":1}, "into":[{"kind":"bolt", "count":5}], "spoiled":["metal_splinters"]
+		}
 	}
 }

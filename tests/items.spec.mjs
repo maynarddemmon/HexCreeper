@@ -127,7 +127,8 @@ test('an enemy\'s plain bags and clothes come to one rag when it dies, what was 
     await clearBoard(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {};
-        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:100};
+        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:100, count:null};
+        for (const k of ['leather_belt', 'dagger']) hc.items.get(k).tatters = null;
         const dress = p => {
                 // Breeches, coins in a pocket, and a belt in its loops with a pouch and a
                 // flask in that; a sack held, a dagger in it; a quiver well made
@@ -157,7 +158,7 @@ test('an enemy\'s plain bags and clothes come to one rag when it dies, what was 
         out.enemy = all(died(e)).sort();
         out.yours = died(q).inventory.items.map(it => it.kind).sort();
         // (Never, at 0%)
-        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:0};
+        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:0, count:null};
         const f = g.addPiece('core', 'enemy', -2, 0, null, 'goblin');
         dress(f);
         out.whole = died(f).inventory.items.map(it => it.kind).sort();
@@ -169,6 +170,44 @@ test('an enemy\'s plain bags and clothes come to one rag when it dies, what was 
     ]);
     expect(r.yours).toEqual(all);
     expect(r.whole).toEqual(all);
+});
+
+test('an enemy\'s leather and metal gear comes to scraps when it dies, some for each, a quarter and half of it left whole; magic, coins and flasks always are (Maynard, 12-27)', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, made = {boots:0, sword:0}, N = 400;
+        for (let i = 0; i < N; i++) {
+            const left = g.tearUp({id:100000 + i}, ['leather_boots', 'short_sword'].map(k => g.makeItem(k))).map(it => it.kind);
+            made.boots += left.includes('leather_boots') ? 1 : 0;
+            made.sword += left.includes('short_sword') ? 1 : 0;
+        }
+        out.boots = made.boots / N;
+        out.sword = made.sword / N;
+        const always = (...kinds) => {
+            for (const k of kinds) if (hc.items.get(k).tatters) hc.items.get(k).tatters.chance = 100;
+            const left = g.tearUp({id:1}, kinds.map(k => g.makeItem(k))).map(it => [it.kind, it.count]).sort();
+            return left;
+        };
+        out.all = always('leather_boots', 'leather_gloves', 'dagger', 'small_sack', 'breeches');
+        out.whole = always('gold_coin', 'dart', 'flask', 'canteen', 'water_skin', 'gold_ring', 'ring_of_fire', 'boots_of_shock_resistance',
+            'helm_of_sonic_resistance', 'lantern').map(([k]) => k);
+        const [plate, n] = always('plate_armor')[0];
+        out.plate = [plate, n >= 4 && n <= 6];
+        const parse = tatters => !!hc.items.parse({name:'x', volume:1, weight:1, tatters}, 'x');
+        out.parse = [{into:'rag', chance:50}, {into:'rag', chance:50, count:[1, 2]}, {into:'rag', chance:50, count:[2, 1]}, {into:'rag', chance:101},
+            {chance:50}].map(parse);
+        return out;
+    });
+    expect(r.boots).toBeGreaterThan(0.18);
+    expect(r.boots).toBeLessThan(0.32);
+    expect(r.sword).toBeGreaterThan(0.42);
+    expect(r.sword).toBeLessThan(0.58);
+    expect(r.all).toEqual([['leather_scraps', 2], ['metal_scraps', 1], ['rag', 1]]);
+    expect(r.whole).toEqual(['boots_of_shock_resistance', 'canteen', 'dart', 'flask', 'gold_coin', 'gold_ring', 'helm_of_sonic_resistance', 'lantern',
+        'ring_of_fire', 'water_skin']);
+    expect(r.plate).toEqual(['metal_scraps', true]);
+    expect(r.parse).toEqual([true, true, false, false, false]);
 });
 
 test('an enemy keeps the best of its melee weapons, with its bow, its darts; and has less of a background\'s food (Maynard, 12-27)', async ({page}) => {

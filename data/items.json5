@@ -149,9 +149,10 @@
 	//              formula of its stats)}
 	//   cures:     the effects (ids) a dose of it cures
 	//   tatters:   {"into":"rag", "chance":90}: when an enemy that has it dies, that often
-	//              it's gone, what was in it left loose, and one rag for all such things it
-	//              had (Maynard, 12-27; see js/hc/model/Items.js: tearUp). Not one that's
-	//              well made
+	//              it's broken, what was in it left loose, and into's left of it: one for all
+	//              such things it had, or with "count" (a number, or [min, max]), that many
+	//              for each (Maynard, 12-27: leather to scraps 75% of the time, metal 50%; see
+	//              js/hc/model/Items.js: tearUp). Not one that's well made. null for none
 	//   cooks:     for food that can be cooked on a fire (Maynard, 12-23; see
 	//              js/hc/model/Cooking.js), {"into" and "burnt" (what it becomes, done well and
 	//              not), "turns" ([min, max]), "difficulty" (0 if not given; see rules.json5's
@@ -507,6 +508,7 @@
 			"description":"A short blade for close work.",
 			"value":4,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":65,
 			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
 			"equipsInto":["hold"],
@@ -524,6 +526,7 @@
 			"description":"A bronze blade, handy in a tight spot.",
 			"value":12,
 			"material":"bronze",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":150,
 			"equipsInto":["hold"],
 			"equip":{"damage":{"piercing":[2, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.25}
@@ -535,6 +538,7 @@
 			"description":"A long steel blade.",
 			"value":25,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":300,
 			"equipsInto":["hold"],
 			"equip":{"damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
@@ -616,6 +620,7 @@
 			"description":"A two-handed blade, long enough to reach past the foe next to you.",
 			"value":40,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":[2, 3]},
 			"volume":400,
 			"equipsInto":["hold", "hold"],
 			"equip":{
@@ -664,6 +669,7 @@
 			"description":"A leather cradle on two cords, for hurling stones.",
 			"value":2,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":60,
 			"equipsInto":["hold"],
 			"equip":{
@@ -765,6 +771,7 @@
 			"description":"A jerkin of boiled leather.",
 			"value":15,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":[2, 3]},
 			"volume":3000,
 			"equipsInto":["chest.armor"],
 			"equip":{"armor":{"PHYSICAL":2}, "cost":1, "requires":{"str":{"min":10, "hardMin":7}}}
@@ -776,6 +783,7 @@
 			"description":"Steel rings, heavy but sure.",
 			"value":60,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":[2, 3]},
 			"volume":1200,
 			// (Over the chest, the back and both arms; and something can go over it: Maynard, 12-15)
 			"equipsInto":["chest.armor", "arm.armor", "arm.armor"],
@@ -789,6 +797,7 @@
 			"description":"A plain iron cap.",
 			"value":15,
 			"material":"iron",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":250,
 			"equipsInto":["head.armor"],
 			"equip":{"armor":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":11, "hardMin":8}}}
@@ -812,6 +821,7 @@
 			"description":"A steel breast and back, strapped at the sides. It leaves the arms bare.",
 			"value":150,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":[3, 4]},
 			"volume":1300,
 			"equipsInto":["chest.armor"],
 			"equip":{"armor":{"PHYSICAL":5}, "cost":1.5, "requires":{"str":{"min":14, "hardMin":11}}}
@@ -824,6 +834,7 @@
 			"description":"A breastplate, with plate for the arms and shoulders, each piece made to fit the next.",
 			"value":400,
 			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":[4, 6]},
 			"volume":2200,
 			"equipsInto":["chest.armor", "arm.armor", "arm.armor"],
 			"equip":{"armor":{"PHYSICAL":7}, "cost":2, "requires":{"str":{"min":16, "hardMin":13}}}
@@ -831,6 +842,7 @@
 		// (The crystal caverns' three: Maynard, 12-23, sold in the general store)
 		"helm_of_sonic_resistance":{
 			"extends":"iron_helm",
+			"tatters":null, // (never broken up)
 			"name":"helm of sonic resistance",
 			"plural":"helms of sonic resistance",
 			"description":"An iron helm lined with felt that no sound gets through, or no loud one. Its wearer hears what's said to it, and not much else.",
@@ -846,6 +858,7 @@
 			"description":"Worn but supple. No protection to speak of, yet.",
 			"value":4,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":300,
 			"equipsInto":["hand.armor", "hand.armor"],
 			"equip":{"armor":{"PHYSICAL":1}, "cost":0.25}
@@ -859,6 +872,7 @@
 			"description":"Sturdy boots. No protection to speak of, yet.",
 			"value":6,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":1200,
 			"equipsInto":["foot.armor", "foot.armor"],
 			"slots":{"crampons":1},
@@ -867,6 +881,7 @@
 		
 		"boots_of_shock_resistance":{
 			"extends":"leather_boots",
+			"tatters":null, // (never broken up)
 			"name":"boots of shock resistance",
 			"plural":"pairs of boots of shock resistance",
 			"description":"Leather boots with a copper wire stitched down each to the sole. Lightning goes through them and into the floor.",
@@ -1724,11 +1739,23 @@
 			"volume":10,
 			"stack":50
 		},
+		// (Maynard, 12-27: what leather gear comes to on an enemy's corpse; an armorsmith's
+		// kit is made of it: see recipes.json5's crafts)
+		"leather_scraps":{
+			"category":"material",
+			"name":"leather scrap",
+			"plural":"leather scraps",
+			"description":"A torn bit of leather, big enough to patch something with.",
+			"value":0.5,
+			"material":"leather",
+			"volume":100,
+			"stack":20
+		},
 		"metal_scraps":{
 			"category":"material",
 			"name":"metal scrap",
 			"plural":"metal scraps",
-			"description":"A twisted bit of metal.",
+			"description":"A twisted bit of metal. Someone with the skill could make something of it.",
 			"value":1,
 			"material":"iron",
 			"volume":30,
@@ -1892,6 +1919,7 @@
 			"description":"An iron pick on an ash haft, for breaking rock: it digs walls and floors (Dig, D) better than any weapon, into large chunks, and does well against fixtures.",
 			"value":10,
 			"material":"iron",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":1800,
 			"weight":2700,
 			"equipsInto":["hold", "hold"],
@@ -1907,6 +1935,7 @@
 			"description":"A heavy iron head on a long haft: it smashes fixtures (doors, barricades, furniture) better than any weapon, into small pieces, and does well against walls and floors (Dig, D).",
 			"value":12,
 			"material":"iron",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":[2, 3]},
 			"volume":2200,
 			"weight":4500,
 			"equipsInto":["hold", "hold"],
@@ -1922,6 +1951,7 @@
 			"description":"An iron spade on a wooden haft: it digs earth and the like (Dig, D) twice as fast as anything else, and Shovels (M) what lies on one cell onto another, up to 9 kg at once.",
 			"value":6,
 			"material":"iron",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":3000,
 			"weight":2000,
 			"equipsInto":["hold", "hold"],
@@ -2207,7 +2237,7 @@
 			"description":"A leather case for arrows or darts, worn on the back or a belt: what it holds can be shot or thrown from it.",
 			"value":3,
 			"material":"leather",
-			"tatters":{"into":"rag", "chance":90},
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":1500,
 			"weight":300,
 			"equipsInto":["[hang|back].quiver"],
@@ -2230,7 +2260,7 @@
 			"description":"A small leather pouch.",
 			"value":2,
 			"material":"leather",
-			"tatters":{"into":"rag", "chance":90},
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":100,
 			"weight":150,
 			"equipsInto":["waist.belt"],
@@ -2251,6 +2281,7 @@
 			"description":"A plain leather belt, with room to hang a thing or two from it.",
 			"value":2,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":150,
 			"weight":200,
 			"equipsInto":["waist.belt"],
@@ -2311,7 +2342,7 @@
 			"description":"A leather pack on two straps, worn on the back.",
 			"value":8,
 			"material":"leather",
-			"tatters":{"into":"rag", "chance":90},
+			"tatters":{"into":"leather_scraps", "chance":75, "count":2},
 			"volume":2000,
 			"weight":1200,
 			"equipsInto":["back.pack"],
@@ -2323,7 +2354,7 @@
 			"description":"A small leather pack on two straps, worn on the back.",
 			"value":5,
 			"material":"leather",
-			"tatters":{"into":"rag", "chance":90},
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":1200,
 			"weight":700,
 			"equipsInto":["back.pack"],
@@ -2361,7 +2392,7 @@
 			"description":"A strap across the chest with loops for flasks, each to hand.",
 			"value":5,
 			"material":"leather",
-			"tatters":{"into":"rag", "chance":90},
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":400,
 			"weight":300,
 			"equipsInto":["chest.strap"],
@@ -2382,6 +2413,7 @@
 			"description":"A leather sheath for a dagger or a short sword, hung from a belt, strapped to an ankle, or worn on the back.",
 			"value":2,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":250,
 			"weight":150,
 			"equipsInto":["[hang|ankle|back].scabbard"],
@@ -2394,6 +2426,7 @@
 			"description":"A leather sheath for a long sword, hung from a belt or worn on the back.",
 			"value":4,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":450,
 			"weight":300,
 			"equipsInto":["[hang|back].scabbard"],
@@ -2406,6 +2439,7 @@
 			"description":"A long leather sheath for a greatsword, worn across the back.",
 			"value":6,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":600,
 			"weight":500,
 			"equipsInto":["back.[scabbard|pack]"],
@@ -2418,6 +2452,7 @@
 			"description":"A stiff leather case for a crossbow, worn on the back.",
 			"value":5,
 			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":2800,
 			"weight":600,
 			"equipsInto":["back.[holster|pack]"],

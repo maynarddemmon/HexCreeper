@@ -60,7 +60,7 @@
         // dialog's were, before its name on its card)
         ICONS = {
             take:'hand-grab', equip:'shield-plus', unequip:'shield-minus', hold:'hand-fist', stow:'pack',
-            drop:'arrow-down-to-line', dropTo:'arrow-down-to-line', giveTo:'hand', move:'arrow-right-left', collect:'magnet', uncollect:'magnet'
+            drop:'arrow-down-to-line', dropTo:'arrow-down-to-line', giveTo:'hand', move:'arrow-right-left', collect:'magnet', uncollect:'magnet', craft:'hammer'
         },
         
         /*  How two rows (siblings: in the same holder) sort by column id, ascending. */

@@ -142,6 +142,11 @@
                             expanded:!!it.expanded, equipped:game.isOn(it), holdOnly,
                             autocollect:game.isCollecting(holder, it),
                             // (The kinds it goes on auto-collecting with none in it, by name: see Collect.js)
+                            // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
+                            crafts:!carried || party || viewOnly ? [] : game.craftsWith(p, it.kind).map(craft => {
+                                const {from, into} = game.craftLabels(craft), problem = game.craftProblem(p, craft.id);
+                                return {id:craft.id, name:into, problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
+                            }),
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
@@ -375,6 +380,11 @@
                                     odds.kit ? i18n('repair-using', game.itemKind(odds.kit).name) : i18n('repair-needs'),
                                 cost(game.repairCost(p))) : '';
                         },
+                        craft:id => {
+                            const craft = pkg.crafts.get(id), {from, into, spoiled} = game.craftLabels(craft);
+                            return i18n('tip-craft', into, from, game.checkChance(p, craft.skill, craft.difficulty),
+                                pkg.skills.get(craft.skill).name, spoiled, cost(game.actionCost(p)));
+                        },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
                         )),
@@ -405,6 +415,7 @@
                             action === 'lampOff' || action === 'lampOn' ? game.playerLamp(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :
                             action === 'sell' ? game.playerSell(p, id, count) :
+                            action === 'craft' ? game.playerCraft(p, ref) :
                             action === 'uncollect' ? game.stopCollecting(p, id, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' && game.toggleAutocollect(p, id) && (game.autoCollect(), true);

@@ -56,8 +56,10 @@
                    burnt (the ids of what it is done well, and not), turns ([min, max]),
                    difficulty}, or null
         tatters    what's left of it when an enemy that has it dies (Maynard, 12-27: a bag,
-                   breeches): {into, an item's id (a rag); chance, %, how often that is}, or
-                   null (it's left as it is: see tearUp)
+                   breeches, a sword): {into, an item's id (a rag, a metal scrap); chance,
+                   %, how often that is; count, how many, a number or [min, max], or null
+                   for one for all it had that come to into}, or null (it's left as it is:
+                   see tearUp)
         cures      the ailments (effects' ids) a dose of it cures ([] if not given)
         swimmable, drowning
                    for a fluid, whether a piece can swim in it (true if not given), and what
@@ -303,6 +305,9 @@
                 {shape, sprite:byCount ? byCount.sort((a, b) => a[0] - b[0]) : sprite, position, size, color} : undefined;
         },
         
+        // How many, as the data has it (a number, or [min, max]), as [min, max]
+        spanOf = n => Array.isArray(n) ? [...n] : [n, n],
+        
         // A list of ids (a fluid's traits, what holds fluids withstands), or null
         isIdList = v => Array.isArray(v) && v.every(id => optString(id) && id),
         
@@ -453,7 +458,8 @@
                     ['infects', infects !== undefined, 'should be {effect (an id), chance (a formula of its stats)}'],
                     ['cooks', cooks !== undefined, 'should be {into, burnt (item ids), turns:[min, max], difficulty}'],
                     ['tatters', tatters === null || (isObj(tatters) && isText(tatters.into) && !!tatters.into && percent(tatters.chance) &&
-                        stack === 1), 'should be {into (an item id), chance (0 to 100)}, on what doesn\'t stack'],
+                        (tatters.count === undefined || natRange(spanOf(tatters.count))) && stack === 1),
+                        'should be {into (an item id), chance (0 to 100), count (a number, or [min, max])}, on what doesn\'t stack'],
                     ['cures', isIdList(cures), 'should be a list of effects\' ids'],
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && pkg.Damage.isHarm(immersion)),
@@ -538,7 +544,7 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), infects, cures:[...cures], cooks,
-                tatters:tatters && {into:tatters.into, chance:tatters.chance}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
+                tatters:tatters && {into:tatters.into, chance:tatters.chance, count:tatters.count === undefined ? null : spanOf(tatters.count)}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -1678,13 +1684,14 @@
             this.tidyGround(p.x, p.y);
         },
         
-        /*  What's left of items, what piece p had, now it's dead: each of its plain bags and
-            clothes (what its kind's tatters say, but for one that's well made, or has a name)
-            is mostly gone, what was in it or on it lying loose, and one rag (what they
-            turn into) is left of all of them (Maynard, 12-27: fewer things to look through). */
+        /*  What's left of items, what piece p had, now it's dead: each of its plain bags,
+            clothes and gear (what its kind's tatters say, but for one that's well made, or has
+            a name) may be broken, what was in it or on it lying loose, and what they come to
+            is left: a rag for all that's cloth, a scrap or more for each that's leather or
+            metal (Maynard, 12-27: fewer things to look through, and scraps to make things of:
+            see Crafts.js). */
         tearUp: function(p, items) {
-            const rng = this.rngFor('tatters', p.id), loose = [];
-            let left = null;
+            const rng = this.rngFor('tatters', p.id), loose = [], left = new Map();
             const empty = it => {
                     for (const x of it.inventory?.items ?? []) {
                         if (this.itemKind(x).innate) {
@@ -1698,7 +1705,7 @@
                 whole = list => list.filter(it => {
                     const {tatters} = this.itemKind(it);
                     if (tatters && !it.quality && it.name === undefined && rng() * 100 < tatters.chance) {
-                        left ??= tatters.into;
+                        left.set(tatters.into, tatters.count ? (left.get(tatters.into) ?? 0) + rollBetween(...tatters.count, rng) : 1);
                         empty(it);
                         return false;
                     }
@@ -1706,7 +1713,7 @@
                     return true;
                 }),
                 kept = whole(items);
-            return [...kept, ...loose, ...left ? [this.makeItem(left)] : []];
+            return [...kept, ...loose, ...[...left].filter(([, n]) => n > 0).map(([kind, n]) => this.makeItem(kind, n))];
         },
         
         // ---- Decay (see Decayable.js) ----

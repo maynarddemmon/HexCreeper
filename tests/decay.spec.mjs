@@ -49,6 +49,8 @@ test('a new thing that decays gets its turn, within its countdown, and is listed
 
 test('a corpse rots to bones named for it, and what it had falls on the ground, unequipped', async ({page}) => {
     const r = await page.evaluate(() => {
+        // (What it had left whole: see items.spec for what's broken up)
+        for (const k of hc.items.list()) k.tatters = null;
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 2, 0, null, 'hobgoblin_reaver');
         g.enemyPhase = () => {};

@@ -112,6 +112,9 @@
                     text = i18n(e.success ? 'log-pick-lock' : 'log-pick-lock-fail', a, e.what, e.roll, e.chance) +
                         (e.broke ? ' ' + i18n('log-pick-broke', a) : '');
                     break;
+                case 'craft':
+                    text = i18n(e.success ? 'log-craft' : 'log-craft-fail', a, e.success ? e.got : e.what, e.from, e.roll, e.chance);
+                    break;
                 case 'butcher':
                 case 'harvest':
                     text = e.got?.length ? i18n('log-' + e.kind, a, e.what, e.got.join(', '), e.roll, e.chance) :
