@@ -1,21 +1,24 @@
 # HexCreeper
 
-A turn-based swarm game on an infinite grid. You start as a single core piece and grow a swarm of linked pieces, holding off ranked enemy squads while you explore for healing and score. *(Working title, until it has a theme.)*
+A turn-based dungeon crawler on a hex grid. You make a character in a town beside the mountains, buy what you can afford, and go down into the caves under them, alone or with followers you've hired. *(Working title, until it has a theme.)*
 
 **▶ Play it here: [maynarddemmon.github.io/HexCreeper](https://maynarddemmon.github.io/HexCreeper/)**
 
-It runs in a desktop browser. It's a work in progress, and games aren't saved between sessions.
+It runs in a desktop browser with WebGL 2. Save keeps one game in the browser; Export writes it to a file, and Import reads one back. It's a work in progress: the caves can be explored to the bottom, but there's no ending yet, and a new version may not load an older one's saves.
 
 ## How it plays
 
-- **The swarm is a tree.** Every piece you place links to a neighbor, its parent. A link says who leads whom: each piece moves and strikes for itself, and those you lead come along after their leader while no enemy's in sight. If a leader is destroyed, those it led are let go.
-- **Rank** is 1, or 1 + the lower of a piece's two highest-ranked children, so a full binary tree ranks up fastest but is the most fragile. Max HP is 2 × rank. Your highest rank is how many pieces you may move each turn, and your core's rank sets the cost to place a piece or buy a heal (5 × rank).
-- **Moving onto an enemy attacks it.** Killing *n* enemies in one move scores *n²*, and a kill lets the attacker advance into the empty cell.
-- **Enemies come in squads**: link trees with ranks of their own. A squad gets as many actions as its rank and plans its turn piece by piece. Waves grow with your rank, not with time.
-- **Quadrants** generate a heal tile and a harm tile each, once, as you approach them. Heal tiles are worth more near unexplored ground; harm tiles hurt the first piece that steps on them, then are gone. Both count down before they appear. Borders between quadrants are often walls (of solid tiles, or sometimes holes) with a narrow door, making chambers. Each quadrant also gets a clump of up to five solid tiles and a clump of up to three holes. Nothing can enter either; solid tiles block sight, holes don't.
-- **Fog of war.** You only see enemies within 12 steps of your pieces, and solid tiles block the view. Tiles stay on the map once seen. It can be turned off, or the radius changed, in Settings.
+- **One character to start with**, of a species and a background: stats, skills that improve as you use them, wounds, gear that wears out, and thirst, hunger and fatigue to keep up with. If it dies, the game is over.
+- **Everything costs action points.** A step, an attack or a jump is one; smaller things, a part of one. Then the enemies move.
+- **Combat** is a roll of your weapon's skill against the target's defense, with damage by type, armor, critical hits and fumbles, flanking, high ground, reach, throwing and shooting.
+- **Enemies come in squads** (goblins, kobolds, orcs, ogres and worse) that plan together: they flank, keep out of what would hurt them, hang back to shoot, and break up when their leader falls.
+- **The town** has shops, a fire to cook on, and a tavern where adventurers for hire come and go. From level 4 you can hire them for gold or talk them into coming. They follow you and fight by themselves, or do as you say.
+- **Leaders make those they lead better**, by their background, while they're near enough. So who leads whom matters, on both sides.
+- **The caves** are 24 maps, most of them joined so you can see and walk straight from one into the next: the Caverns, the Basalt Caverns, the Obsidian Passages and the Eolian Caves, three maps each, with the Ice, Fire, Crystal and Wind Caverns branching off them. Each has an altar to find and sanctify, which opens a quick way back to town.
+- **The world is made of stuff.** Walls break, liquids flow and mix, fire spreads, smoke hides and chokes, and wind blows you off ledges. You see only what your party can see, and the caves are dark without a lantern.
+- **There are other maps too**: Endless Play, Open Ground, the Warrens and the Hedge Maze.
 
-The in-game **Show help** panel has the full rules and controls, and **Settings** has every tunable number.
+**Help**, in the game's header, has the full rules and controls.
 
 ## Running locally
 
@@ -46,12 +49,13 @@ npm test        # Playwright tests in a headless browser
 The tests start their own static server and load the real `index.html`, then drive the game through `hc.app.game`. Most clear the board first, so they test exactly the pieces and tiles they place. They check that:
 
 - the game starts with no errors or warnings;
-- the hex geometry is sound: quadrants tile the plane with no gaps or overlaps, rings and picking are exact;
-- the rules behave as intended: ranks, moves per turn, link range, group attacks and combos, advancing after a kill, tiles and their countdowns, heal flow and the paid heal;
-- enemy waves follow your rank, squads path around harm, solid and hole tiles, strike and pull back, and don't wait forever;
-- fog of war: the vision radius, solid tiles blocking sight (and the edge rule), and seen tiles staying shown;
-- saving: a saved game comes back intact on reload, a bad save is cleared and the maps are shown, and the last save can be loaded after losing;
-- the UI works: header buttons, help, click versus shift-click, keyboard moves and settings.
+- the hex geometry is sound: areas of cells tile the plane with no gaps or overlaps, rings and picking are exact;
+- the rules behave as intended: action points, combat, skills, items and what wears them, needs, wounds, followers, boons, liquids, gases, fire, altars;
+- every cave map is laid out so that all its places can be reached, whatever the seed;
+- enemy squads path around what would hurt them, strike and pull back, shoot, flee, and don't wait forever;
+- fog of war: the vision radius, walls and smoke blocking sight, and what's out of sight staying as last seen;
+- saving: a saved game comes back intact on reload, a save of another version is cleared and the maps are shown, and the last save can be loaded after losing;
+- the UI works: header buttons, help, the piece menu, keyboard moves, the character sheet and the Inventory, and settings.
 
 So that retuning the game doesn't break them, the tests (see `tests/helpers.mjs`):
 
@@ -62,7 +66,7 @@ So that retuning the game doesn't break them, the tests (see `tests/helpers.mjs`
 And so that they're quick, `startGame`:
 
 - goes straight into the game (`hc.quickStart` in localStorage: see App's `quickStart`), without the map's brief or creating the character; `startGame(page, {quickStart:false})` for a test of those;
-- turns animation off, and makes Go to, Explore, Rest and formations' beat a turn as short as it can be (`noAnimation`); `startGame(page, {animate:true})` for a test of animation;
+- turns animation off, and makes Go to, Explore and Rest's beat a turn as short as it can be (`noAnimation`); `startGame(page, {animate:true})` for a test of animation;
 - serves the data from memory, made once a worker.
 
 ### Combat simulator
@@ -87,16 +91,25 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 |---|---|
 | `index.html` | Entry point: colors (light and dark), button styles, locale detection and script loading |
 | `js/hc/hc.js` | The `hc` namespace, the tunable numbers, the UI theme and config, and small utilities |
-| `js/hc/component/` | Reusable [myt](https://github.com/maynarddemmon/myt) views, taken from TimeCorps: `Misc.js` (layout views, `Panel`, `LabeledValue`), `Btn.js` (`Btn`, `UnderlineBtn`, `SquareBtn`, `ToggleBtn`), `Dialogs.js` (modal, confirm and acknowledge dialogs, and `hc.dialogUtil`) |
-| `js/hc/model/` | `Grid.js` (hex geometry), `PieceTypes.js`, `Game.js` (state, pieces, moves and the turn), and the modules it includes: `Terrain.js` (what's open, floors, solids, barriers, the enemies' distance field), `Sight.js` (fog of war), `Links.js` (ranks, placing, heal flow, detach and attach), `Saving.js` (the game as data, the save lockout), `Animation.js` (what the view animates), `Items.js` (items and inventories), `Trade.js` (buying and selling at a shop), `Needs.js` (thirst, hunger, fatigue), `Decayable.js` (what rots, and when), `Navigation.js` (routes for Go to and Explore), `Settings.js` (preferences and map rules), `Attrs.js` (declaring and checking them), `Persistence.js` (the save game, in localStorage), `MapComponent.js`, `Generators.js`, `ProximityTileGenerator.js`, `CavernsTileGenerator.js`, `LayoutTileGenerator.js`, `ProximitySpawnGenerator.js`, `EnemyAI.js`, `SquadAI.js` (what makes a map's tiles and enemies and plays the enemies' turn), `Maps.js` (loads the data, `data/init.json5` and what it includes, and map files) |
-| `js/hc/view/` | `View.js` (canvas, camera, shared view state), `Render.js` (draws the board), `GameView.js` (the myt view holding the canvas, the info panel and mouse input), `SettingsDialog.js`, `MapsDialog.js`, `CharacterSheet.js` (the character sheet: Character, Skills and Inventory, a tab each), `Ragdoll.js` (its Inventory: the piece as a figure, to drag things onto) |
+| `js/hc/component/` | Reusable [myt](https://github.com/maynarddemmon/myt) views, taken from TimeCorps: `Misc.js` (layout views, `Panel`, `LabeledValue`), `Btn.js` (`Btn`, `UnderlineBtn`, `SquareBtn`, `ToggleBtn`), `Grid.js` (grids: their cells and headings), `Dialogs.js` (modal, confirm and acknowledge dialogs, and `hc.dialogUtil`) |
+| `js/hc/model/` | The game itself. `Game.js` (state, pieces and the turn) includes a module for each of its parts, each with a comment at its top saying what it does. Among them: |
+| | *Moving and seeing:* `Grid.js` (hex geometry), `Terrain.js`, `Movement.js`, `Sight.js`, `Navigation.js` (routes for Go to and Explore), `Bridges.js` and `Teleporters.js` (ways between maps), `Swimming.js`, `Prone.js`, `Knockback.js` |
+| | *Characters:* `Characters.js`, `Traits.js`, `Skills.js`, `SkillUses.js`, `Needs.js` (thirst, hunger, fatigue), `Vitals.js` (HP and wounds), `Effects.js` |
+| | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js` |
+| | *Fighting:* `Combat.js`, `Attacks.js` (reach, throws and shots), `Damage.js`, `Harms.js` |
+| | *Things:* `Items.js`, `Equipment.js`, `Reach.js` (what's in reach, taking and giving), `Collect.js` (auto-collect), `Trade.js`, `Durability.js`, `Repair.js`, `Decayable.js`, `Cooking.js`, `Recipes.js` |
+| | *The world:* `Liquids.js`, `Flow.js`, `Gases.js`, `Fires.js`, `Heat.js`, `Winds.js`, `Gusts.js`, `Prayer.js` (gods and altars), `Goals.js` |
+| | *Settings and saves:* `Settings.js` (preferences and map rules), `Attrs.js`, `Saving.js` (the game as data, the save lockout), `Persistence.js` (the save, in localStorage or a file) |
+| `js/hc/model/tile/` | What stands on a cell: `Solids.js`, `Fixtures.js`, and `Subtypes.js` (the data's `extends`) |
+| `js/hc/model/map/` | `Maps.js` (loads the data, `data/init.json5` and what it includes, and map files), and what makes a map: `tile/` (its cells: caverns, passages, laid out by hand, endless), `spawn/` (its enemies), `enemy_ai/` (`SquadAI.js` plays the enemies' turn) |
+| `js/hc/view/` | `View.js` (canvas, camera, shared view state), `Render.js` and `RenderGL.js` (draw the board; the terrain and fixtures with WebGL), `GameView.js` (the myt view holding the canvas, the info panel and mouse input), `PieceMenu.js`, `BoardModes.js` (what a click does while attacking, throwing, jumping...), `CharacterSheet.js` (Character, Skills and Inventory, a tab each), `Ragdoll.js` and the other `Ragdoll*.js` (its Inventory: the piece as a figure, to drag things onto), `HireDialog.js`, `MapsDialog.js`, `MapBrief.js`, `SettingsDialog.js` |
 | `js/hc/control/` | The App's workings, split out of it: `AutoPilot.js` (Go to, Explore and Rest, a turn at a time), `InventoryControl.js` (the Inventory's actions, and what's in reach), `RagdollControl.js` (its doll and hexes, and where things can be dragged) |
 | `js/hc/App.js` | The root view: the header bar and its buttons, keyboard input, the piece menu, new games and the help dialog |
 | `js/hc/manifest.js` | Which file provides and requires what, for the loader |
 | `i18n/` | UI text (`en-US.js`) and myt's own resources |
 | `data/help.txt` | The How to Play text, loaded when help opens |
-| `data/init.json5` | The list of maps, the default map, and the data files it includes: `rules.json5` (the rules' defaults), `environs.json5` (materials, solids, holes, floors, fixtures, the light, status effects), `items.json5` (item kinds, corpses among them), `entities.json5` (species, backgrounds, enemies) |
-| `data/gamemap/` | One JSON5 file per map |
+| `data/init.json5` | The list of maps, the default map, and the data files it includes: `rules.json5` (the rules' defaults), `environs.json5` (materials, solids, holes, floors, fixtures, the light), `items.json5` (item kinds, corpses among them), `skills.json5`, `entities.json5` (species, backgrounds, enemies and their groups), `gods.json5`, `recipes.json5` |
+| `data/gamemap/`, `data/layouts/` | One JSON5 file per map, and per place laid out by hand inside one (temples, a treasure room) |
 | `lib/` | The script loader, myt and JSON5 |
 | `fonts/`, `img/` | Space Mono (OFL), the GitHub mark, and in `img/icons/` the [Lucide](https://lucide.dev) icons the UI and items use (ISC; only the ones used are copied in, from the `lucide-static` package, and `trousers.svg` from `@lucide/lab`), with the item icons drawn for HexCreeper in their style (marked so in each file: `arrow`, `belt`, `bolt`, `boot`, `breastplate`, `club`, `crossbow`, `dagger`, `dart`, `granules`, `helm`, `muffin`, `padded-coat`, `quiver`, `sack`, `sling`, `spear`, `staff`, `scabbard`, `holster`, `ring`, `brooch`, `necklace`, `crampons`, `torch`, `torch-lit`, `flint-and-steel`) |
 | `docs/DESIGN.md`, `docs/design/` | The design notes: every rule, its numbers and the reasoning behind them, as the game is now. DESIGN.md is the index; each topic is a file in `docs/design/` |
@@ -108,7 +121,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 
 ### Code conventions
 
-Each file is wrapped as `(pkg => { 'use strict'; … })(hc);` and adds what it provides to the `hc` namespace. `manifest.js` lists those names, so the loader can load files in dependency order. The game itself draws on one canvas for speed; everything around it (header, info panel, dialogs) is myt. All UI text comes from `i18n/en-US.js` via `myt.I18N`. The view files share mutable state (the camera, the hover cell and the current input mode) through `hc.view`.
+Each file is wrapped as `(pkg => { 'use strict'; … })(hc);` and adds what it provides to the `hc` namespace. `manifest.js` lists those names, so the loader can load files in dependency order. The board is drawn on one canvas, with WebGL under it, for speed; everything around it (header, info panel, dialogs) is myt. All UI text comes from `i18n/en-US.js` via `myt.I18N`. The view files share mutable state (the camera, the hover cell and the current input mode) through `hc.view`.
 
 The game rules only use `hex.dirs` (the neighbor offsets) and `hexDist()` (grid distance), so the hex geometry lives in `model/Grid.js`.
 

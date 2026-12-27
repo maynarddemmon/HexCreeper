@@ -2,7 +2,7 @@
     "name": "HexCreeper",
     "version": "0.1",
     "author": "Maynard Demmon",
-    "description": "A turn-based swarm game on an infinite grid.",
+    "description": "A turn-based dungeon crawler on a hex grid.",
     "license": "MIT",
     "devDependencies": {
         "@eslint/js": "^10.0.1",

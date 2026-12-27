@@ -32,7 +32,7 @@
 			"id":"endless",
 			"origin":true,
 			"name":"Endless Play",
-			"description":"No goals and no end. Grow your swarm and see how long you last."
+			"description":"No goals and no end. See how long you last."
 		},{
 			"id":"open_ground",
 			"origin":true,

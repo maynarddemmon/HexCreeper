@@ -462,8 +462,9 @@
         
         // ---- Save lockout ----
         // Against save scumming, a game can be saved (or exported) again only once the
-        // saveLockout rule's turns (500; 0 for no wait) have gone by since it last was. A save loaded or imported carries its turn, so it can't be saved
-        // again straight away either.
+        // saveLockout rule's turns (250; 0 for no wait) have gone by since it last was. A
+        // save loaded or imported carries its turn, so it can't be saved again straight away
+        // either.
         
         /*  How many more turns till the game can be saved again: 0 if it can now. */
         saveTurnsLeft: function() {
