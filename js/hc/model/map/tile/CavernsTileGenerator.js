@@ -885,7 +885,7 @@
             }
         },
         
-        // Place name for a level bridge {length, face, dir} at site (i, j)'s cavern (see
+        // Place name for a level bridge {length, longer, face, dir} at site (i, j)'s cavern (see
         // above): the row out in the rock past the cavern's edge, its face looking back at
         // it, BRIDGE_DEPTH_MIN to BRIDGE_DEPTH_MAX rows down a tunnel to it, kept open
         // (forced: see makeBlock). The tunnel's first BRIDGE_ROWS rows run straight back from
@@ -908,9 +908,10 @@
         // BRIDGE_RAMP, so it can't turn back into that rock; and if what it opens (not that
         // rock or the row) doesn't join its first rows to the cavern, a plain winding one
         // (see CavernsKit.approach) is laid too (Maynard, 12-11: it dead-ended in about half
-        // of games). {x, y, from ([x, y], its first cell), dir (the way the row runs)}, or
-        // null for a junction.
-        placeBridge: function(i, j, name, {length, face, dir}) {
+        // of games). Its row's a cell longer than its opening is wide if it's longer (its
+        // twin's whole: see Bridges.js), with rock in front of both its ends then. {x, y, from
+        // ([x, y], its first cell), dir (the way the row runs)}, or null for a junction.
+        placeBridge: function(i, j, name, {length, longer = false, face, dir}) {
             const cavern = this.cavern(i, j);
             if (!cavern.size) return null;
             const B = pkg.bridges,
@@ -918,6 +919,8 @@
                 cells = this.mapCells,
                 d = B.DIR_NAMES.indexOf(dir),
                 start = ([x, y]) => hexDist({x, y}, {x:0, y:0}) <= 1,
+                // (How many cells wide its opening is)
+                wide = length - (longer ? 1 : 0),
                 // (World units: along the row, and out of its face)
                 vec = e => hex.center(...hex.dirs[e % 6]),
                 sign = B.shape({id:'', from:[0, 0], dir, length, face, to:{}}).sign,
@@ -936,22 +939,24 @@
                             const [wx, wy] = hex.center(...cellOf(k));
                             return (wx - s.wx) * ux + (wy - s.wy) * uy;
                         })) + (depth + 0.5) * ROW,
-                        first = hex.cellAtWorld(s.wx + ux * reach - ex * (length - 1) / 2,
-                            s.wy + uy * reach - ey * (length - 1) / 2),
+                        first = hex.cellAtWorld(s.wx + ux * reach - ex * (wide - 1) / 2,
+                            s.wy + uy * reach - ey * (wide - 1) / 2),
                         out = B.shape({id:'', from:[first.x, first.y], dir, length, face, to:{}}),
                         row = new Set(out.cells.map(c => c.x + ',' + c.y)),
                         across = (x, y) => B.acrossOf(out, x, y),
                         along = (x, y) => B.alongOf(out, ...hex.center(x, y)),
                         // (The cell in front of the edge of its face with no partner: at its last
-                        // cell, if its face is at d + 1 and d + 2, else at its first)
-                        [dc, de] = out.sign > 0 ? [out.cells[length - 1], d + 1] : [out.cells[0], d + 4],
-                        dead = (dc.x + hex.dirs[de % 6][0]) + ',' + (dc.y + hex.dirs[de % 6][1]),
+                        // cell, if its face is at d + 1 and d + 2, else at its first; and if
+                        // it's longer, at its other end as well)
+                        ends = out.sign > 0 ? [[out.cells[length - 1], d + 1], [out.cells[0], d + 2]] :
+                            [[out.cells[0], d + 4], [out.cells[length - 1], d + 5]],
+                        dead = ends.slice(0, longer ? 2 : 1).map(([c, e]) => (c.x + hex.dirs[e % 6][0]) + ',' + (c.y + hex.dirs[e % 6][1])),
                         opening = [...new Set(out.cells.flatMap(c => out.face.map(f => (c.x + hex.dirs[f][0]) + ',' +
-                            (c.y + hex.dirs[f][1]))))].filter(k => k !== dead),
+                            (c.y + hex.dirs[f][1]))))].filter(k => !dead.includes(k)),
                         mid = opening.reduce((sum, k) => sum + along(...cellOf(k)), 0) / opening.length,
                         // (Straight back from its opening, as wide, up to rows rows out)
                         within = (x, y, rows) => across(x, y) >= 1 && across(x, y) <= rows &&
-                            Math.abs(along(x, y) - mid) <= length / 2 + 1e-6,
+                            Math.abs(along(x, y) - mid) <= wide / 2 + 1e-6,
                         middle = out.cells[(length - 1) >> 1],
                         tunnel = new Set(hex.disk(middle.x, middle.y, length + BRIDGE_ROWS + 2)
                             .filter(q => within(q.x, q.y, BRIDGE_ROWS)).map(q => q.x + ',' + q.y)),
@@ -1007,7 +1012,7 @@
             // The rest of the tunnel, winding from its first rows to the cavern's middle
             const {out, row, rock} = best,
                 way = new Set(best.tunnel),
-                reach = max(MIN_REACH, length / 2);
+                reach = max(MIN_REACH, wide / 2);
             const tangle = this.places?.[name]?.tangle ?? this.attrs.tangle / 200,
                 tunnelRng = this.game.rngFor('cave-bridge-tunnel', name),
                 [mx, my] = best.mouth,

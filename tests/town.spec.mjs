@@ -278,10 +278,33 @@ test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out
             lands:g.mapAt(sx, sy)?.id, now:c.mapId, out:hc.hexDist({x:bx, y:by}, {x:0, y:0}),
             place:cav.tileGenerator.places.entrance};
     });
-    expect(r).toMatchObject({lengths:[2, 2], front:2, lands:'caverns_1', now:'caverns_1',
+    expect(r).toMatchObject({lengths:[2, 3], front:2, lands:'caverns_1', now:'caverns_1',
         place:{cavern:'start', depth:[26, 32], tangle:2.5}});
     // (26 to 32 rows past the start cavern's edge)
     expect(r.out).toBeGreaterThan(26);
+});
+
+test('the cave mouth can be walked through by every edge of its face, both ways, whatever the seed (Maynard, 12-27: not from its south-east, or back that way)', async ({page}) => {
+    const seen = [];
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
+        seen.push(await page.evaluate(seed => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, seed, null);
+            const g = hc.app.game, B = g.world.bridges.byId, a = B.get('town/cave_mouth'), b = B.get('caverns_1/town:cave_mouth'),
+                open = (x, y) => g.isOpen(x, y) && !g.fixtureBlocks(x, y),
+                // The steps into a bridge's row from open ground in front of it: [how many,
+                // how many come out on open ground across it, and how many of those lead back]
+                through = x => {
+                    const steps = x.cells.flatMap(c => x.face.map(f => [c.x + hc.hex.dirs[f][0], c.y + hc.hex.dirs[f][1], -hc.hex.dirs[f][0], -hc.hex.dirs[f][1]]))
+                            .filter(([cx, cy]) => open(cx, cy)),
+                        out = steps.map(([cx, cy, dx, dy]) => [cx, cy, dx, dy, ...g.step(cx, cy, dx, dy)])
+                            .filter(([, , , , tx, ty]) => g.mapAt(tx, ty)?.id === x.twin.mapId && open(tx, ty)),
+                        back = out.filter(([cx, cy, dx, dy, tx, ty]) => g.step(tx, ty, -dx, -dy).slice(0, 2).join() === cx + ',' + cy);
+                    return [steps.length, out.length, back.length];
+                };
+            done([through(a), through(b)]);
+        })), seed));
+    }
+    expect(seen).toEqual(seen.map(() => [[4, 4, 4], [4, 4, 4]]));
 });
 
 test('a follower comes after your core through the cave mouth (Maynard, 12-26)', async ({page}) => {
@@ -289,6 +312,8 @@ test('a follower comes after your core through the cave mouth (Maynard, 12-26)',
         const c = g.getPlayerCore(), [x, y] = town.front[0], out = caverns.step.map(n => -n),
             [bx, by] = [x - town.step[0], y - town.step[1]],
             fresh = () => { for (const p of g.allPiecesOf('player')) p.ap = 900; };
+        // (It'd hold still with one in sight: there may be some past the mouth)
+        g.enemyInSight = () => false;
         g.world.board.delete(g.key(c.x, c.y));
         [c.x, c.y] = [x, y];
         g.world.board.set(g.key(x, y), c.id);

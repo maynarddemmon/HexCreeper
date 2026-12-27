@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **The cave mouth can be walked through all along its face** (Maynard, 12-27: not from its south-east, nor back out that way). The two faces of a level bridge meet half a hex apart, so one edge at one end has nothing to join, and is wall; the caverns hide that end in rock, but the town, laid by hand, had open ground there. A bridge at a place may now be `"whole":true`: its twin's row is a cell longer, so every edge of its own face joins. The cave mouth is. A game already begun keeps the mouth it has.
 - **Wooden weapons come to wood scraps** (Maynard, 12-27): half the clubs, quarterstaffs, spears and bows enemies leave (and pikes, great clubs, crossbows and wooden shields, two or three scraps each) are broken, as metal ones are, so there's wood for arrows without breaking furniture. Not torches, nor what's well made.
 - **Dry feet on a bridge** (Maynard, 12-27): a piece walking off a bridge (or a ramp) no longer carries on its feet the water or mud under its deck, and leaves no wet trail.
 - **Critical wounds on a piece's HP bar** (Maynard, 12-27): the bar over the board is as long as its base max HP, and what critical wounds have taken off that is its right end, in a dimmer red, as in the info panel.

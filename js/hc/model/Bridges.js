@@ -32,7 +32,12 @@
     
     Hex rows are staggered, so the faces' edges meet half a cell apart: one edge at one
     end of each face has no partner, and is wall (so the end cells show 1 edge of the
-    face, the rest 2). */
+    face, the rest 2). A tile generator that makes a bridge's place has rock in front of that
+    edge, so it doesn't show; laid by hand, there may be open ground there. So a bridge at
+    a place may be "whole":true (Maynard, 12-27: the town's cave mouth, which couldn't be
+    gone into from its south-east): its twin's row is a cell longer, at that end, and every
+    edge of its own face has a partner. The twin's has two without, one at each end (for the
+    caverns' generator to put behind rock: see CavernsTileGenerator.placeBridge). */
 (pkg => {
     'use strict';
     
@@ -75,7 +80,8 @@
                 }
                 return why || {
                     id:b.id, place:b.at.place, length:Array.isArray(b.length) ? [...b.length] : b.length,
-                    face:b.face ?? null, ...b.dir ? {dir:b.dir} : {}, to:{map:b.to.map, place:b.to.place}
+                    face:b.face ?? null, ...b.dir ? {dir:b.dir} : {}, ...b.whole ? {whole:true} : {},
+                    to:{map:b.to.map, place:b.to.place}
                 };
             }
             if (!isObj(b) || !isText(b.id)) {
@@ -124,10 +130,11 @@
             dy]. The two rows' places are taken by the other side's first cells in front of
             them: the one whose face is at d + 1 and d + 2 takes the cells in front of the
             other along d - 1 of them, and the other way round, so the offsets each way are
-            opposite. */
+            opposite. (If the first of those is the longer (see whole, above), its extra cell
+            is before the rest, so its cells take those along d - 2.) */
         offset = (b, twin) => {
             const [first, second] = b.sign > 0 ? [b, twin] : [twin, b],
-                [ux, uy] = DIRS[(first.d + 5) % 6],
+                [ux, uy] = DIRS[(first.d + (first.cells.length > second.cells.length ? 4 : 5)) % 6],
                 dx = second.cells[0].x + ux - first.cells[0].x,
                 dy = second.cells[0].y + uy - first.cells[0].y;
             return b.sign > 0 ? [dx, dy] : [-dx, -dy];
@@ -263,12 +270,13 @@
         /*  The bridges others link to on map mapId, from defs (id -> map, as Maps.js has
             them, rolled for the game: see resolve): for each bridge at a place to a place on
             it (see above), its twin there, {id (the other map's id and its id, "map:id"),
-            place, length, face (the other way), dir (the same, if it has one), to:{map,
-            bridge}}. */
+            place, length (one more if the other's whole: longer, then), face (the other
+            way), dir (the same, if it has one), to:{map, bridge}}. */
         incoming: (defs, mapId) => Object.values(defs).flatMap(d => (d?.bridges ?? [])
             .filter(b => b.place && b.to.map === mapId && d.id !== mapId)
             .map(b => ({
-                id:d.id + ':' + b.id, place:b.to.place, length:b.length, face:pkg.bridges.opposite(b.face),
+                id:d.id + ':' + b.id, place:b.to.place, length:b.length + (b.whole ? 1 : 0), ...b.whole ? {longer:true} : {},
+                face:pkg.bridges.opposite(b.face),
                 ...b.dir ? {dir:b.dir} : {}, to:{map:d.id, bridge:b.id}
             }))),
         

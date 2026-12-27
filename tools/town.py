@@ -1421,7 +1421,7 @@ def main(out):
     w('\t// The cave mouth: a level bridge, 2 long, its face south, to the Caverns\' entrance, at')
     w('\t// the end of a long winding tunnel from their start cavern')
     w('\t"bridges":[')
-    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}},')
+    w('\t\t{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "whole":true, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}},')
     w('\t\t// (Maynard, 12-20: at the foot of the stair by the %s, behind its door, the undercroft, its' % stair['by'])
     w('\t\t// floor %g m up, as the door\'s)' % written(stair['door']))
     w('\t\t// (Its row "se": a step along the stair, into it, goes through its face\'s edge that has a')
