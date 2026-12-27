@@ -208,7 +208,7 @@
             @private */
         _collectOn: function(p, g, stacks) {
             return g.inventory.items.some(it => it.remainsOf && it.inventory ? !it.searched :
-                !it.left && stacks.some(s => this.stacksWith({...s.item, equipped:false}, it) &&
+                !it.left && stacks.some(s => this.collectsOnto(s, it) &&
                     this.collectCount(p, s, {item:it, holder:g}) >= 1));
         },
         

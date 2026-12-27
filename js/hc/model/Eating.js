@@ -182,7 +182,7 @@
                     cost = this.consumeCostOf(p, item);
                 this.fx(p.x, p.y, i18n(this.itemKind(item).fluid ? 'fx-drink' : 'fx-eat', this.itemLabel(item, n)),
                     '--heal', {});
-                const eaten = this.takeOut(holder, item, n);
+                const eaten = this.useUp(p, holder, item, n);
                 this.tidyAround(p);
                 this.spend(p, cost);
                 this.consume(p, eaten, n); // (last: it can kill p)

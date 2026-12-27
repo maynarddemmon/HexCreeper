@@ -4,15 +4,25 @@
     it (in reach: see Terrain.reachOf), loose or in a corpse (or in what's in one), or in a
     container there that's open (a table, an open chest or cabinet: see Reach.fixtureOpen;
     not a shop's stock; Maynard, 12-12), goes onto it, as much as it has room
-    for, for a take's points each time (the takeCost rule's). What a flagged stack can't
-    take (it's full, or what it's in is: a quiver with no room left) starts a new stack,
-    flagged too, where the piece carries things (Maynard, 12-20: see Equipment.stow; not in
-    a hand), if there's room for it there. Of gold, a piece of yours that carries none
-    picks it up too, starting a stack (one that carries gold it hasn't flagged doesn't).
-    Nothing else starts a stack. It takes nothing that's equipped (worn on a corpse). A new
-    stack of a kind with autocollect (gold) starts flagged. The gold it takes is found
-    (Game.goldFound: see Items.js).
-
+    for, for a take's points each time (the takeCost rule's). A new stack of a kind with
+    autocollect (gold, arrows, darts) starts flagged. It takes nothing that's equipped (worn
+    on a corpse). The gold it takes is found (Game.goldFound: see Items.js).
+    
+    What a flagged stack can't take, being full, starts another in what it's in, if that's
+    a quiver or the like (quick: see Items.js) or something you flagged it in yourself, while
+    there's room there, and nowhere else (Maynard, 12-26: "only the quiver or bag where you
+    marked the item", not all through the pack, as it did from 12-20). The thing you flagged
+    it in remembers it: collects, saved, the ids of the kinds it collects. So does one the
+    last of a flagged stack is used from (thrown, shot, eaten: Maynard, 12-26, so Explore
+    gathers the darts you threw), or, used straight from a hand, what it'd have been put
+    away in (see Equipment.stowTargets): it goes on collecting them with none in it, till
+    that's turned off on its card (see stopCollecting), or the last of the kind is taken out
+    of it for something else (moved, dropped, sold).
+    
+    Of gold, a piece of yours that carries none picks it up too, starting a stack (one that
+    carries gold it hasn't flagged doesn't), and what its flagged gold has no room for goes
+    wherever the piece carries things.
+    
     It happens after each of your actions and at the start of your turn, for each of your
     pieces with the points that isn't resting or asleep, while no enemy is in sight.
 
@@ -30,55 +40,138 @@
         /*  Whether item it can be flagged to auto-collect (it stacks). */
         canAutocollect: function(it) {return this.itemKind(it).stack > 1;},
         
+        /*  Whether item it, in holder, auto-collects: it's flagged, or holder collects its
+            kind (see above). */
+        isCollecting: function(holder, it) {
+            return !!it.autocollect || !!holder?.collects?.includes(it.kind);
+        },
+        
+        /*  Item it, and its pockets (see Reach.holdingParts), which its card stands for:
+            [items]. */
+        _collectors: function(it) {return [it, ...this.holdingParts(it)];},
+        
+        /*  The kinds that item it's card says it goes on collecting (or its pockets: those
+            that have none of them now): [ids]. */
+        kindsCollected: function(it) {
+            return [...new Set(this._collectors(it).flatMap(x => this.collectsUnheld(x)))];
+        },
+        
+        /*  The kinds holder (an item) collects that it has none of now: [ids]. */
+        collectsUnheld: function(holder) {
+            return (holder.collects ?? []).filter(kind => pkg.items.get(kind) &&
+                !(holder.inventory?.items ?? []).some(it => it.kind === kind));
+        },
+        
+        /*  Holder no longer collects kind (see above). */
+        forgetCollecting: function(holder, kind) {
+            if (!holder.collects) return;
+            holder.collects = holder.collects.filter(k => k !== kind);
+            if (!holder.collects.length) delete holder.collects;
+        },
+        
+        /*  Piece p stops item id, which it carries, from collecting kind (see
+            kindsCollected), for nothing. Returns whether it did. */
+        stopCollecting: function(p, id, kind) {
+            const found = p?.owner === 'player' && !this.over ? this.reachItem(p, id) : null,
+                done = found?.top.ref === 'piece' && this.kindsCollected(found.item).includes(kind);
+            if (done) {
+                for (const x of this._collectors(found.item)) {
+                    if (this.collectsUnheld(x).includes(kind)) this.forgetCollecting(x, kind);
+                }
+            }
+            return done;
+        },
+        
+        /** @private Holder (if it's an item) collects kind (see above; not gold,
+            which goes anywhere). */
+        _keepCollecting: function(holder, kind) {
+            if (holder.kind !== undefined && kind !== ITEM_GOLD && !holder.collects?.includes(kind)) {
+                (holder.collects ??= []).push(kind);
+            }
+        },
+        
+        /*  Piece p takes count of item it out of holder, as takeOut does, to use it (throw,
+            shoot, eat it): if that's the last of a stack of yours that auto-collects, what it
+            was in goes on collecting its kind (see above). Returns what was taken. */
+        useUp: function(p, holder, it, count = it.count) {
+            const on = p?.owner === 'player' && count >= it.count && this.canAutocollect(it) && this.isCollecting(holder, it),
+                taken = this.takeOut(holder, it, count),
+                to = !on ? null : holder === p ? this.stowTargets(p, taken).find(t => this.fitCount(t, taken) > 0) : holder;
+            if (to) this._keepCollecting(to, it.kind);
+            return taken;
+        },
+        
         /*  Piece p flags (or unflags) a stack it carries, item id, to auto-collect, for
             nothing. Returns whether it did. */
         toggleAutocollect: function(p, id) {
             const found = p?.owner === 'player' && !this.over ? this.reachItem(p, id) : null,
                 done = found?.top.ref === 'piece' && this.canAutocollect(found.item);
             if (done) {
-                if (found.item.autocollect) {
+                if (this.isCollecting(found.holder, found.item)) {
                     delete found.item.autocollect;
+                    this.forgetCollecting(found.holder, found.item.kind);
                 } else {
                     found.item.autocollect = true;
+                    this._keepCollecting(found.holder, found.item.kind);
                 }
             }
             return done;
         },
         
-        /*  The stacks piece p has flagged with room for more: [{item, holder}], in the
-            order it carries them (what's in a thing after it); then a new stack of each
-            like of them (full or not, one for those that stack together: item the first of
-            them, holder p, start, like: see above); then, if it carries no gold, a stack of
-            it to start (item a stand-in, with none in it; holder p; start). */
+        /*  What piece p collects onto: the stacks it has flagged with room for more: [{item,
+            holder}], in the order it carries them (what's in a thing after it); then the
+            stacks it could start (start), in a thing it carries that collects them (see
+            above): one of the like of each flagged there (full or not, one for those that
+            stack together: item the first of them), and of each kind it has none of (item a
+            stand-in, with none in it); then, of gold, one of the like of what it has flagged
+            wherever it carries things (holder p, like), or if it carries none, one to start
+            (a stand-in, holder p). */
         collectingStacks: function(p) {
-            const out = [], likes = [],
+            const out = [], starts = [], anywhere = [],
+                bare = it => ({...it, equipped:false}),
                 look = holder => {
+                    const likes = [];
                     for (const it of holder.inventory?.items ?? []) {
-                        if (it.autocollect && it.count < this.itemKind(it).stack) out.push({item:it, holder});
-                        if (it.autocollect && !likes.some(x => this.stacksWith({...x, equipped:false}, {...it, equipped:false}))) {
-                            likes.push(it);
+                        if (this.canAutocollect(it) && this.isCollecting(holder, it)) {
+                            if (it.count < this.itemKind(it).stack) out.push({item:it, holder});
+                            if (!likes.some(x => this.stacksWith(bare(x), bare(it)))) likes.push(it);
                         }
                         if (it.inventory) look(it);
                     }
+                    if (holder !== p) {
+                        starts.push(...likes.filter(it => holder.collects?.includes(it.kind) || this.inventoryLimits(holder).quick)
+                            .map(item => ({item, holder, start:true})),
+                            ...this.collectsUnheld(holder).map(kind => ({item:{kind, count:0}, holder, start:true})));
+                    }
+                    anywhere.push(...likes.filter(it => it.kind === ITEM_GOLD)
+                        .map(item => ({item, holder:p, start:true, like:true})));
                 };
             look(p);
-            for (const it of likes) out.push({item:it, holder:p, start:true, like:true});
+            out.push(...starts, ...anywhere);
             if (!this.countOf(p, ITEM_GOLD)) out.push({item:{kind:ITEM_GOLD, count:0}, holder:p, start:true});
             return out;
         },
         
+        /*  Whether item it, on the ground, is what's collected onto stack (one of
+            collectingStacks'): it stacks with it, or a stand-in, it's of its kind (one that
+            stacks, that isn't soaked). */
+        collectsOnto: function(stack, it) {
+            return stack.item.count > 0 ? this.stacksWith({...stack.item, equipped:false}, it) :
+                stack.item.kind === it.kind && this.stacksWith(it, it) && !this.soakAdjective(it);
+        },
+        
         /*  How many of what's at from ({item, holder}, on the ground) piece p could put
             onto stack (one of collectingStacks'), now (see nextCollect): as many as there
-            are, but no more than the stack, and what it's in, have room for (a new stack:
-            than there's room for where p carries things, like's not in a hand), nor more
-            than p can carry (see Reach.carrierRoom). */
+            are, but no more than the stack, and what it's in, have room for (a new stack
+            where p carries things: than there's room for there, like's not in a hand), nor
+            more than p can carry (see Reach.carrierRoom). */
         collectCount: function(p, stack, from) {
             const it = from.item,
                 k = this.itemKind(it),
                 room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece');
             if (stack.start) {
                 // (A stack to start needs room for one, as well: see Items.fitCount)
-                return Math.min(it.count, this.fitCount(p, it), room,
+                return Math.min(it.count, k.stack, this.fitCount(stack.holder, it), room,
                     stack.like ? this.stowCount(p, it, {hands:false}) : Infinity);
             }
             const fits = this.fitsByLimit(stack.holder, it);
@@ -115,9 +208,9 @@
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
                     // one may be full, or in something full, a quiver, say)
-                    // (then a new stack of its like, where p carries things, if there's room)
+                    // (then a new stack, if there's room for one: see collectingStacks)
                     for (const stack of stacks) {
-                        if (!this.stacksWith({...stack.item, equipped:false}, from.item)) continue;
+                        if (!this.collectsOnto(stack, from.item)) continue;
                         const count = this.collectCount(p, stack, from);
                         if (count >= 1) return {stack, from, count};
                     }
@@ -153,7 +246,8 @@
                     this.stow(p, taken, {hands:false, force:true});
                 } else if (stack.start) {
                     taken.autocollect = true;
-                    this.putItem(p, taken); // (where it carries things: see Equipment.stow)
+                    // (In what collects it; or p, where it carries things: see Equipment.stow)
+                    this.putItem(stack.holder, taken);
                 } else {
                     this.joinStack(stack.holder, stack.item, taken);
                 }

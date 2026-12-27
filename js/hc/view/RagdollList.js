@@ -410,11 +410,12 @@
             Take), uses ([Turn off or Turn on (a lamp's), Buy, Sell, Eat or Drink, what's done with it to something else
             (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19, see _startVerb),
             Repair]), drop, gives (Give to…, each of your pieces next to it), move (Maynard, 12-15: then where it goes, as dragging it
-            there), collect}, each {action, tip, problem, data, text, on}, or null. */
+            there), collect ([Auto-collect, or for each kind it's out of and goes on collecting, that:
+            Maynard, 12-26])}, each {action, tip, problem, data, text, on}, or null. */
         _actionsOf: function(info) {
             const {tips} = this._opts, {id, label, stack, actions:a} = info,
                 one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),
-                out = {take:null, uses:[], drop:null, move:null, gives:[], collect:null};
+                out = {take:null, uses:[], drop:null, move:null, gives:[], collect:[]};
             if (a.equip != null) {
                 const action = info.holdOnly ? (info.equipped ? 'stow' : 'hold') : info.equipped ? 'unequip' : 'equip';
                 if ((action === 'unequip' || action === 'stow') && a.equip === i18n('inv-why-room') && info.mine) {
@@ -466,8 +467,17 @@
             out.gives = this._opts.viewOnly ? [] :
                 this._opts.gives(id).map(x => one('giveTo', x.tip, x.problem, {to:x.key}, x.label));
             if (a.collect != null) {
-                out.collect = one('collect', tips.collect(id, info.autocollect), a.collect, {},
-                    i18n(info.autocollect ? 'btn-rag-collect-on' : 'btn-rag-collect'));
+                out.collect.push({
+                    ...one('collect', tips.collect(id, info.autocollect), a.collect, {},
+                        i18n(info.autocollect ? 'btn-rag-collect-on' : 'btn-rag-collect')),
+                    on:!!info.autocollect
+                });
+            }
+            for (const {id:kind, name} of a.uncollect != null ? info.collects : []) {
+                out.collect.push({
+                    ...one('uncollect', tips.uncollect(label, name), a.uncollect, {ref:kind}, i18n('btn-rag-uncollect', name)),
+                    on:true
+                });
             }
             return out;
         },
@@ -484,15 +494,14 @@
             const {id} = info,
                 // (Viewing only, nothing to do with it)
                 acts = this._opts.viewOnly ? null : this._actionsOf(info),
-                on = x => x.action === 'collect' ? !!info.autocollect : !!x.on,
                 facts = [info.liquidText ? i18n('rag-holds', info.liquidText) : null,
                     info.resists ? i18n('rag-resists', info.resists) : null,
                     info.gear || null,
                     info.durability != null ? cap(i18n('rag-durability', info.durability, pkg.durability.WHOLE)) : null,
                     info.burns != null ? i18n('rag-burns', info.burns) : null, info.cooks];
             return card({'data-card':id}, depth,
-                (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, ...acts.gives, acts.collect, acts.move].filter(Boolean)
-                    .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, on(x)))) : '') +
+                (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, ...acts.gives, ...acts.collect, acts.move].filter(Boolean)
+                    .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, !!x.on))) : '') +
                 (info.description ? `<p>${esc(info.description)}</p>` : '') +
                 (facts.some(Boolean) ? `<p class="hc-rag-note">${esc(facts.filter(Boolean).join(' · '))}</p>` : '') +
                 (info.misfit ? `<p class="bad">${esc(info.misfit)}</p>` : ''));

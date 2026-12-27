@@ -93,26 +93,151 @@ test('it takes from an open container in reach too (a table, an open chest), not
     expect(r).toEqual([2, 3, 4, 5, 0, 3, 2]);
 });
 
-test('a full stack starts another, flagged, where the piece carries things (Maynard, 12-20); with no stack, nothing', async ({page}) => {
+test('a full stack starts another only in what it\'s in, while there\'s room; loose or in a hand, nothing more (Maynard, 12-26)', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(),
-            arrows = give('arrow', 18), pack = give('backpack');
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            quiver = give('quiver'), pack = give('backpack'),
+            left = () => g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'arrow') : 0,
+            inQuiver = () => quiver.inventory.items.map(i => [i.kind, i.count, !!i.autocollect]);
+        g.playerEquip(c, quiver.id);
         g.playerEquip(c, pack.id);
         c.ap = g.apMax(c);
+        const arrows = give('arrow', 18, quiver);
         g.toggleAutocollect(c, arrows.id);
         ground(1, 0, 'arrow', 5);
         ground(-1, 0, 'dart', 5);
         g.autoCollect();
-        const others = [];
-        const look = h => (h.inventory?.items ?? []).forEach(i => {
-            if (i.kind === 'arrow' && i !== arrows) others.push({count:i.count, autocollect:!!i.autocollect, held:!!i.held, loose:h === c && !i.at});
-            if (i.inventory) look(i);
-        });
-        look(c);
-        return [arrows.count, g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'arrow') : 0, others, g.countOf(g.groundAt(-1, 0), 'dart')];
+        out.second = [inQuiver(), left(), g.countOf(g.groundAt(-1, 0), 'dart')];
+        // (The quiver holds two stacks: the pack gets none)
+        ground(1, 0, 'arrow', 20);
+        g.autoCollect();
+        out.full = [inQuiver(), left(), g.countOf(pack, 'arrow'), g.countOf(c, 'arrow')];
+        // In the pack, flagged by its kind, it just fills; flagged there by you, more go in
+        g.groundAt(1, 0).inventory.items = [];
+        const packed = give('dart', 19, pack);
+        packed.autocollect = true;
+        g.autoCollect();
+        out.packed = [packed.count, g.countOf(pack, 'dart'), g.countOf(g.groundAt(-1, 0), 'dart')];
+        g.toggleAutocollect(c, packed.id);
+        g.toggleAutocollect(c, packed.id);
+        g.autoCollect();
+        out.marked = g.countOf(pack, 'dart');
+        // Held, a full stack is all there is
+        ground(1, 0, 'arrow', 3);
+        g.removeKind(c, 'arrow', Infinity);
+        delete quiver.collects;
+        const held = give('arrow', 19);
+        held.autocollect = true;
+        g.autoCollect();
+        out.held = [held.count, left(), g.countOf(c, 'arrow')];
+        return out;
     });
-    expect(r).toEqual([20, 0, [{count:3, autocollect:true, held:false, loose:false}], 5]);
+    expect(r).toEqual({
+        second:[[['arrow', 20, true], ['arrow', 3, true]], 0, 5],
+        full:[[['arrow', 20, true], ['arrow', 20, true]], 3, 0, 40],
+        packed:[20, 20, 4], marked:24, held:[20, 2, 20]
+    });
+});
+
+test('a quiver whose darts are all thrown goes on collecting them: Explore gathers them back into it (Maynard, 12-26)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            quiver = give('quiver'), pack = give('backpack');
+        g.playerEquip(c, quiver.id);
+        g.playerEquip(c, pack.id);
+        const darts = give('dart', 3, quiver);
+        g.toggleAutocollect(c, darts.id);
+        for (const x of [3, 4, 3]) {
+            c.ap = g.apMax(c);
+            g.playerAttack(c, x, 0, darts);
+        }
+        const lying = () => [3, 4].map(x => g.groundAt(x, 0) ? g.countOf(g.groundAt(x, 0), 'dart') : 0);
+        out.thrown = [quiver.inventory.items.length, quiver.collects, lying()];
+        // Saved and loaded, it still does
+        const data = JSON.parse(JSON.stringify(g.exportToObj()));
+        out.saved = data.pieces.find(p => p.id === c.id).inventory.items.find(i => i.id === quiver.id).collects;
+        // Explore goes for them
+        hc.cfg.VISION.fog = true;
+        g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 6).map(q => g.key(q.x, q.y)));
+        g.cellsInSight = () => g.gameMap.seenCells;
+        g.gameMap.rules.exploreDetour = 8;
+        out.goal = g.detoursFor(c).has(g.key(2, 0));
+        g.world.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = [2, 0];
+        g.world.board.set(g.key(2, 0), c.id);
+        c.ap = g.apMax(c);
+        g.autoCollect();
+        out.back = [quiver.inventory.items.map(i => [i.kind, i.count, !!i.autocollect]), quiver.collects, lying()];
+        return out;
+    });
+    expect(r).toEqual({
+        thrown:[0, ['dart'], [2, 1]], saved:['dart'], goal:true,
+        back:[[['dart', 2, true]], ['dart'], [0, 1]]
+    });
+});
+
+test('what a hand throws the last of, what it\'d be put away in collects; moved or dropped, nothing does (Maynard, 12-26)', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            quiver = give('quiver');
+        g.playerEquip(c, quiver.id);
+        const darts = give('dart', 1);
+        darts.autocollect = true;
+        g.playerEquip(c, darts.id);
+        c.ap = g.apMax(c);
+        g.playerAttack(c, 3, 0, darts);
+        out.hand = quiver.collects;
+        // Put back in by hand, not flagged itself, the quiver has it collected; off, it's not
+        const more = give('dart', 2, quiver);
+        out.unflagged = [!!more.autocollect, g.isCollecting(quiver, more), g.collectsUnheld(quiver)];
+        g.toggleAutocollect(c, more.id);
+        out.off = [g.isCollecting(quiver, more), quiver.collects ?? null];
+        // Dropped, the last of it isn't used up
+        g.toggleAutocollect(c, more.id);
+        g.playerDrop(c, more.id);
+        out.dropped = [quiver.inventory.items.length, quiver.collects ?? null];
+        // One that wasn't flagged
+        const other = give('dart', 1, quiver);
+        g.useUp(c, quiver, other, 1);
+        out.never = quiver.collects ?? null;
+        // Nor an enemy's quiver
+        const e = g.addPiece('core', 'enemy', 5, 0, null, 'goblin'), theirs = give('quiver', 1, e);
+        g.useUp(e, theirs, g.makeItem('dart', 1).autocollect ? give('dart', 1, theirs) : null, 1);
+        out.enemy = theirs.collects ?? null;
+        return out;
+    });
+    expect(r).toEqual({
+        hand:['dart'], unflagged:[false, true, []], off:[false, null], dropped:[0, null], never:null, enemy:null
+    });
+});
+
+test('an empty quiver\'s card says what it auto-collects, and stops it (Maynard, 12-26)', async ({page}) => {
+    await setUp(page);
+    const [id, pocketed] = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), quiver = give('quiver'), breeches = give('breeches');
+        g.selectedId = g.playerCoreId;
+        g.playerEquip(c, quiver.id);
+        quiver.collects = ['dart'];
+        g.playerEquip(c, breeches.id);
+        g.holdingParts(breeches)[0].collects = ['dart'];
+        return [quiver.id, breeches.id];
+    });
+    await page.keyboard.press('i');
+    for (const x of [id, pocketed]) {
+        await pick(page, x);
+        const btn = invBtn(page, x, 'uncollect');
+        await expect(btn).toHaveText(T('btn-rag-uncollect', 'darts'));
+        await expect(btn).toHaveClass(/\blit\b/);
+        await btn.click();
+        await expect(btn).toHaveCount(0);
+        expect(await page.evaluate(id => {
+            const g = hc.app.game;
+            return g.kindsCollected(g.findItem(g.getPlayerCore(), id).item);
+        }, x)).toEqual([]);
+    }
 });
 
 test('not with an enemy in sight, nor what you left; into a stack in a quiver', async ({page}) => {
@@ -195,10 +320,10 @@ test('the Inventory\'s Auto-collect toggles it, lit while on', async ({page}) =>
     }, id)).toBe(true);
 });
 
-test('a flagged stack in a quiver with no room left starts another where the piece carries things; with no room anywhere, nothing, and Explore doesn\'t go back for it (Maynard, 12-20)', async ({page}) => {
+test('what a quiver with no room left can\'t take is left, and Explore doesn\'t go back for it (Maynard, 12-20, 12-26)', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+        const g = hc.app.game, c = g.getPlayerCore(),
             quiver = give('quiver'), arrows = give('arrow', 5, quiver), pack = give('backpack');
         g.playerEquip(c, pack.id);
         c.ap = g.apMax(c);
@@ -211,27 +336,14 @@ test('a flagged stack in a quiver with no room left starts another where the pie
         g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
         g.cellsInSight = () => g.gameMap.seenCells;
         g.gameMap.rules.exploreDetour = 8;
-        // Nowhere else for it either (nothing it carries things in, as it is)
-        const targets = g.stowTargets;
-        g.stowTargets = () => [];
-        const goesTo = (x, y) => g.detoursFor(c).has(g.key(x, y));
-        out.none = [g.nextCollect(c), goesTo(1, 0) || goesTo(0, 0)];
+        const goesTo = (x, y) => g.detoursFor(c).has(g.key(x, y)),
+            none = [g.nextCollect(c), goesTo(1, 0) || goesTo(0, 0)];
         g.autoCollect();
-        out.noneLeft = g.countOf(g.groundAt(1, 0), 'arrow');
-        // With room where it carries things: a new stack, flagged, not in a hand
-        g.stowTargets = targets;
-        out.some = goesTo(0, 0);
-        g.autoCollect();
-        const others = [];
-        const look = h => (h.inventory?.items ?? []).forEach(i => {
-            if (i.kind === 'arrow' && i !== arrows) others.push({count:i.count, autocollect:!!i.autocollect, held:!!i.held, inQuiver:h === quiver});
-            if (i.inventory) look(i);
-        });
-        look(c);
-        out.after = [arrows.count, g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'arrow') : 0, others];
-        return out;
+        const left = g.countOf(g.groundAt(1, 0), 'arrow');
+        g.inventoryLimits = limits;
+        return [none, left, goesTo(0, 0)];
     });
-    expect(r).toEqual({none:[null, false], noneLeft:3, some:true, after:[5, 0, [{count:3, autocollect:true, held:false, inQuiver:false}]]});
+    expect(r).toEqual([[null, false], 3, true]);
 });
 
 test('a flagged stack with no room (in a full quiver) passes to the next flagged one', async ({page}) => {

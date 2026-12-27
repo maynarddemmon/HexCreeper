@@ -105,7 +105,7 @@
                 const herb = this.reachItem(p, herbId), flask = this.reachItem(p, flaskId),
                     recipe = this._recipeFor(p, herb.item, flask.item), {x, y} = this.cookfireBy(p), it = flask.item,
                     what = this.itemLabel({...herb.item, count:this.herbsFor(recipe, it)}), into = this.itemName(it);
-                this.takeOut(herb.holder, herb.item, this.herbsFor(recipe, it));
+                this.useUp(p, herb.holder, herb.item, this.herbsFor(recipe, it));
                 this.takeOut(flask.holder, it);
                 this.unequip(it);
                 this.tidyAround(p);

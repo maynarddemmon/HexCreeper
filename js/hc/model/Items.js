@@ -781,8 +781,8 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
-        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, inventory?}, all
-        // the way down.
+        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?,
+        // collects?, inventory?}, all the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' &&
             // (A liquid's milliliters needn't be whole: what a puddle had left, say)
@@ -799,6 +799,7 @@
             (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => nonNeg(v) && v >= 0))) &&
             (it.durability === undefined || (Number.isInteger(it.durability) && it.durability >= 0 && it.durability <= 100)) &&
             optString(it.quality) &&
+            (it.collects === undefined || (Array.isArray(it.collects) && it.collects.every(k => typeof k === 'string'))) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
     pkg.items = new Subtypes('item', parseItem);
@@ -1377,6 +1378,12 @@
             } else {
                 items.splice(items.indexOf(it), 1);
                 delete it.cooking; // (off the fire: see Cooking.js)
+                // (What it was in no longer collects its kind, with none left; it does, itself:
+                // see Collect.js, and useUp there, for what's used)
+                if (holder.collects?.includes(it.kind) && !items.some(i => i.kind === it.kind)) {
+                    it.autocollect = true;
+                    this.forgetCollecting(holder, it.kind);
+                }
             }
             return retval;
         },
@@ -1400,18 +1407,19 @@
         },
         
         /*  Takes up to n items of the kind with id kind out of holder (at any depth, what
-            it holds directly first). Returns how many it took. */
-        removeKind: function(holder, kind, n) {
+            it holds directly first), used by piece by (see Collect.useUp). Returns how many
+            it took. */
+        removeKind: function(holder, kind, n, by = holder) {
             let taken = 0;
             for (const it of [...holder.inventory?.items ?? []]) {
                 if (taken < n && it.kind === kind) {
                     const m = Math.min(n - taken, it.count);
-                    this.takeOut(holder, it, m);
+                    this.useUp(by, holder, it, m);
                     taken += m;
                 }
             }
             for (const it of holder.inventory?.items ?? []) {
-                if (taken < n) taken += this.removeKind(it, kind, n - taken);
+                if (taken < n) taken += this.removeKind(it, kind, n - taken, by);
             }
             return taken;
         },

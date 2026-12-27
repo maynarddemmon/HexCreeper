@@ -784,12 +784,12 @@
             let one = null;
             if (attack.kind === 'thrown') {
                 // (From what it carries, or what it's in: a bandolier)
-                one = this.takeOut(this.findItem(p, attack.item.id)?.holder ?? p, attack.item, 1);
+                one = this.useUp(p, this.findItem(p, attack.item.id)?.holder ?? p, attack.item, 1);
                 this.unequip(one);
             } else if (attack.kind === 'ranged') {
                 const {item, holder} = attack.ammo,
                     odds = this.rule('ammoBreak', this.statVars(p)) || 0;
-                one = this.takeOut(holder, item, 1);
+                one = this.useUp(p, holder, item, 1);
                 if (this.combatRoll() * 100 < odds) one = null; // (it breaks)
             }
             if (broken && one) {

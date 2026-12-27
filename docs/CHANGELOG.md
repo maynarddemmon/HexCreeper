@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **An empty quiver goes on auto-collecting** (Maynard, 12-26: "if you throw all your darts you can use explore to go gather them all back"): when the last of an auto-collecting stack is used (thrown, shot, eaten, spent), what it was in goes on collecting its kind, and Explore goes out of its way for it. Its card says so ("Auto-collecting darts", lit: a click stops it), and so does taking the last out yourself (moved, dropped, sold). Thrown straight from a hand, it's what they'd have been put away in that does.
+- **Auto-collect keeps to where you marked it** (Maynard, 12-26: "only the quiver or bag where you marked the item"): a full stack of darts no longer starts others all through what a piece carries (12-20 to now). A quiver, a stone bag or a bandolier takes as many stacks as it has room for, and so does a bag you turn Auto-collect on in yourself; any other stack (arrows and darts start with it on) just fills. What's left over stays on the ground, and Explore doesn't go back for it. Gold still goes wherever there's room.
 - **Mold cake keeps in a pack** (12-26, a bug): more of it auto-collected from the ground onto what a piece carried set all of it crumbling there, as it does on the ground.
 - **Tidying** (12-26): nothing else plays any differently.
   - What joins a stack does it one way (`Items.joinStack`), and so does what's taken from anywhere in reach (`Reach._takeFound`), which each had three or four copies; the enemies' plans (`SquadAI.planSquad`), why something can't be eaten or drunk, a teleporter's rings and the map generators' keys (`hex.cellOf`) likewise.

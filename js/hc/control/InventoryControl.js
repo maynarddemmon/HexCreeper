@@ -106,6 +106,10 @@
                         if (carried && !party && !viewOnly && game.canAutocollect(it)) {
                             actions.collect = why(game.over ? 'over' : '');
                         }
+                        // What it carries that goes on collecting a kind it's out of can stop.
+                        if (carried && !party && !viewOnly && game.kindsCollected(it).length) {
+                            actions.uncollect = why(game.over ? 'over' : '');
+                        }
                         if (!worn && !viewOnly) {
                             actions.transfer = why(
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
@@ -136,7 +140,10 @@
                             container:!!kind.inventory || game.holdingParts(it).length > 0 ||
                                 game.attachedTo(it).some(x => !game.itemKind(x).innate),
                             expanded:!!it.expanded, equipped:game.isOn(it), holdOnly,
-                            autocollect:!!it.autocollect, fluid:kind.fluid || !!kind.inventory?.fluids, actions,
+                            autocollect:game.isCollecting(holder, it),
+                            // (The kinds it goes on auto-collecting with none in it, by name: see Collect.js)
+                            collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
+                            fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
                             durability:game.durabilityOf(it),
                             // (A flask, to wring a rag out into; one with a liquid in it, to soak
@@ -370,7 +377,8 @@
                         },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}
-                        ))
+                        )),
+                        uncollect:(label, name) => i18n('tip-uncollect', label, name)
                     },
                     // (What it is, by name: "gold coins")
                     quantity:(action, id, ref) => {
@@ -397,6 +405,7 @@
                             action === 'lampOff' || action === 'lampOn' ? game.playerLamp(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :
                             action === 'sell' ? game.playerSell(p, id, count) :
+                            action === 'uncollect' ? game.stopCollecting(p, id, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' && game.toggleAutocollect(p, id) && (game.autoCollect(), true);
                         if (done) afterTurn();
