@@ -295,6 +295,9 @@
                                 if (!pkg.effects.get(id)) console.warn('Item', it.id, 'gives or cures', id, 'which there is no effect of');
                             }
                             // (Cooked, and burnt: see Cooking.js)
+                            if (it.tatters && !pkg.items.get(it.tatters.into)) {
+                                console.error('Item ' + it.id + ' is left in tatters as no item', it.tatters.into);
+                            }
                             for (const id of it.cooks ? [it.cooks.into, it.cooks.burnt] : []) {
                                 if (!pkg.items.get(id)) console.warn('Item', it.id, 'cooks into', id, 'which there is none of');
                             }

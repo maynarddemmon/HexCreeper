@@ -193,8 +193,8 @@
             tool (a shovel: see Digging.js), then one that fits its stats (within its min
             and max) over one that doesn't, then a bow or sling it has ammo for (it keeps to
             shooting: see weaponDamage), then the one that does the most damage on average,
-            the first of those that tie; or null. */
-        bestWeapon: function(p) {
+            the first of those that tie; or null. Of items, if given, not all it carries. */
+        bestWeapon: function(p, items = p.inventory?.items ?? []) {
             const rank = it => {
                 const kind = this.itemKind(it),
                     types = kind.equip?.attacks?.ranged?.ammo;
@@ -202,7 +202,7 @@
                     this.weaponDamage(p, it)];
             };
             let best = null, bestRank = null;
-            for (const it of p.inventory?.items ?? []) {
+            for (const it of items) {
                 if (this.slotOf(it) !== 'weapon' || this.statMisfit(p, it, true).length) continue;
                 const r = rank(it),
                     i = r.findIndex((v, k) => v !== bestRank?.[k]);

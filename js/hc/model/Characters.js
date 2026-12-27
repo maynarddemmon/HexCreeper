@@ -528,16 +528,27 @@
             more (a list of items: an enemy's profile's own), each of them maybe well made, by
             quality (an enemy's profile's: see Quality.js), equipping what it can (its
             best weapon: see Equipment.js) of all of them at the end (as your character
-            does, and enemies: see giveProfile). */
+            does, and enemies: see giveProfile). An enemy gets what an entry says is an
+            enemy's (see Items.parseItemList), and keeps only its best melee weapon (Maynard,
+            12-27), besides what it shoots or throws by the handful. */
         giveTraitItems: function(p, more = [], quality = null) {
             // (What wears starts worn: an enemy's more than yours, see Durability.js)
             const worn = p.owner === 'player' ? WORN.background : WORN.enemy,
-                gear = list => list.filter(e => e.pick || !pkg.items.get(e.kind)?.innate);
+                enemy = p.owner === 'enemy',
+                gear = list => list.filter(e => e.pick || !pkg.items.get(e.kind)?.innate).map(e => enemy && e.enemy ? {...e, ...e.enemy} : e);
             for (const id of this.traitIds(p)) {
                 const items = gear(pkg.traitById(id)?.items ?? []);
                 if (items.length) this.rollItems(p, items, this.rngFor('items', p.id, 'background', id), worn, quality);
             }
             this.rollItems(p, more, this.rngFor('items', p.id), worn, quality);
+            if (enemy) {
+                const melee = p.inventory.items.filter(it => {
+                        const {category, stack, equip} = this.itemKind(it);
+                        return category === 'weapon' && stack === 1 && !equip?.attacks?.ranged;
+                    }),
+                    best = this.bestWeapon(p, melee) ?? melee[0];
+                p.inventory.items = p.inventory.items.filter(it => it === best || !melee.includes(it));
+            }
             this.equipAll(p);
             // (The rest where it carries things, in hand if there's nowhere else: Maynard, 12-15)
             this.settleCarried(p);

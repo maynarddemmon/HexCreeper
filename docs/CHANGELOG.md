@@ -2,6 +2,11 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-27
+
+- **Food and drink go further, and there's much less of them about** (Maynard, 12-27: "food can become tedious", every corpse worth eating from). Jerky fills 10 times what it did (one takes a piece from hungry to nearly full, some 1,800 turns), and costs 5 gold; meat, mushrooms, stalks and mold cake 5 times; drink quenches twice as much. Enemies carry no food of their own but 0 or 1 mold cake; one with a background that has food has one jerky in ten; one goblin or hobgoblin reaver in ten has water. Your character starts with 2 jerky (up to 2 more by its background), was 3 to 9. Cabinets, tables and the treasure room have about a tenth of the food and water they had; butchering gives 1 raw meat, an ogre 2 or 3 (was up to 4, and 5 to 8); a mushroom patch 1 to 3, a stalk clump 1 or 2. By half the main path's fights, a map's enemies drop 5 jerky at the most, and some mold cake, where they dropped 14 to 330 things to eat.
+- **Fewer things on corpses** (Maynard, 12-27: "most of them will seem useless"): an enemy with two or more melee weapons keeps the best it can use (reavers had two swords each); and nine in ten of its plain bags and clothes (sacks, pouches, packs, quivers, breeches, robes) are gone when it dies, what was in them lying loose in the corpse, with one rag for the lot. Yours and your followers' are left whole, and so is anything well made. A corpse has about 4 things, the rag among them, where it had nearly 6.
+
 ## 2026-12-26
 
 - **The README and the help brought up to date** (Maynard, 12-26). The README's "How it plays" is the game as it is now (it had score, heal tiles, ranks that cost and no saving), and its layout and tests lists follow the code. The help starts in the town, not on an endless map; it has sections of its own for followers (finding, orders, leading, Attach and Detach) and the town; and it tells of all four branches of the caves.

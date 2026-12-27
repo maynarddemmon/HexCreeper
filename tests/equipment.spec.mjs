@@ -87,6 +87,8 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
+        // (Its pouch left whole: see items.spec for what's torn up)
+        hc.items.get('belt_pouch').tatters = null;
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 1, 0, null, 'hobgoblin_reaver'),
             out = [g.equipment(e).map(it => it.kind), g.damageRange(e)[1] - Math.max(0, g.statRule('damageBonus', e))];
@@ -120,8 +122,7 @@ test('enemies equip what they\'re given; what\'s left in a corpse stays equipped
     });
     expect(r).toEqual([
         // (Its background's gear before its own: Maynard, 12-14; the best weapon equipped)
-        // (Its belt pouch too, at its waist, its dagger in it; its canteen, held, let go of:
-        // Maynard, 12-15)
+        // (Its belt pouch too, at its waist; its canteen, held, let go of: Maynard, 12-15)
         ['long_sword', 'belt_pouch'], 8, ['long_sword*', 'belt_pouch*', 'canteen'],
         'worn', 'worn', 'missing', ['long_sword', 'belt_pouch'], 'worn',
         true, 25, '', true, false,
@@ -170,8 +171,8 @@ test('backgrounds give items: your character starts with them, equipped, and an 
         const c2 = g.getPlayerCore();
         out.push(kinds(c2), g.goldHeld(), g.groundAt(c2.x, c2.y)?.inventory.items.map(it => it.kind + ' ' + it.count),
             g.characterProblem(g.character));
-        // A goblin reaver: its own short sword (equipped first) and food (mold cake, and
-        // maybe mushroom jerky), and a reaver's dagger
+        // A goblin reaver: its own short sword (equipped) and food (mold cake, and maybe
+        // mushroom jerky); not a reaver's dagger too, the worse of the two (Maynard, 12-27)
         const e = g.addPiece('core', 'enemy', 5, 5, null, 'goblin_reaver');
         out.push(kinds(e).filter(k => !k.startsWith('mold') && !k.startsWith('mushroom')));
         // Placed pieces get nothing.
@@ -183,7 +184,7 @@ test('backgrounds give items: your character starts with them, equipped, and an 
     expect(r[0]).toEqual(['canteen', 'short_sword', 'leather_armor', 'gold_coin']);
     expect(r[1].filter(k => !k.startsWith('mushroom'))).toEqual(['canteen~', 'dagger*']);
     expect(r.slice(2)).toEqual([
-        ['canteen~', 'leather_armor*', 'short_sword*'], 0, ['gold_coin 5'], '', ['canteen~', 'dagger', 'short_sword*'], [4, 0]
+        ['canteen~', 'leather_armor*', 'short_sword*'], 0, ['gold_coin 5'], '', ['canteen~', 'short_sword*'], [4, 0]
     ]);
 });
 

@@ -386,7 +386,8 @@ test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made
             kit:{name:'Kit', items:['rag']}
         });
         // (An enemy's profile's traits: its gear before its own dagger; the best of them all
-        // equipped, as Equipment.bestWeapon has it)
+        // equipped, as Equipment.bestWeapon has it (a goblin's not up to a long sword), and the
+        // only one it keeps: Maynard, 12-27)
         Object.assign(hc.enemies.get('goblin'), {traits:['armed', 'clawed'], items:[{kind:'dagger', count:[1, 1], contents:[]}]});
         const gob = g.addPiece('core', 'enemy', 3, 0, null, 'goblin'),
             out = {
@@ -415,7 +416,7 @@ test('a trait gives items (Maynard, 12-14): its gear once, as a creature\'s made
         return out;
     });
     expect(r).toEqual({
-        carried:[true, true], weapon:true,
+        carried:[true, false], weapon:true,
         // (Each its own: a dagger's kind, so it wears, and doesn't stack)
         body:[['claws_small', 1, 'armed'], ['claws_small', 1, 'clawed'], ['claws_small', 1, 'clawed']],
         on:['doll/chest/arm#0/hand|hand.*|0', 'doll/chest/arm#1/hand|hand.*|0', null],

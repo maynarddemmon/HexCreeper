@@ -55,6 +55,9 @@
         cooks      for food that can be cooked on a fire (Maynard, 12-23; see Cooking.js): {into,
                    burnt (the ids of what it is done well, and not), turns ([min, max]),
                    difficulty}, or null
+        tatters    what's left of it when an enemy that has it dies (Maynard, 12-27: a bag,
+                   breeches): {into, an item's id (a rag); chance, %, how often that is}, or
+                   null (it's left as it is: see tearUp)
         cures      the ailments (effects' ids) a dose of it cures ([] if not given)
         swimmable, drowning
                    for a fluid, whether a piece can swim in it (true if not given), and what
@@ -410,6 +413,7 @@
                 infects = pkg.parseInfects(entry.infects),
                 cures = entry.cures ?? [],
                 cooks = pkg.parseCooks(entry.cooks),
+                tatters = entry.tatters ?? null,
                 immersion = entry.immersion ?? null,
                 touch = entry.touch ?? 0,
                 radiates = entry.radiates ?? null,
@@ -448,6 +452,8 @@
                     ['hurts', hurts === null || pkg.Damage.isHarm(hurts), 'should be ' + pkg.Damage.isHarm.says],
                     ['infects', infects !== undefined, 'should be {effect (an id), chance (a formula of its stats)}'],
                     ['cooks', cooks !== undefined, 'should be {into, burnt (item ids), turns:[min, max], difficulty}'],
+                    ['tatters', tatters === null || (isObj(tatters) && isText(tatters.into) && !!tatters.into && percent(tatters.chance) &&
+                        stack === 1), 'should be {into (an item id), chance (0 to 100)}, on what doesn\'t stack'],
                     ['cures', isIdList(cures), 'should be a list of effects\' ids'],
                     ['healsCrit', entry.healsCrit === undefined, 'is gone: give heals [min, max, "crit"] (Maynard, 12-12)'],
                     ['immersion', immersion === null || (fluid === true && pkg.Damage.isHarm(immersion)),
@@ -531,7 +537,8 @@
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
-                hurts:structuredClone(hurts), infects, cures:[...cures], cooks, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
+                hurts:structuredClone(hurts), infects, cures:[...cures], cooks,
+                tatters:tatters && {into:tatters.into, chance:tatters.chance}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -727,7 +734,8 @@
             "contents":a list of what's in each, "chance":% (that there's any at all: 100 if
             not given), "durability":n or [min, max] (what wears starts at: see
             Durability.js), "quality":a grade's id, or {id:%} (how well it's made: see
-            Quality.js)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
+            Quality.js), "enemy":{"count" and "chance"} (Maynard, 12-27: in place of its own
+            for an enemy, in a trait's items: see Characters.giveTraitItems)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
             "count":1000}]}; or {"pick":[[when, entry], ...]} (Maynard, 12-12), the first
             entry (an item id or one of those) whose when, a formula of the stats of the
             piece it's for (STAT_VARS: "str >= 14"), holds, or that's "*" (always: a
@@ -744,8 +752,12 @@
                         kind:e.kind, count:countOf(e.count), contents:parseItemList(e.contents),
                         ...e.chance === undefined ? {} : {chance:e.chance},
                         ...e.durability === undefined ? {} : {durability:pkg.durability.parseRange(e.durability)},
-                        ...e.quality === undefined ? {} : {quality:pkg.qualities.parse(e.quality)}
+                        ...e.quality === undefined ? {} : {quality:pkg.qualities.parse(e.quality)},
+                        ...e.enemy === undefined ? {} : {enemy:parseFor(e.enemy)}
                     } : null,
+                parseFor = o => isObj(o) ? {
+                    ...o.count === undefined ? {} : {count:countOf(o.count)}, ...o.chance === undefined ? {} : {chance:o.chance}
+                } : null,
                 parsePick = list => {
                     const pick = list.length && list.every(o => Array.isArray(o) && o.length === 2 && typeof o[0] === 'string' &&
                         (o[0] === '*' || !pkg.attrs.formulaProblem(o[0], pkg.STAT_VARS))) ?
@@ -757,18 +769,19 @@
                     return some.length && some.every(ok) ? {oneOf:some, ...chance === undefined ? {} : {chance}} : null;
                 },
                 isChance = n => n === undefined || (nonNeg(n) && n <= 100),
-                ok = e => !!e && (!!e.pick || (isChance(e.chance) &&
+                isFor = o => o === undefined || (!!o && isChance(o.chance) && (o.count === undefined || natRange(o.count))),
+                ok = e => !!e && (!!e.pick || (isChance(e.chance) && isFor(e.enemy) &&
                     (!!e.oneOf || (natRange(e.count) && e.contents && e.durability !== null && !('quality' in e && !e.quality))))),
                 items = Array.isArray(v ?? []) ? (v ?? []).map(parseEntry) : [null];
             return items.every(ok) ? items : null;
-        }, 'a list of item ids, or {kind, count, contents, chance, durability, quality}, or {pick:[[a formula of stats, or "*", ' +
+        }, 'a list of item ids, or {kind, count, contents, chance, durability, quality, enemy}, or {pick:[[a formula of stats, or "*", ' +
             'one of those], ...]}, or {oneOf:[any of those, ...], chance}'),
         
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, tatters:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
@@ -1653,7 +1666,7 @@
                 for (const it of had) if (it.held) this.unequip(it);
                 // (A burning torch falls beside it, still lit: see Lighting.js)
                 for (const it of had) if (this.isLit(it)) this.unequip(it);
-                for (const it of had) this.addItem(this.isLit(it) ? ground : into, it, true);
+                for (const it of p.owner === 'player' ? had : this.tearUp(p, had)) this.addItem(this.isLit(it) ? ground : into, it, true);
                 const open = it => {
                     if (!it.inventory) return;
                     it.expanded = true;
@@ -1663,6 +1676,37 @@
                 this.addItem(ground, c, true);
             }
             this.tidyGround(p.x, p.y);
+        },
+        
+        /*  What's left of items, what piece p had, now it's dead: each of its plain bags and
+            clothes (what its kind's tatters say, but for one that's well made, or has a name)
+            is mostly gone, what was in it or on it lying loose, and one rag (what they
+            turn into) is left of all of them (Maynard, 12-27: fewer things to look through). */
+        tearUp: function(p, items) {
+            const rng = this.rngFor('tatters', p.id), loose = [];
+            let left = null;
+            const empty = it => {
+                    for (const x of it.inventory?.items ?? []) {
+                        if (this.itemKind(x).innate) {
+                            empty(x); // (a pocket goes with what it's in)
+                        } else {
+                            this.unequip(x);
+                            loose.push(...whole([x]));
+                        }
+                    }
+                },
+                whole = list => list.filter(it => {
+                    const {tatters} = this.itemKind(it);
+                    if (tatters && !it.quality && it.name === undefined && rng() * 100 < tatters.chance) {
+                        left ??= tatters.into;
+                        empty(it);
+                        return false;
+                    }
+                    if (it.inventory) it.inventory.items = whole(it.inventory.items);
+                    return true;
+                }),
+                kept = whole(items);
+            return [...kept, ...loose, ...left ? [this.makeItem(left)] : []];
         },
         
         // ---- Decay (see Decayable.js) ----

@@ -102,7 +102,7 @@ Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows,
   - Camping: lighting a fire, or a torch, with a flint and steel.
   - Cooking: fewer burnt dinners. Anyone can cook on a fire, but half of it comes out burnt.
   - Harvesting: Use on a mushroom patch or a crawler-stalk clump to pick it. It grows back.
-  - Butchering: Use on a corpse of something that can be butchered for raw meat. Raw meat rots.
+  - Butchering: Use on a corpse of something that can be butchered for raw meat, a good meal once it's cooked. Raw meat rots.
   - Climbing and Swimming: see The Map.
   - Haggle: better prices in shops, and for followers.
   - Influence: talking adventurers for hire into joining you.
@@ -136,7 +136,7 @@ Each goes down a little every turn and more for every action point you spend. Th
 - Hungry: HP lost each turn, and con and int down 1. Well fed: HP back.
 - Tired: str, wil and wis down 1. Well rested: up 1.
 - At empty, each does twice as much. Lower con lowers your max HP too, while it lasts.
-Drink from a canteen or flask, or from a stream, pool or font next to you, and fill a flask there (a puddle a millimeter deep is enough to drink from, but too thin to fill a flask; the Inventory's hexes show the water). Ice shavings, knocked off ice walls, melt to water in a canteen or flask after a while. Eat what you find; eating or drinking does more the hungrier or thirstier you are. Salty food makes you thirstier, and some food and drink heals or hurts: the Eat or Drink tooltip says what it will do.
+Drink from a canteen or flask, or from a stream, pool or font next to you, and fill a flask there (a puddle a millimeter deep is enough to drink from, but too thin to fill a flask; the Inventory's hexes show the water). Ice shavings, knocked off ice walls, melt to water in a canteen or flask after a while. Food's scarce in the caves, but goes a long way: one jerky takes you from hungry to nearly full, so wait till you're hungry. There's hardly any water below the first caves, so carry plenty down: a liter lasts a long time. Eating or drinking does more the hungrier or thirstier you are. Salty food makes you thirstier, and some food and drink heals or hurts: the Eat or Drink tooltip says what it will do.
 Liquids mix when poured together. Brine makes you thirstier; holy water heals. Ale, wine, mead and whisky make you tipsy, then drunk, then smashed; drink enough and you pass out, and past that it can kill.
 - Rest (Shift+R): settle for 10 turns, then rest for up to 50, getting fatigue back. Doing anything, being moved or being hurt ends it.
 - Cook… (the Inventory) puts raw meat, mushrooms or crawler stalks on a fire next to you, up to 5 at a time. It takes 10 to 20 turns; the log and a bright pot over the fire say when it's ready. Take it off within 15 turns or it burns up. Cooked food fills you more and keeps longer. A small fire does it better than a blaze; there's one always burning in the middle of the town's square.

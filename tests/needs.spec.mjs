@@ -346,6 +346,7 @@ test('the Inventory says a range, and what\'s critical: "HP +2–4 (critical)", 
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), stalk = hc.items.get('crawler_stalk'), a = g.makeItem('crawler_stalk');
         stalk.rests = {};
+        stalk.satiates = {'*':50};
         stalk.heals = {ALL:[2, 4, 'crit'], radiant:0};
         stalk.hurts = {acid:[1, 5], disease:[1, 5, 'crit', '25 + con']};
         c.stats.con = 10;

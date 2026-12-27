@@ -125,7 +125,7 @@ test('anyone can, the trained better, a small fire better than a blaze; only the
     expect(r.trained).toEqual([60, 39]);
     expect(r.burnt).toEqual([[['burnt_meat', 2, 'ready']], 0]);
     expect(r.learns).toBe(1);
-    expect(r.fills).toEqual([120, 200, 30]);
+    expect(r.fills).toEqual([600, 1000, 150]);
     expect(r.safe).toEqual([true, false, false]);
     expect(r.keeps).toBe(true);
     expect(r.all).toEqual([true, true, true]);

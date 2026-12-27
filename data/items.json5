@@ -148,6 +148,10 @@
 	//              js/hc/model/Ailments.js), {"effect" (one of rules.json5's), "chance" (%, a
 	//              formula of its stats)}
 	//   cures:     the effects (ids) a dose of it cures
+	//   tatters:   {"into":"rag", "chance":90}: when an enemy that has it dies, that often
+	//              it's gone, what was in it left loose, and one rag for all such things it
+	//              had (Maynard, 12-27; see js/hc/model/Items.js: tearUp). Not one that's
+	//              well made
 	//   cooks:     for food that can be cooked on a fire (Maynard, 12-23; see
 	//              js/hc/model/Cooking.js), {"into" and "burnt" (what it becomes, done well and
 	//              not), "turns" ([min, max]), "difficulty" (0 if not given; see rules.json5's
@@ -896,7 +900,7 @@
 			"material":"flesh",
 			"volume":300,
 			"stack":10,
-			"satiates":120,
+			"satiates":600,
 			// (Maynard, 12-23: 15% at 10 con; not goblins)
 			"infects":{"effect":"parasites", "chance":"25 - con"},
 			"cooks":{"into":"cooked_meat", "burnt":"burnt_meat", "turns":[15, 20], "difficulty":5},
@@ -912,7 +916,7 @@
 			"material":"flesh",
 			"volume":250,
 			"stack":10,
-			"satiates":200,
+			"satiates":1000,
 			"decay":{"byCountdown":[900, 1100], "into":"rotten_meat"}
 		},
 		"burnt_meat":{
@@ -924,7 +928,7 @@
 			"material":"flesh",
 			"volume":200,
 			"stack":10,
-			"satiates":30
+			"satiates":150
 		},
 		// Food gone bad (Maynard, 12-13): it can be eaten, but it hurts ("poison.rotten":
 		// goblins and ogres shrug it off, see entities.json5), and on the ground it rots
@@ -938,7 +942,7 @@
 			"material":"flesh",
 			"volume":300,
 			"stack":10,
-			"satiates":80,
+			"satiates":400,
 			"hurts":{"poison.rotten":2},
 			"infects":{"effect":"parasites", "chance":"25 - con"},
 			"decay":{"byCountdown":[200, 300], "into":"dirt", "share":0.5}
@@ -951,7 +955,7 @@
 			"material":"fungus",
 			"volume":40,
 			"stack":20,
-			"satiates":40,
+			"satiates":200,
 			"cooks":{"into":"roast_mushroom", "burnt":"burnt_mushroom", "turns":[10, 15], "difficulty":2},
 			"decay":{"byCountdown":[150, 250], "into":"rotten_mushroom"}
 		},
@@ -963,7 +967,7 @@
 			"material":"fungus",
 			"volume":30,
 			"stack":20,
-			"satiates":65,
+			"satiates":325,
 			"decay":{"byCountdown":[600, 800], "into":"rotten_mushroom"}
 		},
 		"burnt_mushroom":{
@@ -974,7 +978,7 @@
 			"material":"fungus",
 			"volume":20,
 			"stack":20,
-			"satiates":10
+			"satiates":50
 		},
 		"rotten_mushroom":{
 			"category":"food",
@@ -984,7 +988,7 @@
 			"material":"fungus",
 			"volume":40,
 			"stack":20,
-			"satiates":25,
+			"satiates":125,
 			"hurts":{"poison.rotten":1},
 			"decay":{"byCountdown":[100, 200], "into":"slime", "share":0.5}
 		},
@@ -993,11 +997,11 @@
 			"name":"mushroom jerky",
 			"plural":"mushroom jerky",
 			"description":"Dried strips of cave mushroom. Salty.",
-			"value":1,
+			"value":5,
 			"material":"fungus",
 			"volume":25,
 			"stack":20,
-			"satiates":100,
+			"satiates":1000,
 			"quench":-20
 		},
 		"centipede_jerky":{
@@ -1005,11 +1009,11 @@
 			"name":"centipede jerky",
 			"plural":"centipede jerky",
 			"description":"Dried giant centipede. Chewy, and saltier still.",
-			"value":1,
+			"value":5,
 			"material":"flesh",
 			"volume":25,
 			"stack":20,
-			"satiates":150,
+			"satiates":1500,
 			"quench":-30
 		},
 		// Goblin food: meant for goblins, barely food for anyone else
@@ -1021,7 +1025,7 @@
 			"material":"fungus",
 			"volume":100,
 			"stack":10,
-			"satiates":{"goblin":100, "hobgoblin":90, "orc":50, "half_orc":25, "ogre":75, "*":5},
+			"satiates":{"goblin":500, "hobgoblin":450, "orc":250, "half_orc":125, "ogre":375, "*":25},
 			"hurts":{"poison.mold":1},
 			"decay":{"byCountdown":[150, 300], "into":"dust", "share":0.5}
 		},
@@ -1033,7 +1037,7 @@
 			"material":"vegetable",
 			"volume":60,
 			"stack":10,
-			"satiates":50,
+			"satiates":250,
 			"heals":2.5,
 			"cooks":{"into":"roast_stalk", "burnt":"burnt_stalk", "turns":[10, 15], "difficulty":5}
 		},
@@ -1045,7 +1049,7 @@
 			"material":"vegetable",
 			"volume":50,
 			"stack":10,
-			"satiates":80,
+			"satiates":400,
 			"heals":2.5
 		},
 		"burnt_stalk":{
@@ -1056,7 +1060,7 @@
 			"material":"vegetable",
 			"volume":40,
 			"stack":10,
-			"satiates":12
+			"satiates":60
 		},
 		"water":{
 			"category":"drink",
@@ -1075,7 +1079,7 @@
 			"evaporates":0.2,
 			"spill":{"color":"#4a78b0", "opacity":0.45, "full":1, "deep":300},
 			"dose":250,
-			"quench":250
+			"quench":500
 		},
 		// Holy water (from a font: see environs.json5, holds): water that heals, a point
 		// for each 10 mL (a liter, 100); a sip is 50 mL. Spilled, it's only a puddle.
@@ -1095,7 +1099,7 @@
 			"evaporates":0.2,
 			"spill":{"color":"#bcdcf4", "opacity":0.5, "full":1, "deep":300},
 			"dose":50,
-			"quench":50,
+			"quench":100,
 			"heals":{"ALL":[5, 5, "crit"], "radiant":0}
 		},
 		// What cures parasites (Maynard, 12-23: "some special concoction you drink to cure you")
@@ -1134,7 +1138,7 @@
 			"slip":4,
 			"evaporates":0.2,
 			"dose":250,
-			"quench":80
+			"quench":160
 		},
 		// The other fluids, and what's mixed (see "liquidMixes", above). A drink's alcohol
 		// goes into the blood (see js/hc/model/Liquids.js, Bodies), and its malt, grape
@@ -1194,7 +1198,7 @@
 			"flow":0.5, "film":0.5,
 			"dose":10,
 			"satiates":5,
-			"quench":10
+			"quench":20
 		},
 		"milk":{
 			"category":"drink",
@@ -1211,7 +1215,7 @@
 			"fluid":true,
 			"slip":6,
 			"dose":250,
-			"quench":180,
+			"quench":360,
 			"satiates":40
 		},
 		"sap":{
@@ -1229,7 +1233,7 @@
 			"fluid":true,
 			"slip":0,
 			"dose":250,
-			"quench":120,
+			"quench":240,
 			"satiates":20,
 			"hurts":{"poison.sap":[0,4]}
 		},
@@ -1253,7 +1257,7 @@
 			// (Drawn as a puddle, but in a pool of it: see the blood_pool surface)
 			"spill":{"color":"#7a1010", "full":1},
 			"dose":250,
-			"quench":60,
+			"quench":120,
 			"satiates":20,
 			"hurts":{"disease":[1, 5, "crit", "25 + con"]}
 		},
@@ -2203,6 +2207,7 @@
 			"description":"A leather case for arrows or darts, worn on the back or a belt: what it holds can be shot or thrown from it.",
 			"value":3,
 			"material":"leather",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":1500,
 			"weight":300,
 			"equipsInto":["[hang|back].quiver"],
@@ -2225,6 +2230,7 @@
 			"description":"A small leather pouch.",
 			"value":2,
 			"material":"leather",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":100,
 			"weight":150,
 			"equipsInto":["waist.belt"],
@@ -2258,6 +2264,7 @@
 			"description":"Sturdy cloth breeches, with four pockets.",
 			"value":3,
 			"material":"cloth",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":800,
 			"weight":500,
 			"equipsInto":["leg.clothing", "leg.clothing"],
@@ -2270,6 +2277,7 @@
 			"description":"A long, loose robe of plain cloth, with eight deep pockets and a place for a brooch.",
 			"value":4,
 			"material":"cloth",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":1500,
 			"weight":1200,
 			"equipsInto":["chest.clothing", "arm.clothing", "arm.clothing"],
@@ -2303,6 +2311,7 @@
 			"description":"A leather pack on two straps, worn on the back.",
 			"value":8,
 			"material":"leather",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":2000,
 			"weight":1200,
 			"equipsInto":["back.pack"],
@@ -2314,6 +2323,7 @@
 			"description":"A small leather pack on two straps, worn on the back.",
 			"value":5,
 			"material":"leather",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":1200,
 			"weight":700,
 			"equipsInto":["back.pack"],
@@ -2326,6 +2336,7 @@
 			"description":"A small burlap sack, carried in hand.",
 			"value":1,
 			"material":"cloth",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":200,
 			"weight":150,
 			"equipsInto":["hold"],
@@ -2338,6 +2349,7 @@
 			"description":"A big burlap sack, carried in hand.",
 			"value":2,
 			"material":"cloth",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":400,
 			"weight":300,
 			"equipsInto":["hold"],
@@ -2349,6 +2361,7 @@
 			"description":"A strap across the chest with loops for flasks, each to hand.",
 			"value":5,
 			"material":"leather",
+			"tatters":{"into":"rag", "chance":90},
 			"volume":400,
 			"weight":300,
 			"equipsInto":["chest.strap"],

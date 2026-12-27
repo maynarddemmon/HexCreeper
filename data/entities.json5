@@ -372,7 +372,7 @@
 			"traits":["creature_small", "goblinoid"],
 			"image":{"count":4},
 			"heightAdj":[0.1, 0.2],
-			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}]},
 			"statsAdj":{
 				"str":[0, 1, 0],
 				"agl":[3, 0, 0],
@@ -393,7 +393,7 @@
 			"traits":["creature_medium", "goblinoid"],
 			"image":{"count":4},
 			"heightAdj":[0, -0.2],
-			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
+			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":1}]},
 			"stats":{
 				"str":[6, 11, 17],
 				"agl":[4, 10, 16],
@@ -412,7 +412,7 @@
 			"size":"small",
 			"image":{"count":4},
 			"height":[0.7, 0.9],
-			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":[1, 2]}]},
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}]},
 			"corpse":"small_corpse",
 			"damage":{"piercing":[1, 3]},
 			"attackSkill":"bite",
@@ -434,7 +434,7 @@
 			"traits":["creature_medium","mold_eater"],
 			"image":{"count":4},
 			"heightAdj":[0.2, 0],
-			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":[2, 4]}]},
+			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":1}]},
 			"damage":{"bludgeoning":[1, 3]},
 			"stats":{
 				"str":[5, 12, 19],
@@ -455,7 +455,7 @@
 			"traits":["mold_eater", "carrion_eater"],
 			"image":{"count":5},
 			"height":[2.7, 3.1],
-			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[5, 8]}]},
+			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
 			"corpse":"large_corpse",
 			"damage":{"bludgeoning":[2, 6]},
 			"stats":{
@@ -629,7 +629,7 @@
 			"items":[
 				"small_backpack",
 				{"kind":"canteen", "contents":[{"kind":"water", "count":[500, 1000]}]},
-				{"kind":"mushroom_jerky", "count":3},
+				{"kind":"mushroom_jerky", "count":2},
 				"belt_pouch",
 				{"kind":"rag", "count":[1, 3]},
 				{"kind":"lantern", "contents":[{"kind":"oil", "count":500}]},
@@ -761,7 +761,7 @@
 			"items":[
 				"breeches","leather_boots","short_bow",
 				{"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]},
-				{"kind":"centipede_jerky", "count":3}
+				{"kind":"centipede_jerky", "count":1, "enemy":{"count":1, "chance":10}}
 			]
 		},
 		"thief":{
@@ -817,7 +817,7 @@
 			"favored":["harvesting","camping"],
 			"items":[
 				"robe","club",
-				{"kind":"mushroom_jerky", "count":6}
+				{"kind":"mushroom_jerky", "count":2, "enemy":{"count":1, "chance":10}}
 			]
 		},
 		"sailor":{
@@ -893,7 +893,7 @@
 			"items":[
 				"breeches", "sling", "shovel",
 				{"kind":"sling_stone", "count":12},
-				{"kind":"mushroom_jerky", "count":3},
+				{"kind":"mushroom_jerky", "count":1, "enemy":{"count":1, "chance":10}},
 			]
 		},
 		"clan_smith":{
@@ -931,7 +931,7 @@
 			"favored":["clubs","tinkering"],
 			"items":[
 				"breeches","pickaxe","tinker_kit",
-				{"kind":"mushroom_jerky", "count":2}
+				{"kind":"mushroom_jerky", "count":1, "enemy":{"count":1, "chance":10}}
 			]
 		},
 		"forest_warden":{
@@ -987,6 +987,9 @@
 	// maxHp rule's), for enemies, "xp" (what it's worth: else the xpValue rule's),
 	// "items", what it carries (see items.json5): item ids, or {"kind":id, "count":n}
 	// for more than one, count also [min, max] (rolled for each piece, so it may have none),
+	// (a background's may say an enemy's is another: "enemy":{"count" and "chance"}, Maynard,
+	// 12-27; and an enemy keeps only the best of its melee weapons, its own and its
+	// backgrounds'),
 	// or {"pick":[[when, item], ...]}, the first item whose when (a formula of the piece's
 	// stats: "str >= 14", or "*" for always) holds (a reaver's greatsword, long sword or
 	// short sword: see js/hc/model/Items.js, parseItemList); its best weapon is equipped,
@@ -1023,10 +1026,9 @@
 			"items":[
 				"small_sack",
 				{"kind":"dagger", "count":[0, 1]},
-				{"kind":"mold_cake", "count":[0, 2]},
-				{"kind":"mushroom_jerky", "count":[0, 1]},
+				{"kind":"mold_cake", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 5]},
-				{"kind":"flask", "contents":[{"kind":"water", "count":[0, 100]}]}
+				{"kind":"flask", "chance":10, "contents":[{"kind":"water", "count":[0, 100]}]}
 			]
 		},
 		"goblin_reaver":{
@@ -1041,8 +1043,7 @@
 			"xp":10,
 			"items":[
 				"short_sword",
-				{"kind":"mold_cake", "count":[0, 2]},
-				{"kind":"mushroom_jerky", "count":[0, 1]}
+				{"kind":"mold_cake", "count":[0, 1]}
 			]
 		},
 		"hobgoblin":{
@@ -1058,8 +1059,7 @@
 			"items":[
 				"small_sack",
 				"club",
-				{"kind":"mold_cake", "count":[0, 3]},
-				{"kind":"mushroom_jerky", "count":[0, 1]}
+				{"kind":"mold_cake", "count":[0, 1]}
 			]
 		},
 		"hobgoblin_reaver":{
@@ -1077,9 +1077,7 @@
 			"items":[
 				"long_sword",
 				"small_backpack",
-				{"kind":"mushroom_jerky", "count":1},
-				{"kind":"centipede_jerky", "count":[0, 1]},
-				{"kind":"water_skin", "contents":[{"kind":"water", "count":[0, 500]}]}
+				{"kind":"water_skin", "chance":10, "contents":[{"kind":"water", "count":[0, 500]}]}
 			]
 		},
 		
@@ -1104,9 +1102,9 @@
 			"items":[
 				"belt_pouch",
 				{"kind":"dagger", "count":[0, 1]},
-				{"kind":"mold_cake", "count":[0, 2]},
+				{"kind":"mold_cake", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 5]},
-				{"kind":"flask", "contents":[{"kind":"water", "count":[0, 100]}]}
+				{"kind":"flask", "chance":10, "contents":[{"kind":"water", "count":[0, 100]}]}
 			]
 		},
 		// Bombers (Maynard, 12-13): glass flasks of acid that break where they land, and
@@ -1139,7 +1137,7 @@
 			"items":[
 				// (Its darts to hand, in a quiver: its spear takes both hands)
 				{"kind":"quiver", "contents":[{"kind":"dart", "count":[2, 4]}]},
-				{"kind":"mold_cake", "count":[0, 2]}
+				{"kind":"mold_cake", "count":[0, 1]}
 			]
 		},
 		"hobgoblin_pikeman":{
@@ -1152,7 +1150,7 @@
 			"items":[
 				"belt_pouch",
 				"pike",
-				{"kind":"mold_cake", "count":[0, 2]}
+				{"kind":"mold_cake", "count":[0, 1]}
 			]
 		},
 		
@@ -1169,7 +1167,6 @@
 			"items":[
 				"small_sack",
 				"dagger",
-				{"kind":"mushroom_jerky", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 3]}
 			]
 		},
@@ -1206,7 +1203,6 @@
 				"small_sack",
 				"short_sword",
 				"leather_armor",
-				{"kind":"centipede_jerky", "count":[0, 2]},
 				{"kind":"gold_coin", "count":[0, 10]}
 			]
 		},
@@ -1221,7 +1217,6 @@
 			"xp":30,
 			"items":[
 				"leather_armor",
-				{"kind":"centipede_jerky", "count":[0, 2]},
 				{"kind":"gold_coin", "count":[5, 20]}
 			]
 		},
@@ -1264,7 +1259,6 @@
 			"items":[
 				"small_backpack",
 				"great_club",
-				{"kind":"centipede_jerky", "count":[1, 3]},
 				{"kind":"gold_coin", "count":[0, 25]}
 			]
 		},
@@ -1494,7 +1488,6 @@
 				"belt_pouch",
 				"crossbow",
 				{"kind":"quiver", "contents":[{"kind":"bolt", "count":[12, 18]}]},
-				{"kind":"mushroom_jerky", "count":[0, 1]},
 				{"kind":"gold_coin", "count":[0, 10]}
 			]
 		},
@@ -1538,7 +1531,6 @@
 				"belt_pouch",
 				"great_club",
 				{"kind":"stone_pouch", "contents":[{"kind":"hurling_stone", "count":[6, 9]}]},
-				{"kind":"centipede_jerky", "count":[1, 3]},
 				{"kind":"gold_coin", "count":[0, 25]}
 			]
 		}

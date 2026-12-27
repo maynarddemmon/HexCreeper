@@ -84,6 +84,8 @@ test('a piece that dies leaves its corpse, named for it, holding what it had, it
     await startGame(page);
     await clearBoard(page);
     const r = await page.evaluate(() => {
+        // (Its bags left whole: see below for what's torn up)
+        for (const k of ['small_sack', 'belt_pouch']) hc.items.get(k).tatters = null;
         const g = hc.app.game, c = g.getPlayerCore(),
             e = g.addPiece('core', 'enemy', 1, 0, null, 'goblin_reaver'),
             had = e.inventory.items.map(it => it.kind);
@@ -120,6 +122,87 @@ test('a piece that dies leaves its corpse, named for it, holding what it had, it
     });
 });
 
+test('an enemy\'s plain bags and clothes come to one rag when it dies, what was in them loose; not yours, nor one well made (Maynard, 12-27)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {};
+        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:100};
+        const dress = p => {
+                // Breeches, coins in a pocket, and a belt in its loops with a pouch and a
+                // flask in that; a sack held, a dagger in it; a quiver well made
+                p.inventory.items = [];
+                const [breeches, belt, pouch, sack, quiver, flask] = ['breeches', 'leather_belt', 'belt_pouch', 'small_sack', 'quiver', 'flask'].map(k => g.makeItem(k));
+                g.addItem(p, breeches, true);
+                g.equipAll(p);
+                g.addItem(g.holdingParts(breeches)[0], g.makeItem('gold_coin', 3), true);
+                g.addItem(p, belt, true);
+                g.addItem(pouch, flask, true);
+                g.addItem(belt, pouch, true);
+                pouch.at = ['x'];
+                pouch.equipped = true;
+                g.addItem(sack, g.makeItem('dagger'), true);
+                g.addItem(p, sack, true);
+                quiver.quality = 'fine';
+                g.addItem(p, quiver, true);
+            },
+            all = h => h.inventory.items.map(it => [it.kind, it.count, !!it.at, ...it.inventory && it.kind !== 'breeches' ? [all(it)] : []]),
+            died = p => {
+                g.damage(p, 100, c);
+                return g.groundAt(p.x, p.y).inventory.items.find(it => it.remainsOf);
+            },
+            e = g.addPiece('core', 'enemy', 2, 0, null, 'goblin'), q = g.addPiece('core', 'player', 0, 2, c.id);
+        dress(e);
+        dress(q);
+        out.enemy = all(died(e)).sort();
+        out.yours = died(q).inventory.items.map(it => it.kind).sort();
+        // (Never, at 0%)
+        for (const k of ['small_sack', 'belt_pouch', 'breeches', 'quiver']) hc.items.get(k).tatters = {into:'rag', chance:0};
+        const f = g.addPiece('core', 'enemy', -2, 0, null, 'goblin');
+        dress(f);
+        out.whole = died(f).inventory.items.map(it => it.kind).sort();
+        return out;
+    });
+    const all = ['breeches', 'leather_belt', 'quiver', 'small_sack'];
+    expect(r.enemy).toEqual([
+        ['dagger', 1, false], ['flask', 1, false, []], ['gold_coin', 3, false], ['leather_belt', 1, false, []], ['quiver', 1, false, []], ['rag', 1, false]
+    ]);
+    expect(r.yours).toEqual(all);
+    expect(r.whole).toEqual(all);
+});
+
+test('an enemy keeps the best of its melee weapons, with its bow, its darts; and has less of a background\'s food (Maynard, 12-27)', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, list = hc.Items.parseItemList, out = {},
+            weapons = p => p.inventory.items.filter(it => g.itemKind(it).category === 'weapon').map(it => it.kind).sort();
+        hc.backgrounds.get('soldier').items = list([{kind:'rag', count:5, enemy:{count:1}}, {kind:'mushroom_jerky', count:3, enemy:{chance:0}}]);
+        const goblin = hc.enemies.get('goblin'), make = (x, items) => {
+            goblin.items = list(items);
+            goblin.stats = {str:14}; // (strong enough for a spear)
+            return g.addPiece('core', 'enemy', x, 5, null, 'goblin');
+        };
+        out.two = weapons(make(0, ['short_sword', 'dagger', 'short_sword', 'shovel']));
+        out.archer = weapons(make(2, ['short_bow', 'dagger', 'club', {kind:'arrow', count:5}]));
+        const e = make(4, ['spear', 'short_sword', {kind:'dart', count:4}]);
+        out.thrower = weapons(e);
+        e.backgrounds = [{id:'soldier', picked:false}];
+        g.giveTraitItems(e);
+        out.food = [g.countOf(e, 'rag'), g.countOf(e, 'mushroom_jerky')];
+        const c = g.getPlayerCore();
+        c.inventory.items = [];
+        c.backgrounds = [{id:'soldier', picked:false}];
+        g.giveTraitItems(c);
+        out.yours = [g.countOf(c, 'rag'), g.countOf(c, 'mushroom_jerky')];
+        out.bad = [{kind:'rag', enemy:3}, {kind:'rag', enemy:{chance:120}}, {kind:'rag', enemy:{count:-1}}].map(e => list([e]));
+        return out;
+    });
+    expect(r).toEqual({
+        two:['short_sword'], archer:['club', 'short_bow'], thrower:['dart', 'spear'], food:[1, 0], yours:[5, 3], bad:[null, null, null]
+    });
+});
+
 test('your piece\'s corpse is named for it', async ({page}) => {
     await startGame(page);
     await clearBoard(page);
@@ -139,13 +222,13 @@ test('enemies carry what their profile gives them, rolled for each', async ({pag
             jerky = Array.from({length:30}, (_, i) => g.countOf(g.addPiece('core', 'enemy', 3 + i, 5, null, 'goblin'), 'mold_cake')),
             reaver = g.addPiece('core', 'enemy', 0, 9, null, 'hobgoblin_reaver');
         return [Math.min(...jerky), Math.max(...jerky), reaver.inventory.items.filter(it => !g.isConsumable(g.itemKind(it))).map(it => it.kind),
-            g.findItem(reaver, reaver.inventory.items.find(it => it.kind === 'belt_pouch').inventory.items.find(it => it.kind === 'dagger')?.id)?.holder.kind];
+            g.countOf(reaver, 'dagger')];
     });
-    // (A goblin's mold cake, 0 to 2; a reaver's dagger too, from its background, before its
-    // own (Maynard, 12-14: a background's a trait); not its food, which the data tunes. Its
-    // dagger in its belt pouch, its canteen in its free hand: Maynard, 12-15.)
+    // (A goblin's mold cake, 0 to 2; not a reaver's dagger, from its background, with a long
+    // sword of its own (Maynard, 12-27); not its food, which the data tunes. Its canteen in
+    // its free hand: Maynard, 12-15.)
     expect(r.slice(0, 2)).toEqual([0, 2]);
-    expect(r.slice(2)).toEqual([['long_sword', 'belt_pouch', 'canteen'], 'belt_pouch']);
+    expect(r.slice(2)).toEqual([['long_sword', 'belt_pouch', 'canteen'], 0]);
 });
 
 test('your piece takes from the ground under it, and drops there, for the takeCost and dropCost rules\' points', async ({page}) => {
