@@ -49,6 +49,8 @@
             const {available, spent} = p.statPoints;
             p.statPoints = {available:0, spent:spent + available};
             this.raiseLevel(p, level - p.level, available);
+            // (Its trait points are for you to spend: see TraitPoints.js)
+            p.pointsSeen = {...p.pointsSeen, traits:false};
         },
         
         /*  Those of yours that go with piece p, by their orders (see AutoFight.js): those it

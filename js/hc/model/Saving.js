@@ -92,7 +92,7 @@
                 goldFound:this.goldFound,
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
-                    skills:structuredClone(p.skills ?? {}), wounds:structuredClone(p.wounds ?? []),
+                    skills:structuredClone(p.skills ?? {}), ...p.traitPoints ? {traitPoints:{...p.traitPoints}} : {}, wounds:structuredClone(p.wounds ?? []),
                     traits:[...p.traits ?? []], traitRolls:structuredClone(p.traitRolls ?? {}),
                     vitals:this.vitalsToData(p)
                 })),
@@ -369,6 +369,7 @@
                     p.backgrounds.every(b => typeof b?.id === 'string' && typeof b.picked === 'boolean') &&
                     (p.name === undefined || typeof p.name === 'string') && (p.description === undefined || typeof p.description === 'string') &&
                     isInventory(p.inventory) && isVitals(p.vitals) && isSkills(p.skills) &&
+                    (p.traitPoints === undefined || (isNum(p.traitPoints?.available) && isNum(p.traitPoints.spent))) &&
                     (p.favorBase === undefined || Number.isInteger(p.favorBase)) &&
                     isWounds(p.wounds) && (p.woundSeq === undefined || Number.isInteger(p.woundSeq)) &&
                     (p.xpPaid === undefined ||
@@ -410,7 +411,7 @@
             for (const p of o.pieces) {
                 const piece = {
                         ...p, effects:p.effects.map(e => ({...e})), statPoints:{...p.statPoints},
-                        skillPoints:{...p.skillPoints},
+                        skillPoints:{...p.skillPoints}, ...p.traitPoints ? {traitPoints:{...p.traitPoints}} : {},
                         inventory:structuredClone(p.inventory), wounds:p.wounds.map(w => ({...w})),
                         body:structuredClone(p.body ?? {inventory:{items:[]}}),
                         // (Skills there are none of now are dropped)

@@ -213,6 +213,7 @@
             rexpr('misfitPenalty', ['misfit']),
             rexpr('xpToLevel', STAT_VARS),
             rexpr('xpValue', STAT_VARS),
+            rexpr('traitPointsPerLevel', STAT_VARS), // trait points, likewise (see TraitPoints.js)
             rexpr('statPointsPerLevel', STAT_VARS), // stat points to spend, at each level up (of the new level)
             // A killer's xp from a multi-kill (see Skills.js), of the xp the kills got it (in
             // points), how many there were (killCount), and its level

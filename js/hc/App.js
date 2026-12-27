@@ -206,6 +206,17 @@
                 });
         },
         
+        // The rows for the traits piece q could buy, or has, in its character sheet, as trees
+        // (see CharacterSheet.show: describe; TraitPoints.js)
+        traitName = id => pkg.traitById(id)?.name ?? id,
+        traitRows = q => game.traitTrees().map(({id, depth, root}) => {
+            const t = pkg.traits.get(id);
+            return {
+                id, name:t.name, tip:t.description, depth, root, cost:t.cost, has:game.hasTrait(q, id),
+                needs:t.requires.map(entry => entry.split('|').map(traitName).join(i18n('sheet-trait-or'))).join(', ')
+            };
+        }),
+        
         // Piece q's traits that have no type (not its backgrounds: see Traits.js)
         plainTraits = q => game.traitsOf(q).filter(t => !t.type),
         
@@ -255,12 +266,13 @@
                 [i18n('sheet-armor'), pkg.Damage.describe(game.armorOf(q)) || '0'],
                 [i18n('sheet-resistance'), pkg.Damage.describe(game.resistanceOf(q)) || '0']
             ],
-            skills:skillRows(q)
+            skills:skillRows(q),
+            traits:traitRows(q)
         }),
         
         /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
-            Character, Skills and Inventory, a tab each), at tab ('character', 'skills' or
-            'inventory'): with stat points to spend, for levelling; its Inventory at the hex
+            Character, Skills, Traits and Inventory, a tab each), at tab ('character', 'skills',
+            'traits' or 'inventory'): with stat points to spend, for levelling; its Inventory at the hex
             at.hex, if given (see InventoryControl's options). */
         openCharacter = (p, tab = 'character', at = {}) => {
             // (The menu closes, if it's open, rather than show behind it.)
@@ -310,7 +322,7 @@
                 },
                 needsWhy:q => i18n('sheet-stat-needs',
                     [game.needWords(q), encumbranceWord(q)].filter(Boolean).join(', ')),
-                preview:(adds, plan) => game.withSkillPlan(game.withStats(p, adds), plan),
+                preview:(adds, plan, buys) => game.withSkillPlan(game.withStats(game.withTraitPlan(p, buys), adds), plan),
                 // What it can do with its skill points (see Skills.spendSkillPoints)
                 skills:{
                     points:() => p.skillPoints.available,
@@ -320,12 +332,20 @@
                     steppable:(id, plan) => !pkg.skills.get(id)?.innate &&
                         (game.isTrained(p, id) || plan.train.includes(id))
                 },
-                // (Its points shown, on its Character or Skills page: see Skills.seePoints)
+                // What it can do with its trait points (see TraitPoints.js)
+                traits:{
+                    points:() => game.traitPoints(p).available,
+                    cost:buys => game.traitPlanCost(buys),
+                    check:buys => game.traitPlanProblem(p, buys),
+                    without:(buys, id) => game.traitPlanWithout(p, buys, id)
+                },
+                // (Its points shown, on its Character, Skills or Traits page: see Skills.seePoints)
                 unseen:page => game.hasUnseenPoints(p, page),
                 onSeen:page => game.seePoints(p, page),
-                onConfirm:(adds, plan) => {
+                onConfirm:(adds, plan, buys) => {
                     if (Object.keys(adds).length) game.spendStatPoints(p, adds);
                     game.spendSkillPoints(p, plan);
+                    game.spendTraitPoints(p, buys);
                     draw();
                 },
                 inventory:inventory.options(p, {hide:() => sheet.hide(), refresh:() => sheet.refreshInventory()}, at)
@@ -470,6 +490,15 @@
                     attention:() => game.hasUnseenPoints(sel(), 'skills'),
                     run:() => openCharacter(sel(), 'skills')
                 },{
+                    // (Maynard, 12-27: at its Traits tab, lit while it has trait points it
+                    // hasn't shown)
+                    id:'traits',
+                    label:() => i18n('btn-traits'),
+                    tip:() => i18n(game.hasUnseenPoints(sel(), 'traits') ? 'tip-traits-points' : 'tip-traits'),
+                    enabled:() => !!sel(),
+                    attention:() => game.hasUnseenPoints(sel(), 'traits'),
+                    run:() => openCharacter(sel(), 'traits')
+                },{
                     id:'inventory',
                     label:() => i18n('btn-inventory'),
                     tip:() => i18n('tip-inventory'),
@@ -580,8 +609,10 @@
                         draw();
                     }
                 },{
+                    // (Only one with a trait for it, or lent one: Maynard, 12-27)
                     id:'rally',
                     label:() => i18n('btn-rally'),
+                    shown:() => !!sel() && game.knowsRally(sel()),
                     tip:() => {
                         const p = sel();
                         return p ? i18n('tip-rally',
@@ -769,12 +800,12 @@
             l:'attach', b:'detach', A:'auto', v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
-            h:'sheet', K:'skills',
+            h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)
             i:'inventory', g:'goto', o:'explore', t:'throw', n:'lamp'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
-        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'inventory']),
+        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'traits', 'inventory']),
         
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},

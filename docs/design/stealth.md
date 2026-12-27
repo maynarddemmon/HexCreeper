@@ -9,4 +9,5 @@
 - **How near you get**, walking up to a band that stays put, a hex a turn (60 tries on each of three maps; the middle one): Stealth 0, 6 hexes; 11 (any new character trained in it), 5; 14 (a new thief), 4; 30, 3; 50, 1 to 2; 70, right next to it more often than not.
 - **Shown**: a "?" by one that hasn't noticed you, and pointing at it says how likely it is to notice the selected piece this turn from where it is. A follower told to fight doesn't go for it (`AutoFight.foesOf`).
 - The tests play with `noticeChance` 100 and `perceptionRadius` 30 (tests/test-rules.json5), so what sees you notices you; `stealth.spec` has the data's.
-- **Not done**: losing you again; noise; light, armor and lying low counting; more damage to one that hasn't noticed you.
+- **Traits** (see [Traits](traits.md)): `seenFrom` (Light Step's 0.75) times how far one sees the piece; `sneakDamage` (Ambusher) and `sneakCrit` (Assassin) against one that hasn't noticed it (`Combat.sneakExtra`), worked out before the blow lets its band know.
+- **Not done**: losing you again; noise; light, armor and lying low counting.

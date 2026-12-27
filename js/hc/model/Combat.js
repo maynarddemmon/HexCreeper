@@ -196,7 +196,8 @@
         },
         
         // ---- Rally ----
-        // A piece of yours that's hurt can rally, for the rallyCost rule's action points
+        // A piece of yours that's hurt can rally, if it has a trait for it (Maynard, 12-27: see
+        // Traits.knowsRally), for the rallyCost rule's action points
         // (at least MIN_COST): it's rallying (see Effects.js) for the rallyTurns rule's
         // turns (at least 1), and gets back the rallyAmount rule's HP at the end of each
         // (housekeeping, before the countdown), up to its max. It has rallied for the
@@ -224,7 +225,7 @@
         },
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
-            return this.canAct(p, 'rallyCost') && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
+            return this.canAct(p, 'rallyCost') && this.knowsRally(p) && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
                 !this.effectOn(p, EFFECT_RALLIED) && !p.rallied;
         },
         playerRally: function(p) {
@@ -348,6 +349,13 @@
             return n && this.isFlanking(a, d) ? n : 0;
         },
         
+        /*  What attacker a's traits (and those lent to it) add up to of field (sneakDamage,
+            sneakCrit: see Traits.js) against piece d: 0 if d has noticed your pieces (see
+            Stealth.isUnaware). */
+        sneakExtra: function(a, d, field) {
+            return d && this.isUnaware(d) && this.isFoe(a, d) ? this.strikeTraits(a).reduce((n, t) => n + t[field], 0) : 0;
+        },
+        
         /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
             [{type, min, max, raw:[min, max]}], in the dice's order: its weapon's (what it
             has equipped as its weapon: see Equipment.equipment), or if it has none (or one
@@ -459,8 +467,9 @@
             penetration: not below 0, unless it was), resistance, immunity} (see above). With
             against (what d is, a number: see toolBonus), a's digging tool's penetration
             against it (rounded down), and what it multiplies its damage by (the guard's
-            scale: see rangeThrough, hitDamage). Against a piece, what flanking it adds to a's
-            damage goes with it (the guard's extra: see flankExtra). */
+            scale: see rangeThrough, hitDamage). Against a piece, what flanking it, or its not
+            having noticed a, adds to a's damage goes with it (the guard's extra: see
+            flankExtra, sneakExtra). */
         guardOf: function(d, a = null, attack = null, against = null) {
             const bonus = this.toolBonus(a, attack, against),
                 through = (armor, type) => armor > 0 && a ?
@@ -474,7 +483,7 @@
                 armor:through(this.armorFor(d, type), type), resistance:this.resistanceFor(d, type),
                 immunity:this.immunityFor(d, type)
             });
-            guard.extra = a ? this.flankExtra(a, d) : 0;
+            guard.extra = a ? this.flankExtra(a, d) + this.sneakExtra(a, d, 'sneakDamage') : 0;
             return guard;
         },
         
@@ -582,12 +591,13 @@
         /*  How likely attacker a's attack on d (a piece, or null for a wall or a fixture)
             is to be a critical hit and to be a fumble, given how likely it is to hit
             (chance, in %): {crit, fumble}, in %, the critChance and fumbleChance rules',
-            of chance and their luck (a's less d's, from -100 to 100: see luckOf), no more
+            of chance and their luck (a's less d's, from -100 to 100: see luckOf), crit with
+            what a's traits add against one that hasn't noticed it (see sneakExtra), no more
             than the hit chance and the miss chance. */
         critOdds: function(a, d, chance) {
             const vars = {chance, luck:clamp(this.luckOf(a) - this.luckOf(d), -100, 100)};
             return {
-                crit:clamp(this.rule('critChance', vars) || 0, 0, chance),
+                crit:clamp((this.rule('critChance', vars) || 0) + this.sneakExtra(a, d, 'sneakCrit'), 0, chance),
                 fumble:clamp(this.rule('fumbleChance', vars) || 0, 0, 100 - chance)
             };
         },
@@ -734,7 +744,10 @@
                 [x, y] = this.landingOf(a, attack, [d.x, d.y], roll, chance, outcome);
             // (What a throw or a shot does shows once it lands: see Animation.flight)
             return this.flight(a, attack, x, y, () => {
-                this.alertBand(d); // (hit or miss: see Stealth.js)
+                // (What stops it, before d's band knows of a, hit or miss: see sneakExtra,
+                // Stealth.js)
+                const guard = this.guardOf(d, a, attack);
+                this.alertBand(d);
                 let lost = [], broken = false;
                 const crit = outcome === OUTCOME_CRIT,
                     entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}};
@@ -747,7 +760,7 @@
                 } else {
                     if (crit) this.fx(d.x, d.y, i18n('fx-crit'), '--dmg', {});
                     // (A critical hit's critical part gets through armor: see hitDamage)
-                    const hit = this.hitDamage(a, attack, crit, this.guardOf(d, a, attack));
+                    const hit = this.hitDamage(a, attack, crit, guard);
                     if (hit.rolled > 0) {
                         this.defended(d, a, this.armorSkills(d, hit.parts[0]?.type), hit.stopped / hit.rolled);
                     }
@@ -772,14 +785,16 @@
         // ---- Levels ----
         // (What earns XP, and gives it: see Skills.js.)
         /*  Piece p goes up a level (or more) while its xp is at the xpToLevel rule's: its
-            stat points, skill points (see Skills.js) and max HP with it. */
+            stat points, skill points (see Skills.js), trait points (see TraitPoints.js) and max HP with it. */
         levelUp: function(p) {
+            const traitPoints = p.owner === 'player' ? this.traitPoints(p) : null;
             for (let need = this.xpRule('xpToLevel', p); need > 0 && p.xp >= need; need = this.xpRule('xpToLevel', p)) {
                 p.xp -= need;
                 p.level++;
                 p.statPoints.available += Math.max(0, this.statRule('statPointsPerLevel', p));
                 p.skillPoints.available += Math.max(0, this.statRule('skillPointsPerLevel', p));
-                p.pointsSeen = {character:false, skills:false}; // (till its sheet shows them: see Skills.hasUnseenPoints)
+                if (traitPoints) traitPoints.available += this.traitPointsFor(p, p.level - 1);
+                p.pointsSeen = {character:false, skills:false, traits:false}; // (till its sheet shows them: see Skills.hasUnseenPoints)
                 this.updateMaxHp(p);
                 this.logCombat({kind:VAR_LEVEL, a:this.whoOf(p), level:p.level});
                 // (After its "+n XP" has risen out of the way.)

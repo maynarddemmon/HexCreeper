@@ -23,6 +23,7 @@
         Spawners.js   creature generators, and what they spawn staying near them
         Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
+        Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
         Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
@@ -72,7 +73,7 @@
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
-            pkg.Traits, pkg.Dolls
+            pkg.Traits, pkg.TraitPoints, pkg.Dolls
         ],
         
         // Class Methods and Attributes ////////////////////////////////////////

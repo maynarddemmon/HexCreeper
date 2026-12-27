@@ -106,6 +106,7 @@ test('Shift+R rests the selected piece, and the turns go by till it\'s rested; R
         const g = hc.app.game, c = g.getPlayerCore();
         g.setHp(c, g.hpOf(c) - 1);
         g.gameMap.rules.rallyTurns = '1';
+        c.traits = ['rally'];
     });
     await page.keyboard.press('r');
     expect(await page.evaluate(() => {

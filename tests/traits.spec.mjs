@@ -244,7 +244,7 @@ test('the character sheet lists its traits, what each is in a tooltip; an enemy 
     });
     await page.keyboard.press('h');
     await expect(sheetTab(page, 'character')).toBeVisible();
-    const line = page.getByText(T('sheet-traits'), {exact:true}).locator('xpath=..');
+    const line = page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-traits'), {exact:true})});
     await expect(line).toContainText('Mold Eater');
     await expect(line.getByText('Mold Eater', {exact:true})).toHaveAttribute('title', T('sheet-trait-tip', 'Mold Eater', desc));
     await page.keyboard.press('Escape');

@@ -74,6 +74,7 @@ test('what a piece can do on the board, each by the game\'s check; the turn ends
         g.setOrder(a, 'off');
         g.setGold(0);
         g.addWound(a, 'slashing', 1);
+        a.traits = ['rally']; // (it takes a trait: Maynard, 12-27)
         c.ap = g.actionCost(c);
         a.ap = g.rallyCost(a);
         out.stepped = [g.playerAct(c, -1, 0), g.turn - turn, g.canRally(a)];

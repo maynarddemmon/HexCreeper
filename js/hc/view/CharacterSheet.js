@@ -22,9 +22,9 @@
         // it grows to it, and gives it up before being narrower)
         LEFT_MARGIN = 300,
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
-        TABS = ['character', 'skills', 'inventory'],
-        // (A tab's key: H, K or I, see _keyDownCapture)
-        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyI:'inventory'},
+        TABS = ['character', 'skills', 'traits', 'inventory'],
+        // (A tab's key: H, K, T or I, see _keyDownCapture)
+        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory'},
         // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
         PANEL_WIDTH = PAGE_WIDTH / 2,          // the Character page's left half: who it is, and how
         COLUMN_WIDTH = PANEL_WIDTH / 2,        // its right half: Stats on the left, Combat on the right
@@ -58,6 +58,16 @@
             {id:'trained', width:72, align:'center'},
             {id:'favored', width:76, align:'center'},
             {id:'xp', width:100}
+        ],
+        // The traits grid's columns (see TraitRow): what it is, in its tree; what it does; what
+        // it takes first; its cost; and whether the piece has it (a box, if it can be bought)
+        TRAIT_INDENT = 18,                     // under what it requires
+        TRAIT_COLUMNS = [
+            {id:'name', width:200},
+            {id:'does', width:320, flex:1},
+            {id:'needs', width:150},
+            {id:'cost', width:56, align:'center'},
+            {id:'have', width:60, align:'center'}
         ],
         // (Numbers in the header's color for them: see App.js)
         NUMBER = {fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorBtn},
@@ -330,6 +340,55 @@
             }
         }),
         
+        /*  A row of the traits grid (Maynard, 12-27: see TraitPoints.js), for trait ({id,
+            name, tip (what it does), depth, needs (what it requires, in words), cost}): a
+            cell for each column (see TRAIT_COLUMNS), its box calling the sheet's
+            toggleTrait. Its element has data-trait (its id). */
+        TraitRow = new JSClass('TraitRow', GridRowView, {
+            initNode: function(parent, attrs) {
+                const self = this,
+                    {sheet, trait, stripe} = attrs;
+                delete attrs.sheet;
+                delete attrs.trait;
+                delete attrs.stripe;
+                attrs.bgColor = stripe;
+                
+                self.callSuper(parent, attrs);
+                
+                self.addDomClass('hc-skill-row');
+                self._stripe = stripe;
+                self.getIDE().dataset.trait = trait.id;
+                const cells = Object.fromEntries(TRAIT_COLUMNS.map(({id:col}) =>
+                    [col, self.cell(col, new GridCell(self, {height:ROW_HEIGHT}))]));
+                self._texts = [
+                    cells.name.addText(CELL_PAD + trait.depth*TRAIT_INDENT, trait.name),
+                    cells.does.addText(CELL_PAD, trait.tip),
+                    cells.needs.addText(CELL_PAD, trait.needs, {textColor:colorTextMuted}),
+                    cells.cost.addText(CELL_PAD, String(trait.cost), {...NUMBER, textColor:colorText, textAlign:'center'})
+                ];
+                for (const col of ['name', 'does']) cells[col].setTooltip(trait.tip);
+                cells.needs.setTooltip(trait.needs);
+                const area = new View(cells.have, {width:TRAIT_COLUMNS.at(-1).width, height:ROW_HEIGHT});
+                self._box = new SkillBox(area, {
+                    label:i18n('sheet-trait-buy', trait.name), onChange:on => sheet.toggleTrait(trait.id, on)
+                });
+                self._mark = new Text(area, {align:'center', valign:'middle', text:'', fontSize:fontSizeMedium, textColor:colorText});
+            },
+            
+            /*  Shows whether the piece has it, planned (picked to buy, not confirmed), and
+                whether it can (a box: why says why not, its tooltip); dimmed, if none. */
+            show: function(has, planned, can, why) {
+                const self = this, box = !has && (planned || can);
+                self.setBgColor(has ? 'var(--skill-trained)' : planned ? 'var(--skill-favored)' : self._stripe);
+                self._box.setVisible(box);
+                self._mark.setVisible(!box);
+                if (box) self._box.set(planned);
+                self._mark.setText(has ? ICON_CHECKED : '');
+                self._mark.parent.setTooltip(why);
+                for (const text of self._texts) text.setOpacity(has || box ? 1 : UNUSABLE_OPACITY);
+            }
+        }),
+        
         /*  A line of the sheet with a label and a control (an input, a text area or a
             drop-down list), for creating a character. */
         InputRow = new JSClass('InputRow', WideView, {
@@ -361,12 +420,12 @@
         that's more and the window allows (Maynard, 12-26), titled with its name, a
         drop-down of all your pieces if there are more (Maynard, 12-26: to go from one to
         another without closing it; not while points are put in and not confirmed), with
-        three tabs, each a page: Character (H), Skills (K) and Inventory (I). Each key opens
+        four tabs, each a page: Character (H), Skills (K), Traits (T: Maynard, 12-27) and Inventory (I). Each key opens
         its tab (see App), switches to it, or, on it, closes the sheet (as Cancel, or
         Close, does: not creating). What's put into stats and skills and not confirmed
         stays so whichever page shows; Space, on the Inventory, ends the turn. While there
         are points to spend (levelling), Character (stat points) and Skills (skill points,
-        a skill to favor) pulse, each till it shows (Maynard, 12-20: then not again till
+        a skill to favor) and Traits (trait points) pulse, each till it shows (Maynard, 12-20: then not again till
         the next level up, so points can be kept).
         
         Character: on the left, its name and its description (both can always be edited: a
@@ -415,6 +474,13 @@
         points not spent (Maynard, 12-18: to spend later); Cancel doesn't.
         
         Levelling or creating, what would change shows beside what it is now, in green.
+        
+        Traits (Maynard, 12-27: see TraitPoints.js): the traits that can be bought, a grid
+        of them as trees, each under what it requires, the trees it's in first: what each
+        does, what it takes first and its cost, and ✓ if it has it. Levelling, what's left
+        of its trait points, and a box on each it can buy (or has picked to): one picked
+        lets what requires it be picked, and unpicked takes those with it. Those it can't
+        have yet are dimmed. Creating, what the backgrounds picked start it with.
         
         Inventory: the Ragdoll (see Ragdoll.js); creating, only to see what the
         backgrounds picked give it (viewOnly). */
@@ -566,6 +632,19 @@
             self._skillSort = null;
             self._plan = {train:[], raise:{}, favor:[]};
             
+            // Traits: levelling, its trait points; then the grid of them (see _fillTraits)
+            const traits = self._traitsView = new View(self._pages.traits, {width:PAGE_WIDTH});
+            new SpacedLayout(traits, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
+            self._traitPointsRow = row(traits, {labelWidth:LABEL_WIDTH});
+            self._traitGrid = new Grid(traits, {
+                x:padding, width:GRID_WIDTH, sizeHeightToRows:true, overflow:'hidden',
+                columns:TRAIT_COLUMNS.map(col => ({...col, label:i18n('sheet-trait-col-' + col.id)}))
+            });
+            self._traitGrid.content.getIDS().overflow = 'clip';
+            self._traitRows = new Map(); // by trait id, in the order shown (_traitOrder)
+            self._traitOrder = null;
+            self._traitPlan = [];        // the ids of those picked to buy (see TraitPoints.js)
+            
             // (Sized to the window as it changes, while it's showing: see _layoutPages)
             self._onResize = () => self._layoutPages();
         },
@@ -582,7 +661,9 @@
             value, xp (towards the next level, in words), share (how far it is towards the
             next level, from 0 to 1: 1 at the most), trained, favored, innate, usable
             (whether q can use it: see Skills.canUseSkill)}], every skill a character can
-            have, by group (those it can't use go to the bottom).
+            have, by group (those it can't use go to the bottom); and
+            traits:[{id, name, tip, depth, root, needs, cost, has}], those that can be bought
+            (see TraitRow, TraitPoints.traitTrees; has, whether q has it).
             statMax(stat) is the most a stat can be (its species'), and statCost(adds)
             what putting adds ({stat:n}) in costs, in stat points. preview(adds) is
             p with the points of adds ({stat:n}) put in, and the skill points of plan (see
@@ -591,6 +672,10 @@
             costs), check(plan) (what's wrong with it: '' for nothing), slots() (how many
             skills it can favor), steppable(id, plan) (whether it's trained in the skill with
             this id, with plan: whether its row has + and −)}.
+            traits says what p can do with its trait points: {points(), cost(plan), check(plan)
+            (as skills'; plan a list of ids, as buys everywhere here), without(plan, id)
+            (plan without that one or what then can't be had)}; preview and onConfirm have
+            its plan too, last.
             onName(text) and onDescription(text) are called as its name and description are
             edited. needsStats(q) is what q's needs add to each of its stats ({stat:n}, or
             null), and needsWhy(q) why, in words: a stat they change shows as it is now, in
@@ -666,7 +751,7 @@
             layout.update();
         },
         
-        /*  Shows the tab named ('character', 'skills' or 'inventory'), its page. */
+        /*  Shows the tab named ('character', 'skills', 'traits' or 'inventory'), its page. */
         selectTab: function(name) {
             const tab = this._tabs[name];
             if (!tab?.visible) return;
@@ -677,7 +762,7 @@
             }
         },
         
-        /*  The tab showing ('character', 'skills' or 'inventory'). */
+        /*  The tab showing ('character', 'skills', 'traits' or 'inventory'). */
         getTab: function() {return this._tab;},
         
         /*  The Inventory brought up to date, if it's showing (after something's done in it:
@@ -737,8 +822,8 @@
             self._columns.setWidth(2*(COLUMN_WIDTH + extra));
             for (const v of [self._left, self._right]) v.setWidth(COLUMN_WIDTH + extra);
             self._right.setX(COLUMN_WIDTH + extra);
-            self._skillsView.setWidth(pageWidth);
-            self._skillGrid.setWidth(pageWidth - 2*padding);
+            for (const v of [self._skillsView, self._traitsView]) v.setWidth(pageWidth);
+            for (const v of [self._skillGrid, self._traitGrid]) v.setWidth(pageWidth - 2*padding);
             self._ragdoll.fitTo(width, pageHeight);
             self.setContentHeightToFit(room);
             self.refreshInventory();
@@ -747,23 +832,23 @@
         /** @private */
         _show: function(p, opts) {
             const {
-                title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills,
+                title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills, traits,
                 inventory, unseen, onSeen, pieces, onPiece
             } = opts;
             const self = this,
-                levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0;
+                levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0 || traits.points() > 0;
             self._invOptsOf = null;
             self._invOpts = inventory ?? null;
             if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription, skills, unseen, onSeen, pieces, onPiece, pieceId:p.id,
+                describe, onConfirm, onName, onDescription, skills, traits, unseen, onSeen, pieces, onPiece, pieceId:p.id,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
                 points: () => p.statPoints.available,
                 cost: adds => statCost(adds),
-                piece: (adds, plan) => Object.keys(adds).length || skills.cost(plan) || plan.favor.length ?
-                    preview(adds, plan) : p
+                piece: (adds, plan, buys) => Object.keys(adds).length || skills.cost(plan) || plan.favor.length || buys.length ?
+                    preview(adds, plan, buys) : p
             });
             self._nameInput.input.setValue(p.name ?? '');
             self._descriptionInput.input.setValue(p.description ?? '');
@@ -841,6 +926,8 @@
             self._modeOpts = opts;
             self._adds = {};
             self._plan = {train:[], raise:{}, favor:[]};
+            self._traitPlan = [];
+            self._traitOrder = null;
             self.setTitle(title);
             self._footerFor = null;
             self._setFooter();
@@ -859,10 +946,10 @@
         },
         
         /** @private Whether a stat or skill point has been put in, levelling, or a skill
-            picked to favor, not confirmed yet. */
+            picked to favor or a trait to buy, not confirmed yet. */
         _pending: function() {
             const adds = this._adds, plan = this._plan;
-            return Object.values(adds).some(n => n) || plan.train.length > 0 || plan.favor.length > 0 ||
+            return Object.values(adds).some(n => n) || plan.train.length > 0 || plan.favor.length > 0 || this._traitPlan.length > 0 ||
                 Object.values(plan.raise).some(n => n);
         },
         
@@ -958,7 +1045,7 @@
             self._setPicks(self._picked());
             self._setSkillPicks(self._train, self._favor);
             self._adds = {};
-            self._skillOrder = null;
+            self._skillOrder = self._traitOrder = null;
             self.refresh();
         },
         
@@ -979,7 +1066,7 @@
             }
             self._setSkillPicks(self._train, self._favor);
             self._adds = {};
-            self._skillOrder = null;
+            self._skillOrder = self._traitOrder = null;
             self.refresh();
         },
         
@@ -1027,8 +1114,8 @@
                 opts = self._modeOpts,
                 editing = self._mode !== 'show',
                 plan = self._plan,
-                was = opts.describe(opts.piece({}, {train:[], raise:{}, favor:[]})),
-                now = opts.describe(opts.piece(self._adds, plan)),
+                was = opts.describe(opts.piece({}, {train:[], raise:{}, favor:[]}, [])),
+                now = opts.describe(opts.piece(self._adds, plan, self._traitPlan)),
                 base = opts.base(),
                 // (What its needs do to its stats, and why: see Needs.needsStats)
                 actual = opts.actual?.(), why = opts.actualWhy?.() ?? '',
@@ -1038,6 +1125,7 @@
             fill(self._infoRows, 'info');
             fill(self._combatRows, 'combat');
             self._fillSkills(was.skills ?? [], now.skills ?? []);
+            self._fillTraits(was.traits ?? []);
             self._pointsRow.set(i18n('sheet-points'), left);
             STATS.forEach((stat, i) => {
                 const r = self._statRows[i],
@@ -1067,8 +1155,8 @@
             // 12-20, each for its own, stat points and skill points or a skill to favor,
             // only till it's shown, see _showPage)
             const levelling = self._mode === 'level',
-                owed = {character:levelling && left > 0, skills:levelling && self._skillsLeft > 0};
-            for (const t of ['character', 'skills']) {
+                owed = {character:levelling && left > 0, skills:levelling && self._skillsLeft > 0, traits:levelling && self._traitsLeft > 0};
+            for (const t of Object.keys(owed)) {
                 const on = owed[t] && (self._modeOpts.unseen?.(t) ?? true);
                 self._tabs[t][on ? 'addDomClass' : 'removeDomClass']('attention');
             }
@@ -1148,6 +1236,50 @@
             self._skillsLeft = levelling ? available.points + available.favored : 0;
             self._skillPointsRow.setVisible(levelling || creating);
             self._skillPointsRow.set(i18n('sheet-available'), parts.join(', ') || i18n('sheet-available-none'));
+        },
+        
+        /** @private The traits grid, of traits (see show: describe), as the piece is: a row
+            for each, the trees it's in first (the order kept till the sheet opens again, or
+            creating, the species or a background changes); levelling, what's left of its
+            trait points above it, and a box on each it can pick to buy (see toggleTrait). */
+        _fillTraits: function(traits) {
+            const self = this,
+                levelling = self._mode === 'level',
+                buying = self._modeOpts.traits,
+                plan = self._traitPlan;
+            if (!self._traitOrder) {
+                const grid = self._traitGrid,
+                    // (A tree it's in: it has one of it)
+                    in_ = new Set(traits.filter(t => t.has).map(t => t.root)),
+                    order = [...traits.filter(t => in_.has(t.root)), ...traits.filter(t => !in_.has(t.root))];
+                self._traitRows = new Map();
+                grid.setRows(order.map((trait, i) => ({trait, i})), ({trait, i}, width) => {
+                    self._traitRows.set(trait.id, new TraitRow(grid, {
+                        sheet:self, trait, width, stripe:i % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)'
+                    }));
+                });
+                self._traitOrder = order.map(t => t.id);
+            }
+            for (const t of traits) {
+                const problem = levelling && !t.has && !plan.includes(t.id) ? buying.check([...plan, t.id]) : '';
+                self._traitRows.get(t.id)?.show(t.has, plan.includes(t.id), levelling && !problem,
+                    problem ? i18n('sheet-trait-cant-' + problem, t.needs, t.cost) : '');
+            }
+            const left = self._traitsLeft = levelling ? buying.points() - buying.cost(plan) : 0;
+            self._traitPointsRow.setVisible(levelling);
+            self._traitPointsRow.set(i18n('sheet-available'), left > 0 ?
+                i18n('sheet-available-traits' + (left === 1 ? '-1' : ''), left) : i18n('sheet-available-none'));
+        },
+        
+        /*  The box of the trait with this id was checked (on) or unchecked, levelling: it's
+            picked to buy, if it can be, or not, nor what's picked that requires it. */
+        toggleTrait: function(id, on) {
+            const self = this, {traits} = self._modeOpts;
+            if (self._mode === 'level') {
+                const next = on ? [...self._traitPlan, id] : traits.without(self._traitPlan, id);
+                if (!traits.check(next)) self._traitPlan = next;
+            }
+            self.refresh();
         },
         
         /*  Sorts the skills grid by column id: ascending, or the other way if it's sorted
@@ -1232,7 +1364,7 @@
                 self.hide();
                 // (Levelling with nothing put in, it's Close: see _setFooter)
                 if (self._mode === 'create' || (self._mode === 'level' && self._pending())) {
-                    self._modeOpts.onConfirm(self._adds, self._plan);
+                    self._modeOpts.onConfirm(self._adds, self._plan, self._traitPlan);
                 }
             }
         },
@@ -1243,7 +1375,7 @@
             if (self._mode === 'create') self._onCancel?.();
         },
         
-        /*  A tab's key (H, K, I: see TAB_KEYS) switches to its tab, or, on it, closes it
+        /*  A tab's key (H, K, T, I: see TAB_KEYS) switches to its tab, or, on it, closes it
             (levelling, as Cancel does: not creating); not while typing in a field. On the
             Inventory, Space ends the turn, and Esc first stops what's dragged or moved (see
             Ragdoll's escape). */
@@ -1255,9 +1387,10 @@
                 // (A Trained or Favored box isn't somewhere to type.)
                 typing = ['TEXTAREA', 'SELECT'].includes(active?.tagName) ||
                     (active?.tagName === 'INPUT' && active.type !== 'checkbox'),
-                // (Shift+K too, Skills' on the board, K being the combat log's; Shift+H and
+                // (Shift+K and Shift+T too, Skills' and Traits' on the board, K being the combat
+                // log's and T Throw; Shift+H and
                 // Shift+I nothing, as there: Maynard, 12-16, they're free)
-                plain = !e.ctrlKey && !e.metaKey && !e.altKey && (!e.shiftKey || code === 'KeyK'),
+                plain = !e.ctrlKey && !e.metaKey && !e.altKey && (!e.shiftKey || ['KeyK', 'KeyT'].includes(code)),
                 tab = plain && !typing ? TAB_KEYS[code] : null,
                 onInventory = self._tab === 'inventory' && self._ragdoll.isOpen();
             let retval;

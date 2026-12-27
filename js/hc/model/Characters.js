@@ -515,7 +515,7 @@
             // (The points it didn't spend, to spend later: Maynard, 12-18)
             const spent = this.creationCost(p.species, this.backgroundIds(p), p.stats);
             p.statPoints = {available:Math.max(0, this.creationPoints() - spent), spent:Math.max(0, spent)};
-            p.pointsSeen = {character:true, skills:true}; // (Kept on purpose: see Skills.hasUnseenPoints)
+            p.pointsSeen = {character:true, skills:true, traits:true}; // (Kept on purpose: see Skills.hasUnseenPoints)
             p.name = ch.name.trim();
             p.description = ch.description;
             this.giveVitals(p);
@@ -635,6 +635,7 @@
             max HP would be (the maxHp rule's). */
         raiseLevel: function(p, n, more = 0) {
             if (!(n > 0 || more > 0)) return;
+            // (Its trait points, one of yours', are for you to spend: see TraitPoints.js)
             const from = p.level, was = this.statRule('maxHp', p), base = {...p.stats}, needs = this.needsBounds(p),
                 held = this.equippedIn(p, 'weapon'),
                 attacks = held && this.itemKind(held).equip?.attacks?.ranged ? 'dex' : 'str',
@@ -651,6 +652,7 @@
                 p.stats[s]++;
             }
             this.levelSkills(p, from);
+            if (p.traitPoints) p.traitPoints.available += this.traitPointsFor(p, from);
             const by = Math.max(1, this.statRule('maxHp', p) / Math.max(1, was));
             if (p.fixedHp != null) p.fixedHp = Math.round(p.fixedHp * by);
             p.xpValue = Math.round(p.xpValue * by);

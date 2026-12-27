@@ -103,6 +103,10 @@
 		// How many stat points are granted at each level up.
 		"statPointsPerLevel":"1",
 		
+		// Trait points at each level up (of the new level: Maynard, 12-27, one every two
+		// levels), to buy traits with (see js/hc/model/TraitPoints.js).
+		"traitPointsPerLevel":"level % 2 ? 0 : 1",
+		
 		// The xp a piece gets for its kills in an action that killed killCount enemy pieces
 		// in all (of xp, killCount, level): 5% more for each kill after the first, at most
 		// double. Before a leader's share, or what it adds (see Boons).

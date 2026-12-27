@@ -61,7 +61,7 @@ const skillCell = (page, id, col) => page.locator(`[data-skill="${id}"] [data-co
         return [...say('points', points), ...say('trained', trained), ...say('favored', favored)].join(', ') ||
             T('sheet-available-none');
     },
-    availableRow = page => page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-available'), {exact:true})}),
+    availableRow = page => page.locator('.myt-SheetRow').filter({has:page.getByText(T('sheet-available'), {exact:true})}).filter({visible:true}),
     rowColor = (page, id) => page.locator(`[data-skill="${id}"]`).evaluate(r => getComputedStyle(r).backgroundColor),
     // The tooltip pointing at the middle of a skill's cell shows: what's there's (so nothing
     // may cover the cell's own)

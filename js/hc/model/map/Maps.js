@@ -433,6 +433,7 @@
                             const whose = (t.type === 'background' ? 'Background ' : 'Trait ') + t.id;
                             pkg.warnTraits(t.traits, whose);
                             pkg.warnTraits(pkg.boonTraits(t.boon), whose + '\'s boon');
+                            pkg.warnTraits(pkg.traitsRequired(t), whose + '\'s requires');
                         }
                         for (const sp of pkg.species.list()) {
                             for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {

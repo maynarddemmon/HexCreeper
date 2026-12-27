@@ -151,7 +151,7 @@ test('Character is first in the menu, and pulses while the piece has stat points
     await expect(item).toHaveAttribute('title', T('tip-sheet-points') + ' (H)');
     // (Saved with it, a page each: see Skills.hasUnseenPoints)
     expect(await page.evaluate(() => [hc.app.game.getPlayerCore().pointsSeen, hc.app.game.hasUnseenPoints(hc.app.game.getPlayerCore())]))
-        .toEqual([{character:false, skills:false}, true]);
+        .toEqual([{character:false, skills:false, traits:false}, true]);
 });
 
 test('a piece of yours with points to spend has an arrow up over it, in the level up color, till its sheet has shown them (Maynard, 12-20)', async ({page}) => {

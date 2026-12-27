@@ -35,14 +35,14 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>Shift+L</b>  Lie down / stand up     <b>Shift+P</b>  Pray
 <b>N</b>        Lantern off / on        <b>Shift+A</b>  Auto (a follower's orders)
 <b>L</b>        Attach (be led)         <b>B</b>        Detach
-<b>S</b>        Center on the selected piece
+<b>Shift+T</b>  Traits                  <b>S</b>        Center on the selected piece
 <b>K</b>        Combat log              <b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
 - Go to heads for a cell you pick (or double-click the cell). Explore heads for what you haven't seen, going up to 8 steps out of its way for gold, for more of what you auto-collect (the darts you threw, say), and for corpses you haven't searched. Either walks turn after turn until it gets there, an enemy comes into view, you're hurt, or you press a key or click. Where there's no walking on, both jump gaps, but not with an enemy in sight.
 - Swap trades places with a piece of yours next to it. Alt-click (Option-click on a Mac) does it too.
 - Jump goes two cells, onto an empty cell no more than a step higher. It goes over holes, and over creatures, fixtures and rocks up to a height that depends on how tall, strong and agile the piece is (Jumps over, on its sheet), but never a wall. Whatever's lying down, or lower than you, is easier to clear. It exhausts the piece for 2 turns (no points back), and can't be made from mud or water. You can jump down from any height, but a long drop hurts. Hovering a cell you can jump to shows you there.
 - Use does something to what's next to you: opens or shuts a door or chest, bars a door, picks a lock, harvests a patch, butchers a corpse, rouses a sleeping piece, treats a wound. Where there's more than one thing to do, it asks. The Inventory can do all of these too.
-- Rally: a hurt piece steadies itself for half a point, getting HP back at the end of each of the next 3 turns. It can't rally again for a while (the hourglass over it says how long).
+- Rally (soldiers, those they lead, and any who've bought the trait): a hurt piece steadies itself for half a point, getting HP back at the end of each of the next 3 turns. It can't rally again for a while (the hourglass over it says how long).
 
 <span style="font-size:16px;">FIGHTING</span>
 Step onto an enemy to attack it. If it dies (or a wall breaks), you step into its cell if you can. Attack (F) strikes without moving: a cell next to you, or further off with a spear or pike, or a shot with a bow or sling. What you can hit lights up. Point at it to see the odds.
@@ -73,7 +73,7 @@ From level 4 your character can have followers, one for each 4 levels. They're c
 - Hiring: they ask 150 gold a level. Each has an attitude to you, better the more levels you are above them, and the better it is, the less they cost. Haggle brings the price down too.
 - Persuading: or talk one into coming for nothing (Influence, charisma and a good attitude help). Fail, and they think less of you. Either way they won't be asked again for 100 turns. At an attitude of -10 they'll have nothing to do with you.
 - Orders: Auto (Shift+A) changes what a follower does by itself: nothing, follow its leader, or follow and fight. Following, it comes along while no enemy is in sight, onto other maps too, but not through teleporters or altars: take it through yourself. One that fights takes its turn as yours ends, with whatever action points it has left, and stays near its leader. You can always command it yourself first. With no leader, it goes with your character.
-- Leading: whoever leads another makes it better while it's near enough, by the leader's background. A soldier's followers are better with polearms, a hunter's with bows, a hermit's have more HP. It does more, and reaches further, with more charisma. A follower starts out led by whoever hired it. Detach (B) breaks that, and Attach (L) puts a piece under another next to it, so a follower can lead others, or lead you. The line between them is strong while the leader is near enough to help, and faint when it isn't. The sheet says what each gives and has.
+- Leading: whoever leads another makes it better while it's near enough, by the leader's background. A soldier's followers can rally, a hunter's are better with bows, a hermit's have more HP. It does more, and reaches further, with more charisma. A follower starts out led by whoever hired it. Detach (B) breaks that, and Attach (L) puts a piece under another next to it, so a follower can lead others, or lead you. The line between them is strong while the leader is near enough to help, and faint when it isn't. The sheet says what each gives and has.
 - Giving them things: stand next to them, and use Give to on a thing's card in the Inventory, or drag it onto their hex. Of a stack, you choose how many. What they've equipped stays theirs: switch to them (the list at the top of the sheet) to give it back.
 - Parting ways: at the board in the tavern. They leave for good, with what they carry.
 
@@ -87,9 +87,14 @@ A new game starts here by default, and the caves' altars can bring you back (see
 - Point at a signpost to read its signs. The cave mouth is far to the north.
 
 <span style="font-size:16px;">THE CHARACTER SHEET</span>
-The sheet (H) has three tabs: Character, Skills and Inventory. Click a tab, or press H, K or I, to switch; the showing tab's key closes the sheet. With followers, the name at the top is a list: choose another of your party there to see theirs.
+The sheet (H) has four tabs: Character, Skills, Traits and Inventory. Click a tab, or press H, K, T or I, to switch; the showing tab's key closes the sheet. With followers, the name at the top is a list: choose another of your party there to see theirs.
 - Character: your name and description (change them any time), species, level, XP, status, wounds, needs, load, backgrounds, boons (what your backgrounds do for those you lead, further and better the more charisma you have) and traits. On the right, your stats and what they make you in combat: HP, action points, accuracy, defense, damage, penetration and armor. A stat your needs or load are lowering shows in red.
-- Each level gives a stat point and skill points. While you have points to spend, an arrow shows over the piece, and Character (stat points) and Skills (skill points) pulse, each until you've looked at it (the arrow too). Spend them with + and −, then Confirm (Cancel and Confirm show once you've put a point in; until then, Close). What you don't spend keeps; what you've put in stays while you switch tabs, until Confirm or Cancel. A point up a stat costs 1 while it's within 2 of where it started, then 1 more for every 2 after that.
+- Each level gives a stat point and skill points, and every second level a trait point. While you have points to spend, an arrow shows over the piece, and Character (stat points), Skills (skill points) and Traits (trait points) pulse, each until you've looked at it (the arrow too). Spend them with + and −, then Confirm (Cancel and Confirm show once you've put a point in; until then, Close). What you don't spend keeps; what you've put in stays while you switch tabs, until Confirm or Cancel. A point up a stat costs 1 while it's within 2 of where it started, then 1 more for every 2 after that.
+
+<span style="font-size:16px;">TRAITS</span>
+Traits change what a character can do. Your background may start you with one: a thief is a backstabber, a soldier can rally. The Traits tab shows those you can buy with trait points, each under what you need first.
+- Keep to one tree to go deep, or buy into others to be good at more. A trait another background starts with costs 2 points; most of the rest cost 1.
+- A follower comes with its trait points unspent, for you to spend.
 
 <span style="font-size:16px;">SKILLS</span>
 Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows, Throwing, Unarmed, Dodge, Light Armor, Shields...), survival (Harvesting, Butchering, Cooking, First Aid, Swimming, Climbing...), Lockpicking, Stealth, Haggle and Luck. Each goes from 0 to 100, and all your XP comes from using them.

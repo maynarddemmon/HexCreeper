@@ -14,6 +14,8 @@ test.beforeEach(async ({page}) => {
         g.gameMap.rules.rallyAmount = '2';
         g.gameMap.rules.rallyRefresh = '0';
         g.getPlayerCore().ap = 200;
+        // (It takes a trait: Maynard, 12-27)
+        g.getPlayerCore().traits = ['rally'];
     });
 });
 

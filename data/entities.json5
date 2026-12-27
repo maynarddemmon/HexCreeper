@@ -33,7 +33,14 @@
 	//     these combine as chances, 50% and 90% coming to 95%). Any number in these can be
 	//     [min, max], rolled for each creature once;
 	//   - "flankDamage": added to its attacks' damage against a piece it's flanking (it and
-	//     another on its side both next to it).
+	//     another on its side both next to it);
+	//   - "sneakDamage" and "sneakCrit": added to its attacks' damage, and their chance of a
+	//     critical hit (%), against an enemy that hasn't noticed your pieces; "seenFrom":
+	//     how far off one can notice it, times this (0.75: three quarters as far);
+	//   - "rally": whether it can rally (true);
+	//   - "cost": what it takes to buy it, in trait points (it can't be bought, if not
+	//     given), and "requires": the traits it takes first ("a|b": either). See
+	//     js/hc/model/TraitPoints.js. A background's starting trait is in its "traits".
 	// A creature has each trait once, however many of its lists name it; "-id" in a list
 	// takes away one that the lists before it gave ("--id", two): its species', then its
 	// backgrounds', its profile's, its own. A sub-species' list follows its parent's.
@@ -138,7 +145,44 @@
 		"backstabber":{
 			"name":"Backstabber",
 			"description":"Does 1 more damage to an enemy it's flanking: one with somebody else on its side next to it too.",
+			"cost":2,
 			"flankDamage":1
+		},
+		// ...and what it takes to buy more of (see js/hc/model/TraitPoints.js)
+		"cutthroat":{
+			"name":"Cutthroat",
+			"description":"Does 1 more damage still to an enemy it's flanking.",
+			"cost":1,
+			"requires":["backstabber"],
+			"flankDamage":1
+		},
+		"ambusher":{
+			"name":"Ambusher",
+			"description":"Does 3 more damage to an enemy that hasn't noticed your party.",
+			"cost":1,
+			"requires":["backstabber"],
+			"sneakDamage":3
+		},
+		"assassin":{
+			"name":"Assassin",
+			"description":"Adds 25% to the chance of a critical hit on an enemy that hasn't noticed your party.",
+			"cost":1,
+			"requires":["ambusher"],
+			"sneakCrit":25
+		},
+		"light_step":{
+			"name":"Light Step",
+			"description":"Enemies notice it only from three quarters as far.",
+			"cost":1,
+			"requires":["backstabber"],
+			"seenFrom":0.75
+		},
+		// A soldier's (Maynard, 12-27: anyone could rally before)
+		"rally":{
+			"name":"Rally",
+			"description":"Can rally when it's hurt: it gets back HP at the end of each of the next few turns, then can't again for a good while.",
+			"cost":2,
+			"rally":true
 		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{
@@ -685,7 +729,8 @@
 		"soldier":{
 			"name":"Soldier",
 			"description":"Drilled and hardened in a lord's army.",
-			"boon":{"skills":{"polearms":1}},
+			"traits":["rally"],
+			"boon":{"traits":["rally"]},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],

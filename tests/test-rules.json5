@@ -49,6 +49,8 @@
 	"misfitPenalty":"-2 * misfit",
 	"xpToLevel":"Math.ceil(35 * level + 15 * Math.pow(1.35, level - 1))",
 	"xpValue":"5 * level",
+	// (None, but where a test sets it: see trait-points.spec)
+	"traitPointsPerLevel":"0",
 	"statPointsPerLevel":"1",
 	"multiKillBonusXP":"xp + xp * Math.min(20, killCount - 1) / 20",
 	// (No boons, but where a test sets it: see boons.spec)

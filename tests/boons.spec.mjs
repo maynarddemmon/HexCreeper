@@ -36,7 +36,7 @@ test('every background does something for those it leads, as Maynard has them (1
     const skill = id => ({skills:{[id]:1}}), taught = id => ({...skill(id), untrained:true});
     expect(Object.fromEntries(Object.entries(REAL.backgrounds).map(([id, b]) => [id, b.boon]))).toEqual({
         denizen:{damage:1}, adventurer:{share:5}, scholar:{xp:5}, hermit:{hp:1}, merchant:{hp:1},
-        urchin:skill('short_blades'), reaver:skill('long_blades'), soldier:skill('polearms'), noble:skill('shields'),
+        urchin:skill('short_blades'), reaver:skill('long_blades'), soldier:{traits:['rally']}, noble:skill('shields'),
         hunter:skill('bows'), forest_warden:skill('bows'), thief:{traits:['backstabber']}, entertainer:skill('throwing'),
         clan_smith:skill('axes'), miner:skill('clubs'), pit_fighter:skill('unarmed'), sailor:skill('swimming'),
         acolyte:taught('first_aid'), artisan:taught('tinkering'), farmhand:taught('harvesting')
@@ -84,23 +84,23 @@ test('a boon\'s size and reach go by the leader\'s charisma, its reach by its ra
 });
 
 test('it reaches every one below, straight from the leader, not link by link; the best of one kind, different ones all; the top has none', async ({page}) => {
-    // A soldier (cha 16, 5 hexes), a soldier and denizen (cha 10, 2 hexes) under it, and one under that
-    await line(page, {bg:['soldier'], cha:16}, {bg:['soldier', 'denizen']}, {});
+    // A noble (cha 16, 5 hexes), a noble and denizen (cha 10, 2 hexes) under it, and one under that
+    await line(page, {bg:['noble'], cha:16}, {bg:['noble', 'denizen']}, {});
     const boons = () => page.evaluate(() => [0, 1, 2].map(i =>
         Object.fromEntries(hc.app.game.boonsHad(P(i)).map(b => [b.key, [b.n, b.from === P(0) ? 0 : 1]]))));
-    expect(await boons()).toEqual([{}, {'skill:polearms':[4, 0]}, {'skill:polearms':[4, 0], damage:[1, 1]}]);
+    expect(await boons()).toEqual([{}, {'skill:shields':[4, 0]}, {'skill:shields':[4, 0], damage:[1, 1]}]);
     // Out of its leader's range, but in that one's
     await page.evaluate(() => {
         put(P(1), 5, 0);
         put(P(2), 0, 3);
     });
-    expect((await boons())[2]).toEqual({'skill:polearms':[4, 0]});
+    expect((await boons())[2]).toEqual({'skill:shields':[4, 0]});
     // Out of the top one's, but in its leader's: the lesser
     await page.evaluate(() => {
         put(P(1), 5, 0);
         put(P(2), 7, 0);
     });
-    expect((await boons())[2]).toEqual({'skill:polearms':[1, 1], damage:[1, 1]});
+    expect((await boons())[2]).toEqual({'skill:shields':[1, 1], damage:[1, 1]});
     // Out of both
     await page.evaluate(() => put(P(2), 9, 0));
     expect((await boons())[2]).toEqual({});

@@ -45,6 +45,15 @@
       - More damage to a piece it's flanking ("flankDamage", a number, added to its attack's:
         Maynard, 12-27, a thief's backstabber): one that's flanked, by it and at least one
         more (see Combat.flankExtra).
+      - Against one that hasn't noticed it (see Stealth.js): more damage ("sneakDamage",
+        a number, likewise), and a higher chance of a critical hit ("sneakCrit", in %, added:
+        see Combat.critOdds).
+      - From how much nearer it has to be to be noticed ("seenFrom": how far an enemy sees
+        it, times this, over 0 to 1: see Stealth.noticeChance).
+      - Whether it can rally ("rally": true; Maynard, 12-27: anyone could before; see
+        Combat.canRally).
+      - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
+        and the traits it takes first ("requires": see TraitPoints.js).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
         howling orc's), {name, damage (dice by damage type), increment, minRange (2),
         close (null: it can't), apCost (1), cooldown ([least, most] turns), color}: aimed
@@ -90,7 +99,7 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, STATS, AP_UNIT, isObj, rollBetween, check:{nat, pos, natRange}} = pkg,
+    const {Subtypes, STATS, AP_UNIT, isObj, rollBetween, check:{nat, pos, natRange, optBool}} = pkg,
         
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
@@ -175,7 +184,7 @@
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes, attack and leap (see above), each or null; flankDamage (0 for none); boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes, attack and leap (see above), each or null; flankDamage and sneakDamage, sneakCrit (0 for none), seenFrom (1 if not given), rally; cost (0: it can't be bought), requires; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
@@ -200,6 +209,12 @@
                     ['strikes', entry.strikes === undefined || pkg.Damage.isMap(entry.strikes, natRange, {types:true}),
                         'should be dice by damage type ({"shock":[1, 2]})'],
                     ['flankDamage', entry.flankDamage === undefined || Number.isInteger(entry.flankDamage), 'should be a whole number, if given'],
+                    ['sneakDamage', entry.sneakDamage === undefined || Number.isInteger(entry.sneakDamage), 'should be a whole number, if given'],
+                    ['sneakCrit', entry.sneakCrit === undefined || nat(entry.sneakCrit), 'should be ' + nat.says + ' (%), if given'],
+                    ['seenFrom', entry.seenFrom === undefined || (pos(entry.seenFrom) && entry.seenFrom <= 1), 'should be over 0, at most 1'],
+                    ['rally', optBool],
+                    ['cost', entry.cost === undefined || (nat(entry.cost) && entry.cost > 0), 'should be a whole number, at least 1, if given'],
+                    ['requires', pkg.isTraitRequires],
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
@@ -211,7 +226,9 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null), flankDamage:entry.flankDamage ?? 0, attack, leap, boon,
+                strikes:structuredClone(entry.strikes ?? null), flankDamage:entry.flankDamage ?? 0,
+                sneakDamage:entry.sneakDamage ?? 0, sneakCrit:entry.sneakCrit ?? 0, seenFrom:entry.seenFrom ?? 1, rally:entry.rally === true,
+                cost:entry.cost ?? 0, requires:[...entry.requires ?? []], attack, leap, boon,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;
@@ -511,8 +528,21 @@
         /*  The traits that add to piece p's attacks as it stands: its own, and those lent to
             it (see Boons.traitsLent), as the data has them. */
         strikeTraits: function(p) {
-            const add = this.keptOf(p, 'strikes', () => this.traitIds(p).map(pkg.traitById).filter(t => t.strikes || t.flankDamage));
+            const add = this.keptOf(p, 'strikes', () => this.traitIds(p).map(pkg.traitById).filter(t => t.strikes || t.flankDamage || t.sneakDamage || t.sneakCrit));
             return p.parentId ? [...add, ...this.traitsLent(p).map(pkg.traitById)] : add;
+        },
+        
+        /*  How far piece p's traits let an enemy see it from, times how far it sees (see
+            above: seenFrom). */
+        seenFrom: function(p) {
+            return this.keptOf(p, 'seenFrom', () => this.traitIds(p).reduce((n, id) => n * pkg.traitById(id).seenFrom, 1));
+        },
+        
+        /*  Whether piece p has a trait that lets it rally, or is lent one (see
+            Boons.traitsLent). */
+        knowsRally: function(p) {
+            const rallies = id => pkg.traitById(id).rally;
+            return this.traitIds(p).some(rallies) || this.traitsLent(p).some(rallies);
         },
         
         /*  The attacks of its own piece p has past the cells next to it, its traits' (see

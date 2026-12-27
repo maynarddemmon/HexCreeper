@@ -166,7 +166,7 @@ test('sleeping, HP comes back as if hunger were high (no more if it is)', async 
     expect(r).toEqual([5, 5.5, 6]);
 });
 
-test('sleeping, the piece menu has only Character and Inventory', async ({page}) => {
+test('sleeping, the piece menu has only the character sheet\'s tabs', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.setGold(100);
@@ -183,7 +183,7 @@ test('sleeping, the piece menu has only Character and Inventory', async ({page})
     await expect(items.first()).toBeVisible();
     const enabled = await items.evaluateAll(els => els.filter(e => !e.classList.contains('disabled'))
         .map(e => e.textContent));
-    expect(enabled).toEqual([T('btn-sheet') + ' (H)', T('btn-skills') + ' (⇧K)', T('btn-inventory') + ' (I)']);
+    expect(enabled).toEqual([T('btn-sheet') + ' (H)', T('btn-skills') + ' (⇧K)', T('btn-traits') + ' (⇧T)', T('btn-inventory') + ' (I)']);
 });
 
 test('a piece of yours next to one asleep can rouse it with Use, for an action', async ({page}) => {

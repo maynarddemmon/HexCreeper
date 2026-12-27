@@ -4,6 +4,11 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Buying traits** (Maynard, 12-27; `model/TraitPoints.js`): every second level gives a trait point (`traitPointsPerLevel`), to buy traits with, on the character sheet's new **Traits** tab (T; Shift+T on the board; in the piece menu).
+  - A trait can be bought if it has a `cost`, once the piece has what it `requires` (a list; `"a|b"`, either), so they make trees: a character goes deep in one, or broad across several. A background's starting trait is one it has for nothing, and costs others 2.
+  - The thief's tree: Backstabber (its start), then Cutthroat (1 more damage flanking), Ambusher (3 more damage to an enemy that hasn't noticed you), Assassin (25% more criticals on one) and Light Step (noticed from three quarters as far). New trait fields: `sneakDamage`, `sneakCrit`, `seenFrom`.
+  - A character in a saved game has the points for its levels; a follower comes with its own unspent.
+- **Rally is a trait** (Maynard, 12-27; `rally`): a soldier's starting one, and its boon lends it to those it leads (it was +1 Polearms). Nobody else can, unless they buy it; the menu shows it only for one that can.
 - **Enemies have to notice you** (Maynard, 12-27; `model/Stealth.js`): what waits in the caverns, and what a creature generator, a temple or a treasure room keeps, no longer knows where your pieces are.
   - Each turn an unaware band may notice a piece of yours that one of it sees (by its own eyes: a clear line, within how far it sees by its wisdom, 11 hexes for a goblin), likelier the nearer it is: a d100 roll against `noticeChance`, once for each of your pieces. Then all the band comes for you, as before. Attacking one, hit or miss, lets its band know.
   - **Stealth** takes a point off that chance for each of its value, always on, at no cost; it earns XP for each step nearer to a band without being noticed. Untrained it's 10 worse. With none you're noticed about 6 hexes off, as a new thief about 4, with 30 about 3.

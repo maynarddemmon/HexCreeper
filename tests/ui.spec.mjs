@@ -348,6 +348,8 @@ test('Enter opens the selected piece\'s menu; the arrow keys move between its it
     await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Skills/);
     await page.keyboard.press('ArrowDown');
+    expect(await focused()).toMatch(/^Traits/);
+    await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Inventory/);
     for (let i = 0; i < 12 && !/^Go to/.test(await focused()); i++) await page.keyboard.press('ArrowDown');
     expect(await focused()).toMatch(/^Go to/);

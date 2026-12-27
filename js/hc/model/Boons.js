@@ -12,8 +12,9 @@
         traits       [trait ids]: lent to it while it's near enough (Maynard, 12-27: a
                      thief's backstabber), as they are, whatever the boon size, and no more
                      than once, if it has one itself or from another. Only what they add to
-                     its attacks counts (flankDamage and strikes: see Traits.strikeTraits),
-                     not the rest (stats, items, skills...), which a creature's made with.
+                     its attacks counts (flankDamage, strikes...: see Traits.strikeTraits),
+                     and rally, not the rest (stats, items, skills...), which a creature's
+                     made with.
     
     It reaches as far as the boonRange rule's hexes, of the leader's rank (see Links.js:
     how it's organized) and stats, straight from the leader to each it leads, not link by

@@ -4,7 +4,7 @@ import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from '
 // The items' ids, each with its key; and their labels, as the game words them (Lay down, as a
 // piece standing has it). (Attach and Detach only with more than one piece, and Auto for a follower: Maynard, 12-25; Dig is Shovel too, with a shovel.)
 const IDS = [
-    ['sheet', 'H'], ['skills', '⇧K'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
+    ['sheet', 'H'], ['skills', '⇧K'], ['traits', '⇧T'], ['inventory', 'I'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
     ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
     ['sleep', '⇧S'], ['prone', '⇧L'], ['attach', 'L'], ['detach', 'B'], ['auto', '⇧A']
 ], ITEMS = IDS.map(([id, key]) => (id === 'auto' ? T('btn-auto', T('auto-follow')) : T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id)) + ` (${key})`);
@@ -21,6 +21,8 @@ const setUp = async page => {
         g.playerPlace(1, 0, core);
         g.playerWait();
         g.setGold(100);
+        // (Rally takes a trait: Maynard, 12-27)
+        for (const p of g.piecesOf('player')) p.traits = ['rally'];
         g.selectedId = g.pieceAt(1, 0).id;
         hc.view.draw();
     });
@@ -42,7 +44,7 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // upper), and lie down; it has a leader, so it can't attach, but can detach (Maynard, 12-25: back in
     // the menu with more than one piece).
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false, false
+        false, false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),
@@ -143,12 +145,13 @@ test('the menu\'s items are what a piece can do on the board, as the game has it
     const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
     // (The menu's own: looking at the piece, going by itself, throwing, its auto-pilot. Shovel's in
     // Dig, with a shovel.)
-    const own = ['sheet', 'skills', 'inventory', 'goto', 'explore', 'throw', 'auto'], out = ['move', 'shovel'];
+    const own = ['sheet', 'skills', 'traits', 'inventory', 'goto', 'explore', 'throw', 'auto'], out = ['move', 'shovel'];
     expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 
 test('each menu item with a key shows it after its label', async ({page}) => {
     await startGame(page);
+    await page.evaluate(() => {hc.app.game.getPlayerCore().traits = ['rally'];});
     await page.keyboard.press('Enter');
     const labels = await page.locator('[role=menuitem]').evaluateAll(els => els.map(e => e.textContent));
     expect(labels).toContain(T('btn-sheet') + ' (H)');
