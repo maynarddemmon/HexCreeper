@@ -891,17 +891,19 @@
                 // flanking then): {chance (0 to 1), odds (Combat.damageOdds), mean (damage a
                 // hit does)}
                 odds = new Map(),
-                // (with attack, a reach, throw or shot: see Attacks.js)
-                oddsOf = (a, d, attack, boons = NOW) => {
+                // (with attack, a reach, throw or shot: see Attacks.js; flanks: whether a would
+                // be flanking d, see Combat.flankDamage)
+                oddsOf = (a, d, attack, boons = NOW, flanks = false) => {
                     const kind = attack?.kind ?? '',
                         what = kind === 'thrown' ? attack.item.kind : kind === 'ranged' ? attack.ammo.item.kind : kind === 'innate' ? attack.innate.id : '',
-                        k = a.id + '>' + d.id + ':' + kind + what + ':' + boons;
+                        extra = flanks ? this.game.flankDamage(a) : 0,
+                        k = a.id + '>' + d.id + ':' + kind + what + ':' + boons + ':' + extra;
                     if (!odds.has(k)) {
                         // (Some of its hits critical, as they'd be from where they stand now:
                         // see Combat.critOdds)
                         const chance = this.game.hitChance(a, d, attack ? {attack} : null),
                             crit = Math.floor(this.game.critOdds(a, d, chance).crit),
-                            o = this.game.damageOdds(a, d, attack, chance > 0 ? crit / chance : 0);
+                            o = this.game.damageOdds(a, d, attack, chance > 0 ? crit / chance : 0, extra);
                         odds.set(k, {odds:o, mean:o.reduce((s, c, n) => s + c * n, 0)});
                     }
                     return odds.get(k);
@@ -913,7 +915,7 @@
                     if (!strikes.has(k)) {
                         strikes.set(k, this.game.withPlaces(q => st.pos.get(q), () => ({
                             chance:chanceOf(byId.get(id), t, {a, d:[t.x, t.y], flank, adj:meleeAdj.get(id)}, boons),
-                            ...oddsOf(byId.get(id), t, undefined, boons)
+                            ...oddsOf(byId.get(id), t, undefined, boons, flank < 0)
                         })));
                     }
                     return strikes.get(k);
@@ -1164,7 +1166,7 @@
                             return !!q && reaches(q, hx, hy, pc, x, y);
                         }}).adj;
                     return near.reduce((v, q) => v + there(st, q.id) *
-                        chanceOf(q, pc, {a:[q.x, q.y], d:[x, y], flank}) * oddsOf(q, pc).mean, 0);
+                        chanceOf(q, pc, {a:[q.x, q.y], d:[x, y], flank}) * oddsOf(q, pc, undefined, NOW, flank < 0).mean, 0);
                 },
                 // HP odds h after a strike s
                 struck = (h, {chance, odds}) => {

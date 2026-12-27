@@ -1141,6 +1141,8 @@ myt.I18N.setDictionary({
 "boon-hp":"+$0 HP",
 "boon-xp":"+$0% XP",
 "boon-share":"$0% of their XP",
+"boon-trait":"$0",
+"boon-trait-flank":"$0 (+$1 damage flanking)",
 "boon-skill":"+$0 $1",
 "boon-skill-untrained":"+$0 $1 (untrained too)",
 "sheet-traits":"Traits",

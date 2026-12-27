@@ -8,7 +8,12 @@
         hp           added to its max HP
         xp           % more XP than it earns
         share        % of the XP it earns that its leader gets too (it loses none of it)
-    each times the leader's boon size, the boonSize rule's, of its stats (its charisma).
+    each times the leader's boon size, the boonSize rule's, of its stats (its charisma); and
+        traits       [trait ids]: lent to it while it's near enough (Maynard, 12-27: a
+                     thief's backstabber), as they are, whatever the boon size, and no more
+                     than once, if it has one itself or from another. Only what they add to
+                     its attacks counts (flankDamage and strikes: see Traits.strikeTraits),
+                     not the rest (stats, items, skills...), which a creature's made with.
     
     It reaches as far as the boonRange rule's hexes, of the leader's rank (see Links.js:
     how it's organized) and stats, straight from the leader to each it leads, not link by
@@ -24,20 +29,30 @@
     'use strict';
     
     const isNum = n => Number.isFinite(n) && n >= 0,
-        AMOUNTS = ['damage', 'hp', 'xp', 'share'];
+        AMOUNTS = ['damage', 'hp', 'xp', 'share'],
+        LENT = 'trait:',
+        // What n of boon key comes to, from a leader of boon size size (see above)
+        sized = (key, n, size) => key.startsWith(LENT) ? n : n * size;
     
     /*  A trait's boon as the data has it (see above), made usable, as a Map: 'damage', 'hp',
-        'xp', 'share' and 'skill:<id>' -> n, and 'use:<id>' -> 1 for a skill it lets them use
-        untrained; or null if it isn't one. */
+        'xp', 'share' and 'skill:<id>' -> n, 'use:<id>' -> 1 for a skill it lets them use
+        untrained, and 'trait:<id>' -> 1 for a trait it lends them; or null if it isn't one. */
     pkg.parseBoon = v => {
-        const {skills = {}, untrained = false, ...rest} = pkg.isObj(v) ? v : {skills:null};
+        const {skills = {}, untrained = false, traits = [], ...rest} = pkg.isObj(v) ? v : {skills:null};
         if (!pkg.isObj(skills) || !Object.values(skills).every(isNum) || typeof untrained !== 'boolean' ||
+            !Array.isArray(traits) || !traits.every(id => typeof id === 'string' && /^[^-]/.test(id)) ||
             !Object.entries(rest).every(([k, n]) => AMOUNTS.includes(k) && isNum(n))) return null;
         return new Map([
             ...Object.entries(rest), ...Object.entries(skills).map(([id, n]) => ['skill:' + id, n]),
-            ...untrained ? Object.keys(skills).map(id => ['use:' + id, 1]) : []
+            ...untrained ? Object.keys(skills).map(id => ['use:' + id, 1]) : [],
+            ...traits.map(id => [LENT + id, 1])
         ]);
     };
+    
+    /*  The ids of the traits boon (see parseBoon; null for none) lends. */
+    pkg.boonTraits = boon => [...boon?.keys() ?? []].filter(k => k.startsWith(LENT)).map(k => k.slice(LENT.length));
+    
+    pkg.boonSized = sized;
     
     pkg.Boons = new JS.Module('Boons', {
         // ---- What a leader gives ----
@@ -86,7 +101,15 @@
             none. */
         boonOf: function(p, key) {
             if (!p.parentId) return 0;
-            return this.boonLeaders(p, key).reduce((n, a) => Math.max(n, this.boonsGiven(a).get(key) * this.boonSize(a)), 0);
+            return this.boonLeaders(p, key).reduce((n, a) => Math.max(n, sized(key, this.boonsGiven(a).get(key), this.boonSize(a))), 0);
+        },
+        
+        /*  The ids of the traits those above piece p lend it (see above), each once: those
+            it hasn't itself. */
+        traitsLent: function(p) {
+            if (!p.parentId) return [];
+            return [...new Set(this.boonLeaders(p).flatMap(a => pkg.boonTraits(this.boonsGiven(a))))]
+                .filter(id => pkg.traitById(id) && !this.hasTrait(p, id));
         },
         
         /*  Whether one above piece p lets it use the skill with this id untrained. */
@@ -99,7 +122,7 @@
             for (const a of this.boonLeaders(p)) {
                 const size = this.boonSize(a);
                 for (const [key, v] of this.boonsGiven(a)) {
-                    const n = v * size;
+                    const n = sized(key, v, size);
                     if (key !== 'share' && n > 0 && !(best.get(key)?.n >= n)) best.set(key, {key, n, from:a});
                 }
             }

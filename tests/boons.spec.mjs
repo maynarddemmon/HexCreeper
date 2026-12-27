@@ -1,4 +1,4 @@
-/* global P, put */
+/* global P, put, foe, more */
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, readData, stayPut, openMenu, menuItem, T} from './helpers.mjs';
 
@@ -37,19 +37,20 @@ test('every background does something for those it leads, as Maynard has them (1
     expect(Object.fromEntries(Object.entries(REAL.backgrounds).map(([id, b]) => [id, b.boon]))).toEqual({
         denizen:{damage:1}, adventurer:{share:5}, scholar:{xp:5}, hermit:{hp:1}, merchant:{hp:1},
         urchin:skill('short_blades'), reaver:skill('long_blades'), soldier:skill('polearms'), noble:skill('shields'),
-        hunter:skill('bows'), forest_warden:skill('bows'), thief:skill('stealth'), entertainer:skill('throwing'),
+        hunter:skill('bows'), forest_warden:skill('bows'), thief:{traits:['backstabber']}, entertainer:skill('throwing'),
         clan_smith:skill('axes'), miner:skill('clubs'), pit_fighter:skill('unarmed'), sailor:skill('swimming'),
         acolyte:taught('first_aid'), artisan:taught('tinkering'), farmhand:taught('harvesting')
     });
     expect(await page.evaluate(() => [
-        {damage:1}, {skills:{bows:2}, untrained:true}, {luck:1}, {damage:-1}, {skills:{bows:'x'}}, 5
+        {damage:1}, {skills:{bows:2}, untrained:true}, {luck:1}, {damage:-1}, {skills:{bows:'x'}}, 5,
+        {traits:['a', 'b']}, {traits:'a'}, {traits:['-a']}
     ].map(b => {
         const m = hc.parseBoon(b);
         return m && Object.fromEntries(m);
-    }))).toEqual([{damage:1}, {'skill:bows':2, 'use:bows':1}, null, null, null, null]);
-    // (The skills they name are there)
-    expect(await page.evaluate(() => hc.backgrounds.list().flatMap(b => [...b.boon ?? []].map(([k]) => k.split(':')[1]).filter(Boolean))
-        .filter(id => !hc.skills.get(id)))).toEqual([]);
+    }))).toEqual([{damage:1}, {'skill:bows':2, 'use:bows':1}, null, null, null, null, {'trait:a':1, 'trait:b':1}, null, null]);
+    // (The skills and traits they name are there)
+    expect(await page.evaluate(() => hc.backgrounds.list().flatMap(b => [...b.boon ?? []].map(([k]) => k.split(':')).filter(([, id]) => id))
+        .filter(([kind, id]) => !(kind === 'trait' ? hc.traits : hc.skills).get(id)))).toEqual([]);
 });
 
 test('every enemy\'s a denizen (Maynard, 12-25), and one that would pick it again just is', async ({page}) => {
@@ -228,4 +229,96 @@ test('the sheet says what it gives, how far, and what it has from whom; Attach a
     await expect(page.getByText('+1 Bows', {exact:true})).toBeVisible();
     await expect(page.getByText(T('sheet-boons-range-value', 2, 1), {exact:true})).toBeVisible();
     await expect(page.getByText('Ana: +3 Shields, +3 First Aid (untrained too)', {exact:true})).toBeVisible();
+});
+
+// Your core at (0, 0), its one below at (1, 0), and an enemy (no armor) at (0, 1), next to both
+const addFoe = page => page.evaluate(() => {
+    const e = hc.app.game.addPiece('core', 'enemy', 0, 1);
+    Object.assign(e, {armor:{}, resistance:{}});
+    window.foe = e;
+    // What piece i's hits would do to it more than what it does to any
+    window.more = i => {
+        const g = hc.app.game, [lo, hi] = g.damageAgainst(P(i), foe), [a, b] = g.damageRange(P(i));
+        return [lo - a, hi - b];
+    };
+});
+
+test('a thief does 1 more damage to an enemy it\'s flanking, and so does one it leads, near enough: 1, whatever its charisma, and once', async ({page}) => {
+    await line(page, {bg:['thief'], cha:18}, {bg:['soldier']});
+    await addFoe(page);
+    const both = () => page.evaluate(() => [0, 1].map(more));
+    expect(await both()).toEqual([[1, 1], [1, 1]]);
+    // In the odds shown, a hit rolled, and the odds worked out for the enemies' plans
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = P(1), [lo, hi] = g.damageRange(c),
+            most = Math.max(...Array.from({length:60}, () => g.hitDamage(c, null, false, g.guardOf(foe, c)).total));
+        return [most - hi, g.damageOdds(c, foe).length - g.damageOdds(c, foe, null, 0, 0).length, lo > 0];
+    })).toEqual([1, 1, true]);
+    // The one led a thief too: no more than 1
+    await page.evaluate(() => {P(1).backgrounds = [{id:'thief', picked:false}];});
+    expect(await both()).toEqual([[1, 1], [1, 1]]);
+    // Not flanking (nobody else next to it), nor one further off
+    await page.evaluate(() => {
+        P(1).backgrounds = [{id:'soldier', picked:false}];
+        put(P(1), 2, 0);
+    });
+    expect(await both()).toEqual([[0, 0], [0, 0]]);
+    // (Two others flank it: the one off at (3, 0) doesn't)
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        g.addPiece('core', 'player', 1, 0);
+        return [0, 1].map(more);
+    })).toEqual([[1, 1], [0, 0]]);
+});
+
+test('out of the thief\'s range, or not led by it, it has no more damage flanking', async ({page}) => {
+    await line(page, {bg:['thief']}, {bg:['soldier']});
+    await addFoe(page);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, out = [], helper = g.addPiece('core', 'player', -1, 1);
+        // (At (1, 0) still, the enemy flanked by it and the helper; the thief 6 off)
+        put(P(0), -5, 0);
+        out.push(g.traitsLent(P(1)), more(1));
+        put(P(0), 0, 0);
+        out.push(g.traitsLent(P(1)), more(1));
+        g.setParent?.(P(1), null);
+        P(1).parentId = null;
+        out.push(g.traitsLent(P(1)), more(1), !!helper);
+        return out;
+    })).toEqual([[], [0, 0], ['backstabber'], [1, 1], [], [0, 0], true]);
+});
+
+test('the enemies plan with it: a strike\'s damage is worked out with 1 more for one with the trait that would be flanking', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    // What each plan works out strikes on your core with: by whether they've the trait, and
+    // whether there's another to flank it with
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ai = g.gameMap.enemyAI, was = g.damageOdds, out = [];
+        g.fixMaxHp(c, 50);
+        for (const [traits, n] of [[[], 2], [['backstabber'], 1], [['backstabber'], 2]]) {
+            const squad = [[1, 0], [-1, 0]].slice(0, n).map(([x, y]) => g.addPiece('core', 'enemy', x, y)), seen = new Set();
+            for (const e of squad) Object.assign(e, {traits, ap:100});
+            g.damageOdds = (...args) => {
+                if (args[1] === c) seen.add(args[4]);
+                return was.apply(g, args);
+            };
+            ai.planSquad(squad, 3, g.distanceField([c]), 0);
+            delete g.damageOdds;
+            for (const e of squad) g.removePiece(e);
+            out.push(Math.max(...seen));
+        }
+        return out;
+    })).toEqual([0, 0, 1]);
+});
+
+test('the sheet names the trait, and what it\'s lent', async ({page}) => {
+    await line(page, {bg:['thief'], cha:18}, {bg:['soldier']});
+    await page.evaluate(() => {
+        P(0).name = 'Ana';
+        hc.app.game.selectedId = P(1).id;
+        hc.view.draw();
+    });
+    await page.keyboard.press('h');
+    await expect(page.getByText('Ana: Backstabber (+1 damage flanking)', {exact:true})).toBeVisible();
 });

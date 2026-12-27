@@ -430,7 +430,9 @@
                         pkg.checkTraitLoops();
                         for (const s of pkg.species.list()) pkg.warnTraits(s.traits, 'Species ' + s.id);
                         for (const t of [...pkg.traits.list(), ...pkg.backgrounds.list()]) {
-                            pkg.warnTraits(t.traits, (t.type === 'background' ? 'Background ' : 'Trait ') + t.id);
+                            const whose = (t.type === 'background' ? 'Background ' : 'Trait ') + t.id;
+                            pkg.warnTraits(t.traits, whose);
+                            pkg.warnTraits(pkg.boonTraits(t.boon), whose + '\'s boon');
                         }
                         for (const sp of pkg.species.list()) {
                             for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {

@@ -31,7 +31,9 @@
 	//   - what adds to what the creature has otherwise: "resistance" and "armor" (by damage
 	//     type, as a species' and a profile's) and "immunities" (by damage type, % chances:
 	//     these combine as chances, 50% and 90% coming to 95%). Any number in these can be
-	//     [min, max], rolled for each creature once.
+	//     [min, max], rolled for each creature once;
+	//   - "flankDamage": added to its attacks' damage against a piece it's flanking (it and
+	//     another on its side both next to it).
 	// A creature has each trait once, however many of its lists name it; "-id" in a list
 	// takes away one that the lists before it gave ("--id", two): its species', then its
 	// backgrounds', its profile's, its own. A sub-species' list follows its parent's.
@@ -131,6 +133,12 @@
 			"name":"Carrion Eater",
 			"description":"Meat gone rotten doesn't trouble this creature's stomach.",
 			"resistance":{"poison.rotten":2}
+		},
+		// A thief's, and what it lends those it leads (Maynard, 12-27)
+		"backstabber":{
+			"name":"Backstabber",
+			"description":"Does 1 more damage to an enemy it's flanking: one with somebody else on its side next to it too.",
+			"flankDamage":1
 		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{
@@ -598,7 +606,8 @@
 	// takes away), "items" (what it gives a creature, its gear: your character starts with
 	// it, and an enemy has it as well as its own), "boon" (what it does for those a
 	// creature with it leads: {"skills":{id:n}, "untrained", "damage", "hp", "xp" and "share"
-	// (%)}, each times its boonSize, see js/hc/model/Boons.js), and the rest a trait can have; its id
+	// (%)}, each times its boonSize, and "traits":[ids], lent as they are, for what they add
+	// to attacks: see js/hc/model/Boons.js), and the rest a trait can have; its id
 	// isn't a trait's too. And what only a background has: "playable": whether you can choose it
 	// for a character (false if not given). "species": the species it can go with (any, if
 	// not given; a species can limit its backgrounds too: a pair fits if each allows the
@@ -767,7 +776,8 @@
 		"thief":{
 			"name":"Thief",
 			"description":"Made a living from locks, pockets and shadows.",
-			"boon":{"skills":{"stealth":1}},
+			"traits":["backstabber"],
+			"boon":{"traits":["backstabber"]},
 			"playable":true,
 			"statsAdj":{
 				"agl":[0, 1, 0],

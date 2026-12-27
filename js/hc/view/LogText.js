@@ -181,11 +181,16 @@
         };
     
     /*  Boons in words (see Boons.js), in a list ('' for none): boons, [[key, n]] or a Map of
-        them, each n times size: "+2 damage, +2 First Aid (untrained too)". */
+        them, each n times size (a trait lent, as it is): "+2 damage, +2 First Aid (untrained
+        too), Backstabber (+1 damage flanking)". */
     pkg.boonText = (boons, size = 1) => {
         const all = new Map(boons);
         return [...all].filter(([k, n]) => !k.startsWith('use:') && n * size > 0).map(([k, n]) => {
-            const [kind, id] = k.split(':'), v = n * size;
+            const [kind, id] = k.split(':'), v = pkg.boonSized(k, n, size);
+            if (kind === 'trait') {
+                const t = pkg.traitById(id);
+                return i18n(t?.flankDamage ? 'boon-trait-flank' : 'boon-trait', t?.name ?? id, t?.flankDamage);
+            }
             return kind !== 'skill' ? i18n('boon-' + kind, v) :
                 i18n(all.has('use:' + id) ? 'boon-skill-untrained' : 'boon-skill', v, pkg.skills.get(id)?.name ?? id);
         }).join(', ');

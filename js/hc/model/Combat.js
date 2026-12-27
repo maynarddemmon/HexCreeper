@@ -332,18 +332,34 @@
             return {count, per, adj:per ? -per * count : 0};
         },
         
+        /*  Whether attacker a is flanking piece d (see flanking): d's flanked, and a is one of
+            those next to it doing it. */
+        isFlanking: function(a, d) {
+            return this.isFoe(a, d) && this.adjacent(a, d) && this.meleeReaches(a, a.x, a.y, d) && this.flanking(d).adj < 0;
+        },
+        
+        /*  What attacker a's traits (and those lent to it: see Traits.strikeTraits) add to its
+            damage against a piece it's flanking (Maynard, 12-27: see Traits.js, flankDamage). */
+        flankDamage: function(a) {return this.strikeTraits(a).reduce((n, t) => n + t.flankDamage, 0);},
+        
+        /*  What flanking piece d adds to attacker a's damage as they stand: 0 if it isn't. */
+        flankExtra: function(a, d) {
+            const n = this.flankDamage(a);
+            return n && this.isFlanking(a, d) ? n : 0;
+        },
+        
         /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
             [{type, min, max, raw:[min, max]}], in the dice's order: its weapon's (what it
             has equipped as its weapon: see Equipment.equipment), or if it has none (or one
             without damage), its own; or with attack (a throw or shot: see Attacks.js),
-            what's thrown or shot. Its damage bonus (its rule's) goes on the first; none
-            below 0. */
-        damageParts: function(a, attack) {
+            what's thrown or shot. Its damage bonus (its rule's), and extra (see
+            flankExtra), go on the first; none below 0. */
+        damageParts: function(a, attack, extra = 0) {
             const [dice, rule] = this.attackDamage(a, attack),
                 // (And what its weapon's condition adds, and how well it's made: see
                 // Durability.js, Quality.js)
                 weapon = this.attackingWith(a, attack),
-                bonus = (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon) +
+                bonus = extra + (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon) +
                     this.boonOf(a, 'damage'); // (what one that leads it adds: see Boons.js)
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
@@ -443,7 +459,8 @@
             penetration: not below 0, unless it was), resistance, immunity} (see above). With
             against (what d is, a number: see toolBonus), a's digging tool's penetration
             against it (rounded down), and what it multiplies its damage by (the guard's
-            scale: see rangeThrough, hitDamage). */
+            scale: see rangeThrough, hitDamage). Against a piece, what flanking it adds to a's
+            damage goes with it (the guard's extra: see flankExtra). */
         guardOf: function(d, a = null, attack = null, against = null) {
             const bonus = this.toolBonus(a, attack, against),
                 through = (armor, type) => armor > 0 && a ?
@@ -453,16 +470,18 @@
                 guard.scale = bonus.damage;
                 return guard;
             }
-            return type => ({
+            const guard = type => ({
                 armor:through(this.armorFor(d, type), type), resistance:this.resistanceFor(d, type),
                 immunity:this.immunityFor(d, type)
             });
+            guard.extra = a ? this.flankExtra(a, d) : 0;
+            return guard;
         },
         
-        /** @private Attacker a's damage parts (with attack: see damageParts), each times
-            guard's scale (a digging tool's, against what it's for: see guardOf), rounded. */
+        /** @private Attacker a's damage parts (with attack, and guard's extra: see
+            damageParts), each times guard's scale (a digging tool's, against what it's for: see guardOf), rounded. */
         _scaledParts: function(a, attack, guard) {
-            const s = guard.scale ?? 1, parts = this.damageParts(a, attack);
+            const s = guard.scale ?? 1, parts = this.damageParts(a, attack, guard.extra);
             return s === 1 ? parts : parts.map(d => ({
                 ...d, min:Math.round(d.min * s), max:Math.round(d.max * s),
                 raw:[Math.round(d.raw[0] * s), Math.round(d.raw[1] * s)]
@@ -628,8 +647,10 @@
             1) that a hit does k. Worked out from the damageRoll rule over an even grid of
             ODDS_STEPS by ODDS_STEPS rolls for each type of its damage (see hitDamage), so
             it's exact for one roll over a range whose size divides ODDS_STEPS, and close
-            otherwise. With critShare (0 to 1), that share of the hits are critical hits. */
-        damageOdds: function(a, d, attack, critShare = 0) {
+            otherwise. With critShare (0 to 1), that share of the hits are critical hits. With
+            extra, that's what flanking d adds to it (for the enemies' planning: see
+            flankDamage), not what it does as they stand. */
+        damageOdds: function(a, d, attack, critShare = 0, extra = null) {
             const guard = this.guardOf(d, a, attack),
                 rollOdds = (min, max) => this.rollOdds(min, max),
                 // (Odds of each amount, from the odds of each roll: k => what it does, and immune
@@ -649,7 +670,7 @@
                     x.forEach((u, i) => y.forEach((v, j) => {out[i + j] = (out[i + j] ?? 0) + u * v;}));
                     return out;
                 },
-                parts = this.damageParts(a, attack),
+                parts = this.damageParts(a, attack, extra ?? guard.extra),
                 hit = parts.reduce((odds, part) => {
                     const g = guard(part.type);
                     return convolve(odds, mapOdds(rollOdds(part.min, part.max),

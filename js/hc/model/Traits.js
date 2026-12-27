@@ -42,6 +42,9 @@
       - More damage when it strikes in melee, with a weapon or without ("strikes", dice
         by damage type: Maynard, 12-23, a storm orc's {"shock":[1, 2]}), each stopped as
         that type is (see Attacks.attackDamage).
+      - More damage to a piece it's flanking ("flankDamage", a number, added to its attack's:
+        Maynard, 12-27, a thief's backstabber): one that's flanked, by it and at least one
+        more (see Combat.flankExtra).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
         howling orc's), {name, damage (dice by damage type), increment, minRange (2),
         close (null: it can't), apCost (1), cooldown ([least, most] turns), color}: aimed
@@ -172,7 +175,7 @@
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes, attack and leap (see above), each or null; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes, attack and leap (see above), each or null; flankDamage (0 for none); boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
@@ -196,10 +199,11 @@
                         'should be {damage type:% (0 to 100), or [min, max]}'],
                     ['strikes', entry.strikes === undefined || pkg.Damage.isMap(entry.strikes, natRange, {types:true}),
                         'should be dice by damage type ({"shock":[1, 2]})'],
+                    ['flankDamage', entry.flankDamage === undefined || Number.isInteger(entry.flankDamage), 'should be a whole number, if given'],
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
-                    ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share}, as Boons.js says'],
+                    ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share, traits:[ids]}, as Boons.js says'],
                     ...attrChecks(entry)
                 ]);
             return ok ? {
@@ -207,7 +211,7 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null), attack, leap, boon,
+                strikes:structuredClone(entry.strikes ?? null), flankDamage:entry.flankDamage ?? 0, attack, leap, boon,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;
@@ -502,6 +506,13 @@
                 }
             }
             return {trained, favored};
+        },
+        
+        /*  The traits that add to piece p's attacks as it stands: its own, and those lent to
+            it (see Boons.traitsLent), as the data has them. */
+        strikeTraits: function(p) {
+            const add = this.keptOf(p, 'strikes', () => this.traitIds(p).map(pkg.traitById).filter(t => t.strikes || t.flankDamage));
+            return p.parentId ? [...add, ...this.traitsLent(p).map(pkg.traitById)] : add;
         },
         
         /*  The attacks of its own piece p has past the cells next to it, its traits' (see

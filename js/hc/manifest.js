@@ -48,7 +48,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.FIXTURE_HEAL');
     file(MODEL_ROOT + 'Follow.js').provides('hc.Follow').requires('hc');
     file(MODEL_ROOT + 'AutoFight.js').provides('hc.AutoFight').requires('hc');
-    file(MODEL_ROOT + 'Boons.js').provides('hc.Boons').requires('hc');
+    file(MODEL_ROOT + 'Boons.js').provides('hc.Boons','hc.boonTraits','hc.boonSized').requires('hc');
     file(MODEL_ROOT + 'Expr.js').provides('hc.expr').requires('hc');
     file(MODEL_ROOT + 'Goals.js').provides('hc.goals','hc.Goals').requires('hc.hex','hc.expr');
     file(MODEL_ROOT + 'Attrs.js').provides('hc.attrs').requires('hc');
@@ -66,7 +66,7 @@ JS.Packages(file => {
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.recipes','hc.crafts','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.recipes','hc.crafts','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI','hc.boonTraits');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -223,7 +223,7 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
     file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids');
     file(VIEW_ROOT + 'BoardModes.js').provides('hc.boardModes').requires('hc.view');
-    file(VIEW_ROOT + 'LogText.js').provides('hc.logText').requires('hc.VAR_XP','hc.VAR_LEVEL');
+    file(VIEW_ROOT + 'LogText.js').provides('hc.logText').requires('hc.VAR_XP','hc.VAR_LEVEL','hc.boonSized');
     file(VIEW_ROOT + 'SettingsDialog.js').provides('hc.SettingsDialog','hc.SettingsList').requires(
         'hc.AckDialog','hc.settings','hc.ToggleBtn','hc.IconBtn','hc.WideView'
     );

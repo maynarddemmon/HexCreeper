@@ -312,7 +312,7 @@
             } else if (attack?.kind === 'innate') {
                 retval = [attack.innate.damage, null];
             } else {
-                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.traitMaps(p, 'strikes');
+                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.strikeTraits(p).map(t => t.strikes).filter(Boolean);
                 retval = [more.length && own ? more.reduce((dice, m) => {
                     const sum = {...dice};
                     for (const [type, [lo, hi]] of Object.entries(m)) sum[type] = [(dice[type]?.[0] ?? 0) + lo, (dice[type]?.[1] ?? 0) + hi];
