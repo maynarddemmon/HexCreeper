@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Wooden weapons come to wood scraps** (Maynard, 12-27): half the clubs, quarterstaffs, spears and bows enemies leave (and pikes, great clubs, crossbows and wooden shields, two or three scraps each) are broken, as metal ones are, so there's wood for arrows without breaking furniture. Not torches, nor what's well made.
 - **Dry feet on a bridge** (Maynard, 12-27): a piece walking off a bridge (or a ramp) no longer carries on its feet the water or mud under its deck, and leaves no wet trail.
 - **Critical wounds on a piece's HP bar** (Maynard, 12-27): the bar over the board is as long as its base max HP, and what critical wounds have taken off that is its right end, in a dimmer red, as in the info panel.
 - **Gear on corpses comes to scraps** (Maynard, 12-27). When an enemy dies, three quarters of its leather (packs, pouches, quivers, belts, scabbards, slings, gloves, boots, armor) comes to **leather scraps** (new), and half of its metal weapons, armor and tools to metal scraps: one for most, two or three for leather armor or a greatsword, up to six for plate. Sacks, breeches and robes still leave one rag, nine times in ten. Coins, ammo, jewelry, lanterns, flasks, canteens and water skins, anything magic, and anything fine or masterwork are left whole, as is what your own had.

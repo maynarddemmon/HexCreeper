@@ -192,6 +192,7 @@ test('an enemy\'s leather and metal gear comes to scraps when it dies, some for 
         out.all = always('leather_boots', 'leather_gloves', 'dagger', 'small_sack', 'breeches');
         out.whole = always('gold_coin', 'dart', 'flask', 'canteen', 'water_skin', 'gold_ring', 'ring_of_fire', 'boots_of_shock_resistance',
             'helm_of_sonic_resistance', 'lantern').map(([k]) => k);
+        out.wood = always('club', 'quarterstaff', 'spear', 'short_bow', 'torch');
         const [plate, n] = always('plate_armor')[0];
         out.plate = [plate, n >= 4 && n <= 6];
         const parse = tatters => !!hc.items.parse({name:'x', volume:1, weight:1, tatters}, 'x');
@@ -206,6 +207,7 @@ test('an enemy\'s leather and metal gear comes to scraps when it dies, some for 
     expect(r.all).toEqual([['leather_scraps', 2], ['metal_scraps', 1], ['rag', 1]]);
     expect(r.whole).toEqual(['boots_of_shock_resistance', 'canteen', 'dart', 'flask', 'gold_coin', 'gold_ring', 'helm_of_sonic_resistance', 'lantern',
         'ring_of_fire', 'water_skin']);
+    expect(r.wood).toEqual([['torch', 1], ['wood_scraps', 4]]);
     expect(r.plate).toEqual(['metal_scraps', true]);
     expect(r.parse).toEqual([true, true, false, false, false]);
 });
