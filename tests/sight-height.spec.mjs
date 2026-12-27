@@ -188,3 +188,19 @@ test('pointing at a cell with little room above it says how much', async ({page}
     await expect(page.getByText(`Stone floor · ${up} up · 1.5 m headroom\nPlain stone.`, {exact:true}))
         .toBeVisible();
 });
+
+test('each piece\'s eyes are as high as it is tall now: two of a species apart, and lying prone', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], p = g.addPiece('unit', 'player', 1, 0);
+        // (Of a species whose heights range: the tests' humans are all as tall)
+        for (const q of [c, p]) q.species = 'ogre';
+        [c.heightShare, p.heightShare] = [0, 1];
+        const eyes = () => [c, p].map(q => Math.abs(g.eyeHeightOf(q) - 0.9 * g.heightOf(q)) < 1e-9);
+        out.push(eyes(), g.eyeHeightOf(c) < g.eyeHeightOf(p));
+        const standing = g.eyeHeightOf(c);
+        g.goProne(c);
+        out.push(eyes(), g.eyeHeightOf(c) < standing / 2);
+        return out;
+    });
+    expect(r).toEqual([[true, true], true, [true, true], true]);
+});

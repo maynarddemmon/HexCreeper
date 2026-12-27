@@ -221,7 +221,11 @@ test('what\'s neither a weapon nor armor is no use in an unusable condition, poo
         out.oil = g.fuelIn(lamp) === oil;
         g.unequip(ring);
         out.equip = g.equipProblem(c, ring.id);
+        // (Dropped on its box, in the Inventory, the same)
+        const finger = g.slotTable(c).find(s => s.id.startsWith('finger')).ref;
+        out.at = [g.equipAtProblem(c, ring.id, finger)];
         g.setDurability(ring, 50);
+        out.at.push(g.equipAtProblem(c, ring.id, finger));
         out.mended = g.equipProblem(c, ring.id);
         // A flask: it leaks, but what's in it can be got out
         const flask = set('flask', 100);
@@ -237,6 +241,7 @@ test('what\'s neither a weapon nor armor is no use in an unusable condition, poo
     expect(r.bad).toEqual([0, false]);
     expect(r.oil).toBe(true);
     expect([r.equip, r.mended]).toEqual(['worn-out', '']);
+    expect(r.at).toEqual(['worn-out', '']);
     expect(r.flask).toEqual(['', 'leaks', 100]);
     expect(r.skills).toEqual(['tinkering', 'tinkering', 'tinkering', 'armorsmithing', 'weaponsmithing', 'tinkering', 'armorsmithing']);
 });

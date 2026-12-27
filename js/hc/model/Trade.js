@@ -224,8 +224,9 @@
                     price = this.tradePrice(p, item, n, 'sell');
                 if (price < 1) return false;
                 const shop = this.shopFor(p, item).holder,
-                    label = this.itemLabel(item, n);
-                this.addItem(shop, this.takeOut(holder, item, n), true);
+                    label = this.itemLabel(item, n), sold = this.takeOut(holder, item, n);
+                this.unequip(sold); // (what it held, to carry it)
+                this.addItem(shop, sold, true);
                 this.giveItem(p, this.makeItem(ITEM_GOLD, price));
                 this._haggled(p, shop, item.kind, price);
                 this.fx(p.x, p.y, i18n('fx-sell', label, price), '--place-ink', {});

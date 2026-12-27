@@ -1391,7 +1391,7 @@
             });
         }
         for (const {s, lines, w, h, x, y} of texts) {
-            const color = pkg.renderKit.dataColor(s.color, '--text'), [r, g, b] = pkg.renderKit.rgbaOf(color),
+            const color = pkg.renderKit.dataColor(s.color, '--ink'), [r, g, b] = pkg.renderKit.rgbaOf(color),
                 // (On the board, all of it)
                 tx = clamp(x, w, Math.max(w, V.W - w)), ty = clamp(y, h, Math.max(h, V.H - h));
             ctx.strokeStyle = 0.3 * r + 0.59 * g + 0.11 * b > 110 ? '#000c' : '#fffc';

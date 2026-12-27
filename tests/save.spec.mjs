@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T, CONFIRM} from './helpers.mjs';
+import {startGame, clearBoard, button, waitForGame, pressStart, SAVE_VERSION, T, CONFIRM, putFixture} from './helpers.mjs';
 
 const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
@@ -119,19 +119,24 @@ test('without a save, a reload starts a new game', async ({page}) => {
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
 });
 
-test('a save that can\'t be used is cleared, with a message, then the maps are shown', async ({page}) => {
-    await startGame(page);
-    await page.evaluate(version => {
-        localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
-    }, SAVE_VERSION);
-    await page.reload();
-    await waitForGame(page);
-    await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
-    expect(await page.evaluate(() => [hc.app.game.turn, localStorage.getItem('hc.save')])).toEqual([1, null]);
-    await expect(mapsTitle(page)).toHaveCount(0);
-    await button(page, T('btn-acknowledge')).click();
-    await expect(mapsTitle(page)).toBeVisible();
-});
+for (const [what, version, kept] of [['of another version is cleared', SAVE_VERSION - 1, false],
+    ['that can\'t be applied is kept, to try again', SAVE_VERSION, true]]) {
+    test(`a save ${what}, with a message, then the maps are shown`, async ({page}) => {
+        await startGame(page);
+        await page.evaluate(version => {
+            localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
+        }, version);
+        await page.reload();
+        await waitForGame(page);
+        await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
+        await expect(page.getByText(T(kept ? 'dlg-restore-kept-msg' : 'dlg-restore-failed-msg', kept ? T('save-problem-not-applied') :
+            T('save-problem-version', version))).filter({visible:true})).toBeVisible();
+        expect(await page.evaluate(() => [hc.app.game.turn, localStorage.getItem('hc.save') !== null])).toEqual([1, kept]);
+        await expect(mapsTitle(page)).toHaveCount(0);
+        await button(page, T('btn-acknowledge')).click();
+        await expect(mapsTitle(page)).toBeVisible();
+    });
+}
 
 test('after losing, a last save that can\'t be used shows the maps after the message', async ({page}) => {
     await startGame(page);
@@ -291,4 +296,28 @@ test('a map\'s terrain and seen cells are saved small, and come back as they wer
         };
     });
     expect(r).toEqual({packed:[true, true, true, 1], terrain:[true, true], seen:true, small:true});
+});
+
+test('a flask with part of a milliliter in it (a font\'s last, or poured from another) is saved and loaded', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    await putFixture(page, 1, 0, 'font');
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), flask = () => {
+                const it = g.makeItem('flask');
+                g.addItem(c, it, true);
+                return it;
+            }, [a, b] = [flask(), flask()], ml = (game, it) => game.liquidIn(game.findItem(game.getPlayerCore(), it.id).item).count;
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        g.fixtureAt(1, 0).liquid = {holy_water:123.456};
+        const did = [g.playerFill(c, a.id, 'source:1,0'), g.playerPourInto(c, a.id, b.id, 23)], copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        return [did, [a, b].map(it => ml(g, it).toFixed(3)), [a, b].every(it => ml(copy, it) === ml(g, it))];
+    })).toEqual([[true, true], ['100.456', '23.000'], true]);
+    // (None, or less than none, is no liquid; and there's no part of anything else)
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, ok = (kind, count) => hc.Items.isInventory({items:[{...g.makeItem(kind, 1), count}]});
+        return [ok('water', 0.4), ok('water', 0), ok('water', -1), ok('dart', 2), ok('dart', 1.5)];
+    })).toEqual([true, false, false, true, false]);
 });

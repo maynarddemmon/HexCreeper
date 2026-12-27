@@ -779,7 +779,9 @@
         // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, inventory?}, all
         // the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
-            Number.isInteger(it.id) && typeof it.kind === 'string' && isIntOfAtLeast(it.count, 1) &&
+            Number.isInteger(it.id) && typeof it.kind === 'string' &&
+            // (A liquid's milliliters needn't be whole: what a puddle had left, say)
+            (it.kind === pkg.liquids.LIQUID ? nonNeg(it.count) && it.count > 0 : isIntOfAtLeast(it.count, 1)) &&
             (it.name === undefined || typeof it.name === 'string') &&
             (it.expanded === undefined || typeof it.expanded === 'boolean') &&
             [it.equipped, it.held, it.autocollect, it.left, it.searched, it.butchered, it.off].every(optBool) &&

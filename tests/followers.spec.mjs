@@ -149,3 +149,25 @@ test('Auto in the menu, or Shift+A, goes through a follower\'s orders, saying wh
     await page.keyboard.press('Shift+A');
     await expect(page.getByText(T('auto-now-off')).filter({visible:true})).toBeVisible();
 });
+
+test('a follower\'s needs are of its con as it joins you, at its level: the same once it\'s saved and loaded', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, p = g.addFollower(core, -1, 0, {species:'human', backgrounds:['urchin'], level:9}),
+            now = (game, q) => ['thirst', 'hunger', 'fatigue'].map(n => [game.needBounds(q, n).upper, game.needLevel(q, n)]), copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        return {con:p.stats.con > g.baselineStats('human', g.backgroundIds(p)).con, before:now(g, p), after:now(copy, copy.pieces.get(p.id))};
+    });
+    expect(r.con).toBe(true);
+    expect(r.before).toEqual(r.after);
+});
+
+test('told to do something it can\'t, a follower on its way still comes', async ({page}) => {
+    await setUp(page);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game;
+        g.setOrder(a, 'follow');
+        const was = a.trailing, did = g.playerCollect(a); // (nothing to collect)
+        return [was, did, a.trailing];
+    })).toEqual([true, false, true]);
+});

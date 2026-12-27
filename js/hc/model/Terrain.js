@@ -477,20 +477,20 @@
         },
         
         /*  How high piece p's eyes are above the ground it stands on, in meters: the
-            eyeHeight rule's, of how tall it is (see Characters.heightOf). Remembered for each
-            species while the rule's the same: sight asks of each of your pieces each time
-            (see Sight.js). */
+            eyeHeight rule's, of how tall it is now (see Characters.heightOf: less, lying
+            prone). Remembered for each height while the rule's the same: sight asks of each of
+            your pieces each time (see Sight.js). */
         eyeHeightOf: function(p) {
             const rules = this.gameMap.rules;
             let c = this._eyeCache;
             if (c?.rules !== rules || c.formula !== rules.eyeHeight) {
                 c = this._eyeCache = {rules, formula:rules.eyeHeight, by:new Map()};
             }
-            let v = c.by.get(p.species);
+            const height = this.heightOf(p);
+            let v = c.by.get(height);
             if (v === undefined) {
-                const height = this.heightOf(p),
-                    e = this.rule('eyeHeight', {height});
-                c.by.set(p.species, v = Number.isFinite(e) ? Math.max(0, e) : height);
+                const e = this.rule('eyeHeight', {height});
+                c.by.set(height, v = Number.isFinite(e) ? Math.max(0, e) : height);
             }
             return v;
         },

@@ -245,6 +245,9 @@
             // (Drawn from a sheath, it goes back in it: Maynard, 12-16, see stowTargets)
             const from = this.findItem(p, it.id)?.holder;
             if (from?.kind !== undefined && this.inventoryLimits(from).equipFactor !== 1) it.sheath = from.id;
+            // (Out of what comes off for it, if it's in that: a sword in a sack held in the hand
+            // it goes in, which would drop it with the sack)
+            if (place.off.some(x => this.holdsItem(x, it))) this._relocate(p, it, p);
             const avoid = new Set(place.slots.map(s => s.ref)), onMap = this.pieces?.get(p.id) === p;
             for (const x of place.off) {
                 const over = this.moveOverFor(p, x, avoid);
@@ -337,6 +340,8 @@
                 retval = plan;
             } else if (!plan.hold && this.statMisfit(p, it, true).length) {
                 retval = 'stats';
+            } else if (!plan.hold && this.isWornOut(it)) {
+                retval = 'worn-out';
             } else if (!plan.hold && !pkg.Slots.fitsSize(kind.sizes, this.sizeOf(p))) {
                 retval = 'size';
             } else if (it.equipped && !it.held && this.isCovered(p, it)) {

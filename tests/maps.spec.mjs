@@ -190,6 +190,15 @@ test('a map\'s rules and component attrs are rounded and clamped, those it can\'
     ]);
 });
 
+test('a game started in any map has all its file says, its loot and buffers too', async ({page}) => {
+    await startGame(page);
+    expect(await page.evaluate(() => new Promise(done => hc.maps.loadMap('open_ground', m => {
+        hc.app.startMap({...m, buffers:{pool:{fluid:'water', ml:5000}}, loot:[{kind:'dagger'}], linked:{warrens:{id:'warrens'}}}, 5, null);
+        const g = hc.app.game, {def, buffers} = g.gameMap;
+        done([def.loot, [...buffers], Object.keys(g.mapDefs), 'linked' in def]);
+    })))).toEqual([[{kind:'dagger'}], [['pool', {fluid:'water', ml:5000}]], ['warrens'], false]);
+});
+
 test('a map file without a known tile generator, spawn generator or enemy AI isn\'t loaded', async ({page}) => {
     const problems = await startGame(page);
     await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"tileGenerator":{"type":"nowhere"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));

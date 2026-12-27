@@ -268,6 +268,17 @@ test('a game saved in a map whose bridged maps weren\'t in play has them once it
     expect(r.joined).toBe(true);
 });
 
+test('a loaded game has the maps it was saved with: not those bridged to the ones next to yours, made when you get there', async ({page}) => {
+    await bridged(page, {chain:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        g.makeBridged();
+        return [[...g.maps.keys()], [...copy.maps.keys()]];
+    });
+    expect(r).toEqual([['a', 'b'], ['a', 'b']]);
+});
+
 test('a link across the face holds, and one linked below comes through after its leader (Maynard, 12-25)', async ({page}) => {
     await bridged(page);
     const r = await page.evaluate(() => {

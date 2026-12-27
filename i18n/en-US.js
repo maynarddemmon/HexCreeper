@@ -301,6 +301,7 @@ myt.I18N.setDictionary({
 "dlg-import-succeeded-msg":"You are now carrying on from the imported game. It has also been saved.",
 "dlg-restore-failed-title":"Save Could Not Be Loaded",
 "dlg-restore-failed-msg":"Your saved game could not be loaded because $0, so it has been cleared.",
+"dlg-restore-kept-msg":"Your saved game could not be loaded because $0. It has been kept: it will be tried again next time, unless you save another game over it.",
 "dlg-game-over-title":"Core Destroyed",
 "dlg-game-over-msg":"Gold found: $0\nSurvived $1 turns.",
 "dlg-won-title":"Map Complete",

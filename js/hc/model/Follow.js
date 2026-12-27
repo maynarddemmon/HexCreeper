@@ -108,16 +108,19 @@
             const inOwn = (p, fn) => this.withMap(this.maps.get(p.mapId) ?? this.gameMap, fn);
             // (What each does isn't an action of yours: see Game.doAction)
             this.following = true;
-            const list = all.filter(p => this.orderOf(p) === 'off' || !this.guideOf(p)), had = new Set(list);
-            for (let i = 0; i < list.length && !this.over; i++) {
-                const leader = list[i],
-                    led = this.goingWith(leader).filter(p => !had.has(p))
-                        .sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
-                for (const p of led) had.add(p);
-                for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = inOwn(p, () => !this.enemyInSight() && this.follow(p)) || came;
-                list.push(...led.filter(p => this.pieces.has(p.id)));
+            try {
+                const list = all.filter(p => this.orderOf(p) === 'off' || !this.guideOf(p)), had = new Set(list);
+                for (let i = 0; i < list.length && !this.over; i++) {
+                    const leader = list[i],
+                        led = this.goingWith(leader).filter(p => !had.has(p))
+                            .sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
+                    for (const p of led) had.add(p);
+                    for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = inOwn(p, () => !this.enemyInSight() && this.follow(p)) || came;
+                    list.push(...led.filter(p => this.pieces.has(p.id)));
+                }
+            } finally {
+                this.following = false;
             }
-            this.following = false;
             return came;
         },
         

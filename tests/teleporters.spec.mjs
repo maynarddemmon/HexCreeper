@@ -339,9 +339,8 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
     expect(r.down).toBe(true);
     expect(r.ice).toEqual(['ice_caverns_1', 'ice_caverns_1', true, true, true]);
     expect(r.up).toBe(true);
-    // (In play: the maps bridged to those you've been in, and to those, see Game.makeBridged)
-    expect(r.back).toEqual(['caverns_2', 'caverns_2', true,
-        ['basalt_caverns_1', 'caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3']]);
+    // (In play: the maps you've been in, and those bridged to them, see Game.makeBridged)
+    expect(r.back).toEqual(['caverns_2', 'caverns_2', true, ['caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2']]);
 });
 
 test('in the ice caverns, the info panel shows their name, and Settings the game\'s seed; the lower caverns\' goal only with the preference', async ({page}) => {

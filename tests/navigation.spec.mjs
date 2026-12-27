@@ -233,6 +233,20 @@ test('an enemy stopping a piece other than the core frames that piece with it', 
     expect(Math.abs(f.left)).toBeLessThan(0.5);
 });
 
+test('a creature generator coming into view stops it too, and is framed with it', async ({page}) => {
+    const R = await page.evaluate(() => {
+        const g = hc.app.game, R = g.visionOf(g.getPlayerCore());
+        g.gameMap.fixtures.set(g.key(R + 1, 0), g.makeFixture(R + 1, 0, 'creeper_fissure'));
+        hc.app.goTo({x:3, y:0});
+        return R;
+    });
+    await expect(status(page, 'Stopped: an enemy came into view.')).toBeVisible({timeout:10000});
+    const f = await framing(page, [[1, 0], [R + 1, 0]]);
+    expect(f.off).toBeLessThan(1e-6);
+    expect(Math.abs(f.left)).toBeLessThan(0.5);
+    expect(Math.abs(f.right)).toBeLessThan(0.5);
+});
+
 test('going, a step onto cheaper going (a dirt path) waits for an action\'s points, as any step does', async ({page}) => {
     // The core with the points for its step onto the path (three quarters of an action)
     // but not for an action, which a piece needs to move at all (as stepping off a bridge

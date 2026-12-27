@@ -4,6 +4,19 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-26
 
+- **Bugs found reading through the code** (12-26: a pass over all of it, with a script that played random turns on every map, checking that nothing threw, that nothing was made or lost, and that a saved game loaded as it was):
+  - **A game could be lost on loading**: a flask with part of a milliliter in it (filled with the last of something, poured from another, or a lantern's oil) made the whole save fail its check, and a save that fails is cleared. Any amount of a liquid is fine now. And a save this version should be able to read, but can't, is kept (and said to be), so a fixed version can load it; one of another version is still cleared.
+  - Equipping something from a sack held in the hand it goes in, with nowhere to put the sack, left one of it in the sack too.
+  - What's worn out can't be equipped by dropping it on its box, as it can't by its button.
+  - A thing sold straight out of a hand was still marked as held: bought back, it was in a hand it wasn't in.
+  - A follower's thirst, hunger and fatigue limits were those of level 1 till the game was loaded.
+  - A follower on its way to you stopped coming when told to do something it couldn't.
+  - Lying down didn't lower a piece's eyes, and every piece of a species saw from as high as the first one asked about.
+  - Loading a game made the maps next to the maps next to yours, for nothing: slower to load, and a bigger save.
+  - Going somewhere stopped for a creature generator coming into view, but didn't frame it.
+  - A game started in a map of your choosing (`?testing=true`) went without the map's loot and its springs' buffers.
+  - "Miss" and the like floated up in whatever color was last drawn in: grey now.
+  - The simulator's `--swarm` is gone: it placed pieces, which can't be since Place went (`--followers` is what it was for).
 - **Throw throws what's in a quiver, a scabbard or a bandolier** (Maynard, 12-26, a bug): the menu listed it, but once picked the board didn't find it, and quietly gave up.
 - **Things in a pack can be thrown too** (Maynard, 12-26: "the pack adds perhaps 0.25 - 0.5 AP"): the Throw menu lists them after what's to hand, "dagger (packed)". One costs the new `unpackCost` rule's more, 0.5, so 1.5 in all, as much as equipping it and then throwing it. Enemies, and followers told to fight, still throw only what's to hand.
 - **Soaking says it's one of a stack** (Maynard, 12-26: "How does the player soak a single rag when it's in a stack?"): it always was, the wet one kept apart from the dry; now its tooltip, its sentence ("Soak one of the rags in your backpack in...") and its button (Soak one) say so.

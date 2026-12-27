@@ -5,7 +5,7 @@
 //                    [--species human] [--background hunter] [--stat dex=12 ...] [--train bows] [--favor bows]
 //                    [--items long_sword+fine,leather_armor,dart:8]
 //                    [--fights 200] [--distance 4] [--max-turns 100] [--seed 1]
-//                    [--rule name=formula ...] [--ai name=value ...] [--raise n] [--swarm n] [--followers soldier,hunter]
+//                    [--rule name=formula ...] [--ai name=value ...] [--raise n] [--followers soldier,hunter]
 //                    [--terrain open|mixed] [--hold] [--json]
 // e.g. npm run sim -- --level 2 --groups goblin,goblin_pair,goblin_trio --rule "hitMax=90"
 import {spawn} from 'node:child_process';
@@ -45,7 +45,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'),
                     break;
                 }
                 case '--raise': opts.raise = Number(next()); break;
-                case '--swarm': opts.swarm = Number(next()); break;
                 case '--followers': opts.followers = list(next()); break;
                 case '--species': opts.species = next(); break;
                 case '--background': opts.background = next(); break;
@@ -102,7 +101,7 @@ try {
     console.log(json ? JSON.stringify(rows, null, 2) :
         'Map ' + map + ', hero level ' + level + (Object.keys(opts.rules).length ? ', rules ' + JSON.stringify(opts.rules) : '') +
         (Object.keys(opts.ai).length ? ', AI ' + JSON.stringify(opts.ai) : '') +
-        (opts.swarm ? ', swarm ' + opts.swarm : '') + (opts.terrain ? ', terrain ' + opts.terrain : '') +
+        (opts.terrain ? ', terrain ' + opts.terrain : '') +
         (rows[0] ? ', hero ' + rows[0].hero : '') +
         ' (a simple bot plays the hero: see js/hc/dev/Simulate.js)\n\n' + table(rows));
 } finally {

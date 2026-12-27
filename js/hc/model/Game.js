@@ -236,14 +236,16 @@
             return [...this.pieces.values()].filter(p => ids.has(p.mapId));
         },
         
+        /*  The maps with a piece of yours in them. */
+        yourMaps: function() {
+            return [...new Set(this.allPiecesOf('player').map(p => this.maps.get(p.mapId)))].filter(m => m);
+        },
+        
         /*  The maps with a piece of yours in them, and those bridged to them (see
             nearMaps): the current one first. */
         liveMaps: function() {
-            const ids = new Set();
-            for (const id of new Set(this.allPiecesOf('player').map(p => p.mapId))) {
-                if (this.maps.has(id)) for (const m of this.nearMaps(this.maps.get(id))) ids.add(m.id);
-            }
-            return [...this.maps.values()].filter(m => ids.has(m.id))
+            const live = new Set(this.yourMaps().flatMap(m => this.nearMaps(m)));
+            return [...this.maps.values()].filter(m => live.has(m))
                 .sort((a, b) => (b === this.gameMap) - (a === this.gameMap));
         },
         
@@ -300,10 +302,11 @@
             this.world.changed(); // (what's seen through them: see World.version)
         },
         
-        /*  Makes the maps bridged to a live one (see liveMaps), if they aren't in play yet:
-            they're live too (what's past a bridge is there to see). */
+        /*  Makes the maps bridged to one with a piece of yours in it, if they aren't in play
+            yet: they're live too (what's past a bridge is there to see: see liveMaps). (Not
+            the ones bridged to those: they're made as you get to them.) */
         makeBridged: function() {
-            for (const m of this.liveMaps()) {
+            for (const m of this.yourMaps()) {
                 const ids = [...m.bridges.byId.values(), ...m.bridges.waiting].map(b => b.to.map)
                     .filter(id => id !== null && id !== m.id);
                 for (const id of new Set(ids)) this.mapFor(id);
@@ -740,9 +743,9 @@
             Follow.js). Returns whether it did. */
         doAction: function(p, ok, cost, act) {
             if (!ok || this.over || p?.owner !== 'player') return false;
+            if (act() === false) return false;
             // (Yours to move again, till its leader next does: see Follow.js)
             if (!this.following) delete p.trailing;
-            if (act() === false) return false;
             if (cost !== false && this.pieces.has(p.id)) this.spend(p, cost?.());
             if (!this.following) this.afterPlayerAction();
             return true;

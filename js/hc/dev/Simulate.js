@@ -43,8 +43,6 @@
                    {flankSetup:0}: see SquadAI.js)
         raise      how many levels higher than their kind's the enemies are (the map's
                    enemyLevels: see CavernsSpawnGenerator.js)
-        swarm      how many more of your pieces there are, linked to the hero (0): a fight
-                   is lost when the hero (your core) is
         followers  the backgrounds (["soldier", "hunter"]) of followers it has, linked to it,
                    at its level, on auto-pilot (Maynard, 12-25: see AutoFight.js), fighting
         terrain    'open' (the default: plain ground) or 'mixed': surfaces scattered
@@ -68,7 +66,7 @@
         
         DEFAULTS = {
             map:'caverns_1', level:1, fights:200, distance:4, maxTurns:100, seed:1,
-            rules:{}, ai:{}, raise:null, swarm:0, followers:[], terrain:'open', species:'human', background:null, stats:{}, items:null,
+            rules:{}, ai:{}, raise:null, followers:[], terrain:'open', species:'human', background:null, stats:{}, items:null,
             train:null, favor:null, hold:false
         },
         
@@ -131,12 +129,6 @@
             game.updateMaxHp(hero);
             game.setHp(hero, Infinity);
             hero.ap = game.actionCost(hero);
-            // The swarm: pieces linked to the hero, round it
-            game.setGold(1e6);
-            for (let i = 0, cells = pkg.hex.dirs.slice(2); i < opts.swarm && i < cells.length; i++) {
-                game.playerPlace(cells[i][0], cells[i][1], hero);
-            }
-            game.setGold(0);
             // Its followers, round it, each fighting by itself
             for (const [i, background] of opts.followers.entries()) {
                 const [dx, dy] = pkg.hex.dirs[(i + 2) % 6],

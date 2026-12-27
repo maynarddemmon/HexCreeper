@@ -59,7 +59,7 @@
             
             // What an id from enemiesInSight is: the enemy, or the generator.
             seenOf = id => String(id).startsWith(GENERATOR) ?
-                game.gameMap.fixtures.get(String(id).slice(GENERATOR.length)) : game.pieces.get(id),
+                game.gameMap.fixtures.get(Number(String(id).slice(GENERATOR.length))) : game.pieces.get(id),
             
             // Your pieces' HP, by id.
             playerHp = () => new Map(game.piecesOf('player').map(p => [p.id, p.vitals.hp.value])),

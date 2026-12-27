@@ -24,15 +24,16 @@ test('the combat simulator plays fights out and sums them up', async ({page}) =>
     expect(await page.evaluate(() => hc.app.game.piecesOf('player').length)).toBe(1);
 });
 
-test('the simulator can give you a swarm, mixed terrain and other AI attrs, and times the AI', async ({page}) => {
+test('the simulator can give you followers, mixed terrain and other AI attrs, and times the AI', async ({page}) => {
     await startGame(page);
     await page.goto('/index.html?dev');
     await waitForGame(page);
     await page.waitForFunction(() => typeof hc.simulate === 'function');
     const rows = await page.evaluate(() => new Promise(done => hc.simulate({
-        groups:['goblin_pair'], fights:3, level:3, swarm:2, terrain:'mixed', ai:{flankSetup:2}
+        groups:['goblin_pair'], fights:3, level:3, followers:['soldier', 'hunter'], terrain:'mixed', ai:{flankSetup:2}
     }, done)));
     expect(rows[0].fights).toBe(3);
+    expect(rows[0].followersLeft).toBeGreaterThanOrEqual(0);
     expect(rows[0].aiMs).toBeGreaterThan(0);
 });
 

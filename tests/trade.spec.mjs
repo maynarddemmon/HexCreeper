@@ -254,3 +254,18 @@ test('a shop\'s stock is named with what\'s in it, not its parts (Maynard, 12-16
     for (const id of ids) names.push(await invRow(page, id).locator('.label').textContent());
     expect(names).toEqual(['breeches', 'robe', 'backpack (dagger)']);
 });
+
+test('what\'s sold out of a hand is only stock: bought back, it\'s put away as anything is', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), pack = carry('small_backpack'), pouch = g.makeItem('belt_pouch');
+        easyPrices();
+        stock();
+        g.playerEquip(c, pack.id);
+        g.stow(c, pouch, {hold:true, force:true});
+        const held = [!!pouch.held, g.sellProblem(c, pouch.id), g.playerSell(c, pouch.id)],
+            sold = shop.inventory.items.find(it => it.id === pouch.id), kept = ['equipped', 'held', 'at'].filter(k => k in (sold ?? {}));
+        carry('gold_coin', 20);
+        const bought = g.playerBuy(c, pouch.id), it = g.findItem(c, pouch.id);
+        return [held, kept, bought, it.holder === pack, !!it.item.held];
+    })).toEqual([[true, '', true], [], true, true, false]);
+});

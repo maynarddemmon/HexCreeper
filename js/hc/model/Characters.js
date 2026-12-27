@@ -624,7 +624,7 @@
             max HP would be (the maxHp rule's). */
         raiseLevel: function(p, n, more = 0) {
             if (!(n > 0 || more > 0)) return;
-            const from = p.level, was = this.statRule('maxHp', p), base = {...p.stats},
+            const from = p.level, was = this.statRule('maxHp', p), base = {...p.stats}, needs = this.needsBounds(p),
                 held = this.equippedIn(p, 'weapon'),
                 attacks = held && this.itemKind(held).equip?.attacks?.ranged ? 'dex' : 'str',
                 cost = s => p.stats[s] < this.statRange(p, s)[1] ? this.statPointCost(p.stats[s] + 1, base[s]) : Infinity;
@@ -643,6 +643,7 @@
             const by = Math.max(1, this.statRule('maxHp', p) / Math.max(1, was));
             if (p.fixedHp != null) p.fixedHp = Math.round(p.fixedHp * by);
             p.xpValue = Math.round(p.xpValue * by);
+            this.rescaleNeeds(p, needs); // (a follower's, of its con: see Needs.js)
             this.updateMaxHp(p);
             this.setHp(p, Infinity);
         },

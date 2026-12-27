@@ -387,3 +387,23 @@ test('jewelry (Maynard, 12-16): a ring on each hand\'s ring slot, a third in pla
         durability:[null, null]
     });
 });
+
+test('what\'s in a sack held in the hand it goes in is taken out before the sack\'s dropped: one of it, not two', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), all = holder => (holder?.inventory?.items ?? []).flatMap(it => [it, ...all(it)]),
+            [sack, sword, shield] = ['small_sack', 'short_sword', 'wooden_shield'].map(kind => g.makeItem(kind)),
+            count = holder => all(holder).filter(it => it.id === sword.id).length;
+        g.gameMap.rules.apPool = '100';
+        c.ap = g.apMax(c);
+        c.inventory.items = [];
+        g.addItem(sack, sword, true);
+        for (const it of [shield, sack]) {
+            g.addItem(c, it, true);
+            g.playerEquip(c, it.id);
+        }
+        // (The other hand has the shield, and it has nowhere to put the sack: on the ground)
+        const did = g.playerEquipAt(c, sword.id, sack.at[0]);
+        return [did, !!sword.equipped, count(c), count(g.groundAt(c.x, c.y)), g.groundAt(c.x, c.y)?.inventory.items.map(it => it.id === sack.id)];
+    });
+    expect(r).toEqual([true, true, 1, 0, [true]]);
+});

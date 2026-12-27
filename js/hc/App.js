@@ -1663,13 +1663,14 @@
             centerOn(false);
         },
         
-        /*  Replaces this game with the saved one. If the save can't be used, it's cleared,
-            this game carries on, a dialog says why, and then the maps are shown to choose
-            one to play instead. */
+        /*  Replaces this game with the saved one. If the save can't be used (it's cleared, or
+            kept to try again: see PersistenceManager.restore), this game carries on, a dialog
+            says why, and then the maps are shown to choose one to play instead. */
         loadSave: () => {
             const problem = persistenceMgr.restore();
             if (problem) {
-                openAckMsgDialog(i18n('dlg-restore-failed-title'), i18n('dlg-restore-failed-msg', problem));
+                openAckMsgDialog(i18n('dlg-restore-failed-title'),
+                    i18n(persistenceMgr.hasSave() ? 'dlg-restore-kept-msg' : 'dlg-restore-failed-msg', problem));
                 updateLastSaved();
                 openWhenClear(appView.openMaps);
                 return;
@@ -1750,16 +1751,10 @@
         /*  Begins a new game in the map gameMap (with its rules and components), with the
             seed and your character ch. */
         startMap: (gameMap, seed, ch) => {
-            const {
-                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-                fixtures, safe, light, gusts
-            } = gameMap;
-            game.mapDef = {
-                id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
-                fixtures, safe, light, gusts
-            };
-            // (The maps it may go to: see Maps.loadMap)
-            game.mapDefs = {...gameMap.linked ?? {}};
+            // (linked: the maps it may go to, see Maps.loadMap)
+            const {linked, ...mapDef} = gameMap;
+            game.mapDef = mapDef;
+            game.mapDefs = {...linked};
             game.seed = seed;
             game.character = ch;
             appView.newGame();

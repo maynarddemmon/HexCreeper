@@ -90,12 +90,16 @@
             }
         },
         
-        /*  Returns null if the save was restored, otherwise the reason it failed. A save that
-            can't be restored is cleared, and the game is left as it was. */
+        /*  Returns null if the save was restored, otherwise the reason it failed, the game
+            left as it was. A save that never will be (of another version, say) is cleared;
+            one that should have been (its data made no sense here) is kept, to be tried
+            again, till another's saved over it. */
         restore: function() {
             const record = readStorage(this.storageKey);
             let problem = record ? validateRecord(record) : i18n('save-problem-not-save');
-            if (!problem) {
+            if (problem) {
+                this.clear();
+            } else {
                 try {
                     this.game.importFromObj(record.data);
                 } catch (err) {
@@ -103,7 +107,6 @@
                     problem = i18n('save-problem-not-applied');
                 }
             }
-            if (problem) this.clear();
             return problem;
         },
         

@@ -1,7 +1,18 @@
+import {readdirSync, readFileSync} from 'node:fs';
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE, sheetTab} from './helpers.mjs';
 
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
+
+test('every color the code names is one of index.html\'s: one that isn\'t draws in whatever was last drawn in', () => {
+    const files = dir => readdirSync(dir, {withFileTypes:true}).flatMap(f => f.isDirectory() ? files(`${dir}/${f.name}`) : [`${dir}/${f.name}`]),
+        namesIn = (s, re) => new Set([...s.matchAll(re)].map(m => m[1])),
+        defined = namesIn(readFileSync('index.html', 'utf8'), /(--[a-z][\w-]*)\s*:/g),
+        // (Not those the code sets, nor those put together from parts: '--solid-' + id)
+        named = files('js/hc').flatMap(f => [...namesIn(readFileSync(f, 'utf8').replace(/setProperty\('[^']*'/g, ''), /['(](--[a-z][\w-]*\w)[')]/g)]);
+    expect(named.length).toBeGreaterThan(30);
+    expect([...new Set(named)].filter(n => !defined.has(n))).toEqual([]);
+});
 
 test('the header has every button; the turn, in the info panel, is End Turn', async ({page}) => {
     await startGame(page);
