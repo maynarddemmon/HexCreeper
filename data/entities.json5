@@ -32,12 +32,12 @@
 	//     type, as a species' and a profile's) and "immunities" (by damage type, % chances:
 	//     these combine as chances, 50% and 90% coming to 95%). Any number in these can be
 	//     [min, max], rolled for each creature once;
-	//   - "flankDamage": added to its attacks' damage against a piece it's flanking (it and
-	//     another on its side both next to it);
-	//   - "sneakDamage" and "sneakCrit": added to its attacks' damage, and their chance of a
-	//     critical hit (%), against an enemy that hasn't noticed your pieces; "seenFrom":
-	//     how far off one can notice it, times this (0.75: three quarters as far);
-	//   - "rally": whether it can rally (true);
+	//   - what it can do that others can't, which a leader's boon can lend: numbers added
+	//     ("flankDamage", "sneakDamage", "sneakCrit", "killAp", "treatHeal", "penetration",
+	//     "attitude"), factors ("seenFrom", "handling", "treating", "wear", "appetite",
+	//     "smallThrow", "carry", "breaks": 0.5 is half), a share ("shareShield") and what's
+	//     true or not ("rally", "clearShot", "sureFooted", "roughGround", "floors"): what each
+	//     does, js/hc/model/Traits.js says;
 	//   - "cost": what it takes to buy it, in trait points (it can't be bought, if not
 	//     given), and "requires": the traits it takes first ("a|b": either). See
 	//     js/hc/model/TraitPoints.js. A background's starting trait is in its "traits".
@@ -144,7 +144,7 @@
 		// A thief's, and what it lends those it leads (Maynard, 12-27)
 		"backstabber":{
 			"name":"Backstabber",
-			"description":"Does 1 more damage to an enemy it's flanking: one with somebody else on its side next to it too.",
+			"description":"Does 1 more damage to an enemy it's flanking with somebody else.",
 			"cost":2,
 			"flankDamage":1
 		},
@@ -165,7 +165,7 @@
 		},
 		"assassin":{
 			"name":"Assassin",
-			"description":"Adds 25% to the chance of a critical hit on an enemy that hasn't noticed your party.",
+			"description":"25% more likely to land a critical hit on one that hasn't noticed your party.",
 			"cost":1,
 			"requires":["ambusher"],
 			"sneakCrit":25
@@ -174,15 +174,107 @@
 			"name":"Light Step",
 			"description":"Enemies notice it only from three quarters as far.",
 			"cost":1,
-			"requires":["backstabber"],
+			"requires":["backstabber|woodsman"],
 			"seenFrom":0.75
 		},
 		// A soldier's (Maynard, 12-27: anyone could rally before)
 		"rally":{
 			"name":"Rally",
-			"description":"Can rally when it's hurt: it gets back HP at the end of each of the next few turns, then can't again for a good while.",
+			"description":"Can rally when hurt: HP back each turn for a few turns, then not for a good while.",
 			"cost":2,
 			"rally":true
+		},
+		// The other backgrounds' starting traits (Maynard, 12-27; the scholar's to come)
+		"quick_hands":{
+			"name":"Quick Hands",
+			"description":"Equipping, taking, dropping and handing things over cost it half the points.",
+			"cost":2,
+			"handling":0.5
+		},
+		"bloodlust":{
+			"name":"Bloodlust",
+			"description":"Killing an enemy gives it back half an action point.",
+			"cost":2,
+			"killAp":0.5
+		},
+		"healers_touch":{
+			"name":"Healer's Touch",
+			"description":"Treating a wound (with First Aid) costs half an action, and heals 2 more.",
+			"cost":2,
+			"treating":0.5,
+			"treatHeal":2
+		},
+		"shield_bearer":{
+			"name":"Shield-bearer",
+			"description":"Those of its side next to it get half its shield's armor and defense.",
+			"cost":2,
+			"shareShield":0.5
+		},
+		"clear_shot":{
+			"name":"Clear Shot",
+			"description":"Pieces in the way don't spoil its aim, shooting or throwing.",
+			"cost":2,
+			"clearShot":true
+		},
+		"good_care":{
+			"name":"Good Care",
+			"description":"What it wears and wields wears out half as fast.",
+			"cost":2,
+			"wear":0.5
+		},
+		"hardy":{
+			"name":"Hardy",
+			"description":"Its thirst and hunger go down a quarter slower.",
+			"cost":2,
+			"appetite":0.75
+		},
+		"sea_legs":{
+			"name":"Sea Legs",
+			"description":"Never slips, and the wind can't push it.",
+			"cost":2,
+			"sureFooted":true
+		},
+		"juggler":{
+			"name":"Juggler",
+			"description":"Throwing something small, a dagger or a dart, costs it half an action.",
+			"cost":2,
+			"smallThrow":0.5
+		},
+		"silver_tongue":{
+			"name":"Silver Tongue",
+			"description":"People think 2 better of it than they would.",
+			"cost":2,
+			"attitude":2
+		},
+		"strong_back":{
+			"name":"Strong Back",
+			"description":"Carries a quarter more.",
+			"cost":2,
+			"carry":1.25
+		},
+		"armor_breaker":{
+			"name":"Armor Breaker",
+			"description":"Its blows and throws have 2 more penetration.",
+			"cost":2,
+			"penetration":2
+		},
+		"breaker":{
+			"name":"Breaker",
+			"description":"Does twice the damage to walls, doors, chests and the like.",
+			"cost":2,
+			"breaks":2
+		},
+		"woodsman":{
+			"name":"Woodsman",
+			"description":"Mud, sand, loose stone and other rough ground cost it nothing extra.",
+			"cost":2,
+			"roughGround":true
+		},
+		"brawler":{
+			"name":"Brawler",
+			"description":"Its critical hits with its fists knock what they hit down.",
+			"cost":2,
+			"floors":true
 		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{
@@ -693,7 +785,8 @@
 		"urchin":{
 			"name":"Urchin",
 			"description":"Grew up on the streets: quick fingers, a hard shell, little schooling and less charm.",
-			"boon":{"skills":{"short_blades":1}},
+			"traits":["quick_hands"],
+			"boon":{"traits":["quick_hands"]},
 			"playable":true,
 			"statsAdj":{
 				"dex":[0, 1, 0],
@@ -712,7 +805,8 @@
 		"reaver":{
 			"name":"Reaver",
 			"description":"You've taken what you want by force.",
-			"boon":{"skills":{"long_blades":1}},
+			"traits":["bloodlust"],
+			"boon":{"traits":["bloodlust"]},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 2, 0],
@@ -748,7 +842,8 @@
 		"acolyte":{
 			"name":"Acolyte",
 			"description":"Raised in a temple, among prayers and old books.",
-			"boon":{"skills":{"first_aid":1}, "untrained":true},
+			"traits":["healers_touch"],
+			"boon":{"traits":["healers_touch"]},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 1, 0],
@@ -767,7 +862,7 @@
 		"scholar":{
 			"name":"Scholar",
 			"description":"Years in libraries have sharpened the mind, if not the body.",
-			"boon":{"xp":5},
+			// (No starting trait or boon yet: Maynard, 12-27, some knowledge, to come)
 			"playable":true,
 			"statsAdj":{
 				"int":[0, 2, 0],
@@ -785,7 +880,8 @@
 		"noble":{
 			"name":"Noble",
 			"description":"Born to privilege, trained in manners and command.",
-			"boon":{"skills":{"shields":1}},
+			"traits":["shield_bearer"],
+			"boon":{"traits":["shield_bearer"]},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 2, 0],
@@ -802,7 +898,8 @@
 		"hunter":{
 			"name":"Hunter",
 			"description":"Lived off the land, tracking game through the wild.",
-			"boon":{"skills":{"bows":1}},
+			"traits":["clear_shot"],
+			"boon":{"traits":["clear_shot"]},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 1, 0],
@@ -843,7 +940,8 @@
 		"artisan":{
 			"name":"Artisan",
 			"description":"Apprenticed to a craft: patient, precise and practical.",
-			"boon":{"skills":{"tinkering":1}, "untrained":true},
+			"traits":["good_care"],
+			"boon":{"traits":["good_care"]},
 			"playable":true,
 			"statsAdj":{
 				"dex":[0, 1, 0],
@@ -862,7 +960,8 @@
 		"hermit":{
 			"name":"Hermit",
 			"description":"Lived apart for years, alone with your thoughts.",
-			"boon":{"hp":1},
+			"traits":["hardy"],
+			"boon":{"traits":["hardy"]},
 			"playable":true,
 			"statsAdj":{
 				"wis":[0, 2, 0],
@@ -878,7 +977,8 @@
 		"sailor":{
 			"name":"Sailor",
 			"description":"Hauled ropes and rode out storms on the open sea.",
-			"boon":{"skills":{"swimming":1}},
+			"traits":["sea_legs"],
+			"boon":{"traits":["sea_legs"]},
 			"playable":true,
 			"statsAdj":{
 				"agl":[0, 1, 0],
@@ -897,7 +997,8 @@
 		"entertainer":{
 			"name":"Entertainer",
 			"description":"Sang, juggled and tumbled for coins in a traveling troupe.",
-			"boon":{"skills":{"throwing":1}},
+			"traits":["juggler"],
+			"boon":{"traits":["juggler"]},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 1, 0],
@@ -917,7 +1018,8 @@
 		"merchant":{
 			"name":"Merchant",
 			"description":"Grew up haggling over goods in the market.",
-			"boon":{"hp":1},
+			"traits":["silver_tongue"],
+			"boon":{"traits":["silver_tongue"]},
 			"playable":true,
 			"statsAdj":{
 				"cha":[0, 1, 0],
@@ -935,7 +1037,8 @@
 		"farmhand":{
 			"name":"Farmhand",
 			"description":"Worked the fields from dawn to dusk.",
-			"boon":{"skills":{"harvesting":1}, "untrained":true},
+			"traits":["strong_back"],
+			"boon":{"traits":["strong_back"]},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -954,7 +1057,8 @@
 		"clan_smith":{
 			"name":"Clan Smith",
 			"description":"Learned the forge in the halls of your clan.",
-			"boon":{"skills":{"axes":1}},
+			"traits":["armor_breaker"],
+			"boon":{"traits":["armor_breaker"]},
 			"playable":true,
 			"species":["dwarf", "mountain_dwarf", "gnome"],
 			"statsAdj":{
@@ -974,7 +1078,8 @@
 		"miner":{
 			"name":"Miner",
 			"description":"Followed the seams down into the dark, by lamplight, with a pick.",
-			"boon":{"skills":{"clubs":1}},
+			"traits":["breaker"],
+			"boon":{"traits":["breaker"]},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],
@@ -992,7 +1097,8 @@
 		"forest_warden":{
 			"name":"Forest Warden",
 			"description":"Kept watch over the old woods and the paths through them.",
-			"boon":{"skills":{"bows":1}},
+			"traits":["woodsman"],
+			"boon":{"traits":["woodsman"]},
 			"playable":true,
 			"species":["elf","wood_elf","high_elf","half_elf"],
 			"statsAdj":{
@@ -1011,7 +1117,8 @@
 		"pit_fighter":{
 			"name":"Pit Fighter",
 			"description":"Fought for coin and crowds in the fighting pits.",
-			"boon":{"skills":{"unarmed":1}},
+			"traits":["brawler"],
+			"boon":{"traits":["brawler"]},
 			"playable":true,
 			"statsAdj":{
 				"str":[0, 1, 0],

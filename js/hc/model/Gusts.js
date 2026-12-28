@@ -86,10 +86,11 @@
         
         /*  Where a wind from way from would put piece p, blowing it cells hexes (by default, as
             far as a gust in the current map does): as Knockback.knockWay, or null if it's
-            out of it (unless it's surely in it: a steady wind, see Winds.js), too heavy, or
+            out of it (unless it's surely in it: a steady wind, see Winds.js), too heavy,
+            never pushed by the wind (see Traits.js, sureFooted), or
             there's nowhere for it to go. */
         windWay: function(p, from, cells = this.gameMap.def?.gusts?.cells ?? 1, surely = false) {
-            const n = surely || this.inWind(p, from) ? Math.round(this.rule('knockBack', {cells, weight:this.weightOf(p)})) || 0 : 0;
+            const n = !this.traitHas(p, 'sureFooted') && (surely || this.inWind(p, from)) ? Math.round(this.rule('knockBack', {cells, weight:this.weightOf(p)})) || 0 : 0;
             if (n < 1) return null;
             const [x, y] = this.step(p.x, p.y, ...hex.dirs[from]);
             return this.knockWay(p, {x, y}, n, true);

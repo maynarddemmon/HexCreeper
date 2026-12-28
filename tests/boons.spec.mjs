@@ -6,6 +6,14 @@ import {startGame, clearBoard, readData, stayPut, openMenu, menuItem, T} from '.
 
 const RULES = readData('rules.json5', {real:true}).rules, REAL = readData('entities.json5', {real:true});
 
+/*  The boons these backgrounds had till 12-27, for the tests of what a boon can do besides
+    lend a trait (the data's own only lend, but the denizen's and the adventurer's): with
+    old:true for the core (see line). */
+const OLD = {
+    noble:{skills:{shields:1}}, hunter:{skills:{bows:1}}, pit_fighter:{skills:{unarmed:1}}, hermit:{hp:1}, scholar:{xp:5},
+    acolyte:{skills:{first_aid:1}, untrained:true}
+};
+
 /*  Your core at (0, 0), and pieces linked in a line below it, each {bg: its backgrounds
     (none), cha (10)}, at (1, 0), (2, 0)... as humans of level 1; the
     data as it is. On window: P(i), the i-th of them (0, your core), and put(p, x, y). */
@@ -13,7 +21,8 @@ const line = async (page, core, ...rest) => {
     await startGame(page, {realData:true});
     await clearBoard(page);
     await stayPut(page);
-    await page.evaluate(([core, rest]) => {
+    await page.evaluate(([core, rest, old]) => {
+        for (const [id, boon] of Object.entries(old)) hc.backgrounds.get(id).boon = hc.parseBoon(boon);
         const g = hc.app.game, ps = [g.getPlayerCore()], as = (p, {bg = [], cha = 10}) => {
             p.backgrounds = bg.map(id => ({id, picked:false}));
             p.stats.cha = cha;
@@ -28,19 +37,23 @@ const line = async (page, core, ...rest) => {
             g.settleBoons();
         };
         g.recomputeRanks();
-    }, [core, rest]);
+    }, [core, rest, core.old ? OLD : {}]);
 };
 
 test('every background does something for those it leads, as Maynard has them (12-25); a trait\'s boon is checked', async ({page}) => {
     await startGame(page);
-    const skill = id => ({skills:{[id]:1}}), taught = id => ({...skill(id), untrained:true});
-    expect(Object.fromEntries(Object.entries(REAL.backgrounds).map(([id, b]) => [id, b.boon]))).toEqual({
-        denizen:{damage:1}, adventurer:{share:5}, scholar:{xp:5}, hermit:{hp:1}, merchant:{hp:1},
-        urchin:skill('short_blades'), reaver:skill('long_blades'), soldier:{traits:['rally']}, noble:skill('shields'),
-        hunter:skill('bows'), forest_warden:skill('bows'), thief:{traits:['backstabber']}, entertainer:skill('throwing'),
-        clan_smith:skill('axes'), miner:skill('clubs'), pit_fighter:skill('unarmed'), sailor:skill('swimming'),
-        acolyte:taught('first_aid'), artisan:taught('tinkering'), farmhand:taught('harvesting')
+    // (All but the scholar's, to come, lend the trait they start with)
+    const own = Object.fromEntries(Object.entries(REAL.backgrounds).map(([id, b]) => [id, [b.traits ?? [], b.boon]])),
+        lends = id => [[id], {traits:[id]}];
+    expect(own).toEqual({
+        denizen:[[], {damage:1}], adventurer:[[], {share:5}], scholar:[[], undefined],
+        urchin:lends('quick_hands'), reaver:lends('bloodlust'), soldier:lends('rally'), acolyte:lends('healers_touch'), noble:lends('shield_bearer'),
+        hunter:lends('clear_shot'), thief:lends('backstabber'), artisan:lends('good_care'), hermit:lends('hardy'), sailor:lends('sea_legs'),
+        entertainer:lends('juggler'), merchant:lends('silver_tongue'), farmhand:lends('strong_back'), clan_smith:lends('armor_breaker'),
+        miner:lends('breaker'), forest_warden:lends('woodsman'), pit_fighter:lends('brawler')
     });
+    // (Each a root, dearer than what grows from it)
+    for (const [[id]] of Object.values(own)) if (id) expect([id, REAL.traits[id].cost, REAL.traits[id].requires]).toEqual([id, 2, undefined]);
     expect(await page.evaluate(() => [
         {damage:1}, {skills:{bows:2}, untrained:true}, {luck:1}, {damage:-1}, {skills:{bows:'x'}}, 5,
         {traits:['a', 'b']}, {traits:'a'}, {traits:['-a']}
@@ -85,7 +98,7 @@ test('a boon\'s size and reach go by the leader\'s charisma, its reach by its ra
 
 test('it reaches every one below, straight from the leader, not link by link; the best of one kind, different ones all; the top has none', async ({page}) => {
     // A noble (cha 16, 5 hexes), a noble and denizen (cha 10, 2 hexes) under it, and one under that
-    await line(page, {bg:['noble'], cha:16}, {bg:['noble', 'denizen']}, {});
+    await line(page, {old:true, bg:['noble'], cha:16}, {bg:['noble', 'denizen']}, {});
     const boons = () => page.evaluate(() => [0, 1, 2].map(i =>
         Object.fromEntries(hc.app.game.boonsHad(P(i)).map(b => [b.key, [b.n, b.from === P(0) ? 0 : 1]]))));
     expect(await boons()).toEqual([{}, {'skill:shields':[4, 0]}, {'skill:shields':[4, 0], damage:[1, 1]}]);
@@ -107,7 +120,7 @@ test('it reaches every one below, straight from the leader, not link by link; th
 });
 
 test('what they do: damage to any attack, a skill\'s level, its use untrained, and max HP, gone out of range without killing', async ({page}) => {
-    await line(page, {bg:['denizen', 'pit_fighter', 'acolyte', 'hermit'], cha:14}, {});
+    await line(page, {old:true, bg:['denizen', 'pit_fighter', 'acolyte', 'hermit'], cha:14}, {});
     const r = await page.evaluate(() => {
         const g = hc.app.game, p = P(1), out = {},
             look = () => ({damage:g.damageRange(p), dart:g.damageRange(p, {kind:'thrown', item:g.makeItem('dart'), dist:2, adj:0}),
@@ -136,7 +149,7 @@ test('what they do: damage to any attack, a skill\'s level, its use untrained, a
 });
 
 test('XP: a scholar\'s followers earn more; each adventurer above gets its share, the earner losing none, no share of a share', async ({page}) => {
-    await line(page, {bg:['adventurer'], cha:12}, {bg:['adventurer', 'scholar']}, {});
+    await line(page, {old:true, bg:['adventurer'], cha:12}, {bg:['adventurer', 'scholar']}, {});
     const xp = async far => page.evaluate(far => {
         const g = hc.app.game;
         g.gameMap.rules.xpToLevel = '1000';
@@ -216,7 +229,7 @@ test('the sheet says what it gives, how far, and what it has from whom; Attach a
     await expect(menuItem(page, T('btn-swap'))).toBeVisible();
     await expect(menuItem(page, T('btn-detach'))).toBeHidden();
     await page.keyboard.press('Escape');
-    await line(page, {bg:['noble', 'acolyte'], cha:14}, {bg:['hunter']});
+    await line(page, {old:true, bg:['noble', 'acolyte'], cha:14}, {bg:['hunter']});
     await page.evaluate(() => {
         P(0).name = 'Ana';
         hc.app.game.selectedId = P(1).id;
@@ -278,12 +291,12 @@ test('out of the thief\'s range, or not led by it, it has no more damage flankin
         const g = hc.app.game, out = [], helper = g.addPiece('core', 'player', -1, 1);
         // (At (1, 0) still, the enemy flanked by it and the helper; the thief 6 off)
         put(P(0), -5, 0);
-        out.push(g.traitsLent(P(1)), more(1));
+        out.push(g.traitsWith(P(1), 'flankDamage').map(t => t.id), more(1));
         put(P(0), 0, 0);
-        out.push(g.traitsLent(P(1)), more(1));
+        out.push(g.traitsWith(P(1), 'flankDamage').map(t => t.id), more(1));
         g.setParent?.(P(1), null);
         P(1).parentId = null;
-        out.push(g.traitsLent(P(1)), more(1), !!helper);
+        out.push(g.traitsWith(P(1), 'flankDamage').map(t => t.id), more(1), !!helper);
         return out;
     })).toEqual([[], [0, 0], ['backstabber'], [1, 1], [], [0, 0], true]);
 });

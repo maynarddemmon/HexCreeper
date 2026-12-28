@@ -155,10 +155,14 @@
             carries could treat (see treatKinds, treatable); p has the points, and isn't
             asleep. */
         canTreat: function(p, q, kind = null, woundId = null) {
-            return this.canAct(p) && q?.owner === 'player' && this.inReach(p, q.x, q.y, this.heightOf(q)) &&
+            return this.canAct(p, 'treatCost') && q?.owner === 'player' && this.inReach(p, q.x, q.y, this.heightOf(q)) &&
                 this.treatKinds(p).some(k => (kind === null || k === kind) &&
                     this.treatable(q, k).some(w => woundId === null || w.id === woundId));
         },
+        
+        /*  What treating a wound costs piece p: an action, times its traits' treating (see
+            Traits.js). */
+        treatCost: function(p) {return this.costing(this.actionCost(p) * this.traitTimes(p, 'treating'));},
         
         /*  The Use actions of piece p treating piece q (see canTreat): TREAT + '<kind>:<wound
             id>' for each kind of item it carries that treats, and each wound of q's it
@@ -189,12 +193,12 @@
         },
         
         /*  What piece p adds to what it heals treating: the firstAidBonus rule's, rounded
-            down. */
+            down, and its traits' treatHeal (see Traits.js). */
         firstAidBonus: function(p) {
             const vars = {
                 ...this.statVars(p), skill:this.skillLevel(p, SKILL_FIRST_AID), value:this.skillValue(p, SKILL_FIRST_AID)
             };
-            return Math.floor(this.rule('firstAidBonus', vars)) || 0;
+            return (Math.floor(this.rule('firstAidBonus', vars)) || 0) + this.traitSum(p, 'treatHeal');
         },
         
         /*  What piece p treating a wound of damage type type with the kind of item with id
@@ -206,7 +210,7 @@
         },
         
         /*  Piece p of yours treats wound woundId of piece q with the kind of item with id
-            kind (see canTreat), for an action: a d100 roll as an attack's (see treatOdds,
+            kind (see canTreat), for its treatCost: a d100 roll as an attack's (see treatOdds,
             Combat.outcomeOf). A success heals that wound (a critical one too) by kind's
             heal range, rolled as damage is (see Combat.rollRange), plus p's firstAidBonus;
             a critical success, by the most of that, and a critical wound is made a wound
@@ -216,7 +220,7 @@
             critical, or a critical one worse by kind's fumble range, rolled (see
             Vitals.worsenWound: that can kill). Logged, and shown. Returns whether it did. */
         playerTreat: function(p, q, kind, woundId) {
-            return this.doAction(p, this.canTreat(p, q, kind, woundId), null, () => {
+            return this.doAction(p, this.canTreat(p, q, kind, woundId), () => this.treatCost(p), () => {
                 const wound = q.wounds.find(w => w.id === woundId),
                     item = pkg.items.get(kind),
                     difficulty = this.treatDifficulty(wound),

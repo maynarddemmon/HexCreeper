@@ -32,7 +32,8 @@
 (pkg => {
     'use strict';
     
-    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, PARENT_DEATHS} = pkg,
+    const {PIECE_TYPES, VITAL_UNIT, EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, PARENT_DEATHS, AP_UNIT} = pkg,
+        {I18N:{get:i18n}} = myt,
         
         /*  What a piece of yours can do on the board on its turn, by id: a move (a click or a
             key), and what the piece menu's items of the same ids do (see App.js, menuItems).
@@ -592,6 +593,13 @@
             this.fx(target.x, target.y, '', col, {burst:true, piece:{...target}});
             if (lost.some(g => g.id === this.playerCoreId)) this.endGame('lost');
             this.recomputeRanks();
+            // (Killing one of the other side gives it points back, with a trait for it: once it has
+            // paid for the blow, see Combat.spend; Traits.js, killAp)
+            const back = attacker && attacker.owner !== target.owner && this.pieces.has(attacker.id) ? this.traitSum(attacker, 'killAp') : 0;
+            if (back) {
+                attacker.killAp = (attacker.killAp ?? 0) + Math.round(back * AP_UNIT);
+                this.fx(attacker.x, attacker.y, i18n('fx-kill-ap', back), '--gain', {follow:attacker.id});
+            }
             const enemies = lost.filter(g => g.owner !== 'player');
             if (skill && attacker?.owner === 'player' && enemies.length) {
                 const xp = enemies.reduce((n, g) => n + this.killXp(g), 0);
@@ -671,10 +679,10 @@
             line of fire, past the cells next to it) with something there to attack (see
             Attacks.thingAt: an enemy, else a fixture with HP, else a solid, whether or not it
             could do it any harm), or throwing, with nothing there (target null: what's
-            thrown lands there). None if it isn't yours or hasn't the points (more, for a
-            throw of something packed: see Attacks.throwCost). */
+            thrown lands there). None if it isn't yours or hasn't the points (its own,
+            for a throw: see Attacks.throwCost). */
         attackTargets: function(p, throwing = null) {
-            if (!this.canAct(p) || (throwing && !this.canAfford(p, this.throwCost(p, throwing)))) return [];
+            if (throwing ? p?.owner !== 'player' || !this.canAfford(p, this.throwCost(p, throwing)) : !this.canAct(p)) return [];
             const out = [],
                 reach = Math.max(1, ...(this.rangeBands(p, throwing)?.bands ?? []).map(b => b.to)),
                 kit = this.attackKit(p, throwing),
@@ -778,7 +786,7 @@
             AutoFight.js). */
         keepsTurn: function() {
             return this.allPiecesOf('player').some(p => !this.seesToItself(p) &&
-                this.withMap(this.mapOf(p), () => KEEPS_TURN.some(id => this.canDo(id, p))));
+                this.withMap(this.mapOf(p), () => KEEPS_TURN.some(id => this.canDo(id, p)) || this.canThrowSmall(p)));
         },
         
         playerWait: function() {

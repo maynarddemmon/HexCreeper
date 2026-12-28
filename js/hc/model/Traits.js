@@ -42,16 +42,41 @@
       - More damage when it strikes in melee, with a weapon or without ("strikes", dice
         by damage type: Maynard, 12-23, a storm orc's {"shock":[1, 2]}), each stopped as
         that type is (see Attacks.attackDamage).
-      - More damage to a piece it's flanking ("flankDamage", a number, added to its attack's:
-        Maynard, 12-27, a thief's backstabber): one that's flanked, by it and at least one
-        more (see Combat.flankExtra).
-      - Against one that hasn't noticed it (see Stealth.js): more damage ("sneakDamage",
-        a number, likewise), and a higher chance of a critical hit ("sneakCrit", in %, added:
-        see Combat.critOdds).
-      - From how much nearer it has to be to be noticed ("seenFrom": how far an enemy sees
-        it, times this, over 0 to 1: see Stealth.noticeChance).
-      - Whether it can rally ("rally": true; Maynard, 12-27: anyone could before; see
-        Combat.canRally).
+      - What it can do that others can't (Maynard, 12-27: backgrounds' starting traits, and
+        those bought with levels), asked for as it's done, so a leader's boon can lend it
+        (see Boons.js, traitsWith). Numbers, those of several traits added up:
+            flankDamage  more damage to a piece it's flanking: one that's flanked, by it
+                         and at least one more (see Combat.flankExtra)
+            sneakDamage  more damage to one that hasn't noticed it (see Combat.sneakExtra,
+                         Stealth.js); and
+            sneakCrit    a higher chance (in %) of a critical hit on it
+            killAp       action points back for killing an enemy (see Game.hurt)
+            treatHeal    more HP healed treating a wound (see SkillUses.firstAidBonus)
+            penetration  more penetration in melee and throwing (see
+                         Attacks.attackPenetration)
+            attitude     how much better people think of it (see Recruits.attitudeOf)
+        What something of its is times, multiplied together:
+            seenFrom     how far an enemy sees it from (see Stealth.noticeChance)
+            handling     what equipping, taking, dropping and transferring cost it, and
+                         getting out what's packed (see Combat.js, ACTION_COSTS)
+            treating     what treating a wound costs it (see SkillUses.treatCost)
+            wear         the chance what it has equipped wears (see Durability.wear)
+            appetite     how fast its thirst and hunger go down (see Needs.needsSpend)
+            smallThrow   what throwing something small costs it (see Attacks.throwCost)
+            carry        how much it can carry (see Items.inventoryLimits)
+            breaks       its damage to walls and fixtures (see Combat.toolBonus)
+        A share:
+            shareShield  of what its shield gives it, that those of its side next to it
+                         get (see Attacks.sharedShield; the most of any)
+        And whether (true):
+            rally        it can rally (anyone could before; see Combat.canRally)
+            clearShot    pieces in the way don't spoil its aim (see Attacks.attackKit)
+            sureFooted   it never slips (see Prone.slipChanceAt), nor is pushed by the
+                         wind (see Gusts.windWay)
+            roughGround  dear going costs it no more than plain ground (see
+                         Terrain.moveCostAt)
+            floors       its critical hits unarmed knock what they hit down (see
+                         Combat.strike)
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
         and the traits it takes first ("requires": see TraitPoints.js).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
@@ -103,6 +128,11 @@
         
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
+        // What it can do that others can't (see above): numbers added, factors multiplied (and
+        // a share), and whether
+        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude'],
+        FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'shareShield'],
+        FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors'],
         // The attributes a trait (or a species) can give a base for, and adjust
         BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],
         ADJS = ['heightAdj', 'statsAdj'],
@@ -184,7 +214,7 @@
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes, attack and leap (see above), each or null; flankDamage and sneakDamage, sneakCrit (0 for none), seenFrom (1 if not given), rally; cost (0: it can't be bought), requires; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
+            {} for none; strikes, attack and leap (see above), each or null; what it can do (SUMS, 0 for none, FACTORS, null, and FLAGS); cost (0: it can't be bought), requires; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
             null if it isn't, saying why in at (a Problems: see Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
@@ -208,11 +238,10 @@
                         'should be {damage type:% (0 to 100), or [min, max]}'],
                     ['strikes', entry.strikes === undefined || pkg.Damage.isMap(entry.strikes, natRange, {types:true}),
                         'should be dice by damage type ({"shock":[1, 2]})'],
-                    ['flankDamage', entry.flankDamage === undefined || Number.isInteger(entry.flankDamage), 'should be a whole number, if given'],
-                    ['sneakDamage', entry.sneakDamage === undefined || Number.isInteger(entry.sneakDamage), 'should be a whole number, if given'],
-                    ['sneakCrit', entry.sneakCrit === undefined || nat(entry.sneakCrit), 'should be ' + nat.says + ' (%), if given'],
-                    ['seenFrom', entry.seenFrom === undefined || (pos(entry.seenFrom) && entry.seenFrom <= 1), 'should be over 0, at most 1'],
-                    ['rally', optBool],
+                    ...SUMS.map(f => [f, entry[f] === undefined || (f === 'killAp' ? pos(entry[f]) : Number.isInteger(entry[f])),
+                        'should be ' + (f === 'killAp' ? pos.says : 'a whole number') + ', if given']),
+                    ...FACTORS.map(f => [f, entry[f] === undefined || pos(entry[f]), 'should be ' + pos.says + ', if given']),
+                    ...FLAGS.map(f => [f, optBool]),
                     ['cost', entry.cost === undefined || (nat(entry.cost) && entry.cost > 0), 'should be a whole number, at least 1, if given'],
                     ['requires', pkg.isTraitRequires],
                     ['attack', entry.attack === undefined || !!attack,
@@ -226,8 +255,9 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null), flankDamage:entry.flankDamage ?? 0,
-                sneakDamage:entry.sneakDamage ?? 0, sneakCrit:entry.sneakCrit ?? 0, seenFrom:entry.seenFrom ?? 1, rally:entry.rally === true,
+                strikes:structuredClone(entry.strikes ?? null),
+                ...Object.fromEntries([...SUMS.map(f => [f, entry[f] ?? 0]), ...FACTORS.map(f => [f, entry[f] ?? null]),
+                    ...FLAGS.map(f => [f, entry[f] === true])]),
                 cost:entry.cost ?? 0, requires:[...entry.requires ?? []], attack, leap, boon,
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
@@ -525,25 +555,28 @@
             return {trained, favored};
         },
         
-        /*  The traits that add to piece p's attacks as it stands: its own, and those lent to
-            it (see Boons.traitsLent), as the data has them. */
-        strikeTraits: function(p) {
-            const add = this.keptOf(p, 'strikes', () => this.traitIds(p).map(pkg.traitById).filter(t => t.strikes || t.flankDamage || t.sneakDamage || t.sneakCrit));
-            return p.parentId ? [...add, ...this.traitsLent(p).map(pkg.traitById)] : add;
+        /*  The traits piece p has as it stands that give field (one of those it does something
+            with as it's done: strikes, SUMS, FACTORS or FLAGS, see above), as the data has
+            them: its own, and those lent to it by whoever leads it, near enough (see
+            Boons.js), each once. */
+        traitsWith: function(p, field) {
+            const own = this.keptOf(p, 'with:' + field, () => this.traitIds(p).map(pkg.traitById).filter(t => t[field]));
+            let lent = null;
+            for (let a = p.parentId ? this.parent(p) : null; a; a = this.parent(a)) {
+                const lends = this.keptOf(a, 'lends:' + field, () => pkg.boonTraits(this.boonsGiven(a)).map(pkg.traitById).filter(t => t?.[field]));
+                // (Whether it's near enough last, as it's the most work)
+                if (lends.some(t => !own.includes(t) && !lent?.includes(t)) && this.boonSize(a) > 0 && this.inBoonRange(a, p)) {
+                    lent = [...new Set([...lent ?? [], ...lends.filter(t => !own.includes(t))])];
+                }
+            }
+            return lent ? [...own, ...lent] : own;
         },
         
-        /*  How far piece p's traits let an enemy see it from, times how far it sees (see
-            above: seenFrom). */
-        seenFrom: function(p) {
-            return this.keptOf(p, 'seenFrom', () => this.traitIds(p).reduce((n, id) => n * pkg.traitById(id).seenFrom, 1));
-        },
-        
-        /*  Whether piece p has a trait that lets it rally, or is lent one (see
-            Boons.traitsLent). */
-        knowsRally: function(p) {
-            const rallies = id => pkg.traitById(id).rally;
-            return this.traitIds(p).some(rallies) || this.traitsLent(p).some(rallies);
-        },
+        /*  What piece p's traits (see traitsWith) come to for field: added up (one of SUMS),
+            multiplied (one of FACTORS), or whether any has it (one of FLAGS). */
+        traitSum: function(p, field) {return this.traitsWith(p, field).reduce((n, t) => n + t[field], 0);},
+        traitTimes: function(p, field) {return this.traitsWith(p, field).reduce((n, t) => n * t[field], 1);},
+        traitHas: function(p, field) {return this.traitsWith(p, field).length > 0;},
         
         /*  The attacks of its own piece p has past the cells next to it, its traits' (see
             above): [{id (the trait's), cost (what it costs: its apCost's points, in

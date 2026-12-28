@@ -66,10 +66,10 @@
         
         /*  The chance (%) piece p slips stepping onto (x, y): the slipChance rule's, of its
             slip (see slipAt) and p's stats, times its grip's (see gripOf), rounded, from 0
-            to 100; 0 if it's prone already. */
+            to 100; 0 if it's prone already, or never slips (see Traits.js, sureFooted). */
         slipChanceAt: function(p, x, y) {
             const slip = this.isProne(p) ? 0 : this.slipAt(x, y);
-            return slip > 0 ? clamp(Math.round((this.rule('slipChance', {...this.statVars(p), slip}) || 0) * this.gripOf(p).slip), 0, 100) : 0;
+            return slip > 0 && !this.traitHas(p, 'sureFooted') ? clamp(Math.round((this.rule('slipChance', {...this.statVars(p), slip}) || 0) * this.gripOf(p).slip), 0, 100) : 0;
         },
         
         /*  How piece p holds the ground, by what it wears (Maynard, 12-22: crampons; see

@@ -1045,7 +1045,8 @@
         
         // ---- Inventories ----
         /*  The most holder (a piece, a cell's ground, a fixture or an item) can hold:
-            {capacity, weight, volume}; a piece no capacity of its own (see stow). */
+            {capacity, weight, volume}; a piece no capacity of its own (see stow), and more
+            with a trait for it (see Traits.js, carry). */
         inventoryLimits: function(holder) {
             let limits;
             if (holder.kind !== undefined) {
@@ -1054,7 +1055,8 @@
                 limits = this.fixtureType(holder).inventory ?? NO_ROOM;
             } else if (holder.owner !== undefined) {
                 const vars = this.statVars(holder),
-                    limit = (id, v = vars) => Math.max(0, this.rule(id, v)) || 0;
+                    carry = this.traitTimes(holder, 'carry'),
+                    limit = (id, v = vars) => Math.max(0, this.rule(id, v) * carry) || 0;
                 limits = {
                     capacity:Infinity,
                     weight:limit('carryWeight'),

@@ -446,6 +446,7 @@ test('T throws what\'s to hand in a quiver or a scabbard (Maynard, 12-26: picked
                 return it;
             },
             into = (holder, kind, n = 1) => g.addItem(holder, g.makeItem(kind, n), true);
+        c.backgrounds = []; // (no Quick Hands, which make getting it out cheaper: see Traits.js)
         g.gameMap.rules.apPool = '100';
         g.combatRoll = () => 0;     // (hits: a miss lands astray, see Attacks.landingOf)
         g.gameMap.enemyAI.takeTurn = () => {};

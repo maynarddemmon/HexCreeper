@@ -164,6 +164,7 @@
                 case 'leap': text = i18n('log-leap', a); break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)
+                case 'floored': text = i18n('log-floored', a, d); break;
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
                 // (A creature generator: see Spawners.js)

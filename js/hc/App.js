@@ -612,7 +612,7 @@
                     // (Only one with a trait for it, or lent one: Maynard, 12-27)
                     id:'rally',
                     label:() => i18n('btn-rally'),
-                    shown:() => !!sel() && game.knowsRally(sel()),
+                    shown:() => !!sel() && game.traitHas(sel(), 'rally'),
                     tip:() => {
                         const p = sel();
                         return p ? i18n('tip-rally',
@@ -745,7 +745,7 @@
             items:[
                 ...game.throwables(p).map(it => ({
                     label:() => game.itemLabel(it),
-                    tip:() => i18n('tip-throw-item', game.itemName(it), it.count, formatAp(game.actionCost(p))),
+                    tip:() => i18n('tip-throw-item', game.itemName(it), it.count, formatAp(game.throwCost(p, it))),
                     enabled:() => game.throwables(p).includes(it),
                     run:() => throwWith(it)
                 })),

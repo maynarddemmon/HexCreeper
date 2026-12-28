@@ -57,7 +57,10 @@
         ACCURACY = {melee:'meleeAccuracy', thrown:'thrownAccuracy', ranged:'rangedAccuracy', innate:'thrownAccuracy'},
         
         // What's thrown does, if it isn't a weapon (a rock): nothing but its damage bonus
-        THROWN_DAMAGE = {bludgeoning:[0, 0]};
+        THROWN_DAMAGE = {bludgeoning:[0, 0]},
+        
+        SMALL_THROW = 100,  // the most something small to throw takes up, mL: a dagger, a dart (see throwCost)
+        NO_SHIELD = {armor:() => 0, defense:0}; // (see sharedShield)
     
     pkg.Attacks = new JS.Module('Attacks', {
         /*  Piece p's weapon's attacks (see above): its melee range at least. */
@@ -93,10 +96,19 @@
         /*  Whether piece p can throw item it: it's to hand, or packed (see above). */
         hasToThrow: function(p, it) {return this.throwables(p).includes(it) || this.packedThrowables(p).includes(it);},
         
-        /*  What throwing item it costs piece p: an action, and if it isn't to hand (see
+        /*  What throwing item it costs piece p: an action (less, for something small, with a
+            trait for it: see Traits.js, smallThrow), and if it isn't to hand (see
             packedThrowables), the unpackCost rule's more. */
         throwCost: function(p, it) {
-            return this.actionCost(p) + (this.packedThrowables(p).includes(it) ? this.unpackCost(p) : 0);
+            const small = this.itemKind(it).volume <= SMALL_THROW ? this.traitTimes(p, 'smallThrow') : 1;
+            return this.costing(this.actionCost(p) * small) + (this.packedThrowables(p).includes(it) ? this.unpackCost(p) : 0);
+        },
+        
+        /*  Whether piece p can still throw something small at an enemy, for less than an action
+            (see throwCost), so its turn doesn't end by itself (see Game.keepsTurn). */
+        canThrowSmall: function(p) {
+            return this.traitHas(p, 'smallThrow') && this.throwables(p).some(it => !it.equipped && this.canAfford(p, this.throwCost(p, it)) &&
+                this.throwCost(p, it) < this.actionCost(p) && this.attackTargets(p, it).some(t => t.target?.owner === 'enemy'));
         },
         
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
@@ -184,7 +196,7 @@
             throwing), meleeHeight (how far up or down it reaches: see meleeHeightReachOf),
             shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), innate (given one of its own attacks, only that: see
-            Traits.innateAttacks), throwIncrements, pieceInLine (the rule's), rangePenalty(n)
+            Traits.innateAttacks), throwIncrements, pieceInLine (the rule's; 0 with a trait for it: Traits.js, clearShot), rangePenalty(n)
             (the rule's, for range increment n)}. Worked out once for many targets (see
             Game.attackTargets). */
         attackKit: function(p, throwing = null, innate = null) {
@@ -201,7 +213,7 @@
                 shot, ammo:armed && shot ? this.findAmmo(p, shot.ammo) : null,
                 item, thrown:item ? this.itemKind(item).equip.attacks.thrown : null, innate,
                 throwIncrements:item || innate ? this.throwIncrements(p) : 0,
-                pieceInLine:this.rule('pieceInLine', this.statVars(p)) || 0,
+                pieceInLine:this.traitHas(p, 'clearShot') ? 0 : this.rule('pieceInLine', this.statVars(p)) || 0,
                 rangePenalty:n => {
                     if (!penalties.has(n)) penalties.set(n, this.rule('rangePenalty', {rangeIncrement:n}) || 0);
                     return penalties.get(n);
@@ -271,7 +283,8 @@
         
         /*  Piece p's defense: the defense rule's (of dodge, its Dodge's value, as well as its
             level and stats), rounded down, what its skills with what it wears add to it (a
-            shield: see Skills.wornBonuses), and for what it wears (all it has equipped
+            shield: see Skills.wornBonuses), what a shield next to it does (see
+            sharedShield), and for what it wears (all it has equipped
             but its weapon: armor, a shield), the misfitPenalty
             rule's (of how many points its stats are outside what they require, all told: see
             Equipment.misfitOf). */
@@ -280,7 +293,29 @@
                     .reduce((n, it) => n + this.misfitOf(p, it), 0),
                 vars = {...this.statVars(p), dodge:this.skillValue(p, SKILL_DODGE)},
                 defense = Math.floor(this.rule('defense', vars)) || 0;
-            return defense + this.wornBonus(p, 'defense') + this.misfitAdj(misfit) + this.effectDefense(p);
+            return defense + this.wornBonus(p, 'defense') + this.sharedShield(p).defense + this.misfitAdj(misfit) + this.effectDefense(p);
+        },
+        
+        /*  What piece p gets of the shield of one of its side next to it with a trait to share
+            it (Maynard, 12-27: see Traits.js, shareShield), the best of them: {armor(type)
+            (its armor's share, against damage type type), defense (of what that one's skill
+            with it adds: see Skills.wornBonuses)}, each rounded down. */
+        sharedShield: function(p) {
+            let best = NO_SHIELD, most = 0;
+            for (const [x, y] of this.neighbors(p.x, p.y)) {
+                const q = this.pieceAt(x, y);
+                if (!q || q === p || q.owner !== p.owner || !this.traitHas(q, 'shareShield')) continue;
+                const share = Math.max(...this.traitsWith(q, 'shareShield').map(t => t.shareShield)),
+                    shield = this.equipment(q).find(it => pkg.skills.get(this.itemSkill(it))?.worn === 'defense' && !this.isBroken(it));
+                if (!shield) continue;
+                const armor = type => Math.floor(share * this.itemArmor(shield, type) * (this.conditionOf(shield)?.armor ?? 1)),
+                    defense = Math.floor(share * this.wornBonus(q, 'defense')), worth = 1 + armor(pkg.DAMAGE_BLUDGEONING) + defense;
+                if (worth > most) {
+                    most = worth;
+                    best = {armor, defense};
+                }
+            }
+            return best;
         },
         
         /*  The misfitPenalty rule's for misfit points (see above): 0 for none. */
@@ -312,7 +347,7 @@
             } else if (attack?.kind === 'innate') {
                 retval = [attack.innate.damage, null];
             } else {
-                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.strikeTraits(p).map(t => t.strikes).filter(Boolean);
+                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.traitsWith(p, 'strikes').map(t => t.strikes);
                 retval = [more.length && own ? more.reduce((dice, m) => {
                     const sum = {...dice};
                     for (const [type, [lo, hi]] of Object.entries(m)) sum[type] = [(dice[type]?.[0] ?? 0) + lo, (dice[type]?.[1] ?? 0) + hi];
@@ -324,9 +359,9 @@
         
         /*  Piece p's attack's penetration (see Combat.penetrationFor): [its own (by damage
             type: see Damage.js), what it adds to each type (its penetrationBonus, if more
-            than 0; a shot's, and an innate attack's, nothing)]. */
+            than 0, and its traits' penetration; a shot's, and an innate attack's, nothing)]. */
         attackPenetration: function(p, attack) {
-            const bonus = Math.max(0, this.statRule('penetrationBonus', p));
+            const bonus = Math.max(0, this.statRule('penetrationBonus', p)) + this.traitSum(p, 'penetration');
             return attack?.kind === 'innate' ? [0, 0] :
                 attack?.kind === 'thrown' ? [this.itemKind(attack.item).equip.penetration, bonus] :
                 attack?.kind === 'ranged' ? [this.itemKind(attack.ammo.item).ammo.penetration, 0] :

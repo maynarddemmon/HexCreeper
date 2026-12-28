@@ -78,7 +78,7 @@ test('a trait\'s cost and what it requires are checked', async ({page}) => {
         console.error = (...args) => said.push(args.join(' '));
         hc.traits.define({
             fine:{name:'f', description:'', cost:1, requires:['a', 'b|c']}, zero:{name:'z', description:'', cost:0},
-            text:{name:'t', description:'', requires:'a'}, blank:{name:'b', description:'', requires:['a|']}, far:{name:'n', description:'', seenFrom:2}
+            text:{name:'t', description:'', requires:'a'}, blank:{name:'b', description:'', requires:['a|']}, far:{name:'n', description:'', seenFrom:0}
         });
         console.error = was;
         return [hc.traits.list().map(t => t.id), hc.traitsRequired(hc.traits.get('fine')), said.length];
@@ -140,7 +140,7 @@ test('a stat a bought trait changes changes, and shows as it would before it\'s 
 test('the thief\'s: more damage flanking, more to one that hasn\'t noticed you, more criticals on it, and noticed from nearer', async ({page}) => {
     const {backstabber, cutthroat, ambusher, assassin, light_step} = REAL.traits;
     expect([backstabber.cost, cutthroat.requires, ambusher.requires, assassin.requires, light_step.requires])
-        .toEqual([2, ['backstabber'], ['backstabber'], ['ambusher'], ['backstabber']]);
+        .toEqual([2, ['backstabber'], ['backstabber'], ['ambusher'], ['backstabber|woodsman']]);
     await setUp(page);
     expect(await page.evaluate(() => {
         c.backgrounds = [];

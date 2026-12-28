@@ -283,11 +283,12 @@
             stepCost): its surface's moveCost (see surfaceAt, Solids.js), or 1, times its
             fixture's (see Fixtures.fixtureMoveCost: 1 for one in the way, so a door costs
             what its floor does once it's open), times its wading for a piece height meters tall
-            (a human's, if not given: see Swimming.wadeFactor). */
-        moveCostAt: function(x, y, height) {
+            (a human's, if not given: see Swimming.wadeFactor). With sure, for a piece dear
+            going costs no more than plain (see Traits.js, roughGround): but its wading. */
+        moveCostAt: function(x, y, height, sure = false) {
             // (On a ramp, its deck's, not what's under it: see Fixtures.js, ramp)
-            return (this.rampAt(x, y) || this.liftAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y) *
-                this.wadeFactor(x, y, height);
+            const cost = (this.rampAt(x, y) || this.liftAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);
+            return (sure ? Math.min(1, cost) : cost) * this.wadeFactor(x, y, height);
         },
         
         // ---- Heights (see above) ----
@@ -439,9 +440,10 @@
         /*  What a step from (ax, ay) onto (bx, by) costs, as a multiple of an action: onto it
             (moveCostAt: its wading for a piece height meters tall, a human if not given: see
             Swimming.wadeFactor) times its climb (climbFactor, of its climb in a liquid: see
-            Swimming.climbRiseOf), and the wind's (see Winds.windStepOf). */
-        stepCost: function(ax, ay, bx, by, height) {
-            return this.moveCostAt(bx, by, height) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height)) * this.windStepOf(ax, ay, bx, by);
+            Swimming.climbRiseOf), and the wind's (see Winds.windStepOf). sure as
+            moveCostAt's. */
+        stepCost: function(ax, ay, bx, by, height, sure = false) {
+            return this.moveCostAt(bx, by, height, sure) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height)) * this.windStepOf(ax, ay, bx, by);
         },
         
         /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each

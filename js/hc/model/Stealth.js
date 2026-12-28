@@ -51,8 +51,8 @@
         /*  How likely (in %) enemy e, unaware, is to notice your piece p this turn: 0 if it
             can't see it (see above), or p's on a safe map. */
         noticeChance: function(e, p) {
-            // (Not as far, for one with a trait for it: see Traits.seenFrom)
-            const range = this.perceptionOf(e) * this.seenFrom(p), distance = this.cellDist(e, p);
+            // (Not as far, for one with a trait for it: see Traits.js, seenFrom)
+            const range = this.perceptionOf(e) * this.traitTimes(p, 'seenFrom'), distance = this.cellDist(e, p);
             if (distance > range || this.mapAt(p.x, p.y)?.safe) return 0;
             const chance = Math.floor(this.rule('noticeChance', {distance, range, stealth:this.skillValue(p, SKILL_STEALTH), level:e.level})) || 0;
             return chance > 0 && this.canSee(e, p, this.wayTo(e, p), {...this.lookOf(e), vision:range}) ? clamp(chance, 0, 100) : 0;

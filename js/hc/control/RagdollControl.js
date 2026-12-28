@@ -960,12 +960,12 @@
                     },
                     parts = i18n(a.tgt ? 'say-treat' : 'say-treat-open').split(/(\{\w+\})/).filter(Boolean)
                         .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part}),
-                    problem = complete && !game.canTreat(p, q, kind, w.id) ? why(game.canAfford(p) ? 'treat' : 'ap') : '',
+                    problem = complete && !game.canTreat(p, q, kind, w.id) ? why(game.canAfford(p, game.treatCost(p)) ? 'treat' : 'ap') : '',
                     [min, max] = complete ? game.treatHeal(p, kind, w.type) : [0, 0],
                     canAmount = complete && !pre && wounds.length > 1;
                 return {
                     parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
-                    ask:askOf(a), complete, problem, cost:complete ? cost(game.actionCost(p)) : '', most:0, ml:w?.id ?? null,
+                    ask:askOf(a), complete, problem, cost:complete ? cost(game.treatCost(p)) : '', most:0, ml:w?.id ?? null,
                     canAmount, asks:canAmount && !problem,
                     choices:canAmount ? wounds.map(x => ({value:x.id, text:pkg.woundText(x), on:x === w})) : null,
                     note:complete && !problem ? i18n('say-treat-odds', game.treatOdds(p, w).chance, min, max) : ''

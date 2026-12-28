@@ -94,10 +94,10 @@
             seen, if unseen is true; 0 for one it can't go on. @private */
         _stepCosts: function(p, unseen) {
             const height = this.heightOf(p),
-                grip = this.gripOf(p),
+                grip = this.gripOf(p), sure = this.traitHas(p, 'roughGround'),
                 pieceCost = (k, x, y) => {
                     const id = this.gameMap.board.get(k),
-                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height) * this.gripCost(grip, x, y)));
+                        step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height, sure) * this.gripCost(grip, x, y)));
                     return id === undefined ? step : this.pieces.get(id)?.owner === p.owner ? SWARM_COST * step : 0;
                 },
                 costs = new Map(),

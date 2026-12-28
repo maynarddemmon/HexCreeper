@@ -172,9 +172,10 @@
         
         // ---- What they think of you ----
         /*  What one for hire, n, thinks of piece p, talking to it (see above): {attitude, why:
-            [[what, n], ...], what makes it up ('level', 'past'), those that aren't 0}. */
+            [[what, n], ...], what makes it up ('level', 'past', and 'trait', p's: see
+            Traits.js, attitude), those that aren't 0}. */
         attitudeOf: function(p, n) {
-            const why = [['level', p.level - n.level], ['past', n.attitude]].filter(([, v]) => v);
+            const why = [['level', p.level - n.level], ['past', n.attitude], ['trait', this.traitSum(p, 'attitude')]].filter(([, v]) => v);
             return {attitude:clamp(why.reduce((sum, [, v]) => sum + v, 0), -ATTITUDE_MOST, ATTITUDE_MOST), why};
         },
         

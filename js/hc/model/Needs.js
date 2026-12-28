@@ -265,10 +265,16 @@
         
         // ---- Over time ----
         /*  Piece p has spent cost action points (hundredths): each of its needs goes by its
-            ApTick for each point. */
+            ApTick for each point (thirst and hunger times its appetiteOf). */
         needsSpend: function(p, cost) {
-            for (const n of NEEDS) this.tickNeed(p, n, VITAL_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT);
+            for (const n of NEEDS) {
+                this.tickNeed(p, n, VITAL_UNIT * this.needRule(n + 'ApTick', p) * cost / AP_UNIT * (n === 'fatigue' ? 1 : this.appetiteOf(p)));
+            }
         },
+        
+        /*  What piece p's thirst and hunger go down by is times, by its traits (see Traits.js,
+            appetite). */
+        appetiteOf: function(p) {return this.traitTimes(p, 'appetite');},
         
         /*  Piece p's need ticks by delta (hundredths): as fatigue goes down at or below its
             upper, weariness builds up by the fatigueWeariness rule's share of it, rounded up
@@ -295,7 +301,7 @@
                         factor = asleep ? Math.max(0, this.needRule('sleepingNeedsFactor', p)) : 1;
                     for (const n of NEEDS.filter(n => !(still && n === 'fatigue'))) {
                         const tick = VITAL_UNIT * this.needRule(n + 'TurnTick', p);
-                        this.tickNeed(p, n, n === 'fatigue' ? tick : tick * factor);
+                        this.tickNeed(p, n, n === 'fatigue' ? tick : tick * factor * this.appetiteOf(p));
                     }
                     // (Focusing on a prayer, more: Maynard, 12-20, see Prayer.js)
                     if (this.effectOn(p, EFFECT_FOCUSING)) {

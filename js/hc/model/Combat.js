@@ -72,7 +72,7 @@
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             isNatNum, rollD100, clamp,
             TERRAIN_STEPS_PER_METER,
-            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE, SKILL_UNARMED
         } = pkg,
         
         {I18N:{get:i18n}} = myt,
@@ -102,10 +102,12 @@
             one out (see Liquids.js); soaking something up and wringing it out (see
             Absorbents.js); shovelling (see Digging.js); repairing (see Repair.js); standing
             up and lying down (see Prone.js); praying (see Prayer.js); and getting out what's
-            thrown, if it's packed (see Attacks.throwCost). */
+            thrown, if it's packed (see Attacks.throwCost). Of HANDLING, times what p's
+            traits make handling things cost (see Traits.js, handling). */
         ACTION_COSTS = ['actionCost', 'rallyCost', 'takeCost', 'dropCost', 'transferCost', 'equipCost', 'fillCost',
             'pourCost', 'soakCost', 'wringCost', 'shovelCost', 'repairCost', 'standUpCost', 'layDownCost',
             'prayCost', 'unpackCost'],
+        HANDLING = new Set(['takeCost', 'dropCost', 'transferCost', 'equipCost', 'unpackCost']),
         LEVEL_UP_MS = 1400;    // how long the rings of a level up animation take to play
     
     pkg.Combat = new JS.Module('Combat', {
@@ -129,7 +131,9 @@
         },
         
         // (What each of ACTION_COSTS costs piece p: see above)
-        ...Object.fromEntries(ACTION_COSTS.map(id => [id, function(p) {return this.costing(this.apRule(id, p));}])),
+        ...Object.fromEntries(ACTION_COSTS.map(id => [id, HANDLING.has(id) ?
+            function(p) {return this.costing(this.apRule(id, p) * this.traitTimes(p, 'handling'));} :
+            function(p) {return this.costing(this.apRule(id, p));}])),
         
         /*  What an action costing cost (hundredths) costs, rounded: at least MIN_COST.
             Every action point cost is (a move's, by its action's). */
@@ -150,7 +154,7 @@
             // (Each by its own height, for wading: see Swimming.wadeFactor)
             const mult = Math.max(...m.moves.map(([id, x, y]) => {
                 const q = this.pieces.get(id);
-                return this.stepCost(...posOf(id), x, y, this.heightOf(q)) * this.gripCost(this.gripOf(q), x, y);
+                return this.stepCost(...posOf(id), x, y, this.heightOf(q), this.traitHas(q, 'roughGround')) * this.gripCost(this.gripOf(q), x, y);
             }));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
@@ -179,6 +183,11 @@
             p.ap = Math.max(0, p.ap - cost);
             this.breakRest(p); // (any action ends a rest: see Needs.js)
             if (this.hasNeeds(p)) this.needsSpend(p, cost);
+            // (What killing gave it back, once what it did is paid for: see Game.hurt)
+            if (p.killAp) {
+                this.giveAp(p, p.killAp);
+                delete p.killAp;
+            }
         },
         
         /*  Piece p gets ap more action points, up to its pool (but never loses any). */
@@ -197,7 +206,7 @@
         
         // ---- Rally ----
         // A piece of yours that's hurt can rally, if it has a trait for it (Maynard, 12-27: see
-        // Traits.knowsRally), for the rallyCost rule's action points
+        // Traits.js, rally), for the rallyCost rule's action points
         // (at least MIN_COST): it's rallying (see Effects.js) for the rallyTurns rule's
         // turns (at least 1), and gets back the rallyAmount rule's HP at the end of each
         // (housekeeping, before the countdown), up to its max. It has rallied for the
@@ -214,7 +223,7 @@
         equipCostOf: function(p, it, sheath = this.sheathFor(p, it)) {
             const cost = this.itemKind(it).equip?.cost,
                 factor = sheath ? this.inventoryLimits(sheath).equipFactor : 1;
-            return this.costing((cost == null ? this.equipCost(p) : cost * AP_UNIT) * factor);
+            return this.costing((cost == null ? this.equipCost(p) : cost * AP_UNIT * this.traitTimes(p, 'handling')) * factor);
         },
         // What eating or drinking item it costs piece p: its kind's consumeCost, if it has
         // one (at least MIN_COST), else the consumeCost rule's. (What filling a flask costs,
@@ -225,7 +234,7 @@
         },
         rallyRefresh: function(p) {return Math.max(0, this.statRule('rallyRefresh', p));},
         canRally: function(p) {
-            return this.canAct(p, 'rallyCost') && this.knowsRally(p) && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
+            return this.canAct(p, 'rallyCost') && this.traitHas(p, 'rally') && this.isHurt(p) && !this.effectOn(p, EFFECT_RALLYING) &&
                 !this.effectOn(p, EFFECT_RALLIED) && !p.rallied;
         },
         playerRally: function(p) {
@@ -339,9 +348,9 @@
             return this.isFoe(a, d) && this.adjacent(a, d) && this.meleeReaches(a, a.x, a.y, d) && this.flanking(d).adj < 0;
         },
         
-        /*  What attacker a's traits (and those lent to it: see Traits.strikeTraits) add to its
+        /*  What attacker a's traits (and those lent to it: see Traits.traitsWith) add to its
             damage against a piece it's flanking (Maynard, 12-27: see Traits.js, flankDamage). */
-        flankDamage: function(a) {return this.strikeTraits(a).reduce((n, t) => n + t.flankDamage, 0);},
+        flankDamage: function(a) {return this.traitSum(a, 'flankDamage');},
         
         /*  What flanking piece d adds to attacker a's damage as they stand: 0 if it isn't. */
         flankExtra: function(a, d) {
@@ -353,7 +362,7 @@
             sneakCrit: see Traits.js) against piece d: 0 if d has noticed your pieces (see
             Stealth.isUnaware). */
         sneakExtra: function(a, d, field) {
-            return d && this.isUnaware(d) && this.isFoe(a, d) ? this.strikeTraits(a).reduce((n, t) => n + t[field], 0) : 0;
+            return d && this.isUnaware(d) && this.isFoe(a, d) ? this.traitSum(a, field) : 0;
         },
         
         /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
@@ -393,7 +402,8 @@
         
         // ---- What stops damage (see Damage.js) ----
         /*  Piece p's armor against damage type type: its own (its profile's), its
-            traits' (see Traits.js), what it has equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
+            traits' (see Traits.js), what a shield next to it gives it (see
+            Attacks.sharedShield), what it has equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
             skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
             more. */
         armorFor: function(p, type) {
@@ -401,7 +411,7 @@
             // more, the better it's made: see Quality.js)
             const worn = Math.round(this.equipment(p).reduce((n, it) =>
                     n + this.itemArmor(it, type) * (this.conditionOf(it)?.armor ?? 1), 0));
-            return pkg.Damage.sumOf([p.armor, ...this.traitMaps(p, 'armor')], type) + worn +
+            return pkg.Damage.sumOf([p.armor, ...this.traitMaps(p, 'armor')], type) + this.sharedShield(p).armor(type) + worn +
                 (worn > 0 ? this.wornBonus(p, 'armor') : 0);
         },
         
@@ -451,7 +461,8 @@
         /*  What attacker a's weapon, swung (no throw or shot), multiplies its penetration
             and damage by against what against says ({solid:true, material}, a wall's or a
             floor's, or {fixture:true}; or null: a piece), a digging tool's (see
-            Items.parseItem, tool): {penetration, damage}, each 1 if it isn't one. */
+            Items.parseItem, tool), and its damage by what a's traits do (see Traits.js,
+            breaks): {penetration, damage}, each 1 if it isn't one. */
         toolBonus: function(a, attack, against) {
             // (Not a broken one: see Durability.js)
             const weapon = against && a && (!attack || attack.kind === 'melee') ? this.equippedIn(a, 'weapon') : null,
@@ -459,7 +470,7 @@
                 parts = !tool ? [] : against.solid ? [tool.solids, against.material?.organic ? tool.organic : null] :
                     against.fixture ? [tool.fixtures] : [];
             return parts.filter(Boolean).reduce((b, m) => ({penetration:b.penetration * m.penetration, damage:b.damage * m.damage}),
-                {penetration:1, damage:1});
+                {penetration:1, damage:against && a ? this.traitTimes(a, 'breaks') : 1});
         },
         
         /*  What stops attacker a's damage (with attack) on d: a piece, or a number (a wall's
@@ -772,6 +783,14 @@
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
                         lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack));
                         this.knockBack(d, a, hit.parts); // (blast, sonic: see Knockback.js)
+                        // (A critical hit unarmed knocks it down, with a trait for it: see
+                        // Traits.js, floors)
+                        if (crit && this.pieces.has(d.id) && !this.isProne(d) && (!attack || attack.kind === 'melee') &&
+                            this.traitHas(a, 'floors') && this.attackSkill(a, attack) === SKILL_UNARMED) {
+                            this.goProne(d);
+                            this.logCombat({kind:'floored', a:this.whoOf(a), d:this.whoOf(d)});
+                            this.fx(d.x, d.y, i18n('fx-floored'), '--miss', {});
+                        }
                     } else {
                         this.logCombat({kind:'soak', ...entry});
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});

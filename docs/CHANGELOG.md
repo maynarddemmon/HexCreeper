@@ -4,6 +4,13 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Every background but the scholar has its starting trait** (Maynard, 12-27), and its boon lends that, as it is, in place of its +1 to a skill, HP or XP:
+  - urchin, Quick Hands (equipping, taking, dropping and handing over cost half); reaver, Bloodlust (a kill gives back half a point); acolyte, Healer's Touch (treating a wound costs half, heals 2 more); noble, Shield-bearer (those next to it get half its shield's armor and defense); hunter, Clear Shot (pieces in the way don't spoil its aim); artisan, Good Care (its gear wears half as fast)
+  - hermit, Hardy (thirst and hunger a quarter slower); sailor, Sea Legs (never slips, nor is pushed by the wind); entertainer, Juggler (throwing a dagger or a dart costs half); merchant, Silver Tongue (people think 2 better of it); farmhand, Strong Back (carries a quarter more); clan smith, Armor Breaker (2 more penetration)
+  - miner, Breaker (twice the damage to walls, doors and chests); forest warden, Woodsman (rough ground costs no more than plain); pit fighter, Brawler (a critical with its fists knocks down)
+  - The scholar has none, nor a boon (it gave 5% more XP): it'll have some knowledge instead. Light Step takes Backstabber or Woodsman.
+  - Enemies with those backgrounds have them too: archers shoot past their own side, and a reaver that kills gets half a point back.
+  - What a trait lets a piece do is asked for one way, its own or lent (`Traits.traitsWith`, `traitSum`, `traitTimes`, `traitHas`).
 - **Buying traits** (Maynard, 12-27; `model/TraitPoints.js`): every second level gives a trait point (`traitPointsPerLevel`), to buy traits with, on the character sheet's new **Traits** tab (T; Shift+T on the board; in the piece menu).
   - A trait can be bought if it has a `cost`, once the piece has what it `requires` (a list; `"a|b"`, either), so they make trees: a character goes deep in one, or broad across several. A background's starting trait is one it has for nothing, and costs others 2.
   - The thief's tree: Backstabber (its start), then Cutthroat (1 more damage flanking), Ambusher (3 more damage to an enemy that hasn't noticed you), Assassin (25% more criticals on one) and Light Step (noticed from three quarters as far). New trait fields: `sneakDamage`, `sneakCrit`, `seenFrom`.

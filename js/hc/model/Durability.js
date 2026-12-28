@@ -168,7 +168,8 @@
                 own = pkg.solids.getMaterial(kind.material)?.hardness ?? 0,
                 chance = fumble ? 100 :
                     this.rule('wearChance', {chance:kind.durability.chance, hard, own, solid:+solid, tool:+tool}) || 0;
-            if (!(rng() * 100 < chance)) return 0;
+            // (Less often, with a trait for it: see Traits.js, wear)
+            if (!(rng() * 100 < chance * this.traitTimes(p, 'wear'))) return 0;
             const rolled = rollBetween(...kind.durability.loss, rng),
                 loss = Math.max(0, Math.round(this.rule('wearLoss', {loss:rolled, solid:+solid, tool:+tool, fumble:+fumble}) || 0));
             if (!loss) return 0;
