@@ -3,8 +3,8 @@ import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, readData} from './helpers.mjs';
 import fs from 'node:fs';
 
-/*  What eats metal (Maynard, 12-27): the Skarumam, its larva the Ixskaru, and the black
-    stalagmite they come from (see js/hc/model/MetalEaters.js), with the game's own data. */
+/*  What eats metal (Maynard, 12-27; the Skagolir, that eat the rest: skagolir.spec.mjs): the Skarumam, its larva the Ixskaru, and the black
+    stalagmite they come from (see js/hc/model/Devourers.js), with the game's own data. */
 
 /*  Your core alone on open ground, unhurtable, with nothing. On window: g, c (your core),
     foe(id, x, y), an enemy of that kind (unaware, roaming) x and y from it; on(...kinds), which has
@@ -143,7 +143,7 @@ test('it goes to metal lying about, and eats it, a thing an action, out of a cor
         g.addItem(at, sack, true);
         g.addItem(at, dead, true);
         let turns = 0;
-        while (g.metalIn(g.groundAt(c.x + 25, c.y)).length && turns < 30) {
+        while (g.eatenIn({of:['metal']}, g.groundAt(c.x + 25, c.y)).length && turns < 30) {
             e.ap = 100;
             g.enemyPhase();
             turns++;
@@ -186,7 +186,7 @@ test('what was in a metal thing is left: a lantern\'s oil spilled, its flask\'s 
         g.addItem(it, g.makeItem('water', 400), true);
         g.addItem(g.groundAt(c.x + 5, c.y, true), it, true);
         const ate = g.eatLoose(e);
-        return [ate, g.metalIn(g.groundAt(c.x + 5, c.y)).length, Math.round(g.mixAt(c.x + 5, c.y).water)];
+        return [ate, g.eatenIn({of:['metal']}, g.groundAt(c.x + 5, c.y)).length, Math.round(g.mixAt(c.x + 5, c.y).water)];
     })).toEqual([true, 0, 400]);
 });
 
@@ -311,7 +311,7 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
 test('each cavern level has one or two, as its file says, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
     const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', ''));
     expect(maps.length).toBe(24);
-    const nestsOf = id => readData(`gamemap/${id}.json5`, {real:true}).nests;
+    const nestsOf = id => [readData(`gamemap/${id}.json5`, {real:true}).nests].flat()[0];
     // (How many is Maynard's to tune)
     for (const id of maps) expect([id, nestsOf(id)]).toEqual([id, {
         kind:id === 'caverns_1' ? 'small_black_stalagmite' : id === 'caverns_2' ? 'young_black_stalagmite' : 'black_stalagmite', count:expect.any(Number)
@@ -383,12 +383,12 @@ test('with one of yours to go for, it doesn\'t stop for a few scraps, only for a
         g.preyOf = () => [c];
         const grazes = () => {e.ap = 5 * g.actionCost(e); e.eaten = 0; return [ai.graze(e), e.eaten > 0];};
         lay('metal_scraps', 1);
-        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        out.push(g.eatenNear(e, 10, g.stopsFor(e)).length, grazes());
         lay('metal_scraps', 4);
-        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        out.push(g.eatenNear(e, 10, g.stopsFor(e)).length, grazes());
         g.preyOf = () => [];
         lay('metal_shavings', 1);
-        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        out.push(g.eatenNear(e, 10, g.stopsFor(e)).length, grazes());
         delete g.preyOf;
         return out;
     })).toEqual([0, [false, false], 1, [true, true], 1, [true, true]]);
@@ -424,7 +424,7 @@ test('the first out of each are already well off from it, and you; the next come
     const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_3', def => {
         Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
         g.reset();
-        const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId), out = {};
+        const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId && /skaru/.test(p.enemyId)), out = {};
         g.preyOf = () => [];
         for (const p of [...g.pieces.values()]) if (p.owner === 'enemy') g.removePiece(p);
         for (let i = 0; i < 3; i++) g.tickSpawners();
@@ -598,6 +598,6 @@ test('an attack that splashes is any creature\'s, by its trait; one that\'s wron
             g.innateAttacks(gob).map(a => a.id), g.enemyKits(gob).filter(k => k.innate).map(k => k.src)
         ];
     })).toEqual([
-        {liquid:'water', ml:100, shares:[40, 60], hits:[100, 50]}, ['attack'], ['attack'], ['attack'], ['acid_spitter'], ['innate:acid_spitter']
+        {liquid:'water', ml:100, shares:[40, 60], hits:[100, 50], damage:null}, ['attack'], ['attack'], ['attack'], ['acid_spitter'], ['innate:acid_spitter']
     ]);
 });

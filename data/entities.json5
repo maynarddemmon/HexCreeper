@@ -503,11 +503,11 @@
 			"requires":["light_step"],
 			"silentShot":true
 		},
-		// What eats metal (Maynard, 12-27: see js/hc/model/MetalEaters.js)
+		// What eats metal (Maynard, 12-27: see js/hc/model/Devourers.js)
 		"metal_eater":{
 			"name":"Metal Eater",
 			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on.",
-			"eats":{"smells":10, "near":3, "leaves":{"item":"feyruda", "grams":3000}},
+			"eats":{"of":["metal"], "smells":10, "near":3, "leaves":{"item":"feyruda", "grams":3000}},
 			"corrodes":[10, 25],
 			// (Heavy and clawed: else the gusts empty the wind caverns of them, 12-28)
 			"sureFooted":true
@@ -515,9 +515,61 @@
 		"metal_eater_larva":{
 			"name":"Metal Eater, larva",
 			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on. Grown on enough of it, it's a Skarumam.",
-			"eats":{"smells":10, "near":3, "grows":{"into":"skarumam", "grams":2500}},
+			"eats":{"of":["metal"], "smells":10, "near":3, "grows":{"into":"skarumam", "grams":2500}},
 			"corrodes":[5, 15],
 			"sureFooted":true
+		},
+		// What eats what was alive, or is made of it (Maynard, 12-28: "food, corpses, cloth, leather
+		// and wood"): "of" is materials' ids (see environs.json5). A mouthful's 5 kg, so a corpse
+		// takes it a while: a goblin's 4 turns, an orc's 12, and its bones are left. That's 19 and
+		// 57 kg: an egg for about every orc, or three goblins
+		"organic_eater":{
+			"name":"Carrion Eater",
+			"description":"Eats whatever was alive once: corpses, food, cloth, leather and wood. It smells them from 10 hexes off, and eats at what its prey has on.",
+			"eats":{
+				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
+				"smells":10, "near":3, "mouthful":5000, "leaves":{"item":"skagolir_egg", "grams":60000}
+			},
+			"corrodes":[10, 25],
+			// (Low and wet, it sticks to the ground: nor does it slip on its own slime)
+			"sureFooted":true
+		},
+		"organic_eater_larva":{
+			"name":"Carrion Eater, larva",
+			"description":"Eats whatever was alive once: corpses, food, cloth, leather and wood. It smells them from 10 hexes off, and eats at what its prey has on. Grown on enough of it, it's a Skagolir.",
+			"eats":{
+				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
+				"smells":10, "near":3, "mouthful":2500, "grows":{"into":"skagolir", "grams":25000}
+			},
+			"corrodes":[5, 15],
+			"sureFooted":true
+		},
+		"ichor_blood":{
+			"name":"Ichor Blood",
+			"description":"What runs in this creature is ichor, so what's necrotic does nothing to it. Mind where it bleeds.",
+			"immunities":{"necrotic":100}
+		},
+		"poison_proof":{
+			"name":"Poison-proof",
+			"description":"Poison does nothing to this creature.",
+			"immunities":{"poison":100}
+		},
+		"tinder_skin":{
+			"name":"Tinder Skin",
+			"description":"Fire goes through this creature's greasy hide: each burn does 3 more damage.",
+			"resistance":{"fire":-3}
+		},
+		"slime_spitter":{
+			"name":"Slime Spitter",
+			"description":"This creature spits a gout of poisonous slime that bursts where it lands, over all around, and leaves the ground slick. It takes a few turns to bring up more.",
+			"attack":{"name":"spits slime", "damage":{"poison.slime":[1, 4]}, "increment":3, "minRange":1, "cooldown":[4, 6], "color":"#5a8a22",
+				"splash":{"liquid":"slime", "ml":1500, "shares":[40, 60], "hits":[100, 50], "damage":{"poison.slime":[1, 4]}}}
+		},
+		"slime_spitter_small":{
+			"name":"Slime Spitter, small",
+			"description":"This creature spits a little poisonous slime that bursts where it lands, and leaves the ground slick. It takes a few turns to bring up more.",
+			"attack":{"name":"spits slime", "increment":3, "minRange":1, "cooldown":[4, 6], "color":"#5a8a22",
+				"splash":{"liquid":"slime", "ml":500, "shares":[40, 60], "hits":[100, 50], "damage":{"poison.slime":[1, 4]}}}
 		},
 		// What hides till it strikes (Maynard, 12-28: enemies with Stealth, a few kinds only: the
 		// kobolds and creepers; see js/hc/model/Stealth.js, lurking)
@@ -988,7 +1040,7 @@
 			"traits":["wind_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#a8f0c0"}
 		},
-		// The rust monsters (Maynard, 12-27: see js/hc/model/MetalEaters.js), the grown one and
+		// The rust monsters (Maynard, 12-27: see js/hc/model/Devourers.js), the grown one and
 		// its larva
 		"ixskaru":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":1500}]}],
@@ -1023,6 +1075,43 @@
 				"str":[6, 11, 18],
 				"agl":[4, 8, 14],
 				"con":[8, 13, 18]
+			}
+		},
+		// Those that eat what was alive (Maynard, 12-28), the grown one and its larva. (No pictures
+		// of their own yet: the rust monsters', tinted)
+		"ixskagol":{
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":1500}]}],
+			"name":"Ixskagol",
+			"description":"The larva of a Skagolir: a slick green grub, mostly mouth.",
+			"traits":["creature_small","organic_eater_larva","ichor_blood","poison_proof","tinder_skin","slime_spitter_small"],
+			"image":{"name":"ixskaru", "count":2, "tint":"#7fb23a"},
+			"height":[0.4, 0.6],
+			"damage":{"piercing":[1, 4]},
+			"attackSkill":"bite",
+			"favored":["bite", "throwing"],
+			"stats":{
+				"str":[3, 7, 14],
+				"agl":[4, 9, 15],
+				"con":[6, 12, 17]
+			},
+			"morale":0
+		},
+		"skagolir":{
+			"extends":"ixskagol",
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":4000}]}],
+			"name":"Skagolir",
+			"description":"A fat, wet, many-legged thing that eats the dead, and whatever they had on.",
+			"traits":[
+				"-creature_small","-organic_eater_larva","-slime_spitter_small",
+				"creature_medium","organic_eater","slime_spitter"
+			],
+			"image":{"name":"skarumam", "count":4, "tint":"#7fb23a"},
+			"height":[0.9, 1.2],
+			"damage":{"piercing":[1, 6]},
+			"stats":{
+				"str":[6, 11, 18],
+				"agl":[3, 7, 13],
+				"con":[10, 15, 20]
 			}
 		},
 		"creeper":{
@@ -1487,7 +1576,7 @@
 			"trained":["dodge"],
 			"favored":["claws"]
 		},
-		// The rust monsters (Maynard, 12-27: see js/hc/model/MetalEaters.js): armor, so that
+		// The rust monsters (Maynard, 12-27: see js/hc/model/Devourers.js): armor, so that
 		// penetration tells; but fire, cold, acid and shock don't meet armor, so resistance to those
 		"skarumam":{
 			"name":"Skarumam",
@@ -1507,6 +1596,24 @@
 			"xp":16,
 			"armor":{"KINETIC":3},
 			"resistance":{"MATERIAL":3}
+		},
+		// Those that eat what was alive (Maynard, 12-28): more HP than the rust monsters, less armor
+		"skagolir":{
+			"name":"Skagolir",
+			"description":"It eats what was alive once: corpses, food, cloth, leather, wood, then what you've got on. Metal it doesn't care for. Burn it.",
+			"species":"skagolir",
+			"hp":60,
+			"xp":50,
+			"level":3,
+			"armor":{"KINETIC":2}
+		},
+		"ixskagol":{
+			"name":"Ixskagol",
+			"description":"A Skagolir's larva. It eats the dead, and grows on them.",
+			"species":"ixskagol",
+			"hp":22,
+			"xp":16,
+			"armor":{"KINETIC":1}
 		},
 		"goblin":{
 			"name":"Goblin",

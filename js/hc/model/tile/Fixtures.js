@@ -70,7 +70,7 @@
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
       along the walls round it, or toward one), "door" (a thin box across its cell along
-      the wall it's in, swung back open, a bar behind it barred), or "crack" (Maynard,
+      the wall it's in, swung back open, a bar behind it barred), "puddle" (a blob as big as its size, its edge its own), or "crack" (Maynard,
       12-11: a jagged line across its cell along a rect's line, zig-zagging like an
       irregular lightning bolt, as thick as its depth in the middle and thinning to points
       at its ends, each its own, by its cell: see RenderCells.footprintsOf).
@@ -254,7 +254,7 @@
         HISS = 0.1, // how much of what it gives off a vent lets out the turn before it blows (see emits)
         CONTENTS_WORN = [25, 100], // what wears in a fixture starts at (see Durability.js)
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'crack'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'crack', 'puddle'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {

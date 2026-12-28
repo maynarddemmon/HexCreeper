@@ -142,6 +142,17 @@
             return [outline(1), outline(CRACK_GLOW)];
         },
         
+        /*  A puddle's footprint (see Fixtures.js, shape), feature t's (its kind's, kind): the
+            points round a blob about as big as its size, its edge bulging in and out its own
+            way, by its cell (world units, from its cell's middle). */
+        puddleOf = (t, kind) => {
+            const rng = pkg.makeRng(pkg.hashString('puddle|' + t.x + ',' + t.y)), waves = [2, 3, 5].map(n => [n, rng() * 2 * Math.PI, 0.06 + 0.08 * rng()]);
+            return Array.from({length:36}, (_, i) => {
+                const u = 2 * Math.PI * i / 36, r = kind.size * HEX_APOTHEM * waves.reduce((a, [n, at, by]) => a + by * Math.sin(n * u + at), 0.85);
+                return [r * Math.cos(u), r * Math.sin(u)];
+            });
+        },
+        
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
             height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
@@ -175,6 +186,7 @@
                             d = (kind.depth + BAND_THICK) * HEX_APOTHEM;
                         return [turn([[x - BAND_WIDE, -d], [x + BAND_WIDE, -d], [x + BAND_WIDE, d], [x - BAND_WIDE, d]]), h, 'edge'];
                     })];
+                case 'puddle': return [[puddleOf(t, kind), h]];
                 case 'crack': {
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];

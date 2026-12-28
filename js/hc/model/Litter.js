@@ -1,7 +1,7 @@
 /*  What lies about a map's floor from the start (Maynard, 12-28: "metal_scraps,
     metal_shavings and metal_splinters around the caverns... random bits of rock as well"; a
     module included in Game): bits of rock, and of metal, for what eats that (see
-    MetalEaters.js).
+    Devourers.js).
     
     environs.json5's "litter" has kinds of it, {id:{per, items}}: a pile for so many open
     cells, each of what items (an item list: see Items.parseItemList) gives, rolled for each.

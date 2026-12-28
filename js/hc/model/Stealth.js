@@ -137,9 +137,9 @@
         
         /*  How likely (in %) enemy e, unaware, is to notice your piece p this turn: 0 if it
             can't see it (see above), or p's on a safe map; for one that eats metal, whether it
-            goes for p at all (see MetalEaters.preyOf). */
+            goes for p at all (see Devourers.preyOf). */
         noticeChance: function(e, p) {
-            // (One that eats metal goes by smell: see MetalEaters.js)
+            // (One that eats metal goes by smell: see Devourers.js)
             if (this.eatsOf(e)) return this.preyOf(e).includes(p) ? 100 : 0;
             // (Not as far, for one with a trait for it: see Traits.js, seenFrom)
             const range = this.perceptionOf(e) * this.traitTimes(p, 'seenFrom'), distance = this.cellDist(e, p);
@@ -162,7 +162,7 @@
         /*  Enemy e's band knows of your pieces from now on (by: the one of yours that e
             noticed, for the log; with none, it was attacked). */
         alertBand: function(e, by = null) {
-            if (!by && this.eatsOf(e)) e.provoked = true; // (see MetalEaters.js)
+            if (!by && this.eatsOf(e)) e.provoked = true; // (see Devourers.js)
             if (!this.isUnaware(e)) return;
             for (const p of new Set([...this.bandWith(e), ...this.group(e)])) {
                 delete p.unaware;

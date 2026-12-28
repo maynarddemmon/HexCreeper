@@ -84,6 +84,7 @@
         radiates   for a fluid, what it does each turn to a piece beside it, for each cell
                    of it round the piece, by damage type ({"fire":0.1}: lava's heat; see
                    Heat.js), or null
+        hatches    an enemy's id: as it decays, one comes out of it (see Devourers.hatch)
         shatters   thrown, the % chance it breaks where it lands (Maynard, 12-12; see
                    Attacks.shatterChance): a formula of targetHardness (the hardest of what
                    it lands on: the ground, a wall or fixture it strikes, a piece there and
@@ -424,6 +425,7 @@
                 radiates = entry.radiates ?? null,
                 swimmable = entry.swimmable ?? true,
                 shatters = entry.shatters ?? null,
+                hatches = entry.hatches ?? null,
                 splash = entry.splash ?? [100],
                 splashHit = entry.splashHit ?? [100],
                 groundIcon = parseGroundIcon(entry.groundIcon),
@@ -468,6 +470,7 @@
                     ['radiates', radiates === null || (fluid === true && pkg.Damage.isHarm(radiates)),
                         'should be a harm, on a fluid: ' + pkg.Damage.isHarm.says],
                     ['swimmable', typeof swimmable === 'boolean', 'should be true or false'],
+                    ['hatches', hatches === null || (typeof hatches === 'string' && !!hatches && !!decay), 'should be an enemy\'s id, on what decays'],
                     ['shatters', shatters === null ||
                         (typeof shatters === 'string' && !pkg.attrs.formulaProblem(shatters, SHATTER_VARS)),
                         'should be a formula of ' + SHATTER_VARS.join(' and ')],
@@ -544,7 +547,7 @@
                 weight:entry.weight ?? volume * (material?.density ?? 0),
                 capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), infects, cures:[...cures], cooks,
-                tatters:tatters && {into:tatters.into, chance:tatters.chance, count:tatters.count === undefined ? null : spanOf(tatters.count)}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, splash:[...splash],
+                tatters:tatters && {into:tatters.into, chance:tatters.chance, count:tatters.count === undefined ? null : spanOf(tatters.count)}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, hatches, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
                 subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, adjective,
@@ -787,7 +790,7 @@
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
             absorbs:null, tool:null, durability:null, repairKit:null,
-            quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, tatters:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, splash:[100], splashHit:[100],
+            quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, tatters:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, hatches:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
             subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false,
@@ -1657,7 +1660,7 @@
             const species = pkg.species.get(p.species),
                 corpse = this.templateOf(p).corpse ?? DEFAULT_CORPSE,
                 ground = this.groundAt(p.x, p.y, true),
-                // (And what one that eats metal was making of it: see MetalEaters.js)
+                // (And what one that eats what lies about was making of it: see Devourers.js)
                 had = [...p.inventory?.items ?? [], ...this.unfinished(p)];
             p.inventory = {items:[]};
             if (corpse === NO_CORPSE) {
@@ -1759,8 +1762,14 @@
             on the ground (dust, dirt, slime: a loose material or a fluid, so it only decays
             on the ground): its decay's share of its volume of that joins what lies on its
             cell (see Terrain.addToMix; Maynard, 12-13), or, in what holds fluids, the liquid
-            there (ice in a flask, melting: see meltsTo). Says so if you can see it. */
+            there (ice in a flask, melting: see meltsTo). Says so if you can see it. An egg
+            hatches (see Devourers.hatch). */
         decayItem: function(it, decay) {
+            if (this.itemKind(it).hatches) {
+                const {holder:nest, top:at} = this.whereItem(it);
+                this.hatch(it, nest, at);
+                return;
+            }
             const {holder, top} = this.whereItem(it),
                 melted = this.meltsTo(it, holder),
                 kind = decay.into ? pkg.items.get(decay.into) : null,

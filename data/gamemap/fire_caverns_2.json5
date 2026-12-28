@@ -3,7 +3,7 @@
 	// Fire Caverns, fire_caverns_1): bigger, with more lava and narrower paths.
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.45,
-	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
+	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	"nests":{"kind":"black_stalagmite", "count":2},
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)
 	"litter":["rocks", "metal"],

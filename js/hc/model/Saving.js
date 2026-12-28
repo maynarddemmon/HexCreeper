@@ -423,7 +423,7 @@
                 // if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
                 if (!Number.isInteger(piece.band)) delete piece.band;
-                // (What eats metal, and what a creature generator let go: see MetalEaters.js,
+                // (What eats metal, and what a creature generator let go: see Devourers.js,
                 // LocalizedSpawnGenerator.js)
                 if (!isNum(piece.eaten)) delete piece.eaten;
                 if (!pkg.isObj(piece.from) || ![piece.from.x, piece.from.y].every(Number.isInteger)) delete piece.from; else piece.from = {...piece.from};

@@ -315,19 +315,27 @@
         /*  Piece p is hit by a splash of what a thrown flask held, fluids ({fluid:mL}: see
             Attacks.splash), at once: share (of 1) of a roll of each fluid's immersion, for
             its share of them (Maynard, 12-12: a flask's splashHit, 100% where it broke,
-            less on each ring round it). As immerse, logged. Returns the HP it took. */
-        splashOn: function(p, fluids, share) {
-            return this.pieces.has(p.id) && !this.over && share > 0 ? this._liquidHarm(p, fluids, share) : 0;
+            less on each ring round it), and of what it does besides (damage, dice by damage
+            type, or null: Maynard, 12-28, a Skagolir's slime). As immerse, logged. Returns the
+            HP it took. */
+        splashOn: function(p, fluids, share, damage = null) {
+            return this.pieces.has(p.id) && !this.over && share > 0 ? this._liquidHarm(p, fluids, share, damage) : 0;
+        },
+        
+        /*  What a splash of fluids, doing damage besides (as splashOn), does with share (of 1)
+            of a roll of each, as a harm (see Harms.js). */
+        splashHarm: function(fluids, share, damage = null) {
+            return [...this.immersionOf(fluids, share), ...damage ? [{hurts:damage, scale:1, times:share}] : []];
         },
         
         /** @private Piece p takes rolls (any number: a part, as much of a roll) of the
             immersion of each of fluids ({fluid:mL}) for its share of them, as immerse.
             Logged by the liquid's name (acid, acidic water: see Liquids.js), else those
-            of the fluids that hurt. */
-        _liquidHarm: function(p, fluids, rolls) {
-            const hurting = Object.keys(fluids).filter(f => pkg.items.get(f)?.immersion),
+            of the fluids that hurt. With damage, that too (see splashHarm). */
+        _liquidHarm: function(p, fluids, rolls, damage = null) {
+            const hurting = Object.keys(fluids).filter(f => damage || pkg.items.get(f)?.immersion),
                 named = pkg.liquids.nameFor(Parts.shares(fluids)),
-                harm = this.harmParts(p, this.immersionOf(fluids, rolls));
+                harm = this.harmParts(p, this.splashHarm(fluids, rolls, damage));
             if (!hurting.length || harm.slight) return 0;
             this.logCombat({kind:'gas', d:this.whoOf(p), dmg:Math.round(harm.total * 100) / 100,
                 gas:named && named.when !== '*' ? named.name : hurting.map(f => pkg.items.get(f).name).join(', ')});

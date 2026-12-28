@@ -133,11 +133,13 @@
                          pieces, doesn't rouse its band (see Combat.strike)
         And "fists", what it strikes with unarmed, dice by damage type, if that's more than
         its own (see Attacks.attackDamage).
-        And for an enemy that eats metal (Maynard, 12-27: see MetalEaters.js), "eats",
-        {smells (how far off it knows of metal, hexes), near (how far off it notices one of
-        your pieces with none on), grows ({into (an enemy's id), grams}, if it
-        does), leaves ({item (its id), grams}: one for every so many it eats)}; and
-        "corrodes", the durability its blows take off something metal, [least, most].
+        And for an enemy that eats what lies about (Maynard, 12-27: see Devourers.js), "eats",
+        {of (what: materials' ids, or "metal", any that is), smells (how far off it knows of
+        some, hexes), near (how far off it notices one of your pieces with none on), mouthful
+        (the most it eats in an action, grams; a whole thing or stack if not given), grows
+        ({into (an enemy's id), grams}, if it does), leaves ({item (its id), grams}: one for
+        every so many it eats)}; and "corrodes", the durability its blows take off something
+        it eats, [least, most].
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
         and the traits it takes first ("requires": see TraitPoints.js).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
@@ -263,10 +265,10 @@
             (Whether there's such a liquid: see checkTraitLiquids.) */
         parseSplash = v => {
             if (!isObj(v)) return null;
-            const {liquid, ml, shares = [40, 60], hits = [100, 50]} = v,
+            const {liquid, ml, shares = [40, 60], hits = [100, 50], damage = null} = v,
                 list = a => Array.isArray(a) && a.length > 0 && a.every(nonNeg);
-            return typeof liquid === 'string' && !!liquid && pos(ml) && list(shares) && list(hits) &&
-                Math.abs(shares.reduce((a, b) => a + b, 0) - 100) < 0.01 ? {liquid, ml, shares:[...shares], hits:[...hits]} : null;
+            return typeof liquid === 'string' && !!liquid && pos(ml) && list(shares) && list(hits) && (damage === null || pkg.Damage.isMap(damage, natRange, {types:true})) &&
+                Math.abs(shares.reduce((a, b) => a + b, 0) - 100) < 0.01 ? {liquid, ml, shares:[...shares], hits:[...hits], damage:structuredClone(damage)} : null;
         },
         
         /*  A trait's attack as the data has it (see above), made usable, or null if it
@@ -291,10 +293,11 @@
         },
         
         /*  A trait's eats as the data has it (see above), made usable, or null if it isn't. */
-        parseEats = v => isObj(v) && nat(v.smells) && nat(v.near) &&
+        parseEats = v => isObj(v) && Array.isArray(v.of) && v.of.length > 0 && v.of.every(id => typeof id === 'string' && !!id) && nat(v.smells) && nat(v.near) &&
+            (v.mouthful === undefined || pos(v.mouthful)) &&
             (v.leaves === undefined || (isObj(v.leaves) && typeof v.leaves.item === 'string' && !!v.leaves.item && pos(v.leaves.grams))) &&
             (v.grows === undefined || (isObj(v.grows) && typeof v.grows.into === 'string' && !!v.grows.into && pos(v.grows.grams))) ?
-            {smells:v.smells, near:v.near, grows:v.grows ? {into:v.grows.into, grams:v.grows.grams} : null,
+            {of:[...v.of], smells:v.smells, near:v.near, mouthful:v.mouthful ?? null, grows:v.grows ? {into:v.grows.into, grams:v.grows.grams} : null,
                 leaves:v.leaves ? {item:v.leaves.item, grams:v.leaves.grams} : null} : null,
         
         // Whether v is a list of skill ids, if given
@@ -339,7 +342,7 @@
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
-                    ['eats', entry.eats === undefined || !!eats, 'should be {smells, near (hexes), grows:{into (an enemy\'s id), grams}, leaves:{item (its id), grams}}, as Traits.js says'],
+                    ['eats', entry.eats === undefined || !!eats, 'should be {of (materials\' ids, or "metal"), smells, near (hexes), mouthful (grams), grows:{into (an enemy\'s id), grams}, leaves:{item (its id), grams}}, as Traits.js says'],
                     ['corrodes', entry.corrodes === undefined || natRange(entry.corrodes), 'should be [least, most]'],
                     ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share, traits:[ids]}, as Boons.js says'],
                     ...attrChecks(entry)

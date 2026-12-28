@@ -67,7 +67,7 @@
             goes after: with a leash, those within its aggro of its generator's cell, or
             those threatening the generator, for a guard while there are any (see above);
             without, all of them. One that eats metal goes by its own rule: see
-            MetalEaters.preyOf. */
+            Devourers.preyOf. */
         leashTargets: function(e) {
             if (this.eatsOf(e)) return this.preyOf(e);
             const leash = this.leashOf(e),

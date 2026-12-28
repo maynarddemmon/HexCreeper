@@ -5,8 +5,9 @@
 	// crystals that strike at what comes near.
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.46,
-	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
-	"nests":{"kind":"black_stalagmite", "count":2},
+	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
+	// (And the Skagolir: Maynard, 12-28)
+	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)
 	"litter":["rocks", "metal"],
 	"tileGenerator":{

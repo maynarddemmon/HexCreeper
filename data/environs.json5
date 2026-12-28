@@ -478,7 +478,7 @@
 	//     as its height, its sides lit and shaded (see js/hc/view/RenderGL.js: addFixture):
 	//     its footprint "hex" (default), "circle", "square", "triangle", "rect" (a box along a
 	//     line across its cell: across its facing if it's orientable, else along the walls
-	//     round it), "door" (a thin box along the wall it's in, swung back open) or "crack" (a
+	//     round it), "door" (a thin box along the wall it's in, swung back open), "puddle" (a blob, its edge its own) or "crack" (a
 	//     jagged line along a rect's, like an irregular lightning bolt, thick in the middle
 	//     and thinning to its ends, its glow down the middle in its borderColor); size, how
 	//     much of its cell that takes (0.7 if not given; 1, edge to edge); taper, how much
@@ -1510,7 +1510,7 @@
 			"fillColor":"#9a8f7e",
 			"borderColor":"#b3a894"
 		},
-		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js):
+		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/Devourers.js):
 		// two on every cavern level (each map file's "nests"; 12-28, was one), 3 to 5 in each, a
 		// grown one and a larva in turn, one out at a time, the next 10 to 20 turns after it's killed; the first cavern's have only larvae, and the second's
 		// two larvae before a grown one
@@ -1558,6 +1558,46 @@
 			"height":1, "size":0.45,
 			"spawner":{
 				"spawns":"ixskaru",
+				"free":true,
+				"crumbles":false,
+				"spawnRate":[10, 20],
+				"maxSpawned":[3, 5],
+				"maxActive":1,
+				"destroyXp":20,
+				"xpProgression":"xp"
+			}
+		},
+		// Where the Skagolir come from (Maynard, 12-28: "looks like a puddle of slime"): as the
+		// black stalagmites are to the Skarumam, one on each cavern level but the first and the
+		// fire caverns'; the second's has two larvae out before a grown one
+		"slime_puddle":{
+			"type":"feature",
+			"name":"Slime puddle",
+			"description":"A puddle of thick green slime. Now and then something turns over in it.",
+			"height":0,
+			"shape":"puddle", "size":0.9,
+			"composition":"slime",
+			"hp":20,
+			"coverage":0,
+			"moveCost":0,
+			"spawner":{
+				"spawns":["skagolir", "ixskagol"],
+				"free":true,
+				"crumbles":false,
+				"spawnRate":[10, 20],
+				"maxSpawned":[3, 5],
+				"maxActive":1,
+				"destroyXp":20,
+				"xpProgression":"xp"
+			},
+			"fillColor":"#5a8a22",
+			"borderColor":"#4a731b"
+		},
+		"young_slime_puddle":{
+			"extends":"slime_puddle",
+			"size":0.7,
+			"spawner":{
+				"spawns":["ixskagol", "ixskagol", "skagolir"],
 				"free":true,
 				"crumbles":false,
 				"spawnRate":[10, 20],

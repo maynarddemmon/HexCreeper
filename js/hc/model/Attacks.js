@@ -738,9 +738,10 @@
         
         /*  Liquid of these parts ({fluid:mL}) bursts at (x, y): shares of it (%) on the cell
             and each ring round it, doing hits (% of a roll) at once to those there (see
-            splash). A flask's, or an attack's of a piece's own (see Traits.js, splash).
-            Returns the cells it splashed: [[x, y]]. */
-        splashLiquid: function(x, y, parts, shareList, hits) {
+            splash), and as much of damage (dice by damage type), if given. A flask's, or an
+            attack's of a piece's own (see Traits.js, splash). Returns the cells it splashed:
+            [[x, y]]. */
+        splashLiquid: function(x, y, parts, shareList, hits, damage = null) {
             if (!Object.keys(parts).length) return [];
             const shares = [...shareList];
             const rings = this.splashRings(x, y, shares.length);
@@ -757,7 +758,7 @@
             }));
             for (const [cx, cy, r] of splashed) {
                 const q = this.pieceAt(cx, cy);
-                if (q) this.splashOn(q, parts, (hits[r] ?? 0) / 100);
+                if (q) this.splashOn(q, parts, (hits[r] ?? 0) / 100, damage);
             }
             return splashed.map(([cx, cy]) => [cx, cy]);
         },
@@ -775,7 +776,7 @@
             flask of acid: a fluid with an immersion, see splash, Swimming.immersionOf); or
             whether it, a piece's own attack, does (see Traits.js, splash). */
         isBomb: function(it) {
-            return (!!it.splash || !!this.itemKind(it).shatters) && Object.keys(this.fluidsIn(it)).some(f => pkg.items.get(f)?.immersion);
+            return !!it.splash?.damage || (!!it.splash || !!this.itemKind(it).shatters) && Object.keys(this.fluidsIn(it)).some(f => pkg.items.get(f)?.immersion);
         },
         
         /*  The cells a splash at (x, y) reaches (see splash): (x, y), then each ring round
@@ -838,7 +839,7 @@
         spendMissile: function(p, attack, x, y, broken = false, struck = null) {
             let one = null;
             const own = attack.innate?.splash;
-            if (own && !this.isBottomless(x, y)) this.splashLiquid(x, y, this.fluidsIn(attack.innate), own.shares, own.hits);
+            if (own && !this.isBottomless(x, y)) this.splashLiquid(x, y, this.fluidsIn(attack.innate), own.shares, own.hits, own.damage);
             if (attack.kind === 'thrown') {
                 // (From what it carries, or what it's in: a bandolier)
                 one = this.useUp(p, this.findItem(p, attack.item.id)?.holder ?? p, attack.item, 1);

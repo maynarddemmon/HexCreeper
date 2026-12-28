@@ -330,7 +330,7 @@
                         // A squad leashed to a creature generator (see Spawners.js) goes after
                         // only those of your pieces its leash lets it, by its own distances to
                         // them; with none, it wanders near the generator (see wander).
-                        // One that eats metal eats first (see graze), and goes after whom it
+                        // One that eats what lies about eats first (see graze), and goes after whom it
                         // smells, or roams.
                         const leash = this.game.leashOf(root), eats = !!this.game.eatsOf(root),
                             targets = leash || eats ? this.game.leashTargets(root) : players;
@@ -487,11 +487,11 @@
             }
         },
         
-        /*  Piece p, which eats metal (see MetalEaters.js), eats what's in its reach, a thing an
-            action, while it has the points; or if there's nothing, unless it's been attacked,
+        /*  Piece p, which eats what lies about (see Devourers.js), eats what's in its reach, a
+            thing an action, while it has the points; or if there's nothing, unless it's been attacked,
             goes for the nearest it can get to of what it smells lying about. Returns whether
             it did either (then that's its turn). With one of your pieces to go for, not for
-            a few scraps (see MetalEaters.stopsFor), but it finishes a pile it's begun. */
+            a few scraps (see Devourers.stopsFor), but it finishes a pile it's begun. */
         graze: function(p) {
             const g = this.game, {smells} = g.eatsOf(p), least = g.stopsFor(p);
             let did = false;
@@ -501,7 +501,7 @@
                 did = true;
             }
             if (did || p.provoked || !g.canAfford(p)) return did;
-            const cells = g.metalNear(p, smells, least);
+            const cells = g.eatenNear(p, smells, least);
             if (!cells.length) return false;
             const field = g.distanceField(cells, 3 * smells, false, [], this.hazardCost([p]), this.jumpOf([p]));
             while (field.get(g.key(p.x, p.y)) > 0 && g.canAfford(p) && g.pieces.has(p.id) && this.marchPiece(p, field, cells)) did = true;
@@ -519,7 +519,7 @@
             those it can get to (roam, on the first, saved with it), a step a turn but for
             those it rests, till it's there, then to another. It doesn't open doors or break
             anything on the way, or leave its map. With how 'settle', once it's there it
-            stays, if there's no other enemy near (see SETTLE_CLEAR). One that eats metal goes
+            stays, if there's no other enemy near (see SETTLE_CLEAR). One that eats what lies about goes
             further, EATER_NEAR to EATER_FAR steps (or as far as there is), and hardly rests;
             and any that gets no nearer for ROAM_STUCK turns gives up on it for another.
             Returns whether it went on. */
@@ -1117,7 +1117,7 @@
                     const k = q.id + bombSigs.get(kit) + ':' + hit;
                     if (!splashHarms.has(k)) {
                         splashHarms.set(k, this.game.expectedHarm(q,
-                            this.game.immersionOf(this.game.fluidsIn(bombOf(kit)), hit)));
+                            this.game.splashHarm(this.game.fluidsIn(bombOf(kit)), hit, bombOf(kit).splash?.damage)));
                     }
                     return splashHarms.get(k);
                 },

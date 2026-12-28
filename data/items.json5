@@ -230,6 +230,8 @@
 	//              each cell of it on the six round the piece's (and under it, on a bridge),
 	//              by damage type ({"fire":0.1}: the heat of lava), all of them together less
 	//              the piece's resistance (see js/hc/model/Heat.js)
+	//   hatches:   an enemy's id: when its decay's countdown runs out, one comes out of it
+	//              (see js/hc/model/Devourers.js)
 	//   shatters:  thrown, the % chance it breaks where it lands, a formula of targetHardness
 	//              (the hardest of the ground's material, a fixture there, a piece there and
 	//              its armor, and what it struck) and projectileHardness (its own material's):
@@ -1792,6 +1794,24 @@
 			"material":"feyrugda",
 			"volume":60,
 			"stack":10
+		},
+		// (Maynard, 12-28: a Skagolir's, laid once it's eaten enough; an Ixskagol comes out of it 50
+		// turns later, wherever it is: "hatches", see js/hc/model/Devourers.js. Thrown, it breaks;
+		// left in a fire, it burns)
+		"skagolir_egg":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"Skagolir egg",
+			"plural":"Skagolir eggs",
+			"description":"A leathery egg the size of a head, wet with slime. It's warm, and something in it is moving. It won't be long.",
+			"value":5,
+			"material":"leather",
+			"volume":1500,
+			"equip":{"damage":{"bludgeoning":[0, 1]}, "attacks":{"thrown":{"increment":2}}},
+			"shatters":"100",
+			"groundIcon":{"shape":"pyramid", "size":1.6, "color":"#a8c850"},
+			"hatches":"ixskagol",
+			"decay":{"byCountdown":50}
 		},
 		"metal_splinters":{
 			"category":"material",

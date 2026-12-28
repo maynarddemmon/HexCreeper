@@ -835,7 +835,7 @@
                     // (What hit wears, and what stopped some of it: see Durability.js)
                     this.wearWeapon(a, attack);
                     if (hit.stopped > 0) this.wearArmor(d, hit.parts[0]?.type);
-                    if (!attack || attack.kind === 'melee') this.corrode(a, d); // (its bite, one that eats metal: see MetalEaters.js)
+                    if (!attack || attack.kind === 'melee') this.corrode(a, d); // (its bite, one that eats metal: see Devourers.js)
                     if (hit.parts.some(h => h.immune)) this.fx(d.x, d.y, i18n('fx-immune'), '--miss', {});
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
