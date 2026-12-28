@@ -22,21 +22,28 @@
     
     pkg.Spawners = new JS.Module('Spawners', {
         /*  Each creature generator in the current map has its turn (see
-            LocalizedSpawnGenerator.tick), at the end of the turn. One that's free is gone
-            once it's made its last. */
+            LocalizedSpawnGenerator.tick), at the end of the turn. One that crumbles is gone
+            once it's made its last; any other stands there, spent (Maynard, 12-28). */
         tickSpawners: function() {
             const m = this.gameMap;
             for (const f of [...this.fixturesToTick(m).spawners]) {
-                if (m.fixtures.get(this.key(f.x, f.y)) === f) {
-                    new pkg.LocalizedSpawnGenerator(this, m, f).tick();
-                    const {spawner, name} = this.fixtureType(f);
-                    if (spawner.free && f.holds && f.spawned >= f.holds) {
-                        if (f.revealedAt != null) this.logCombat({kind:'generator-spent', what:name});
-                        this.removeFixture(f);
-                        this.world.changed();
-                    }
+                if (m.fixtures.get(this.key(f.x, f.y)) !== f) continue;
+                const made = m.localizedSpawnGenerator.tick(f);
+                if (!this.isSpent(f)) continue;
+                const {spawner, name} = this.fixtureType(f);
+                if ((made || spawner.crumbles) && f.revealedAt != null) {
+                    this.logCombat({kind:'generator-spent', what:name, crumbles:spawner.crumbles});
+                }
+                if (spawner.crumbles) {
+                    this.removeFixture(f);
+                    this.world.changed();
                 }
             }
+        },
+        
+        /*  Whether fixture f is a creature generator that's made all it will. */
+        isSpent: function(f) {
+            return !!this.fixtureType(f).spawner && f.holds > 0 && (f.spawned ?? 0) >= f.holds;
         },
         
         /*  The cells of generator f's map (made, as TileGenerator.isMade has it) that one it

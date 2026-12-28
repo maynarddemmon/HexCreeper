@@ -18,6 +18,8 @@
                         12-22)
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
+        localizedSpawnGenerator   what gives its creature generators their turns (see
+                        LocalizedSpawnGenerator.js), made with them
         terrain, fixtures, ground, board, seenCells   the world's (see World): every map's
         objectives      the state of each of its goals and penalties (see Goals.js)
         corePath        the cells your core has been on in it, in order (the golden path:
@@ -247,7 +249,7 @@
             this.buffers = new Map(Object.entries(def?.buffers ?? {}).map(([name, b]) => [name, {...b}]));
             for (const b of this.bridges.byId.values()) world.addBridge(this, b);
             for (const t of this.teleporters.at.values()) world.addTeleporter(t);
-            this.tileGenerator = this.spawnGenerator = this.enemyAI = null;
+            this.tileGenerator = this.spawnGenerator = this.localizedSpawnGenerator = this.enemyAI = null;
             this.terrain = world.terrain;
             this.fixtures = world.fixtures;
             this.ground = world.ground;
@@ -448,6 +450,9 @@
             this.tileGenerator = make(pkg.TileGenerator, specs.tileGenerator);
             this.spawnGenerator = make(pkg.SpawnGenerator, specs.spawnGenerator);
             this.enemyAI = make(pkg.EnemyAI, specs.enemyAI);
+            // (Every map's the same, and it keeps nothing: it isn't in its file, or saved)
+            this.localizedSpawnGenerator = new pkg.LocalizedSpawnGenerator(game, {});
+            this.localizedSpawnGenerator.mapCells = this.mapCells;
         },
         
         /*  Its components as plain data, for saving: see makeComponents. */

@@ -240,7 +240,7 @@ test('goblins and it leave each other be', async ({page}) => {
     })).toEqual([false, true]);
 });
 
-test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, one out at a time, wherever you are, roaming; the next 10 to 20 turns after it dies; with the last, it\'s gone', async ({page}) => {
+test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, one out at a time, wherever you are, roaming; the next 10 to 20 turns after it dies; with the last, it\'s spent, and stays (Maynard, 12-28)', async ({page}) => {
     const r = await page.evaluate(() => {
         const f = g.makeFixture(c.x + 40, c.y, 'black_stalagmite', hc.makeRng(1)), out = {counts:[], made:0};
         f.revealedAt = g.turn;
@@ -270,8 +270,10 @@ test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, on
         }
         out.made = seen.size;
         out.kinds = [...seen.values()].every((k, i) => k === (i % 2 ? 'ixskaru' : 'skarumam'));
-        out.gone = !g.gameMap.fixtures.has(g.key(f.x, f.y));
-        out.said = g.combatLog.some(l => l.kind === 'generator-spent');
+        for (const p of here()) g.removePiece(p);
+        for (let i = 0; i < 30; i++) g.tickSpawners();
+        out.spent = [g.gameMap.fixtures.get(g.key(f.x, f.y)) === f, g.isSpent(f), here().length, g.fixtureDescription(f).length];
+        out.said = g.combatLog.filter(l => l.kind === 'generator-spent').length;
         return out;
     });
     expect(r.counts.slice(0, 4)).toEqual([1, 1, 1, 1]);
@@ -280,7 +282,7 @@ test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, on
     for (const n of r.waits) expect(n >= 10 && n <= 20).toBe(true);
     expect(r.holds).toBeGreaterThanOrEqual(3);
     expect(r.holds).toBeLessThanOrEqual(5);
-    expect([r.made, r.kinds, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, true, [['roam', false, true]], 0]);
+    expect([r.made, r.kinds, r.spent, r.said, r.how, r.stops]).toEqual([r.holds, true, [true, true, 0, 1], 1, [['roam', false, true]], 0]);
 });
 
 test('broken, no more come out of it; those out go on', async ({page}) => {
@@ -341,13 +343,13 @@ test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each; the
                 g.removePiece(p);
                 for (let n = 0; n < 20; n++) g.tickSpawners();
             }
-            return {first, kinds, holds:f.holds, gone:!g.gameMap.fixtures.has(g.key(f.x, f.y))};
+            return {first, kinds, holds:f.holds, spent:g.isSpent(f)};
         }, kind);
         expect(r.first).toEqual(['ixskaru']);
         expect([3, 4, 5]).toContain(r.holds);
         expect(r.kinds.length).toBe(r.holds);
         expect(r.kinds.filter(k => k === 'skarumam').length).toBe(kind === 'young_black_stalagmite' ? 1 : 0);
-        expect(r.gone).toBe(true);
+        expect(r.spent).toBe(true);
     }
 });
 

@@ -175,7 +175,7 @@
                 case 'corroded': text = i18n('log-corroded', a, d, e.what, e.n); break;
                 case 'ate-carried': text = i18n('log-ate-carried', a, d, e.what); break;
                 case 'grew': text = i18n('log-grew', a, e.into); break;
-                case 'generator-spent': text = i18n('log-generator-spent', lowerFirst(e.what)); break;
+                case 'generator-spent': text = i18n(e.crumbles === false ? 'log-generator-empty' : 'log-generator-spent', lowerFirst(e.what)); break;
                 case 'floored': text = i18n('log-floored', a, d); break;
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;

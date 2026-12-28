@@ -530,20 +530,22 @@
 	//     Inventory. Nothing in it can be got at any other way. specials, a list as contents
 	//     is, is what it shows only to one with a trait for it (Connections).
 	//   spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
-	//     "wanderRange", "aggroRange", "protectGenerator", "activeRange"}: it's a creature
+	//     "wanderRange", "aggroRange", "protectGenerator", "activeRange", "free", "crumbles"}: it's a creature
 	//     generator (as in Gauntlet: see js/hc/model/map/spawn/LocalizedSpawnGenerator.js),
 	//     making enemies near it while one of your pieces is within activeRange (15), till
 	//     it's broken: spawns, an enemy or group id, or {"id":weight}; spawnRate, the turns
 	//     between them (4), or a formula of spawnCount, activeCount and level; free, whether
-	//     what it makes roams the whole map, wherever your pieces are, and it's gone once
-	//     it's made its last (false); maxSpawned (or [least, most]),
+	//     what it makes roams the whole map, wherever your pieces are (false); crumbles,
+	//     whether it's gone once it's made its last (true if it's free, else false), or
+	//     stands there making no more; maxSpawned (or [least, most]),
 	//     the most it makes (0: no limit), maxActive, the most of them alive at once (3; 0,
 	//     no limit); spawnDistance ([0, 1]), how far from it they come up; wanderRange
 	//     ([3, 6]) and aggroRange ([8, 12]), how far from it each wanders, and how far from
 	//     it one of your pieces can be for it to go after it (each its own, from the range);
 	//     protectGenerator (0 to 100: 50), how many in a hundred of them guard it, going
 	//     after whatever threatens it however far (see js/hc/model/Spawners.js); destroyXp
-	//     (0), what breaking it is worth to the piece of yours that does; xpProgression
+	//     (0), what breaking it is worth to the piece of yours that does, till it's made its
+	//     last; xpProgression
 	//     ("xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it spawns is worth) and
 	//     spawnCount (how many it made before that one) for what that one's worth, so it
 	//     can't be farmed. A step of yours into one in the way (moveCost 0) attacks it, as
@@ -1502,8 +1504,8 @@
 			"type":"feature",
 			"name":"Black stalagmite",
 			"description":"A black stalagmite, ridged and hollow. Something's scratching about inside.",
-			"height":1.5,
-			"shape":"circle", "size":0.6, "taper":0.8,
+			"height":1.75,
+			"shape":"circle", "size":0.7, "taper":0.8,
 			"composition":"calcite",
 			"hp":20,
 			"moveCost":0,
@@ -1511,6 +1513,7 @@
 			"spawner":{
 				"spawns":["skarumam", "ixskaru"],
 				"free":true,
+				"crumbles":false,
 				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
 				"maxActive":1,
@@ -1522,9 +1525,11 @@
 		},
 		"young_black_stalagmite":{
 			"extends":"black_stalagmite",
+			"height":1.25, "size":0.55,
 			"spawner":{
 				"spawns":["ixskaru", "ixskaru", "skarumam"],
 				"free":true,
+				"crumbles":false,
 				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
 				"maxActive":1,
@@ -1540,6 +1545,7 @@
 			"spawner":{
 				"spawns":"ixskaru",
 				"free":true,
+				"crumbles":false,
 				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
 				"maxActive":1,

@@ -1,10 +1,10 @@
-/*  A creature generator's spawning (Maynard, 12-11, after Gauntlet's generators): a
+/*  Creature generators' spawning (Maynard, 12-11, after Gauntlet's generators): a
     fixture whose kind has a spawner (see Fixtures.js: spawner) makes enemies near it while
-    one of your pieces is near, till it's broken. Each turn of its map (see
-    Spawners.tickSpawners) it's one of these, made for the fixture, working in its map's own
-    cells as the map's spawn generators do (see MapComponent.js); what it keeps is on the
-    fixture, saved with it: spawned, how many it's made, and spawnIn, the turns till the
-    next.
+    one of your pieces is near, till it's broken. Each map has one of these
+    for all of its own (GameMap.localizedSpawnGenerator), working in its cells as its spawn
+    generator does (see MapComponent.js), that gives each its turn (tick: see
+    Spawners.tickSpawners). It keeps nothing: what a generator does is on the fixture, saved
+    with it: spawned, how many it's made, and spawnIn, the turns till the next.
     
     While one of your pieces is within its activeRange (on its map, or through a level
     bridge), its countdown goes down a turn, unless as many of what it's made are alive as
@@ -21,10 +21,11 @@
     map, and what it spawns isn't leashed to it, but roams the map (piece.from, {x, y}, its
     cell, to know it by), as many levels over its kind's as the map's other enemies are. Its
     maxSpawned can be [least, most], rolled for each (f.holds, saved); and once it's made the
-    last of them, a free one is gone (see Spawners.tickSpawners). As many of its first as its
-    maxActive come at once, not after its spawnRate, and have been about for a while
-    (Maynard, 12-28: found next to it, they'd only just come out): they start ABROAD hexes from it at least, and from your pieces, anywhere on
-    the map (see abroad). The rest come out of it.
+    last of them, one that crumbles is gone (see Spawners.tickSpawners). As many of its first
+    as its maxActive come at once, not after its spawnRate, and have been about for a while
+    (Maynard, 12-28: found next to it, they'd only just come out): they start ABROAD hexes
+    from it at least, and from your pieces, anywhere on the map (see abroad). The rest come
+    out of it.
     
     Its spawns can be a list, taken in turn (Maynard, 12-28: a Skarumam, then a larva...).
     
@@ -42,20 +43,13 @@
         RATE_MAX = 1000000; // (A spawnRate that comes to more, or to nothing: this many turns)
     
     pkg.LocalizedSpawnGenerator = new JS.Class('LocalizedSpawnGenerator', pkg.SpawnGenerator, {
-        // Life Cycle //////////////////////////////////////////////////////////
-        /*  For fixture f, in map in play m, in game. */
-        initialize: function(game, m, f) {
-            this.callSuper(game, {});
-            this.mapCells = m.mapCells;
-            this.fixture = f;
-            this.spawner = game.fixtureType(f).spawner;
-        },
-        
         // Methods /////////////////////////////////////////////////////////////
-        /*  Its turn (see above): the pieces it spawned, or null. */
-        tick: function() {
-            const f = this.fixture,
-                s = this.spawner,
+        /*  Generator (fixture) f's kind's spawner (see Fixtures.js), or null. @private */
+        spawnerOf: function(f) {return this.game.fixtureType(f).spawner;},
+        
+        /*  Generator f's turn (see above): the pieces it spawned, or null. */
+        tick: function(f) {
+            const s = this.spawnerOf(f),
                 mc = this.mapCells,
                 home = mc.where(f);
             if (!s) return null;
@@ -64,13 +58,13 @@
             if ((most && (f.spawned ?? 0) >= most) ||
                 !(s.free || mc.nearPlayers().some(p => mc.cellDist(p, home) <= s.activeRange))) return null;
             f.spawned ??= 0;
-            f.spawnIn ??= s.free ? 1 : this.rate();
-            if (s.maxActive && this.activeCount() >= s.maxActive) return null;
+            f.spawnIn ??= s.free ? 1 : this.rate(f);
+            if (s.maxActive && this.activeCount(f) >= s.maxActive) return null;
             f.spawnIn = Math.max(0, f.spawnIn - 1);
             if (f.spawnIn > 0) return null;
             const rng = this.game.rngFor('spawner', f.x, f.y, f.spawned),
                 id = s.inTurn ? s.inTurn[f.spawned % s.inTurn.length] : pkg.attrs.pick(s.spawns, rng),
-                spots = s.free && f.spawned < s.maxActive ? [...this.abroad(rng), ...this.spots(rng)] : this.spots(rng),
+                spots = s.free && f.spawned < s.maxActive ? [...this.abroad(f, rng), ...this.spots(f, rng)] : this.spots(f, rng),
                 pieces = id ? this.spawnGroup(id, spots) : null;
             if (pieces) {
                 this.game.setUnaware(pieces, s.free ? 'roam' : 'leash'); // (see Stealth.js)
@@ -84,44 +78,44 @@
                         aggro:rollBetween(s.aggroRange.min, s.aggroRange.max, rng),
                         guard:rng() * 100 < s.protectGenerator
                     };
-                    p.xpValue = this.xpOf(p.xpValue ?? 0, f.spawned);
+                    p.xpValue = this.xpOf(f, p.xpValue ?? 0, f.spawned);
                 }
                 f.spawned++;
-                f.spawnIn = this.rate();
+                f.spawnIn = this.rate(f);
             }
             return pieces;
         },
         
-        /*  What one it spawns is worth (xp, hundredths: see Characters.js, xpValue), by its
+        /*  What one generator f spawns is worth (xp, hundredths: see Characters.js, xpValue), by its
             xpProgression, for one worth xp (hundredths) as its kind says, the spawnCount'th
             it's made (from 0): its points, as hundredths, not below 0. */
-        xpOf: function(xp, spawnCount) {
-            const e = this.spawner.xpProgression,
+        xpOf: function(f, xp, spawnCount) {
+            const e = this.spawnerOf(f).xpProgression,
                 v = typeof e === 'number' ? e : pkg.attrs.evaluate(e, SPAWN_XP_VARS, {xp:xp / XP_UNIT, spawnCount});
             return Number.isFinite(v) ? Math.max(0, Math.round(v * XP_UNIT)) : 0;
         },
         
-        /*  How many of what it's made are alive, on any map. */
-        activeCount: function() {
-            const f = this.fixture;
+        /*  How many of what generator f's made are alive, on any map. */
+        activeCount: function(f) {
             return [...this.game.pieces.values()].map(p => p.leash ?? p.from).filter(at => at?.x === f.x && at.y === f.y).length;
         },
         
-        /*  The turns till it spawns again, by its spawnRate, from now: at least 1. */
-        rate: function() {
-            const s = this.spawner,
-                v = typeof s.spawnRate === 'number' ? s.spawnRate :
-                    pkg.isObj(s.spawnRate) ? rollBetween(s.spawnRate.min, s.spawnRate.max, this.game.rngFor('spawner-rate', this.fixture.x, this.fixture.y, this.fixture.spawned ?? 0)) : pkg.attrs.evaluate(s.spawnRate, SPAWNER_VARS, {
-                    spawnCount:this.fixture.spawned ?? 0, activeCount:this.activeCount(), level:Math.max(1, this.game.maxLevel())
-                });
+        /*  The turns till generator f spawns again, by its spawnRate, from now: at least 1. */
+        rate: function(f) {
+            const {spawnRate} = this.spawnerOf(f), spawnCount = f.spawned ?? 0,
+                v = typeof spawnRate === 'number' ? spawnRate :
+                    pkg.isObj(spawnRate) ? rollBetween(spawnRate.min, spawnRate.max, this.game.rngFor('spawner-rate', f.x, f.y, spawnCount)) :
+                    pkg.attrs.evaluate(spawnRate, SPAWNER_VARS, {
+                        spawnCount, activeCount:this.activeCount(f), level:Math.max(1, this.game.maxLevel())
+                    });
             return Number.isFinite(v) ? Math.min(RATE_MAX, Math.max(1, Math.round(v))) : RATE_MAX;
         },
         
-        /*  Where one it spawned a while ago may have got to (its map's cells: see above),
+        /*  Where one generator f spawned a while ago may have got to (its map's cells: see above),
             in a random order (by rng), as many as are worth trying. */
-        abroad: function(rng) {
+        abroad: function(f, rng) {
             const mc = this.mapCells;
-            return this.shuffled(this.game.cellsAbroad(this.fixture, ABROAD), rng).slice(0, 40).map(c => mc.where(c)).map(({x, y}) => [x, y]);
+            return this.shuffled(this.game.cellsAbroad(f, ABROAD), rng).slice(0, 40).map(c => mc.where(c)).map(({x, y}) => [x, y]);
         },
         
         /*  List cells in a random order (by rng), itself. */
@@ -133,11 +127,11 @@
             return cells;
         },
         
-        /*  Where what it spawns may come up (its map's cells): those within its
+        /*  Where what generator f spawns may come up (its map's cells): those within its
             spawnDistance of it, in a random order (by rng). */
-        spots: function(rng) {
-            const {min, max} = this.spawner.spawnDistance,
-                home = this.mapCells.where(this.fixture);
+        spots: function(f, rng) {
+            const {min, max} = this.spawnerOf(f).spawnDistance,
+                home = this.mapCells.where(f);
             return this.shuffled(pkg.hex.disk(home.x, home.y, max).filter(c => hexDist(c, home) >= min).map(c => [c.x, c.y]), rng);
         }
     });

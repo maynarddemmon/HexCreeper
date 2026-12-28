@@ -7,7 +7,7 @@ import {startGame, clearBoard} from './helpers.mjs';
 
 // (A spawner's defaults (see Fixtures.js: spawner), parsed)
 const DEFAULTS = {
-    spawns:{creeper:1}, spawnRate:4, maxSpawned:0, free:false, inTurn:null, maxActive:3, spawnDistance:{min:0, max:1},
+    spawns:{creeper:1}, spawnRate:4, maxSpawned:0, free:false, crumbles:false, inTurn:null, maxActive:3, spawnDistance:{min:0, max:1},
     wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15,
     destroyXp:0, xpProgression:'xp * 0.75 ^ spawnCount'
 };
@@ -101,6 +101,43 @@ test('a creature generator\'s spawnRate can be a formula of what it\'s made; it 
     }), {maxSpawned:2, maxActive:0, spawnRate:'1 + spawnCount * 2'});
     // (1 turn to the first, then 1 + 1 * 2; then no more)
     expect(r).toEqual({counts:[1, 1, 1, 2, 2, 2, 2, 2], spawned:2});
+});
+
+test('once it\'s made its last, one that crumbles is gone (by default, if it\'s free); any other stands there spent, and says so, and gives no xp broken, as it does with any left in it (Maynard, 12-28)', async ({page}) => {
+    await startGame(page);
+    for (const crumbles of [true, false]) {
+        const r = await withFissure(page, 14, (g, fissure, turns) => {
+            const k = g.key(fissure.x, fissure.y), f = g.gameMap.fixtures.get(k), from = g.combatLog.length, core = g.getPlayerCore(), out = {};
+            turns(8);
+            out.stands = g.gameMap.fixtures.has(k);
+            out.said = g.combatLog.slice(from).filter(l => l.kind === 'generator-spent').map(l => l.crumbles);
+            out.words = g.fixtureDescription(f).length;
+            if (out.stands) {
+                // (Paid as the action's done: see Skills.earnXp)
+                const paid = spawned => {
+                    f.spawned = spawned;
+                    f.hp = 1;
+                    g.gameMap.fixtures.set(k, f);
+                    g.pendingXp.clear();
+                    g.damageFixture(f, core);
+                    return [!g.gameMap.fixtures.has(k), g.pendingXp.has(core.id)];
+                };
+                Object.assign(core, {damage:{bludgeoning:[20, 20]}});
+                out.broken = [paid(2), paid(1)];
+            }
+            return out;
+        }, {maxSpawned:2, maxActive:0, spawnRate:1, destroyXp:20, crumbles});
+        expect(r).toEqual(crumbles ? {stands:false, said:[true], words:1} : {stands:true, said:[false], words:1, broken:[[true, false], [true, true]]});
+    }
+    // (Defining these leaves no others, so last)
+    expect(await page.evaluate(() => {
+        hc.fixtures.define({
+            free:{name:'free', type:'feature', spawner:{spawns:'creeper', free:true}},
+            stays:{name:'stays', type:'feature', spawner:{spawns:'creeper', free:true, crumbles:false}},
+            bad:{name:'bad', type:'feature', spawner:{spawns:'creeper', crumbles:'no'}}
+        });
+        return ['free', 'stays', 'bad'].map(id => hc.fixtures.get(id)?.spawner.crumbles);
+    })).toEqual([true, false, undefined]);
 });
 
 test('what a creature generator spawns is leashed to it: it wanders near it, goes after your pieces only near it, and goes back when they\'ve gone', async ({page}) => {

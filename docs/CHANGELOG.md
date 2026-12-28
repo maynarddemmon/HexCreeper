@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **Spent black stalagmites stay standing** (Maynard, 12-28), making no more: a spawner's `crumbles`, false for them (see [Creature generators](design/creature-generators.md)). The log says when the last is out, and pointing at one says there's nothing left in it. Breaking a spent one gives no XP.
+- Tidying: a map has one `LocalizedSpawnGenerator` for all its creature generators, `tick(f)`, where one was made for each of them each turn. Nothing plays differently.
 - **Fewer Skarumam at once** (Maynard, 12-28: "way too many of them"): each black stalagmite has one out at a time, was two, and the next comes 10 to 20 turns after it's killed, was the turn after. A spawner's `spawnRate` can be `[least, most]`.
 - **The first cavern's gentler** (Maynard, 12-28): its two black stalagmites are small ones (`small_black_stalagmite`), with only larvae in them. The second's have two larvae out before a Skarumam comes (`young_black_stalagmite`), one at most from each: he's level 3 by then, when he'd win half the time. And each stalagmite, there and on every level, has 3 to 5 in it, was 4 to 6.
 - **The Skarumam and Ixskaru get about** (Maynard, 12-28: "right next to the black stalagmite. I would have expected them to wander far afield"). They went a few steps at random, as likely back as on; and those on a map you hadn't been to yet waited by it. The first out of each stalagmite are already somewhere out on the map as it's made, and they all head for places 25 to 70 steps off, one after another (`SquadAI.roam`). Anything roaming that can get no nearer where it's going gives up on it now (it could stand there for good). The wind doesn't push them.

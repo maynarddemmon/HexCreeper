@@ -495,6 +495,8 @@ myt.I18N.setDictionary({
 "log-ate-carried":"$0 eats $2 of $1's.",
 "log-grew":"$0 sheds its skin: it's grown into a $1.",
 "log-generator-spent":"The last of what was in the $0 is out, and it crumbles away.",
+"log-generator-empty":"The last of what was in the $0 is out: there's nothing left in it.",
+"status-generator-spent":"nothing left in it",
 "log-guarded":"$0 steps in for $1.",
 "log-scrounged":"$0 finds $1 among the scraps in the $2.",
 "log-stirred":"$0 stirs: something's coming.",

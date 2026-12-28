@@ -185,7 +185,7 @@
       gives it, see parsePlacedFixtures).
     - spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
       "wanderRange", "aggroRange", "protectGenerator", "activeRange", "destroyXp",
-      "xpProgression", "free"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
+      "xpProgression", "free", "crumbles"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
       LocalizedSpawnGenerator.js), making enemies near it while one of your pieces is near,
       till it's broken. spawns: an enemy
       or group id (see Enemies.js), or {id:weight} to pick one from each time, or a list of
@@ -201,13 +201,15 @@
       from the range for each, see Spawners.js); protectGenerator (0 to 100, default 50):
       how many in a hundred of them guard it (go after what threatens it, however far);
       activeRange (default 15): how near it one of your pieces has to be for it to make
-      any; destroyXp (default 0), the xp the piece of yours that breaks it gets; and
+      any; destroyXp (default 0), the xp the piece of yours that breaks it gets, if it isn't spent; and
       xpProgression (default "xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it
       spawns is worth, as its kind says: see Characters.js) and spawnCount (how many it
       made before that one: 0 for the first) for what that one's worth, in xp points (not
       below 0), so one can't be farmed; and free (default false): it makes them wherever
-      your pieces are on its map, they roam it, and it's gone once it's made its last
-      (Maynard, 12-27: the Skarumam's; its ranges are nothing to it). A step of yours into one in the way attacks it
+      your pieces are on its map, and they roam it (Maynard, 12-27: the Skarumam's; its
+      ranges are nothing to it); and crumbles (default true if it's free, else false):
+      it's gone once it's made its last, else it stands there spent, making no more, and
+      can still be broken (Maynard, 12-28). A step of yours into one in the way attacks it
       (see Movement.boardView: target), as into an enemy; enemies don't break it (see
       Terrain.barrierAt).
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
@@ -427,8 +429,8 @@
         
         /*  A kind's spawner (see spawner), {spawns:{id:weight}, inTurn (the list, if
             it's one, or null), spawnRate (a number, {min, max} or a
-            formula of SPAWNER_VARS), maxSpawned, maxActive, spawnDistance, wanderRange,
-            aggroRange ({min, max} each), protectGenerator, activeRange, destroyXp,
+            formula of SPAWNER_VARS), maxSpawned, free, crumbles, maxActive, spawnDistance,
+            wanderRange, aggroRange ({min, max} each), protectGenerator, activeRange, destroyXp,
             xpProgression (a number or a formula of SPAWN_XP_VARS)}, with the defaults:
             null without one, undefined if it doesn't make sense (an enemy or group that
             isn't known is warned of once the data's in: see Maps.js). */
@@ -445,6 +447,7 @@
                     spawnRate:Array.isArray(v.spawnRate) ? parseSpan(v.spawnRate) ?? undefined : parseFormula(v.spawnRate, 4, SPAWNER_VARS),
                     maxSpawned:Array.isArray(v.maxSpawned) ? parseSpan(v.maxSpawned) : v.maxSpawned ?? 0,
                     free:v.free ?? false,
+                    crumbles:v.crumbles ?? v.free ?? false,
                     maxActive:v.maxActive ?? 3,
                     spawnDistance:span(v.spawnDistance, 0, 1),
                     wanderRange:span(v.wanderRange, 3, 6),
@@ -454,7 +457,7 @@
                     destroyXp:v.destroyXp ?? 0,
                     xpProgression:parseFormula(v.xpProgression, 'xp * 0.75 ^ spawnCount', SPAWN_XP_VARS)
                 };
-            return spawns && out.spawnRate !== undefined && (isNatNum(out.maxSpawned) || !!out.maxSpawned?.min) && isNatNum(out.maxActive) && typeof out.free === 'boolean' &&
+            return spawns && out.spawnRate !== undefined && (isNatNum(out.maxSpawned) || !!out.maxSpawned?.min) && isNatNum(out.maxActive) && typeof out.free === 'boolean' && typeof out.crumbles === 'boolean' &&
                 out.spawnDistance && out.wanderRange && out.aggroRange && isNatNum(out.protectGenerator) &&
                 out.protectGenerator <= 100 && isIntOfAtLeast(out.activeRange, 1) && nonNeg(out.destroyXp) &&
                 out.xpProgression !== undefined ? out : undefined;
@@ -605,7 +608,7 @@
                         'needs a state "spent", or with a fuse, "lit" (true or false)'],
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, {id:weight}, or a list of ids), ' +
                         'spawnRate (turns, [min, max], or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
-                        '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
+                        '(whole numbers; 0, no limit), free, crumbles (true or false), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
                         'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +
                         'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
@@ -937,7 +940,8 @@
                     broken = true;
                     if (kind.spawner && attacker?.owner === 'player') {
                         this.logCombat({kind:'generator-broken', a:this.whoOf(attacker), what:kind.name});
-                        if (kind.spawner.destroyXp > 0) {
+                        // (Nothing for a spent one: Maynard, 12-28)
+                        if (kind.spawner.destroyXp > 0 && !this.isSpent(f)) {
                             this.earnXp(attacker, this.attackSkill(attacker, attack),
                                 Math.round(kind.spawner.destroyXp * pkg.XP_UNIT));
                         }
@@ -975,12 +979,13 @@
             }
         },
         
-        /*  The words for fixture f's state now (its kind's describe: see describe), in
-            order, e.g. ["shut", "barred"]. */
+        /*  The words for fixture f's state now (its kind's describe: see describe; and that
+            it's spent, a creature generator: see Spawners.isSpent), in order, e.g. ["shut",
+            "barred"]. */
         fixtureDescription: function(f) {
             const kind = this.fixtureType(f),
                 vars = {...kind.state, ...f.state, hp:f.hp ?? 0};
-            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text).concat(this.windWords(f), this.signWords(f));
+            return kind.describe.filter(d => pkg.attrs.evaluate(String(d.when), kind.names, vars)).map(d => d.text).concat(this.isSpent(f) ? i18n('status-generator-spent') : [], this.windWords(f), this.signWords(f));
         },
         
         /*  The light fixture f gives off now (its kind's glow: see above), {color (a CSS
