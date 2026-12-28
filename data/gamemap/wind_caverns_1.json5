@@ -8,7 +8,7 @@
 	// The gusts: oftener than in the Eolian Caves (see js/hc/model/Gusts.js)
 	"gusts":{"every":[6, 10]},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
-	"nest":"black_stalagmite",
+	"nests":{"kind":"black_stalagmite", "count":2},
 	"tileGenerator":{
 		"type":"caverns",
 		// Great caverns, nearly all of them chasm but for the ways through, wide places along

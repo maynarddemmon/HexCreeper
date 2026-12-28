@@ -17,6 +17,7 @@
     'use strict';
     
     const GUARD_REACH = 2,  // how near a generator one of your pieces threatens it (steps)
+        MAP_FAR = 400,      // how far off a map's cells are looked for, at most (steps)
         GUARD_MEMORY = 1;   // for how many turns one of your pieces that struck it threatens it
     
     pkg.Spawners = new JS.Module('Spawners', {
@@ -36,6 +37,17 @@
                     }
                 }
             }
+        },
+        
+        /*  The cells of generator f's map (made, as TileGenerator.isMade has it) that one it
+            made could have walked to, n hexes from it at least, and from any of your pieces:
+            [{x, y}] (in the world: see LocalizedSpawnGenerator.abroad). Which can be walked to
+            is worked out once, as the map's nests are placed, or when it's first wanted. */
+        cellsAbroad: function(f, n) {
+            const m = this.mapAt(f.x, f.y), players = this.piecesOf('player');
+            m._walkable ??= [...this.distanceField([f], MAP_FAR).keys()].map(pkg.keyCell);
+            return m._walkable.map(([x, y]) => ({x, y}))
+                .filter(c => pkg.hexDist(c, f) >= n && this.mapAt(c.x, c.y) === m && m.isMade(c.x, c.y) && !players.some(p => this.cellDist(p, c) < n));
         },
         
         /*  Piece p's leash (see above), or null if it has none (or it doesn't make sense). */

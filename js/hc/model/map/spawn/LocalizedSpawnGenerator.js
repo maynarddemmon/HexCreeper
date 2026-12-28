@@ -21,7 +21,12 @@
     map, and what it spawns isn't leashed to it, but roams the map (piece.from, {x, y}, its
     cell, to know it by), as many levels over its kind's as the map's other enemies are. Its
     maxSpawned can be [least, most], rolled for each (f.holds, saved); and once it's made the
-    last of them, a free one is gone (see Spawners.tickSpawners).
+    last of them, a free one is gone (see Spawners.tickSpawners). As many of its first as its
+    maxActive have been about for a while (Maynard, 12-28: found next to it, they'd only just
+    come out): they start ABROAD hexes from it at least, and from your pieces, anywhere on
+    the map (see abroad). The rest come out of it.
+    
+    Its spawns can be a list, taken in turn (Maynard, 12-28: a Skarumam, then a larva...).
     
     What it spawns is leashed to it (piece.leash, saved with the piece: see Spawners.js):
     {x, y}, its cell, where it is in the world; and each piece's own wander and aggro,
@@ -33,6 +38,7 @@
     'use strict';
     
     const {hexDist, rollBetween, SPAWNER_VARS, SPAWN_XP_VARS, XP_UNIT} = pkg,
+        ABROAD = 20,        // (See above)
         RATE_MAX = 1000000; // (A spawnRate that comes to more, or to nothing: this many turns)
     
     pkg.LocalizedSpawnGenerator = new JS.Class('LocalizedSpawnGenerator', pkg.SpawnGenerator, {
@@ -63,8 +69,9 @@
             f.spawnIn = Math.max(0, f.spawnIn - 1);
             if (f.spawnIn > 0) return null;
             const rng = this.game.rngFor('spawner', f.x, f.y, f.spawned),
-                id = pkg.attrs.pick(s.spawns, rng),
-                pieces = id ? this.spawnGroup(id, this.spots(rng)) : null;
+                id = s.inTurn ? s.inTurn[f.spawned % s.inTurn.length] : pkg.attrs.pick(s.spawns, rng),
+                spots = s.free && f.spawned < s.maxActive ? [...this.abroad(rng), ...this.spots(rng)] : this.spots(rng),
+                pieces = id ? this.spawnGroup(id, spots) : null;
             if (pieces) {
                 this.game.setUnaware(pieces, s.free ? 'roam' : 'leash'); // (see Stealth.js)
                 for (const p of pieces) {
@@ -109,17 +116,28 @@
             return Number.isFinite(v) ? Math.min(RATE_MAX, Math.max(1, Math.round(v))) : RATE_MAX;
         },
         
-        /*  Where what it spawns may come up (its map's cells): those within its
-            spawnDistance of it, in a random order (by rng). */
-        spots: function(rng) {
-            const {min, max} = this.spawner.spawnDistance,
-                home = this.mapCells.where(this.fixture),
-                cells = pkg.hex.disk(home.x, home.y, max).filter(c => hexDist(c, home) >= min).map(c => [c.x, c.y]);
+        /*  Where one it spawned a while ago may have got to (its map's cells: see above),
+            in a random order (by rng), as many as are worth trying. */
+        abroad: function(rng) {
+            const mc = this.mapCells;
+            return this.shuffled(this.game.cellsAbroad(this.fixture, ABROAD), rng).slice(0, 40).map(c => mc.where(c)).map(({x, y}) => [x, y]);
+        },
+        
+        /*  List cells in a random order (by rng), itself. */
+        shuffled: function(cells, rng) {
             for (let i = cells.length - 1; i > 0; i--) {
                 const j = Math.floor(rng() * (i + 1));
                 [cells[i], cells[j]] = [cells[j], cells[i]];
             }
             return cells;
+        },
+        
+        /*  Where what it spawns may come up (its map's cells): those within its
+            spawnDistance of it, in a random order (by rng). */
+        spots: function(rng) {
+            const {min, max} = this.spawner.spawnDistance,
+                home = this.mapCells.where(this.fixture);
+            return this.shuffled(pkg.hex.disk(home.x, home.y, max).filter(c => hexDist(c, home) >= min).map(c => [c.x, c.y]), rng);
         }
     });
 })(hc);

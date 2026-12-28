@@ -507,14 +507,17 @@
 		"metal_eater":{
 			"name":"Metal Eater",
 			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on.",
-			"eats":{"smells":10, "near":3},
-			"corrodes":[10, 25]
+			"eats":{"smells":10, "near":3, "leaves":{"item":"feyruda", "grams":3000}},
+			"corrodes":[10, 25],
+			// (Heavy and clawed: else the gusts empty the wind caverns of them, 12-28)
+			"sureFooted":true
 		},
 		"metal_eater_larva":{
 			"name":"Metal Eater, larva",
 			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on. Grown on enough of it, it's a Skarumam.",
 			"eats":{"smells":10, "near":3, "grows":{"into":"skarumam", "grams":2500}},
-			"corrodes":[5, 15]
+			"corrodes":[5, 15],
+			"sureFooted":true
 		},
 		// Acid (Maynard, 12-27: the Skarumam's, for any creature: "attack", with its "splash", is
 		// in js/hc/model/Traits.js; the blood itself is its species' "body")
@@ -526,13 +529,13 @@
 		"acid_spitter":{
 			"name":"Acid Spitter",
 			"description":"This creature spits a gout of acid that bursts where it lands, over all around. It takes a few turns to bring up more.",
-			"attack":{"name":"spits acid", "damage":{"acid":[1, 4]}, "increment":3, "cooldown":[4, 6], "color":"#9ac22a",
+			"attack":{"name":"spits acid", "damage":{"acid":[1, 4]}, "increment":3, "minRange":1, "cooldown":[4, 6], "color":"#9ac22a",
 				"splash":{"liquid":"acid", "ml":1500, "shares":[40, 60], "hits":[100, 50]}}
 		},
 		"acid_spitter_small":{
 			"name":"Acid Spitter, small",
 			"description":"This creature spits a little acid that bursts where it lands. It takes a few turns to bring up more.",
-			"attack":{"name":"spits acid", "increment":3, "cooldown":[4, 6], "color":"#9ac22a",
+			"attack":{"name":"spits acid", "increment":3, "minRange":1, "cooldown":[4, 6], "color":"#9ac22a",
 				"splash":{"liquid":"acid", "ml":500, "shares":[40, 60], "hits":[100, 50]}}
 		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)

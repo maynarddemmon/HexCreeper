@@ -132,7 +132,8 @@
         its own (see Attacks.attackDamage).
         And for an enemy that eats metal (Maynard, 12-27: see MetalEaters.js), "eats",
         {smells (how far off it knows of metal, hexes), near (how far off it notices one of
-        your pieces with none on), grows ({into (an enemy's id), grams}, if it does)}; and
+        your pieces with none on), grows ({into (an enemy's id), grams}, if it
+        does), leaves ({item (its id), grams}: one for every so many it eats)}; and
         "corrodes", the durability its blows take off something metal, [least, most].
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
         and the traits it takes first ("requires": see TraitPoints.js).
@@ -288,8 +289,10 @@
         
         /*  A trait's eats as the data has it (see above), made usable, or null if it isn't. */
         parseEats = v => isObj(v) && nat(v.smells) && nat(v.near) &&
+            (v.leaves === undefined || (isObj(v.leaves) && typeof v.leaves.item === 'string' && !!v.leaves.item && pos(v.leaves.grams))) &&
             (v.grows === undefined || (isObj(v.grows) && typeof v.grows.into === 'string' && !!v.grows.into && pos(v.grows.grams))) ?
-            {smells:v.smells, near:v.near, grows:v.grows ? {into:v.grows.into, grams:v.grows.grams} : null} : null,
+            {smells:v.smells, near:v.near, grows:v.grows ? {into:v.grows.into, grams:v.grows.grams} : null,
+                leaves:v.leaves ? {item:v.leaves.item, grams:v.leaves.grams} : null} : null,
         
         // Whether v is a list of skill ids, if given
         isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
@@ -333,7 +336,7 @@
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
-                    ['eats', entry.eats === undefined || !!eats, 'should be {smells, near (hexes), grows:{into (an enemy\'s id), grams}}, as Traits.js says'],
+                    ['eats', entry.eats === undefined || !!eats, 'should be {smells, near (hexes), grows:{into (an enemy\'s id), grams}, leaves:{item (its id), grams}}, as Traits.js says'],
                     ['corrodes', entry.corrodes === undefined || natRange(entry.corrodes), 'should be [least, most]'],
                     ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share, traits:[ids]}, as Boons.js says'],
                     ...attrChecks(entry)

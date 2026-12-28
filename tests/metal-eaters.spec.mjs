@@ -206,6 +206,29 @@ test('a larva grows into a grown one on 2.5 kg of metal, as many levels over its
     })).toEqual(['ixskaru', 'skarumam', true, 4, true, true, 0, {x:1, y:2}, 'medium', true]);
 });
 
+test('a grown one leaves a Feyruda for every 3 kg it eats, that none of them eats; killed with one half done, it\'s in its corpse; not a larva\'s (Maynard, 12-28)', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const out = {}, e = foe('skarumam', 3, 0), at = (x, y) => g.groundAt(x, y)?.inventory.items ?? [],
+            ore = list => list.filter(i => i.kind === 'feyruda').reduce((n, i) => n + i.count, 0);
+        g.fed(e, 2999);
+        out.before = ore(at(e.x, e.y));
+        g.fed(e, 1);
+        out.after = [ore(at(e.x, e.y)), e.eaten];
+        g.fed(e, 7000);
+        out.more = [ore(at(e.x, e.y)), e.eaten];
+        out.said = g.combatLog.filter(l => l.kind === 'left-ore').length;
+        out.eats = g.eatLoose(e);
+        const kill = (id, x, grams) => {
+            const q = foe(id, x, 0), [qx, qy] = [q.x, q.y];
+            q.eaten = grams;
+            g.damage(q, 1000, c);
+            return ore(at(qx, qy).flatMap(i => i.inventory?.items ?? []));
+        };
+        out.killed = [kill('skarumam', 5, 1499), kill('skarumam', 7, 1500), kill('ixskaru', 9, 2000)];
+        return out;
+    })).toEqual({before:0, after:[1, 0], more:[3, 1000], said:2, eats:false, killed:[0, 1, 0]});
+});
+
 test('goblins and it leave each other be', async ({page}) => {
     expect(await page.evaluate(() => {
         const e = foe('skarumam', 20, 0), q = foe('goblin', 21, 0), hp = [g.hpOf(e), g.hpOf(q)];
@@ -217,13 +240,13 @@ test('goblins and it leave each other be', async ({page}) => {
     })).toEqual([false, true]);
 });
 
-test('the black stalagmite has 4 to 6 in it, two out at a time, wherever you are, roaming; the next as one dies; with the last, it\'s gone', async ({page}) => {
+test('the black stalagmite has 4 to 6 in it, a grown one and a larva in turn, two out at a time, wherever you are, roaming; the next as one dies; with the last, it\'s gone', async ({page}) => {
     const r = await page.evaluate(() => {
         const f = g.makeFixture(c.x + 40, c.y, 'black_stalagmite', hc.makeRng(1)), out = {counts:[], made:0};
         f.revealedAt = g.turn;
         g.gameMap.fixtures.set(g.key(f.x, f.y), f);
         g.world.changed();
-        const here = () => [...g.pieces.values()].filter(p => p.enemyId === 'ixskaru');
+        const here = () => [...g.pieces.values()].filter(p => p.from);
         for (let i = 0; i < 4; i++) {
             g.tickSpawners();
             out.counts.push(here().length);
@@ -231,14 +254,15 @@ test('the black stalagmite has 4 to 6 in it, two out at a time, wherever you are
         out.holds = f.holds;
         out.how = here().map(p => [p.unaware, !!p.leash, p.from.x === f.x]);
         out.stops = g.generatorsInSight().length;
-        const seen = new Set(here().map(p => p.id));
+        const seen = new Map(here().map(p => [p.id, p.enemyId]));
         for (let i = 0; i < 20 && here().length; i++) {
             g.removePiece(here()[0]);
             g.tickSpawners();
-            for (const p of here()) seen.add(p.id);
+            for (const p of here()) if (!seen.has(p.id)) seen.set(p.id, p.enemyId);
             if (seen.size < f.holds) out.counts.push(here().length);
         }
         out.made = seen.size;
+        out.kinds = [...seen.values()].every((k, i) => k === (i % 2 ? 'ixskaru' : 'skarumam'));
         out.gone = !g.gameMap.fixtures.has(g.key(f.x, f.y));
         out.said = g.combatLog.some(l => l.kind === 'generator-spent');
         return out;
@@ -247,7 +271,7 @@ test('the black stalagmite has 4 to 6 in it, two out at a time, wherever you are
     expect(r.counts.slice(4).every(n => n === 2)).toBe(true);
     expect(r.holds).toBeGreaterThanOrEqual(4);
     expect(r.holds).toBeLessThanOrEqual(6);
-    expect([r.made, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, [['roam', false, true], ['roam', false, true]], 0]);
+    expect([r.made, r.kinds, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, true, [['roam', false, true], ['roam', false, true]], 0]);
 });
 
 test('broken, no more come out of it; those out go on', async ({page}) => {
@@ -256,7 +280,7 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
         f.revealedAt = g.turn;
         g.gameMap.fixtures.set(g.key(f.x, f.y), f);
         for (let i = 0; i < 3; i++) g.tickSpawners();
-        const here = () => [...g.pieces.values()].filter(p => p.enemyId === 'ixskaru');
+        const here = () => [...g.pieces.values()].filter(p => p.from);
         f.hp = 1;
         on('sledgehammer');
         g.damageFixture(f, c);
@@ -268,10 +292,10 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
     })).toEqual([2, false, 1]);
 });
 
-test('each cavern level has one, out in the open, well off from the way in, the same each time for a seed', async ({page}) => {
+test('each cavern level has two, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
     const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', ''));
     expect(maps.length).toBe(24);
-    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nest]).toEqual([id, 'black_stalagmite']);
+    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {kind:'black_stalagmite', count:2}]);
     for (const id of ['caverns_1', 'obsidian_passages_1', 'eolian_caves_1']) {
         const nests = await page.evaluate(id => new Promise(ok => hc.maps.loadMap(id, def => {
             const out = [];
@@ -279,14 +303,42 @@ test('each cavern level has one, out in the open, well off from the way in, the 
                 Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
                 g.reset();
                 const at = [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'black_stalagmite');
-                out.push(at.length, at[0].x, at[0].y, hc.hexDist(at[0], {x:0, y:0}) >= 10,
-                    g.neighbors(at[0].x, at[0].y).every(([x, y]) => g.isOpen(x, y)));
+                out.push(at.length, at.map(f => [f.x, f.y]), hc.hexDist(at[0], at[1]) >= 20,
+                    at.every(f => hc.hexDist(f, {x:0, y:0}) >= 10 && g.neighbors(f.x, f.y).every(([x, y]) => g.isOpen(x, y))));
             }
             ok(out);
         })), id);
-        expect([id, nests[0], nests[3], nests[4]]).toEqual([id, 1, true, true]);
-        expect(nests.slice(5)).toEqual(nests.slice(0, 5));
+        expect([id, nests[0], nests[2], nests[3]]).toEqual([id, 2, true, true]);
+        expect(nests.slice(4)).toEqual(nests.slice(0, 4));
     }
+});
+
+test('the first out of each are already well off from it, and you; the next comes out of it; they go far afield, wherever you are', async ({page}) => {
+    test.setTimeout(60000);
+    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_1', def => {
+        Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
+        g.reset();
+        const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId), out = {};
+        g.preyOf = () => [];
+        for (const p of [...g.pieces.values()]) if (p.owner === 'enemy') g.removePiece(p);
+        for (let i = 0; i < 3; i++) g.tickSpawners();
+        out.kinds = mine().map(p => p.enemyId).sort();
+        out.off = mine().every(p => g.cellDist(p, me) >= 20 && hc.hexDist(p, p.from) > 1);
+        const [first] = mine(), {from} = first;
+        g.removePiece(first);
+        g.tickSpawners();
+        out.next = mine().filter(p => p.from.x === from.x && p.from.y === from.y).some(p => hc.hexDist(p, from) === 1);
+        const was = new Map(mine().map(p => [p.id, {x:p.x, y:p.y}])), far = new Map();
+        for (let i = 0; i < 80; i++) {
+            g.endPlayerTurn();
+            for (const p of mine()) far.set(p.id, Math.max(far.get(p.id) ?? 0, hc.hexDist(p, was.get(p.id) ?? p)));
+        }
+        out.far = [...far.values()];
+        ok(out);
+    })));
+    expect(r).toMatchObject({kinds:['ixskaru', 'ixskaru', 'skarumam', 'skarumam'], off:true, next:true});
+    expect(r.far.length).toBe(4);
+    for (const n of r.far) expect(n).toBeGreaterThan(10);
 });
 
 test('they\'re saved: what one\'s eaten, whether it\'s been attacked, where it\'s from, and how many the stalagmite had in it', async ({page}) => {
@@ -403,6 +455,26 @@ test('the AI spits as it comes, at the most of you it can; when it can\'t yet, i
         }
         return out;
     })).toEqual([[true, false], [true, true], [true, false], [true, true]]);
+});
+
+test('it spits at one next to it too (Maynard, 12-28); a howler doesn\'t howl at one', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const out = [];
+        g.wake?.(c);
+        for (const id of ['skarumam', 'ixskaru', 'sonic_orc']) {
+            const e = foe(id, 1, 0), a = g.innateAttacks(e)[0];
+            e.provoked = true;
+            g.setUnaware([e], null);
+            e.ap = 100;
+            out.push(g.enemyAttack(e, c.x, c.y, null, a.id));
+            e.cooldowns = {};
+            e.ap = 100;
+            g.gameMap.enemyAI.takeTurn();
+            out.push((e.cooldowns?.[a.id] ?? 0) > g.turn);
+            g.removePiece(e);
+        }
+        return out;
+    })).toEqual([true, true, true, true, false, false]);
 });
 
 test('an attack that splashes is any creature\'s, by its trait; one that\'s wrong is refused', async ({page}) => {

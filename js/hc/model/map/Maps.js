@@ -381,7 +381,9 @@
                         pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
                             'The untrainedPenalties rule');
                         for (const r of [...pkg.recipes.list(), ...pkg.crafts.list()]) {
-                            if (!pkg.skills.get(r.skill)) console.warn(pkg.crafts.get(r.id) === r ? 'Craft' : 'Recipe', r.id, 'takes the skill', r.skill, 'which there is none of');
+                            for (const id of r.skills ?? [r.skill]) {
+                                if (!pkg.skills.get(id)) console.warn(pkg.crafts.get(r.id) === r ? 'Craft' : 'Recipe', r.id, 'takes the skill', id, 'which there is none of');
+                            }
                         }
                         for (const s of pkg.skills.list()) {
                             for (const sub of s.subcategories) {
@@ -676,9 +678,12 @@
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
                     // (What its chests hold besides: see Fixtures.addLoot)
                     loot:lootOf(data.loot, where),
-                    // (What stands somewhere in it, a fixture kind's id: see MetalEaters.placeNest)
-                    nest:data.nest === undefined ? null : pkg.fixtures.get(data.nest) ? data.nest :
-                        (console.warn(where, 'nest should be a fixture kind\'s id that there is'), null),
+                    // (What stands somewhere in it, and how many of them, {kind (a fixture kind's
+                    // id), count}: see MetalEaters.placeNests)
+                    nests:data.nests === undefined ? null :
+                        pkg.isObj(data.nests) && pkg.fixtures.get(data.nests.kind) && Number.isInteger(data.nests.count ?? 1) && (data.nests.count ?? 1) > 0 ?
+                            {kind:data.nests.kind, count:data.nests.count ?? 1} :
+                            (console.warn(where, 'nests should be {kind (a fixture kind\'s id that there is), count (at least 1)}'), null),
                     // (Its gusts of wind: see Gusts.js)
                     gusts:pkg.parseGusts(data.gusts) === undefined ?
                         (console.warn(where, 'gusts should be {every:[least, most] (turns, 2 at the least), cells (1 or more)}'), null) : pkg.parseGusts(data.gusts),

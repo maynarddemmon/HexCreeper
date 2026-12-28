@@ -1657,7 +1657,8 @@
             const species = pkg.species.get(p.species),
                 corpse = this.templateOf(p).corpse ?? DEFAULT_CORPSE,
                 ground = this.groundAt(p.x, p.y, true),
-                had = p.inventory?.items ?? [];
+                // (And what one that eats metal was making of it: see MetalEaters.js)
+                had = [...p.inventory?.items ?? [], ...this.unfinished(p)];
             p.inventory = {items:[]};
             if (corpse === NO_CORPSE) {
                 for (const it of had) {

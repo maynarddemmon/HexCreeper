@@ -392,9 +392,9 @@
                                 cost(game.repairCost(p))) : '';
                         },
                         craft:id => {
-                            const craft = pkg.crafts.get(id), {from, into, spoiled} = game.craftLabels(craft);
-                            return i18n(game.traitHas(p, 'thrifty') ? 'tip-craft-thrifty' : 'tip-craft', into, from, game.checkChance(p, craft.skill, craft.difficulty),
-                                pkg.skills.get(craft.skill).name, spoiled, cost(game.actionCost(p)));
+                            const craft = pkg.crafts.get(id), skill = game.craftSkill(p, craft), {from, into, spoiled} = game.craftLabels(craft);
+                            return i18n(game.traitHas(p, 'thrifty') ? 'tip-craft-thrifty' : 'tip-craft', into, from, game.checkChance(p, skill, craft.difficulty),
+                                pkg.skills.get(skill).name, spoiled, cost(game.actionCost(p)));
                         },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
                             game.findItem(p, id)?.item ?? {kind:''}

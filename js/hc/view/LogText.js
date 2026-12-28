@@ -170,6 +170,7 @@
                 case 'scrounged': text = i18n('log-scrounged', a, e.what, e.corpse); break;
                 case 'stirred': text = i18n('log-stirred', a); break;
                 // (What eats metal: see MetalEaters.js)
+                case 'left-ore': text = i18n('log-left-ore', a, e.what); break;
                 case 'ate-metal': text = i18n('log-ate-metal', a, e.what); break;
                 case 'corroded': text = i18n('log-corroded', a, d, e.what, e.n); break;
                 case 'ate-carried': text = i18n('log-ate-carried', a, d, e.what); break;

@@ -2,6 +2,13 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-28
+
+- **The Skarumam and Ixskaru get about** (Maynard, 12-28: "right next to the black stalagmite. I would have expected them to wander far afield"). They went a few steps at random, as likely back as on; and those on a map you hadn't been to yet waited by it. The first out of each stalagmite are already somewhere out on the map as it's made, and they all head for places 25 to 70 steps off, one after another (`SquadAI.roam`). Anything roaming that can get no nearer where it's going gives up on it now (it could stand there for good). The wind doesn't push them.
+- **Two black stalagmites** on each cavern level (Maynard, 12-28), well apart, a Skarumam and an Ixskaru out of each in turn, the Skarumam first. A map file's `nests`, `{kind, count}`, was `nest`; a spawner's `spawns` can be a list, taken in turn.
+- They spit at what's next to them too (Maynard, 12-28).
+- **Feyruda and Feyrugda** (Maynard, 12-27, 12-28): a Skarumam leaves a Feyruda, an ore, for every 3 kg of metal it eats, and has one in it when it's killed, if it was half made. Three are refined into a Feyrugda, a metal, at a forge, by Weaponsmithing or Armorsmithing; gone wrong, one of the three's lost. It'll go into masterwork weapons: nothing takes it yet. A craft's `skill` can be a list, and it can take a `workshop`.
+
 ## 2026-12-27
 
 - **Acid for the Skarumam and Ixskaru** (Maynard, 12-27): it's their blood, it does nothing to them, and every 4 to 6 turns they spit some that bursts over a hex and all round it. Any creature can have that by a trait (`acid_spitter`): a trait's `attack` can have a `splash` (see [Combat](design/combat.md)). Acid on the ground hurts who stands in it, as ichor does: it lay too thin to do anything.

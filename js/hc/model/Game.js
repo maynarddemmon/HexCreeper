@@ -155,7 +155,7 @@
             this.gameMap.tileGenerator.start();
             this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
             this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
-            this.placeNest(this.gameMap); // (see MetalEaters.js)
+            this.placeNests(this.gameMap); // (see MetalEaters.js)
             this.emitGases(true); // (fires that are never let go out: see Gases.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
@@ -344,7 +344,7 @@
                 m.tileGenerator.start();
                 this.settleSpills(m);
                 this.clearBurnt(m);
-                this.placeNest(m);
+                this.placeNests(m);
                 this.emitGases(true);
                 this.revealFixtures();
                 m.spawnGenerator.start();

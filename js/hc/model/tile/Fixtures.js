@@ -188,7 +188,8 @@
       "xpProgression", "free"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
       LocalizedSpawnGenerator.js), making enemies near it while one of your pieces is near,
       till it's broken. spawns: an enemy
-      or group id (see Enemies.js), or {id:weight} to pick one from each time; spawnRate:
+      or group id (see Enemies.js), or {id:weight} to pick one from each time, or a list of
+      ids, taken in turn, over and over; spawnRate:
       the turns between them (default 4), or a formula of spawnCount (how many it's made),
       activeCount (how many of them are alive) and level (your highest piece's level);
       maxSpawned, the most it makes (default 0: no limit; [least, most], rolled for
@@ -424,7 +425,8 @@
         parseFlow = v => v === undefined ? null : pkg.isObj(v) && nonNeg(v.rate ?? 0) ?
             {rate:v.rate ?? 0} : undefined,
         
-        /*  A kind's spawner (see spawner), {spawns:{id:weight}, spawnRate (a number or a
+        /*  A kind's spawner (see spawner), {spawns:{id:weight}, inTurn (the list, if
+            it's one, or null), spawnRate (a number or a
             formula of SPAWNER_VARS), maxSpawned, maxActive, spawnDistance, wanderRange,
             aggroRange ({min, max} each), protectGenerator, activeRange, destroyXp,
             xpProgression (a number or a formula of SPAWN_XP_VARS)}, with the defaults:
@@ -433,12 +435,13 @@
         parseSpawner = v => {
             if (v === undefined) return null;
             if (!pkg.isObj(v)) return undefined;
-            const spawns = typeof v.spawns === 'string' && !!v.spawns ? {[v.spawns]:1} :
+            const inTurn = Array.isArray(v.spawns) && v.spawns.length > 0 && v.spawns.every(id => typeof id === 'string' && !!id) ? [...v.spawns] : null,
+                spawns = inTurn ? Object.fromEntries(inTurn.map(id => [id, 1])) : typeof v.spawns === 'string' && !!v.spawns ? {[v.spawns]:1} :
                     pkg.isObj(v.spawns) && Object.values(v.spawns).some(w => w > 0) &&
                     Object.values(v.spawns).every(w => Number.isFinite(w) && w >= 0) ? {...v.spawns} : null,
                 span = (s, min, max) => s === undefined ? {min, max} : parseSpan(s),
                 out = {
-                    spawns,
+                    spawns, inTurn,
                     spawnRate:parseFormula(v.spawnRate, 4, SPAWNER_VARS),
                     maxSpawned:Array.isArray(v.maxSpawned) ? parseSpan(v.maxSpawned) : v.maxSpawned ?? 0,
                     free:v.free ?? false,
@@ -600,7 +603,7 @@
                         'by ("anyone" or "player"), accuracy, cooldown ([min, max] turns) or fuse (turns), pours ({fluid:[min, max]}), color}'],
                     ['discharge', !own.discharge || !state || typeof state[own.discharge.fuse === null ? 'spent' : 'lit'] === 'boolean',
                         'needs a state "spent", or with a fuse, "lit" (true or false)'],
-                    ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, or {id:weight}), ' +
+                    ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, {id:weight}, or a list of ids), ' +
                         'spawnRate (turns, or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
                         '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
                         'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +

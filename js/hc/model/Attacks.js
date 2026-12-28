@@ -416,15 +416,15 @@
             them: [{kit (see attackKit), src (what it uses up: 'ammo', a thrown item's id,
             'weapon', 'innate:' and its trait's id, or null for a reach), count (how many it has: Infinity for a reach),
             item (what's thrown), weaponThrow (it's its weapon), innate (its own attack),
-            cost (its points, if not an action's), reach (the most hexes
-            off)}]: its own attacks that are ready (see Traits.innateReady: cheap, and
+            cost (its points, if not an action's), least (the fewest hexes off: 2 if not
+            given), reach (the most)}]: its own attacks that are ready (see Traits.innateReady: cheap, and
             soon ready again, so first), its weapon's shot (with the ammo for it) or reach, what it has to throw
             (but what holds things, a flask, unless it's a bomb: see isBomb; Maynard, 12-13: a
             goblin threw its flask of water), then its weapon thrown (a spear), last. */
         enemyKits: function(p) {
             const out = this.innateAttacks(p).filter(a => this.innateReady(p, a.id)).map(a => {
                     const own = this.attackKit(p, null, a);
-                    return {kit:own, src:'innate:' + a.id, count:1, innate:a, cost:a.cost, weaponThrow:false, reach:a.increment * own.throwIncrements};
+                    return {kit:own, src:'innate:' + a.id, count:1, innate:a, cost:a.cost, weaponThrow:false, least:a.minRange === 1 ? 1 : 2, reach:a.increment * own.throwIncrements};
                 }),
                 kit = this.attackKit(p),
                 weapon = this.equippedIn(p, 'weapon');
@@ -448,7 +448,8 @@
             return out.sort((a, b) => a.weaponThrow - b.weaponThrow);
         },
         
-        /*  Enemy p attacks your piece at (x, y) past the cells next to it, for an action:
+        /*  Enemy p attacks your piece at (x, y) past the cells next to it (or next to it, with an
+            attack of its own whose minRange is 1), for an action:
             with its weapon (a reach or a shot), or by throwing item itemId, or with its own
             attack innateId (for its points, if it's ready: see Traits.js, attack), if it can
             (see attackOption). Returns whether it did. */
@@ -460,7 +461,7 @@
                 cost = innate?.cost,
                 can = d && (itemId == null || throwing) && (innateId == null || innate) && this.canAfford(p, cost),
                 attack = can ? this.attackOption(p, d, throwing, ...innate ? [this.attackKit(p, null, innate)] : []) : null,
-                done = !!attack && attack.dist > 1;
+                done = !!attack && (attack.dist > 1 || innate?.minRange === 1);
             if (done) {
                 if (innate) {
                     this.useInnate(p, innate);

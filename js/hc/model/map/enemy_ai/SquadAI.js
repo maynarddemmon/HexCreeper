@@ -89,11 +89,17 @@
         // where there's no other enemy within SETTLE_CLEAR hexes.
         ROAM_NEAR = 6, ROAM_FAR = 16, ROAM_REST = 0.25, SETTLE_CLEAR = 10,
         ROAM_KEEP = 6, // turns a way worked out is kept, though things have changed (see roam)
+        ROAM_STUCK = 3, // turns running it can get no nearer before it goes somewhere else instead
+        // One that eats metal goes far afield (Maynard, 12-28: the larvae kept by their
+        // stalagmite, each short way off as likely to lead back as on)
+        EATER_NEAR = 25, EATER_FAR = 70, EATER_REST = 0.05, EATER_KEEP = 25,
         
         // A piece keeps its distance (see standoff, in planSquad) only if the best it could
         // strike from there is at least this much of what it would next to its target
         // (Maynard, 12-13: else a goblin with a flask of water hung back to throw it).
         STANDOFF_SHARE = 0.5,
+        
+        FREE_SPLASH = 5, // what splashing with an attack of its own is worth besides what it does (the puddle, and that it costs nothing): it's used when it's ready, even next to you, over as good a blow (Maynard, 12-28)
         
         PERCH_MOST = 4, // the most meters over your pieces that standing higher's worth more for (see perch)
         
@@ -512,11 +518,15 @@
             those it can get to (roam, on the first, saved with it), a step a turn but for
             those it rests, till it's there, then to another. It doesn't open doors or break
             anything on the way, or leave its map. With how 'settle', once it's there it
-            stays, if there's no other enemy near (see SETTLE_CLEAR). Returns whether it
-            went on. */
+            stays, if there's no other enemy near (see SETTLE_CLEAR). One that eats metal goes
+            further, EATER_NEAR to EATER_FAR steps (or as far as there is), and hardly rests;
+            and any that gets no nearer for ROAM_STUCK turns gives up on it for another.
+            Returns whether it went on. */
         roam: function(band, how) {
             const g = this.game, lead = band[0], squad = band.flatMap(r => g.group(r)),
-                rng = g.rngFor('roam', lead.id, g.turn),
+                rng = g.rngFor('roam', lead.id, g.turn), ways = this._ways ??= new Map(),
+                [nearest, farthest, rest, keeps] = g.eatsOf(lead) ? [EATER_NEAR, EATER_FAR, EATER_REST, EATER_KEEP] :
+                    [ROAM_NEAR, ROAM_FAR, ROAM_REST, ROAM_KEEP],
                 map = g.mapOf(lead), cost = this.hazardCost(squad), jump = this.jumpOf(squad),
                 // (Only over what's been made: see TileGenerator.isMade)
                 risk = (x, y) => g.mapAt(x, y) === map && map.isMade(x, y) ? cost(x, y) : Infinity,
@@ -528,25 +538,34 @@
                     return false;
                 }
             }
-            if (rng() < ROAM_REST) return false;
+            if (rng() < rest) return false;
             if (!lead.roam) {
-                const cells = [...fieldFrom(lead, ROAM_FAR)].filter(([, d]) => d >= ROAM_NEAR).map(([k]) => pkg.keyCell(k))
+                const all = [...fieldFrom(lead, farthest)],
+                    // (Where there's nowhere that far, the further half of what there is)
+                    from = Math.max(ROAM_NEAR, Math.min(nearest, all.reduce((n, [, d]) => Math.max(n, d), 0) / 2)),
+                    cells = all.filter(([, d]) => d >= from).map(([k]) => pkg.keyCell(k))
                     .filter(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && !squad.some(q => g.hurtsAt(q, x, y, true)));
                 if (!cells.length) return false;
                 const [x, y] = cells[Math.floor(rng() * cells.length)];
                 lead.roam = {x, y};
+                ways.set(lead.id, {to:[x, y, squad.length].join(), far:all.find(([k]) => k === g.key(x, y))[1] + 10});
             }
-            // (The way there, kept while nothing on the maps changes, or for ROAM_KEEP turns while
+            // (The way there, kept while nothing on the maps changes, or for so many turns while
             // it's getting on with it: it's slow to work out, and each step's looked at as it's
             // taken, see marchPiece)
-            const goal = lead.roam, ways = this._ways ??= new Map(), to = [goal.x, goal.y, squad.length].join(),
+            const goal = lead.roam, to = [goal.x, goal.y, squad.length].join(),
                 sig = [to, g.world.version, g.world.airs].join(), here = g.key(lead.x, lead.y),
                 was = ways.get(lead.id),
-                keep = !!was && (was.sig === sig || was.to === to && g.turn - was.turn < ROAM_KEEP && was.here !== here),
-                field = keep ? was.field : fieldFrom(goal, 2 * ROAM_FAR);
+                // (As far as it needs to look for its way: it's found how far off it is, if it's the
+                // one that picked it since the game was loaded)
+                far = was?.to === to && was.far || 2 * farthest,
+                keep = !!was?.field && (was.sig === sig || was.to === to && g.turn - was.turn < keeps && was.here !== here),
+                still = was?.field && was.to === to && was.here === here ? was.still + 1 : 0,
+                field = still >= ROAM_STUCK ? null : keep ? was.field : fieldFrom(goal, far);
             for (const id of ways.keys()) if (!g.pieces.has(id)) ways.delete(id);
-            ways.set(lead.id, {sig:keep ? was.sig : sig, to, here, turn:keep ? was.turn : g.turn, field});
-            if (field.get(g.key(lead.x, lead.y)) === undefined) {
+            ways.set(lead.id, {sig:keep ? was.sig : sig, to, far, here, still, turn:keep ? was.turn : g.turn, field});
+            if (field?.get(g.key(lead.x, lead.y)) === undefined) {
+                ways.delete(lead.id);
                 delete lead.roam;
                 return false;
             }
@@ -1184,7 +1203,7 @@
                     let attack = options.get(ok);
                     if (attack === undefined) {
                         attack = this.game.attackOption({...byId.get(id), x, y}, t, kit.item ?? null, kit.kit);
-                        if (attack && attack.dist < 2) attack = null;
+                        if (attack && attack.dist < (kit.least ?? 2)) attack = null;
                         options.set(ok, attack);
                     }
                     if (!attack) return null;
@@ -1402,7 +1421,7 @@
                     const strikePast = (id, x0, y0, away) => {
                         for (const t of away ? [] : players) {
                             const dist = this.game.cellDist({x:x0, y:y0}, t),
-                                s = dist > 1 && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t, true) : null;
+                                s = (dist > 1 || kitsOf.get(id).some(kit => kit.least === 1)) && there(st, t.id) > 1e-9 ? shotOn(st, id, x0, y0, t, true) : null;
                             if (s) {
                                 const src = s.kit.src,
                                     n = next(id, {x:t.x, y:t.y, ranged:true, item:s.kit.item?.id, innate:s.kit.innate?.id}, {
@@ -1518,13 +1537,13 @@
                         for (const kit of away ? [] : bombsLeft(st, id)) {
                             for (const t of players) {
                                 const dist = this.game.cellDist({x:x0, y:y0}, t),
-                                    b = dist > 1 && dist <= kit.reach && (!kit.innate || can(st, id, kit.cost)) && there(st, t.id) > 1e-9 ?
+                                    b = dist >= (kit.least ?? 2) && dist <= kit.reach && (!kit.innate || can(st, id, kit.cost)) && there(st, t.id) > 1e-9 ?
                                         bombOn(st, id, x0, y0, t, kit) : null;
                                 if (!b) continue;
                                 const n = next(id, {x:t.x, y:t.y, ranged:true, item:kit.item?.id, innate:kit.innate?.id, splash:true}, {
                                     hp:new Map(st.hp),
                                     used:new Map(st.used).set(id + ':' + kit.src, usedOf(st, id, kit.src) + 1),
-                                    gain:st.gain - killValue(st) - (kit.innate ? 0 : A.throwFlask)
+                                    gain:st.gain - killValue(st) + (kit.innate ? FREE_SPLASH : -A.throwFlask)
                                 }, kit.cost);
                                 for (const [q, strike] of [[t, b.s], ...b.players.map(e => [e.q, splashStrike(e)])]) {
                                     const h = hpOdds(n, q.id),

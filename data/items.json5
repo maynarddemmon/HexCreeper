@@ -1771,6 +1771,28 @@
 			"volume":30,
 			"stack":20
 		},
+		// (Maynard, 12-27: what a Skarumam leaves of the metal it eats, and what that's refined into
+		// at a forge, see recipes.json5: to be what a masterwork metal weapon's made with)
+		"feyruda":{
+			"category":"material",
+			"name":"Feyruda",
+			"plural":"Feyruda",
+			"description":"A knobbly, violet-black lump of ore: what's left of three kilos of metal a Skarumam has eaten. Three of them can be refined into Feyrugda at a forge.",
+			"value":25,
+			"material":"feyruda",
+			"volume":80,
+			"stack":10
+		},
+		"feyrugda":{
+			"category":"material",
+			"name":"Feyrugda",
+			"plural":"Feyrugda",
+			"description":"A small bar of violet-gray metal, refined from Feyruda. Dwarven smiths prized it above all others.",
+			"value":100,
+			"material":"feyrugda",
+			"volume":60,
+			"stack":10
+		},
 		"metal_splinters":{
 			"category":"material",
 			"name":"metal splinter",

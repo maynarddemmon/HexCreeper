@@ -25,7 +25,8 @@
 	
 	// Crafts (Maynard, 12-27; see js/hc/model/Crafts.js): what's fashioned out of scraps, by a
 	// button on their cards in the Inventory, for an action. Each has a name, and
-	//   skill:       the skill it takes, trained (skills.json5)
+	//   skill:       the skill it takes, trained (skills.json5), or a list, any of which will do
+	//   workshop:    true if it takes one for the skill, next to the piece (a forge)
 	//   from:        what it takes, all used up either way: {"<item>":how many}
 	//   into:        what it makes: a list of items (see items.json5)
 	//   spoiled:     what's left if it goes wrong: a list of items ([] if not given)
@@ -42,6 +43,12 @@
 		"weaponsmith_kit":{
 			"name":"weaponsmith's kit", "skill":"weaponsmithing", "difficulty":8,
 			"from":{"metal_scraps":2}, "into":["weaponsmith_kit"], "spoiled":[{"kind":"metal_splinters", "count":2}]
+		},
+		// (Maynard, 12-28: by whichever of the two it's better at, at a forge; gone wrong, one of
+		// the three's lost)
+		"feyrugda":{
+			"name":"Feyrugda", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "difficulty":14,
+			"from":{"feyruda":3}, "into":["feyrugda"], "spoiled":[{"kind":"feyruda", "count":2}]
 		},
 		"arrow":{
 			"name":"arrows", "skill":"fletching", "difficulty":8,

@@ -7,7 +7,7 @@ import {startGame, clearBoard} from './helpers.mjs';
 
 // (A spawner's defaults (see Fixtures.js: spawner), parsed)
 const DEFAULTS = {
-    spawns:{creeper:1}, spawnRate:4, maxSpawned:0, free:false, maxActive:3, spawnDistance:{min:0, max:1},
+    spawns:{creeper:1}, spawnRate:4, maxSpawned:0, free:false, inTurn:null, maxActive:3, spawnDistance:{min:0, max:1},
     wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15,
     destroyXp:0, xpProgression:'xp * 0.75 ^ spawnCount'
 };

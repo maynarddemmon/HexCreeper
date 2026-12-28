@@ -17,7 +17,10 @@
     
     Eating what's within its reach is an action, a thing (or a stack) at a time (see
     eatLoose), and it counts what it's eaten (p.eaten, grams, saved): one that grows, into
-    another kind of enemy, does at grows' grams (see fed).
+    another kind of enemy, does at grows' grams (see fed); one that leaves something (Maynard,
+    12-28: a Skarumam's ore, Feyruda), an item for each so many grams, drops it where it is
+    as it's eaten them, and killed, the one it was making is in it, if it was half done (see
+    unfinished).
     
     Its bite ("corrodes", [least, most]: see corrode) takes that much durability off
     something metal its target has equipped, any as likely. If it has nothing metal
@@ -27,11 +30,12 @@
     
     const {I18N:{get:i18n}} = myt,
         {ITEM_GOLD} = pkg,
-        NEST_FAR = 20,  // how many steps from where a map's come into its nest is, at least (see placeNest)
+        NEST_FAR = 20,  // how many steps from where a map's come into its nest is, at least (see placeNests)
+        NEST_APART = 30, // how many hexes apart its nests are, if there's room
         ANYWHERE = 400; // ...and at most
     
     pkg.MetalEaters = new JS.Module('MetalEaters', {
-        /*  What piece p's trait has it eat (see above): {smells, near, grows (or null)}, or
+        /*  What piece p's trait has it eat (see above): {smells, near, grows, leaves (null each if not)}, or
             null for one that doesn't. */
         eatsOf: function(p) {return p ? this.traitsWith(p, 'eats')[0]?.eats ?? null : null;},
         
@@ -94,11 +98,27 @@
             return false;
         },
         
-        /*  Piece p has eaten grams of metal (see above): it may grow. */
+        /*  Piece p has eaten grams of metal (see above): it may grow, or leave something. */
         fed: function(p, grams) {
-            const grows = this.eatsOf(p)?.grows;
+            const {grows, leaves} = this.eatsOf(p) ?? {};
             p.eaten = (p.eaten ?? 0) + Math.max(0, grams);
             if (grows && p.eaten >= grows.grams && this.pieces.has(p.id)) this.growInto(p, grows.into);
+            const n = leaves ? Math.floor(p.eaten / leaves.grams) : 0;
+            if (n > 0 && this.pieces.has(p.id)) {
+                const it = this.makeItem(leaves.item, n), what = this.itemLabel(it);
+                p.eaten -= n * leaves.grams;
+                this.addItem(this.groundAt(p.x, p.y, true), it, true);
+                this.world.changed();
+                this.logCombat({kind:'left-ore', a:this.whoOf(p), what});
+                this.fx(p.x, p.y, i18n('fx-left-ore', what), '--gain', {});
+            }
+        },
+        
+        /*  What piece p, dead, was making of what it's eaten (see above): a list of it, if it
+            was half done, or an empty one (see Items.leaveRemains). */
+        unfinished: function(p) {
+            const leaves = this.eatsOf(p)?.leaves;
+            return leaves && (p.eaten ?? 0) >= leaves.grams / 2 ? [this.makeItem(leaves.item, 1)] : [];
         },
         
         /*  Enemy p becomes another kind of enemy, with id into, as many levels over its kind's
@@ -140,24 +160,33 @@
         },
         
         // ---- Where they come from ----
-        /*  Map m has just been made: the nest its file has (its def's nest, a fixture kind's
-            id: a creature generator, mostly) stands somewhere in it (Maynard, 12-27: a black
-            stalagmite on every cavern level): out in the open, so it's in nobody's way, NEST_FAR
-            steps at least from where it's come into. */
-        placeNest: function(m) {
-            const id = m.def?.nest;
-            if (!id || !pkg.fixtures.get(id)) return null;
+        /*  Map m has just been made: the nests its file has (its def's nests, {kind, count}, a
+            fixture kind's id: a creature generator, mostly, and how many) stand somewhere in it
+            (Maynard, 12-27: a black stalagmite on every cavern level; 12-28: two): out in the
+            open, so they're in nobody's way, NEST_FAR steps at least from where it's come
+            into, and NEST_APART hexes from each other, or as near that as there is. Returns
+            them. */
+        placeNests: function(m) {
+            const {kind, count} = m.def?.nests ?? {}, out = [];
+            if (!kind) return out;
             const home = {x:m.origin[0], y:m.origin[1]},
                 clear = (x, y) => m.has(x, y) && m.isMade(x, y) && this.isOpen(x, y) && !this.world.fixtures.has(this.key(x, y)) &&
                     !this.liquidOn(x, y) && !this.groundAt(x, y)?.inventory.items.length,
-                cells = [...this.distanceField([home], ANYWHERE)].map(([k, d]) => [...pkg.keyCell(k), d])
-                    .filter(([x, y]) => clear(x, y) && this.neighbors(x, y).every(([nx, ny]) => clear(nx, ny))),
-                far = cells.filter(([,, d]) => d >= NEST_FAR), from = far.length ? far : cells;
-            if (!from.length) return null;
-            const [x, y] = from[Math.floor(this.rngFor('nest')() * from.length)], f = this.makeFixture(x, y, id, this.rngFor('nest', 'made'));
-            this.gameMap.fixtures.set(this.key(x, y), f);
+                all = [...this.distanceField([home], ANYWHERE)].map(([k, d]) => [...pkg.keyCell(k), d]),
+                cells = all.filter(([x, y]) => clear(x, y) && this.neighbors(x, y).every(([nx, ny]) => clear(nx, ny))),
+                far = cells.filter(([,, d]) => d >= NEST_FAR),
+                apart = ([x, y]) => Math.min(NEST_APART, ...out.map(f => pkg.hexDist(f, {x, y})));
+            let from = far.length ? far : cells;
+            for (let i = 0; i < count && from.length; i++) {
+                const most = from.reduce((n, c) => Math.max(n, apart(c)), 0), best = from.filter(c => apart(c) >= most),
+                    [x, y] = best[Math.floor(this.rngFor('nest', i)() * best.length)], f = this.makeFixture(x, y, kind, this.rngFor('nest', i, 'made'));
+                this.gameMap.fixtures.set(this.key(x, y), f);
+                out.push(f);
+                from = from.filter(c => pkg.hexDist({x:c[0], y:c[1]}, f) > 2);
+            }
+            m._walkable = all.map(([x, y]) => [x, y]); // (see Spawners.cellsAbroad)
             this.world.changed();
-            return f;
+            return out;
         }
     });
 })(hc);

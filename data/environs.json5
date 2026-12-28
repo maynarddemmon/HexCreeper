@@ -68,6 +68,10 @@
 		
 		// Metal
 		"tin":      {"name":"tin",       "color":"#c0c4c8", "hardness":10, "density":7.27, "metal":true,  "description":"Tin is a soft silvery-white metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
+		// (What a Skarumam makes of the metal it eats: Maynard, 12-27; the names are dwarvish. The
+		// ore's no metal, so they leave it be. What Feyrugda is like as a metal is Claude's.)
+		"feyruda":  {"name":"Feyruda",   "color":"#6a4a7a", "hardness":9,  "density":6,    "description":"Feyruda is the ore a Skarumam makes of the metal it eats"},
+		"feyrugda": {"name":"Feyrugda",  "color":"#8f7fc0", "hardness":24, "density":8.2, "metal":true,  "description":"Feyrugda is refined from Feyruda, harder than steel"},
 		"iron":     {"name":"iron",      "color":"#5c6168", "hardness":17, "density":7.87, "metal":true,  "description":"Iron is a soft, silver-white or gray, metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
 		"steel":    {"name":"steel",     "color":"#8c949c", "hardness":20, "density":7.9, "metal":true,   "description":"Steel is an alloy of iron and carbon with improved strength and fracture resistance", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
 		"copper":   {"name":"copper",    "color":"#c07040", "hardness":12, "density":8.96, "metal":true,  "description":"Copper is a reddish lustrous metal", "debris":[{"kind":"metal_scraps", "perDamage":0.25}, {"kind":"metal_splinters", "perDamage":1}]},
@@ -1490,8 +1494,9 @@
 			"fillColor":"#9a8f7e",
 			"borderColor":"#b3a894"
 		},
-		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js): one
-		// on every cavern level (each map file's "nest"), 4 to 6 larvae in it, two out at a time
+		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js):
+		// two on every cavern level (each map file's "nests"; 12-28, was one), 4 to 6 in each, a
+		// grown one and a larva in turn, two out at a time
 		"black_stalagmite":{
 			"type":"feature",
 			"name":"Black stalagmite",
@@ -1503,7 +1508,7 @@
 			"moveCost":0,
 			"leaves":"loose_stone",
 			"spawner":{
-				"spawns":"ixskaru",
+				"spawns":["skarumam", "ixskaru"],
 				"free":true,
 				"spawnRate":1,
 				"maxSpawned":[4, 6],

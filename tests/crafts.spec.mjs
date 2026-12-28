@@ -76,7 +76,7 @@ test('a weaponsmith makes kits, a fletcher arrows and bolts; a newly trained one
             delete p.skills[s];
             g.trainSkill(p, s);
         }
-        out.chances = hc.crafts.list().map(c => g.checkChance(p, c.skill, c.difficulty)).every(n => n > 50 && n < 70);
+        out.chances = hc.crafts.list().filter(c => !c.workshop).map(c => g.checkChance(p, c.skills[0], c.difficulty)).every(n => n > 50 && n < 70);
         hold('metal_scraps', 4);
         hold('wood_scraps', 2);
         out.made = ['weaponsmith_kit', 'arrow', 'bolt', 'arrow'].map(id => g.playerCraft(p, id));
@@ -84,6 +84,45 @@ test('a weaponsmith makes kits, a fletcher arrows and bolts; a newly trained one
         return out;
     });
     expect(r).toEqual({chances:true, made:[true, true, true, false], has:[1, 5, 5, 0, 0]});
+});
+
+test('Feyruda, three, is refined into Feyrugda at a forge, by a weaponsmith or an armorsmith; gone wrong, one of the three\'s lost (Maynard, 12-28)', async ({page}) => {
+    await setUp(page);
+    const id = await page.evaluate(() => {
+        for (const s of ['weaponsmithing', 'armorsmithing']) delete hc.app.game.getPlayerCore().skills[s];
+        return hold('feyruda', 7).id;
+    });
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore(), out = {}, craft = hc.crafts.get('feyrugda');
+        out.untrained = [g.craftsWith(p, 'feyruda').length, g.craftProblem(p, 'feyrugda')];
+        g.trainSkill(p, 'armorsmithing');
+        out.one = g.craftSkill(p, craft);
+        g.trainSkill(p, 'weaponsmithing');
+        p.skills.weaponsmithing.level = 10;
+        out.better = g.craftSkill(p, craft);
+        out.away = [g.craftProblem(p, 'feyrugda'), g.playerCraft(p, 'feyrugda')];
+        const f = g.makeFixture(p.x + 1, p.y, 'forge');
+        g.gameMap.fixtures.set(g.key(f.x, f.y), f);
+        f.revealedAt = g.turn;
+        g.world.changed();
+        roll(100);
+        out.bad = [g.playerCraft(p, 'feyrugda'), has('feyruda', 'feyrugda')];
+        roll(1);
+        out.well = [g.playerCraft(p, 'feyrugda'), g.playerCraft(p, 'feyrugda'), has('feyruda', 'feyrugda'), g.craftProblem(p, 'feyrugda')];
+        g.addItem(pack, g.makeItem('feyruda', 3), true);
+        return out;
+    })).toEqual({
+        untrained:[0, 'untrained'], one:'armorsmithing', better:'weaponsmithing', away:['forge', false],
+        bad:[true, [6, 0]], well:[true, true, [0, 2], 'short']
+    });
+    expect(id).toBeTruthy();
+    const ore = await page.evaluate(() => pack.inventory.items.find(i => i.kind === 'feyruda').id);
+    await page.keyboard.press('i');
+    await pick(page, ore);
+    const btn = invBtn(page, ore, 'craft');
+    await expect(btn).toHaveText(T('btn-rag-craft', 'Feyrugda'));
+    await btn.click();
+    expect(await page.evaluate(() => has('feyruda', 'feyrugda')[0])).toBeLessThan(3);
 });
 
 test('a scrap\'s card has a button for each thing it can be fashioned into, and says what\'s missing', async ({page}) => {
