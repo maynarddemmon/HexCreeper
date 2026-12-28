@@ -22,8 +22,8 @@
     cell, to know it by), as many levels over its kind's as the map's other enemies are. Its
     maxSpawned can be [least, most], rolled for each (f.holds, saved); and once it's made the
     last of them, a free one is gone (see Spawners.tickSpawners). As many of its first as its
-    maxActive have been about for a while (Maynard, 12-28: found next to it, they'd only just
-    come out): they start ABROAD hexes from it at least, and from your pieces, anywhere on
+    maxActive come at once, not after its spawnRate, and have been about for a while
+    (Maynard, 12-28: found next to it, they'd only just come out): they start ABROAD hexes from it at least, and from your pieces, anywhere on
     the map (see abroad). The rest come out of it.
     
     Its spawns can be a list, taken in turn (Maynard, 12-28: a Skarumam, then a larva...).
@@ -64,7 +64,7 @@
             if ((most && (f.spawned ?? 0) >= most) ||
                 !(s.free || mc.nearPlayers().some(p => mc.cellDist(p, home) <= s.activeRange))) return null;
             f.spawned ??= 0;
-            f.spawnIn ??= this.rate();
+            f.spawnIn ??= s.free ? 1 : this.rate();
             if (s.maxActive && this.activeCount() >= s.maxActive) return null;
             f.spawnIn = Math.max(0, f.spawnIn - 1);
             if (f.spawnIn > 0) return null;
@@ -110,7 +110,8 @@
         /*  The turns till it spawns again, by its spawnRate, from now: at least 1. */
         rate: function() {
             const s = this.spawner,
-                v = typeof s.spawnRate === 'number' ? s.spawnRate : pkg.attrs.evaluate(s.spawnRate, SPAWNER_VARS, {
+                v = typeof s.spawnRate === 'number' ? s.spawnRate :
+                    pkg.isObj(s.spawnRate) ? rollBetween(s.spawnRate.min, s.spawnRate.max, this.game.rngFor('spawner-rate', this.fixture.x, this.fixture.y, this.fixture.spawned ?? 0)) : pkg.attrs.evaluate(s.spawnRate, SPAWNER_VARS, {
                     spawnCount:this.fixture.spawned ?? 0, activeCount:this.activeCount(), level:Math.max(1, this.game.maxLevel())
                 });
             return Number.isFinite(v) ? Math.min(RATE_MAX, Math.max(1, Math.round(v))) : RATE_MAX;

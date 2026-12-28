@@ -1496,7 +1496,7 @@
 		},
 		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js):
 		// two on every cavern level (each map file's "nests"; 12-28, was one), 3 to 5 in each, a
-		// grown one and a larva in turn, two out at a time; the first cavern's have only larvae, and the second's
+		// grown one and a larva in turn, one out at a time, the next 10 to 20 turns after it's killed; the first cavern's have only larvae, and the second's
 		// two larvae before a grown one
 		"black_stalagmite":{
 			"type":"feature",
@@ -1511,9 +1511,9 @@
 			"spawner":{
 				"spawns":["skarumam", "ixskaru"],
 				"free":true,
-				"spawnRate":1,
+				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
-				"maxActive":2,
+				"maxActive":1,
 				"destroyXp":20,
 				"xpProgression":"xp"
 			},
@@ -1525,9 +1525,9 @@
 			"spawner":{
 				"spawns":["ixskaru", "ixskaru", "skarumam"],
 				"free":true,
-				"spawnRate":1,
+				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
-				"maxActive":2,
+				"maxActive":1,
 				"destroyXp":20,
 				"xpProgression":"xp"
 			}
@@ -1540,9 +1540,9 @@
 			"spawner":{
 				"spawns":"ixskaru",
 				"free":true,
-				"spawnRate":1,
+				"spawnRate":[10, 20],
 				"maxSpawned":[3, 5],
-				"maxActive":2,
+				"maxActive":1,
 				"destroyXp":20,
 				"xpProgression":"xp"
 			}

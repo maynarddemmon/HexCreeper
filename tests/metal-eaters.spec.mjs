@@ -240,7 +240,7 @@ test('goblins and it leave each other be', async ({page}) => {
     })).toEqual([false, true]);
 });
 
-test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, two out at a time, wherever you are, roaming; the next as one dies; with the last, it\'s gone', async ({page}) => {
+test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, one out at a time, wherever you are, roaming; the next 10 to 20 turns after it dies; with the last, it\'s gone', async ({page}) => {
     const r = await page.evaluate(() => {
         const f = g.makeFixture(c.x + 40, c.y, 'black_stalagmite', hc.makeRng(1)), out = {counts:[], made:0};
         f.revealedAt = g.turn;
@@ -255,11 +255,18 @@ test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, tw
         out.how = here().map(p => [p.unaware, !!p.leash, p.from.x === f.x]);
         out.stops = g.generatorsInSight().length;
         const seen = new Map(here().map(p => [p.id, p.enemyId]));
-        for (let i = 0; i < 20 && here().length; i++) {
+        out.waits = [];
+        while (seen.size < f.holds && here().length) {
             g.removePiece(here()[0]);
-            g.tickSpawners();
-            for (const p of here()) if (!seen.has(p.id)) seen.set(p.id, p.enemyId);
-            if (seen.size < f.holds) out.counts.push(here().length);
+            let n = 0;
+            while (!here().length && n < 50) {
+                g.tickSpawners();
+                n++;
+            }
+            out.waits.push(n);
+            for (const p of here()) seen.set(p.id, p.enemyId);
+            for (let i = 0; i < 30; i++) g.tickSpawners();
+            out.counts.push(here().length);
         }
         out.made = seen.size;
         out.kinds = [...seen.values()].every((k, i) => k === (i % 2 ? 'ixskaru' : 'skarumam'));
@@ -267,11 +274,13 @@ test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, tw
         out.said = g.combatLog.some(l => l.kind === 'generator-spent');
         return out;
     });
-    expect(r.counts.slice(0, 4)).toEqual([1, 2, 2, 2]);
-    expect(r.counts.slice(4).every(n => n === 2)).toBe(true);
+    expect(r.counts.slice(0, 4)).toEqual([1, 1, 1, 1]);
+    expect(r.counts.slice(4).every(n => n === 1)).toBe(true);
+    expect(r.waits.length).toBe(r.holds - 1);
+    for (const n of r.waits) expect(n >= 10 && n <= 20).toBe(true);
     expect(r.holds).toBeGreaterThanOrEqual(3);
     expect(r.holds).toBeLessThanOrEqual(5);
-    expect([r.made, r.kinds, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, true, [['roam', false, true], ['roam', false, true]], 0]);
+    expect([r.made, r.kinds, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, true, [['roam', false, true]], 0]);
 });
 
 test('broken, no more come out of it; those out go on', async ({page}) => {
@@ -285,11 +294,13 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
         on('sledgehammer');
         g.damageFixture(f, c);
         const out = [here().length, g.gameMap.fixtures.has(g.key(f.x, f.y))];
+        for (let i = 0; i < 30; i++) g.tickSpawners();
+        out.push(here().length);
         g.removePiece(here()[0]);
-        for (let i = 0; i < 3; i++) g.tickSpawners();
+        for (let i = 0; i < 30; i++) g.tickSpawners();
         out.push(here().length);
         return out;
-    })).toEqual([2, false, 1]);
+    })).toEqual([1, false, 1, 0]);
 });
 
 test('each cavern level has two, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
@@ -328,11 +339,11 @@ test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each; the
                 const p = here().sort((a, b) => a.id - b.id)[0];
                 kinds.push(p.enemyId);
                 g.removePiece(p);
-                g.tickSpawners();
+                for (let n = 0; n < 20; n++) g.tickSpawners();
             }
             return {first, kinds, holds:f.holds, gone:!g.gameMap.fixtures.has(g.key(f.x, f.y))};
         }, kind);
-        expect(r.first).toEqual(['ixskaru', 'ixskaru']);
+        expect(r.first).toEqual(['ixskaru']);
         expect([3, 4, 5]).toContain(r.holds);
         expect(r.kinds.length).toBe(r.holds);
         expect(r.kinds.filter(k => k === 'skarumam').length).toBe(kind === 'young_black_stalagmite' ? 1 : 0);
@@ -353,7 +364,7 @@ test('the first out of each are already well off from it, and you; the next come
         out.off = mine().every(p => g.cellDist(p, me) >= 20 && hc.hexDist(p, p.from) > 1);
         const [first] = mine(), {from} = first;
         g.removePiece(first);
-        g.tickSpawners();
+        for (let i = 0; i < 20; i++) g.tickSpawners();
         out.next = mine().filter(p => p.from.x === from.x && p.from.y === from.y).some(p => hc.hexDist(p, from) === 1);
         const was = new Map(mine().map(p => [p.id, {x:p.x, y:p.y}])), far = new Map();
         for (let i = 0; i < 80; i++) {
@@ -363,8 +374,8 @@ test('the first out of each are already well off from it, and you; the next come
         out.far = [...far.values()];
         ok(out);
     })));
-    expect(r).toMatchObject({kinds:['ixskaru', 'ixskaru', 'skarumam', 'skarumam'], off:true, next:true});
-    expect(r.far.length).toBe(4);
+    expect(r).toMatchObject({kinds:['skarumam', 'skarumam'], off:true, next:true});
+    expect(r.far.length).toBe(2);
     for (const n of r.far) expect(n).toBeGreaterThan(10);
 });
 

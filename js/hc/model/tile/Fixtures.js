@@ -190,7 +190,7 @@
       till it's broken. spawns: an enemy
       or group id (see Enemies.js), or {id:weight} to pick one from each time, or a list of
       ids, taken in turn, over and over; spawnRate:
-      the turns between them (default 4), or a formula of spawnCount (how many it's made),
+      the turns between them (default 4), [least, most], rolled each time, or a formula of spawnCount (how many it's made),
       activeCount (how many of them are alive) and level (your highest piece's level);
       maxSpawned, the most it makes (default 0: no limit; [least, most], rolled for
       each); maxActive, the most of them
@@ -426,7 +426,7 @@
             {rate:v.rate ?? 0} : undefined,
         
         /*  A kind's spawner (see spawner), {spawns:{id:weight}, inTurn (the list, if
-            it's one, or null), spawnRate (a number or a
+            it's one, or null), spawnRate (a number, {min, max} or a
             formula of SPAWNER_VARS), maxSpawned, maxActive, spawnDistance, wanderRange,
             aggroRange ({min, max} each), protectGenerator, activeRange, destroyXp,
             xpProgression (a number or a formula of SPAWN_XP_VARS)}, with the defaults:
@@ -442,7 +442,7 @@
                 span = (s, min, max) => s === undefined ? {min, max} : parseSpan(s),
                 out = {
                     spawns, inTurn,
-                    spawnRate:parseFormula(v.spawnRate, 4, SPAWNER_VARS),
+                    spawnRate:Array.isArray(v.spawnRate) ? parseSpan(v.spawnRate) ?? undefined : parseFormula(v.spawnRate, 4, SPAWNER_VARS),
                     maxSpawned:Array.isArray(v.maxSpawned) ? parseSpan(v.maxSpawned) : v.maxSpawned ?? 0,
                     free:v.free ?? false,
                     maxActive:v.maxActive ?? 3,
@@ -604,7 +604,7 @@
                     ['discharge', !own.discharge || !state || typeof state[own.discharge.fuse === null ? 'spent' : 'lit'] === 'boolean',
                         'needs a state "spent", or with a fuse, "lit" (true or false)'],
                     ['spawner', own.spawner !== undefined, 'should be {spawns (an enemy or group id, {id:weight}, or a list of ids), ' +
-                        'spawnRate (turns, or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
+                        'spawnRate (turns, [min, max], or a formula of ' + SPAWNER_VARS.join(', ') + '), maxSpawned, maxActive ' +
                         '(whole numbers; 0, no limit), spawnDistance, wanderRange, aggroRange ([min, max], whole ' +
                         'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +
                         'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
