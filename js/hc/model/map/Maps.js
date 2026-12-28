@@ -404,6 +404,8 @@
                             }
                         }
                         
+                        // (What lies about, by the items there are: see Litter.js)
+                        pkg.litter.define(data.litter);
                         // Entities (their traits first: see Traits.js)
                         pkg.traits.define(data.traits);
                         for (const tr of pkg.traits.list()) {
@@ -684,6 +686,8 @@
                         pkg.isObj(data.nests) && pkg.fixtures.get(data.nests.kind) && Number.isInteger(data.nests.count ?? 1) && (data.nests.count ?? 1) > 0 ?
                             {kind:data.nests.kind, count:data.nests.count ?? 1} :
                             (console.warn(where, 'nests should be {kind (a fixture kind\'s id that there is), count (at least 1)}'), null),
+                    // (What lies about its floor from the start: see Litter.js)
+                    litter:pkg.litter.parse(data.litter, where),
                     // (Its gusts of wind: see Gusts.js)
                     gusts:pkg.parseGusts(data.gusts) === undefined ?
                         (console.warn(where, 'gusts should be {every:[least, most] (turns, 2 at the least), cells (1 or more)}'), null) : pkg.parseGusts(data.gusts),

@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **Bits of metal and rock lie about the caverns** (Maynard, 12-28), so the Skarumam and Ixskaru have something to eat without you killing anything: larvae grow up in time, and grown ones leave Feyruda. Metal scraps, splinters and shavings (new), and rocks and pebbles, ice or obsidian; half the metal on the first cavern. A map file's `litter` is new, with environs.json5's (`js/hc/model/Litter.js`). With one of yours to go for, they stop only for 500 g of metal or more, was any. A saved game's maps already made have none.
 - **A species can have `trained`, `favored` and `morale`** (Maynard, 12-28, who'd moved the Skarumam's there, where they did nothing: it hit a sixth less, spat worse, and could flee). A field a species can't have is warned of.
 - **Enemies that hide** (Maynard, 12-28): kobolds and creepers lurk till one of your pieces spots them, by its wisdom, or they strike, 2 damage more from hiding (see [Stealth](design/stealth.md)).
 - **The Skarumam and Ixskaru are tougher** (Maynard, 12-28: "more like an elite enemy"): 45 and 16 HP, were 20 and 8; armor 6, was 5, the larva's still 3; and worth twice the XP, 50 and 16. Their traits are their species' now, a Skarumam's an Ixskaru's but for what it changes.

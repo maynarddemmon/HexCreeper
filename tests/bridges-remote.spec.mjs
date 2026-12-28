@@ -470,7 +470,9 @@ test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles
             ctx = V.canvas.getContext('2d'),
             color = ([sx, sy]) => [...ctx.getImageData(Math.round(sx * V.dpr), Math.round(sy * V.dpr), 1, 1).data],
             blue = ([cr, , cb]) => cb > cr,
-            bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.terrain.has(g.key(bx, by)),
+            // (Nor anything lying there, which is drawn at its center: see Litter.js)
+            bare = (bx, by) => !g.pieceAt(bx, by) && !g.fixtureAt(bx, by) && !g.gameMap.terrain.has(g.key(bx, by)) &&
+                !g.groundAt(bx, by)?.inventory.items.length,
             onScreen = q => q[3] === 255,
             {via, direct} = g.seenThrough(),
             through = [...via.get(ab) ?? []].map(k => hc.keyCell(k))

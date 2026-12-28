@@ -333,6 +333,67 @@ test('each cavern level has one or two, as its file says, out in the open, well 
     }
 });
 
+test('bits of rock and metal lie about each cavern level, by its file\'s litter, on open ground with nothing on it, the same each time for a seed (Maynard, 12-28)', async ({page}) => {
+    const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', '')),
+        kinds = Object.keys(readData('environs.json5', {real:true}).litter),
+        litterOf = id => {const v = readData(`gamemap/${id}.json5`, {real:true}).litter; return Array.isArray(v) ? v : Object.keys(v ?? {});};
+    for (const id of maps) expect([id, litterOf(id).includes('metal'), litterOf(id).length, litterOf(id).every(k => kinds.includes(k))]).toEqual([id, true, 2, true]);
+    for (const id of ['caverns_1', 'ice_caverns_1', 'obsidian_passages_1']) {
+        const r = await page.evaluate(id => new Promise(ok => hc.maps.loadMap(id, def => {
+            const out = [];
+            for (let i = 0; i < 3; i++) {
+                Object.assign(g, {mapDef:i < 2 ? def : {...def, litter:[]}, mapDefs:def.linked ?? {}, seed:5, character:null});
+                g.reset();
+                const m = g.gameMap, at = [...m.own(m.ground)].filter(h => h.inventory.items.some(it => it.kind !== 'gold_coin'));
+                out.push({
+                    piles:at.map(h => [h.x, h.y, ...h.inventory.items.map(it => it.kind + it.count)].join(' ')),
+                    kinds:[...new Set(at.flatMap(h => h.inventory.items.map(it => it.kind)))],
+                    clear:at.every(h => g.isOpen(h.x, h.y) && !g.world.fixtures.has(g.key(h.x, h.y)) && !g.liquidOn(h.x, h.y)),
+                    rest:[...m.own(m.fixtures)].map(f => [f.x, f.y, f.subtype]), pieces:[...g.pieces.values()].map(p => [p.x, p.y, p.enemyId])
+                });
+            }
+            ok(out);
+        })), id);
+        expect(r[0].piles.length - r[2].piles.length, id).toBeGreaterThan(20);
+        expect(r[0].kinds).toEqual(expect.arrayContaining(['metal_shavings', 'metal_splinters', 'metal_scraps', {ca:'rock', ic:'ice_shards', ob:'obsidian_shards'}[id.slice(0, 2)]]));
+        expect(r[0].clear).toBe(true);
+        expect(r[1]).toEqual(r[0]);
+        // (The rest of the map's as it is without)
+        expect(r[2].rest).toEqual(r[0].rest);
+    }
+});
+
+test('a map\'s litter: a list of kinds, or each with its own per; one that\'s wrong is refused', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const warn = console.warn, said = [];
+        console.warn = (...a) => said.push(a.join(' '));
+        const out = [hc.litter.parse(undefined, 'm'), hc.litter.parse(['metal'], 'm').map(l => l.id), hc.litter.parse({metal:9, rocks:20}, 'm').map(l => [l.id, l.per]),
+            hc.litter.parse(['gems'], 'm'), hc.litter.parse({metal:0}, 'm'), hc.litter.parse('metal', 'm')];
+        console.warn = warn;
+        return [...out, said.length];
+    })).toEqual([[], ['metal'], [['metal', 9], ['rocks', 20]], [], [], [], 3]);
+});
+
+test('with one of yours to go for, it doesn\'t stop for a few scraps, only for a good heap; with none, it eats any (Maynard, 12-28)', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const e = foe('skarumam', 5, 0), out = [], lay = (kind, n) => {
+            for (const h of [...g.world.ground.values()]) g.world.ground.delete(g.key(h.x, h.y));
+            g.addItem(g.groundAt(e.x + 1, e.y, true), g.makeItem(kind, n), true);
+        }, ai = g.gameMap.enemyAI;
+        g.preyOf = () => [c];
+        const grazes = () => {e.ap = 5 * g.actionCost(e); e.eaten = 0; return [ai.graze(e), e.eaten > 0];};
+        lay('metal_scraps', 1);
+        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        lay('metal_scraps', 4);
+        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        g.preyOf = () => [];
+        lay('metal_shavings', 1);
+        out.push(g.metalNear(e, 10, g.stopsFor(e)).length, grazes());
+        delete g.preyOf;
+        return out;
+    })).toEqual([0, [false, false], 1, [true, true], 1, [true, true]]);
+});
+
 test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each; the second\'s, two before a grown one, the only one (Maynard, 12-28)', async ({page}) => {
     for (const kind of ['small_black_stalagmite', 'young_black_stalagmite']) {
         const r = await page.evaluate(kind => {

@@ -552,6 +552,20 @@
 	//     into an enemy.
 	// Maps choose which kinds of each type they place (their tile generator's attrs; see
 	// js/hc/model/map/tile/ProximityTileGenerator.js and CavernsTileGenerator.js).
+	// What lies about a map's floor from the start (Maynard, 12-28; see js/hc/model/Litter.js):
+	// kinds of it, each {"per":a pile for so many open cells, "items":what's in one (an item
+	// list, as contents)}. A map file's "litter" is a list of them, or {"<kind>":per} for its
+	// own per. A metal shaving is 79 g, a scrap 236, a splinter 16: an Ixskaru grows on 2500 g,
+	// a Skarumam leaves its ore for every 3000
+	"litter":{
+		"rocks":{"per":45, "items":[{"kind":"rock", "count":[1, 2], "chance":50}, {"kind":"pebbles", "count":[2, 8]}]},
+		"ice":{"per":45, "items":[{"kind":"ice_shards", "count":[1, 2], "chance":50}, {"kind":"pebbles", "count":[2, 6]}]},
+		"obsidian":{"per":45, "items":[{"kind":"obsidian_shards", "count":[1, 2], "chance":40}, {"kind":"obsidian_splinters", "count":[2, 6]}]},
+		"metal":{"per":70, "items":[
+			{"kind":"metal_shavings", "count":[1, 5]}, {"kind":"metal_scraps", "chance":25}, {"kind":"metal_splinters", "count":[1, 4], "chance":50}
+		]}
+	},
+	
 	"fixtures":{
 		// Heals
 		"heal": {

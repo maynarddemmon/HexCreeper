@@ -490,17 +490,18 @@
         /*  Piece p, which eats metal (see MetalEaters.js), eats what's in its reach, a thing an
             action, while it has the points; or if there's nothing, unless it's been attacked,
             goes for the nearest it can get to of what it smells lying about. Returns whether
-            it did either (then that's its turn). */
+            it did either (then that's its turn). With one of your pieces to go for, not for
+            a few scraps (see MetalEaters.stopsFor), but it finishes a pile it's begun. */
         graze: function(p) {
-            const g = this.game, {smells} = g.eatsOf(p);
+            const g = this.game, {smells} = g.eatsOf(p), least = g.stopsFor(p);
             let did = false;
-            while (g.pieces.has(p.id) && g.canAfford(p) && g.eatLoose(p)) {
+            while (g.pieces.has(p.id) && g.canAfford(p) && g.eatLoose(p, did ? 0 : least)) {
                 g.spend(p);
                 g.endAction();
                 did = true;
             }
             if (did || p.provoked || !g.canAfford(p)) return did;
-            const cells = g.metalNear(p, smells);
+            const cells = g.metalNear(p, smells, least);
             if (!cells.length) return false;
             const field = g.distanceField(cells, 3 * smells, false, [], this.hazardCost([p]), this.jumpOf([p]));
             while (field.get(g.key(p.x, p.y)) > 0 && g.canAfford(p) && g.pieces.has(p.id) && this.marchPiece(p, field, cells)) did = true;

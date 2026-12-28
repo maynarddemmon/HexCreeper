@@ -1803,6 +1803,17 @@
 			"volume":2,
 			"stack":50
 		},
+		// (Maynard, 12-28: with scraps and splinters, about the caverns, what the Skarumam live on)
+		"metal_shavings":{
+			"category":"material",
+			"name":"metal shaving",
+			"plural":"metal shavings",
+			"description":"A curl of rusty metal, too thin to make anything of.",
+			"value":0.1,
+			"material":"iron",
+			"volume":10,
+			"stack":50
+		},
 		"glass_shards":{
 			"category":"material",
 			"name":"glass shard",

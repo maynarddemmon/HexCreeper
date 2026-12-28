@@ -3,6 +3,9 @@
 	"light":0.7,
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
 	"nests":{"kind":"small_black_stalagmite", "count":1},
+	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter; half as much
+	// metal as further down, so a larva doesn't grow up on anyone at level 1 or 2)
+	"litter":{"rocks":45, "metal":140},
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream from a spring or two down to a drain (see

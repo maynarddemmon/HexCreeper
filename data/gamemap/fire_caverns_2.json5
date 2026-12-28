@@ -5,6 +5,8 @@
 	"light":0.45,
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
 	"nests":{"kind":"black_stalagmite", "count":2},
+	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)
+	"litter":["rocks", "metal"],
 	"tileGenerator":{
 		"type":"caverns",
 		// Lakes of lava in most caverns (see js/hc/model/map/tile/CavernsLakes.js), and stone

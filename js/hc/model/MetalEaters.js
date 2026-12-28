@@ -10,9 +10,11 @@
     within smells hexes it knows of metal on the ground, and of those of your pieces that
     have some equipped; the rest it notices within near. What's only carried, in a pack or a
     purse, it doesn't smell. It goes for what's lying about before it goes for you, and for
-    you, those with metal equipped first; once one of yours has attacked it (p.provoked,
-    saved), it's after all of them, however far, and only stops for what it can eat where it
-    is. Every other enemy leaves it be, and it them. (What it does with its turn:
+    you, but not for scraps (Maynard, 12-28: there are bits of it all over: see Litter.js):
+    with one of yours to go for, only for BAIT grams of it or more on a cell (a dagger, an
+    armful of scraps). It goes for those with metal equipped first; once one of yours has
+    attacked it (p.provoked, saved), it's after all of them, however far, and only stops for
+    as much where it is. Every other enemy leaves it be, and it them. (What it does with its turn:
     SquadAI.graze.)
     
     Eating what's within its reach is an action, a thing (or a stack) at a time (see
@@ -32,7 +34,8 @@
         {ITEM_GOLD} = pkg,
         NEST_FAR = 20,  // how many steps from where a map's come into its nest is, at least (see placeNests)
         NEST_APART = 30, // how many hexes apart its nests are, if there's room
-        ANYWHERE = 400; // ...and at most
+        ANYWHERE = 400, // ...and at most
+        BAIT = 500;     // how much metal on a cell (grams) draws it off one of your pieces
     
     pkg.MetalEaters = new JS.Module('MetalEaters', {
         /*  What piece p's trait has it eat (see above): {smells, near, grows, leaves (null each if not)}, or
@@ -67,21 +70,29 @@
         },
         
         // ---- Eating ----
-        /*  The cells with metal on the ground (see metalIn) within n of piece p, on its map:
-            [{x, y}]. */
-        metalNear: function(p, n) {
+        /*  How much metal there is in holder (see metalIn), grams. */
+        metalWeight: function(holder) {return this.metalIn(holder).reduce((n, {item}) => n + this.itemKind(item).weight * item.count, 0);},
+        
+        /*  The least on a cell piece p stops for, grams, as things are: BAIT, with one of your
+            pieces to go for (see preyOf), else any. */
+        stopsFor: function(p) {return this.preyOf(p).length ? BAIT : 0;},
+        
+        /*  The cells with metal on the ground (see metalIn), least grams of it or more, within n
+            of piece p, on its map: [{x, y}]. */
+        metalNear: function(p, n, least = 0) {
             const m = this.mapOf(p);
-            return [...this.world.ground.values()].filter(g => this.cellDist(p, g) <= n && this.mapAt(g.x, g.y) === m && this.metalIn(g).length)
-                .map(({x, y}) => ({x, y}));
+            return [...this.world.ground.values()].filter(g => this.cellDist(p, g) <= n && this.mapAt(g.x, g.y) === m &&
+                (w => w > 0 && w >= least)(this.metalWeight(g))).map(({x, y}) => ({x, y}));
         },
         
         /*  Piece p eats something metal lying within its reach (on its cell first), if there
             is any: a thing, or a stack, what was in it left there. Shown, and logged. (What it
-            costs is the caller's to spend.) Returns whether it did. */
-        eatLoose: function(p) {
+            costs is the caller's to spend.) Only off a cell with least grams of it or more.
+            Returns whether it did. */
+        eatLoose: function(p, least = 0) {
             for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
                 const found = this.inReach(p, x, y) ? this.metalIn(this.groundAt(x, y))[0] : null;
-                if (!found) continue;
+                if (!found || this.metalWeight(this.groundAt(x, y)) < least) continue;
                 const {item, holder} = found, what = this.itemLabel(item);
                 this.rememberGround(this.groundAt(x, y));
                 this.unequip(item);
