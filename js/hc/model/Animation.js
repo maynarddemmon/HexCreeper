@@ -15,6 +15,8 @@
             // (Not in a map that isn't shown: see Game.withMap; nor on a piece that's gone)
             if (this.offView) return;
             if (opts.follow != null && !this.pieces.has(opts.follow)) return;
+            // (Nor on one you don't know is there: see Stealth.js, lurking)
+            if (this.isLurking(this.pieces.get(opts.follow) ?? this.pieceAt(x, y))) return;
             if (this.fxDelay && opts.bump) opts = {...opts, bump:null};
             // (A bump goes toward (x, y) as seen from where its piece is now, before it moves
             // on (into the cell of what it killed, say): through a bridge, where that is on
@@ -124,7 +126,7 @@
                 way = this.world.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
-            if (ANIM.on && !this.offView && (p.owner !== 'enemy' || this.inSight(...from) || this.inSight(...to))) {
+            if (ANIM.on && !this.offView && (p.owner !== 'enemy' || !this.isLurking(p) && (this.inSight(...from) || this.inSight(...to)))) {
                 // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
                 this.motions.push({
                     id:p.id, from:start, to, jump, t0:this.actionStart() + this.fxDelay, dur,

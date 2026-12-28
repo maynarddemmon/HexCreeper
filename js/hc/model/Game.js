@@ -432,7 +432,7 @@
             if (!piece || this.over) return [];
             const mine = piece.owner === 'player' && afford;
             if (mine && !this.canMove(piece)) return [];
-            const view = this.boardView(),
+            const view = this.boardView(null, false, piece.owner === 'player'),
                 out = [];
             for (const [dx, dy] of PIECE_TYPES[piece.type].steps(piece)) {
                 const r = this.resolveStep(view, piece.id, dx, dy);
@@ -562,6 +562,7 @@
         // enemy's damage share, by the HP it took (see Skills.damaged).
         damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING, quiet = false} = {}) {
             if (this.isPerson(target)) return []; // (see People.js)
+            this.spot(target); // (hurt, it shows itself: see Stealth.js)
             const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min),
                 parts = Array.isArray(dmg) ? dmg : [{type, crit:0, dmg}];
             // (When it was last struck by the other side, and from past the cells next to
@@ -672,6 +673,8 @@
             if (step !== undefined) return !!step && this.playerUse(piece, x, y, step.action);
             const m = piece?.owner === 'player' ? this.findMove(piece, x, y) : null;
             if (!m) return false;
+            // (Into an enemy it didn't know was there: it finds it, for nothing, and goes nowhere)
+            if (this.isLurking(this.pieceAt(x, y))) return this.doAction(piece, true, false, () => this.bumpInto(piece, x, y));
             // (What it costs from where it is, before it goes)
             const cost = this.moveCost(piece, m);
             return this.doAction(piece, true, () => cost, () => this.act(piece, x, y));
@@ -686,7 +689,7 @@
         /*  Piece p's attack on (x, y), {attacker, target} (and solid or fixture), or null if
             there's nothing there it can attack. */
         attackAt: function(p, x, y) {
-            const t = this.pieceAt(x, y),
+            const t = this.knownAt(x, y, p),
                 wall = this.wallAt(x, y),
                 f = this.fixtureAt(x, y);
             let hit = null;
@@ -723,7 +726,7 @@
                 // (A cell with nothing to hit: for a throw or a shot, not a reach; one of your
                 // pieces is in the way, a solid would be a thing; nothing lands on a
                 // teleporter: see Teleporters.js)
-                if (!thing && (!(throwing || kit.ammo) || this.pieceAt(c.x, c.y) || this.teleporterAt(c.x, c.y))) {
+                if (!thing && (!(throwing || kit.ammo) || this.knownAt(c.x, c.y, p) || this.teleporterAt(c.x, c.y))) {
                     continue;
                 }
                 const attack = this.attackOption(p, thing?.target ?? c, throwing, kit);
@@ -742,7 +745,7 @@
             attackTargets). */
         canAttack: function(p) {
             return this.canAct(p) &&
-                (this.piecesOf('enemy').some(e => this.attackOption(p, e)) ||
+                (this.piecesOf('enemy').some(e => !this.isLurking(e) && this.attackOption(p, e)) ||
                     this.neighbors(p.x, p.y).some(([x, y]) => {
                         const hit = this.attackAt(p, x, y);
                         return hit && (hit.solid || hit.fixture);
@@ -875,6 +878,7 @@
                 this.recoverAp();
                 this.rallyHeal();
                 this.tickEffects();
+                this.playersLook(); // (for those lurking: see Stealth.js)
                 this.noticeEnemies();
                 this.autoCollect();
                 this.settleBoards(); // (who's come and gone: see Recruits.js)

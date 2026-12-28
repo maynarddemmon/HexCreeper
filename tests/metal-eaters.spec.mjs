@@ -39,15 +39,18 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-test('the data: the grown one\'s medium, armor 7 and a d6 bite that takes 10 to 25; the larva\'s small, 4, a d4 and 5 to 15', async ({page}) => {
+test('the data: the grown one\'s medium, with a d6 bite that takes 10 to 25, and leaves ore; the larva\'s small, with a d4 and 5 to 15, and grows; armor stops blows, resistance the rest', async ({page}) => {
+    // (How much, and their HP, are Maynard's to tune)
     expect(await page.evaluate(() => ['skarumam', 'ixskaru'].map((id, i) => {
-        const e = foe(id, 3 + i, 0);
+        const e = foe(id, 3 + i, 0), {armor:{KINETIC:armor}, resistance:{MATERIAL:resists}} = hc.enemies.get(id), eats = g.eatsOf(e);
         return [
-            g.templateOf(e).size, g.armorFor(e, 'slashing'), g.armorFor(e, 'blast'), g.armorFor(e, 'fire'),
-            g.resistanceFor(e, 'fire'), g.resistanceFor(e, 'shock'), g.resistanceFor(e, 'slashing'), e.damage, g.traitsWith(e, 'corrodes')[0].corrodes
+            g.templateOf(e).size, ['slashing', 'blast', 'fire'].map(t => g.armorFor(e, t) === (t === 'fire' ? 0 : armor)),
+            ['fire', 'shock', 'slashing'].map(t => g.resistanceFor(e, t) === (t === 'slashing' ? 0 : resists)), armor > 0 && resists > 0,
+            e.damage, g.traitsWith(e, 'corrodes').map(t => t.corrodes), eats.leaves?.item ?? null, eats.grows?.into ?? null
         ];
     }))).toEqual([
-        ['medium', 7, 7, 0, 5, 5, 0, {piercing:[1, 6]}, [10, 25]], ['small', 4, 4, 0, 3, 3, 0, {piercing:[1, 4]}, [5, 15]]
+        ['medium', [true, true, true], [true, true, true], true, {piercing:[1, 6]}, [[10, 25]], 'feyruda', null],
+        ['small', [true, true, true], [true, true, true], true, {piercing:[1, 4]}, [[5, 15]], null, 'skarumam']
     ]);
 });
 
@@ -305,11 +308,13 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
     })).toEqual([1, false, 1, 0]);
 });
 
-test('each cavern level has two, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
+test('each cavern level has one or two, as its file says, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
     const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', ''));
     expect(maps.length).toBe(24);
-    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {
-        kind:id === 'caverns_1' ? 'small_black_stalagmite' : id === 'caverns_2' ? 'young_black_stalagmite' : 'black_stalagmite', count:2
+    const nestsOf = id => readData(`gamemap/${id}.json5`, {real:true}).nests;
+    // (How many is Maynard's to tune)
+    for (const id of maps) expect([id, nestsOf(id)]).toEqual([id, {
+        kind:id === 'caverns_1' ? 'small_black_stalagmite' : id === 'caverns_2' ? 'young_black_stalagmite' : 'black_stalagmite', count:expect.any(Number)
     }]);
     for (const id of ['caverns_1', 'obsidian_passages_1', 'eolian_caves_1']) {
         const nests = await page.evaluate(id => new Promise(ok => hc.maps.loadMap(id, def => {
@@ -318,12 +323,12 @@ test('each cavern level has two, out in the open, well off from the way in and e
                 Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
                 g.reset();
                 const at = [...g.gameMap.own(g.gameMap.fixtures)].filter(f => /black_stalagmite$/.test(f.subtype));
-                out.push(at.length, at.map(f => [f.x, f.y]), hc.hexDist(at[0], at[1]) >= 20,
+                out.push(at.length, at.map(f => [f.x, f.y]), at.length < 2 || hc.hexDist(at[0], at[1]) >= 20,
                     at.every(f => hc.hexDist(f, {x:0, y:0}) >= 10 && g.neighbors(f.x, f.y).every(([x, y]) => g.isOpen(x, y))));
             }
             ok(out);
         })), id);
-        expect([id, nests[0], nests[2], nests[3]]).toEqual([id, 2, true, true]);
+        expect([id, nests[0], nests[2], nests[3]]).toEqual([id, nestsOf(id).count, true, true]);
         expect(nests.slice(4)).toEqual(nests.slice(0, 4));
     }
 });

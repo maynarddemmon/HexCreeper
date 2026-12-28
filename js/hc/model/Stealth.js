@@ -23,7 +23,19 @@
     
     Stealth earns the stealthXp rule's XP for each step a piece gets nearer to a band than
     it's been (piece.sneaked, on the band's first piece: {piece id:hexes}) with a chance to
-    notice it, and isn't noticed: so not for waiting about in sight of one. */
+    notice it, and isn't noticed: so not for waiting about in sight of one.
+    
+    The other way round (Maynard, 12-28): an enemy with a trait for it (see Traits.js, lurks:
+    the kobolds and creepers) that's spawned out of your sight, and hasn't noticed you, is
+    lurking (piece.lurking, saved): you don't know it's there, in sight or not. It isn't
+    drawn, or named, or told of in the log, it can't be aimed at, and your pieces act as if
+    nothing were on its cell (see knownAt, Movement.boardView); it goes about as any
+    does, coming for you once it notices you. Once a turn, after the enemies', each has a
+    roll to be spotted, by whichever of your pieces has the best chance (see spotChance: the
+    noticeChance rule's too, of how far your piece sees, by its wisdom, and the enemy's
+    Stealth, with what its trait adds). It shows itself too as it attacks (its first blow
+    gets what its traits have for one unawares: see Combat.sneakExtra), if it's hurt, and if
+    a piece of yours walks into it (see bumpInto). Once seen, it's seen for good. */
 (pkg => {
     'use strict';
     
@@ -38,6 +50,80 @@
         /*  Pieces are unaware of yours, each spending its time how says (see above). */
         setUnaware: function(pieces, how) {
             for (const p of pieces) p.unaware = how;
+        },
+        
+        /*  Pieces, just spawned, hide if they can (see above), but those that come up in your
+            sight. */
+        goLurking: function(pieces) {
+            for (const p of pieces) if (this.isUnaware(p) && this.traitSum(p, 'lurks') > 0 && !this.inSight(p.x, p.y)) p.lurking = true;
+        },
+        
+        /*  Whether piece p's an enemy you don't know is there (see above). */
+        isLurking: function(p) {return p?.owner === 'enemy' && p.lurking === true;},
+        
+        /*  Whether you see enemy e: it's in sight, and not lurking. */
+        seesEnemyAt: function(e) {return !this.isLurking(e) && this.inSight(e.x, e.y);},
+        
+        /*  The piece at (x, y) as far as piece p of yours (any, if not given) knows: none if
+            it's lurking. For an enemy p, whichever's there. */
+        knownAt: function(x, y, p = null) {
+            const q = this.pieceAt(x, y);
+            return q && p?.owner !== 'enemy' && this.isLurking(q) ? undefined : q;
+        },
+        
+        /*  How likely (in %) your piece p is to spot enemy e, lurking, this turn: 0 if it can't
+            see it (asleep, say). */
+        spotChance: function(p, e) {
+            if (this.isAsleep(p)) return 0;
+            const range = this.perceptionOf(p) * this.traitTimes(e, 'seenFrom'), distance = this.cellDist(p, e);
+            if (distance > range) return 0;
+            const stealth = this.skillValue(e, SKILL_STEALTH) + this.traitSum(e, 'lurks'),
+                chance = Math.floor(this.rule('noticeChance', {distance, range, stealth, level:p.level})) || 0;
+            return chance > 0 && this.canSee(p, e, this.wayTo(p, e), {...this.lookOf(p), vision:range}) ? clamp(chance, 0, 100) : 0;
+        },
+        
+        /*  Each lurking enemy on the current map, and those it's bridged to, has its roll to be
+            spotted (see above). */
+        playersLook: function() {
+            const players = this.piecesOf('player');
+            for (const e of this.piecesOf('enemy')) {
+                if (!this.isLurking(e)) continue;
+                let best = 0, by = null;
+                for (const p of players) {
+                    const chance = this.spotChance(p, e);
+                    if (chance > best) [best, by] = [chance, p];
+                }
+                if (by && rollD100(this.rngFor('spot', e.id, this.turn)) <= best) this.spot(e, by);
+            }
+        },
+        
+        /*  You know of enemy e from now on, if it was lurking: by, the piece of yours that
+            spotted it, or null (it showed itself: attacking says how, below). Logged, if it's
+            in sight. */
+        spot: function(e, by = null, attacking = false) {
+            if (!this.isLurking(e)) return;
+            delete e.lurking;
+            if (!this.inSight(e.x, e.y)) return;
+            this.logCombat(attacking ? {kind:'ambush', a:this.whoOf(e)} : {kind:'spotted', ...by ? {a:this.whoOf(by)} : {}, d:this.whoOf(e)});
+            this.fx(e.x, e.y, i18n(attacking ? 'fx-ambush' : 'fx-spotted'), '--alert', {follow:e.id});
+        },
+        
+        /*  Enemy e's about to strike: if it was lurking it shows itself, and that blow's from
+            hiding (e.ambush, till it's struck: see Combat.strike, sneakExtra). */
+        strikesFromHiding: function(e) {
+            if (!this.isLurking(e)) return;
+            this.spot(e, null, true);
+            e.ambush = true;
+        },
+        
+        /*  Piece p of yours goes to walk into (x, y), or land there: if an enemy's lurking there,
+            it's found instead, and it and its band notice you. Returns whether one was. */
+        bumpInto: function(p, x, y) {
+            const e = this.pieceAt(x, y);
+            if (!this.isLurking(e)) return false;
+            this.spot(e, p);
+            this.alertBand(e, p);
+            return true;
         },
         
         /*  The pieces of enemy p's band that are left, or with none, its squad. */
@@ -82,6 +168,8 @@
                 delete p.unaware;
                 delete p.roam;
             }
+            // (Not told of, nor shown, one you don't know of)
+            if (this.isLurking(e)) return;
             if (by) this.logCombat({kind:'noticed', a:this.whoOf(e), d:this.whoOf(by)});
             this.fx(e.x, e.y, '!', '--alert', {follow:e.id});
         },
@@ -106,7 +194,7 @@
             that hasn't noticed your pieces, or that p is flanking (Maynard, 12-27: see
             Combat.isFlanking), with something to lift, p with a trait for it and the points. */
         canPickPocket: function(p, e) {
-            return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && (this.isUnaware(e) || this.isFlanking(p, e)) &&
+            return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && (this.isUnaware(e) || this.isFlanking(p, e)) && !this.isLurking(e) &&
                 this.adjacent(p, e) && this.inReach(p, e.x, e.y, this.heightOf(e)) && this.pocketsOf(e).length > 0;
         },
         

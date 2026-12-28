@@ -52,7 +52,7 @@
             enemiesInSight = () => {
                 const sight = game.cellsInSight();
                 return new Set([
-                    ...game.piecesOf('enemy').filter(e => !sight || sight.has(game.key(e.x, e.y))).map(e => e.id),
+                    ...game.piecesOf('enemy').filter(e => !game.isLurking(e) && (!sight || sight.has(game.key(e.x, e.y)))).map(e => e.id),
                     ...game.generatorsInSight().map(f => GENERATOR + game.key(f.x, f.y))
                 ]);
             },

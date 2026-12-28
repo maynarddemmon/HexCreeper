@@ -505,7 +505,7 @@
             const marks = V.marks;
             V.marks = new Map();
             try {
-                const pieces = farFirst(game.nearPieces().filter(p => there.has(game.key(p.x, p.y)) &&
+                const pieces = farFirst(game.nearPieces().filter(p => there.has(game.key(p.x, p.y)) && !game.isLurking(p) &&
                     (p.owner === 'player' || game.over || inSight(p.x, p.y))), p => p);
                 pkg.glBoard.drawCells(c, cells.filter(q => !sight || game.gameMap.seenCells.has(game.key(q.x, q.y))), now,
                     pieces.map(p => standing(p, p.x, p.y)));
@@ -556,7 +556,8 @@
                     const seenAt = (x, y) => p.owner === 'player' || game.over || inSight(x, y),
                         m = (motionsOf.get(p.id) ?? []).find(m => inSight(...(m.cross ?? m.from)) || inSight(...m.to));
                     if (!m) {
-                        place = {x:p.x, y:p.y, scale:1, seen:seenAt(p.x, p.y)};
+                        // (Not one you don't know is there: see Stealth.js)
+                        place = {x:p.x, y:p.y, scale:1, seen:seenAt(p.x, p.y) && (game.over || !game.isLurking(p))};
                     } else if (m.cross) {
                         // Through a bridge: drawn over everything, from where its cell is drawn
                         // to where the next is (see drawCrossings)
@@ -835,7 +836,9 @@
         // Between where the pieces are drawn (placeOf). An enemy's link to a piece out of
         // sight shows as a stub fading into the fog.
         for (const p of game.piecesOf('enemy')) {
-            const par = near(game.parent(p)), inRange = par ? reach(p, par) : -1;
+            const par = near(game.parent(p)),
+                // (Not to or from one you don't know is there: see Stealth.js, lurking)
+                inRange = par && !game.isLurking(p) && !game.isLurking(par) ? reach(p, par) : -1;
             if (inRange >= 0) {
                 const a = placeOf(p),
                     b = placeFrom(p, par),
@@ -1488,7 +1491,7 @@
             return c ? {x:c[0], y:c[1]} : e.mapId === game.gameMap.id ? e : null;
         };
         for (const leader of game.piecesOf('enemy').filter(e => !game.parent(e))) {
-            const seen = game.group(leader).filter(e => game.inSight(e.x, e.y) && here(e))
+            const seen = game.group(leader).filter(e => game.seesEnemyAt(e) && here(e))
                 .map(e => [here(e), cellCenter(here(e).x, here(e).y), e]);
             if (seen.length && seen.every(([, [sx, sy]]) => offBoard(sx, sy))) {
                 const [e, at] = seen.find(([, , q]) => q === leader) ?? seen[0];

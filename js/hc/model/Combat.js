@@ -269,7 +269,7 @@
             (GameMap.initiativeTurn). */
         noticeEnemies: function() {
             const sight = this.cellsInSight(),
-                seen = this.piecesOf('enemy').filter(e => !e.noticed && (!sight || sight.has(this.key(e.x, e.y))));
+                seen = this.piecesOf('enemy').filter(e => !e.noticed && !this.isLurking(e) && (!sight || sight.has(this.key(e.x, e.y))));
             for (const e of seen) {
                 e.noticed = true;
                 this.giveAp(e, this.apRule('apInitiative', e));
@@ -394,9 +394,10 @@
         
         /*  What attacker a's traits (and those lent to it) add up to of field (sneakDamage,
             sneakCrit: see Traits.js) against piece d: 0 if d has noticed your pieces (see
-            Stealth.isUnaware). */
+            Stealth.isUnaware), or for an enemy, but for its first blow from hiding (see
+            Stealth.strikesFromHiding). */
         sneakExtra: function(a, d, field) {
-            return d && this.isUnaware(d) && this.isFoe(a, d) ? this.traitSum(a, field) : 0;
+            return d && (this.isUnaware(d) || a.ambush) && this.isFoe(a, d) ? this.traitSum(a, field) : 0;
         },
         
         /*  The damage attacker a's hit does, before armor, by damage type (see Damage.js):
@@ -745,14 +746,14 @@
         
         // ---- The combat log ----
         /*  Who piece p is, for the log: {owner, core (whether it's your core), enemyId,
-            hidden (Maynard, 12-19: not one of yours, and out of your sight: see Sight.js,
+            hidden (Maynard, 12-19: not one of yours, and out of your sight, or lurking: see Sight.js,
             inSight; unless seen, it was in sight where it started, so that a fall or a
             current that takes it out of sight is told: Maynard, 12-19)}. */
         whoOf: function(p, seen = false) {
             const who = {owner:p.owner, core:p.id === this.playerCoreId};
             if (p.name) who.name = p.name;
             if (p.enemyId) who.enemyId = p.enemyId;
-            if (p.owner !== 'player' && !seen && !this.inSight(p.x, p.y)) who.hidden = true;
+            if (p.owner !== 'player' && (this.isLurking(p) || !seen && !this.inSight(p.x, p.y))) who.hidden = true;
             return who;
         },
         
@@ -800,6 +801,7 @@
             (see damage), or [] if none. */
         strike: function(a, d, attack) {
             d = this.guardedBy(a, d);
+            this.strikesFromHiding(a); // (see Stealth.js)
             const roll = rollD100(() => this.combatRoll()),
                 chance = this.hitChance(a, d, attack ? {attack} : null),
                 // (A critical hit, or a fumble: see critOdds, outcomeOf)
@@ -860,6 +862,7 @@
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
                     }
                 }
+                delete a.ambush;
                 if (quiet && this.pieces.has(d.id)) this.alertBand(d);
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y, broken);
                 return lost;

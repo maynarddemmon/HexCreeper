@@ -49,7 +49,10 @@
                          and at least one more (see Combat.flankExtra)
             sneakDamage  more damage to one that hasn't noticed it (see Combat.sneakExtra,
                          Stealth.js); and
-            sneakCrit    a higher chance (in %) of a critical hit on it
+            sneakCrit    a higher chance (in %) of a critical hit on it. Both an enemy's too,
+                         with its first blow from hiding; and
+            lurks        an enemy that hides (Maynard, 12-28): what's added to its Stealth's
+                         value for that (see Stealth.js, lurking); nothing to yours
             killAp       action points back for killing an enemy (see Game.hurt)
             treatHeal    more HP healed treating a wound (see SkillUses.firstAidBonus)
             penetration  more penetration in melee and throwing (see
@@ -193,7 +196,7 @@
         FIELDS = ['resistance', 'armor', 'immunities'],
         // What it can do that others can't (see above): numbers added, factors multiplied (and
         // a share), and whether
-        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards',
+        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'lurks', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards',
             'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt'],
         FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
             'gathers'],

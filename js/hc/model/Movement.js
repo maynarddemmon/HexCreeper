@@ -327,13 +327,23 @@
         jumpTargets: function(p) {
             let out = [];
             if (this.canAct(p)) {
-                out = this.jumpCells(this.boardView(), p.id, false, true);
+                out = this.jumpCells(this.boardView(null, false, true), p.id, false, true);
             }
             return out;
         },
         canJump: function(p) {return this.jumpTargets(p).length > 0;},
         playerJump: function(p, x, y) {
-            return this.doAction(p, this.jumpTargets(p).some(c => c.x === x && c.y === y), null,
+            // (Onto an enemy it didn't know was there, or over one too tall to clear: it finds
+            // it, for nothing, and doesn't jump: see Stealth.js)
+            const can = this.jumpTargets(p).some(c => c.x === x && c.y === y), clear = can &&
+                    this.jumpCells(this.boardView(), p.id, false, true).some(c => c.x === x && c.y === y);
+            if (can && !clear) {
+                return this.doAction(p, true, false, () => {
+                    const over = this.jumpsFrom(p.x, p.y).filter(j => j.x === x && j.y === y).flatMap(j => j.over);
+                    return [[x, y], ...over].filter(([cx, cy]) => this.bumpInto(p, cx, cy)).length > 0;
+                });
+            }
+            return this.doAction(p, can, null,
                 () => this.jumpPiece(p, x, y, true));
         },
         
@@ -345,12 +355,12 @@
             by a jump. */
         tumbleCells: function(p) {
             if (!this.canAct(p) || !this.traitHas(p, 'tumbles')) return [];
-            const view = this.boardView(), h = this.heightOf(p),
+            const view = this.boardView(null, false, true), h = this.heightOf(p),
                 flat = (ax, ay, bx, by) => !this.isClimb(this.climbRiseOf(ax, ay, bx, by, h), p);
             if (this.surfaceAt(p.x, p.y)?.noJump || view.pinned?.(p.id) || this.isProne(p)) return [];
             return this.jumpsFrom(p.x, p.y).filter(({x, y, over}) => {
-                const [ox, oy] = over[0], q = over.length === 1 ? this.pieceAt(ox, oy) : null;
-                return !!q && this.isFoe(p, q) && view.open(x, y) && !this.pieceAt(x, y) && this.roomFor(p, x, y) &&
+                const [ox, oy] = over[0], q = over.length === 1 ? this.knownAt(ox, oy) : null;
+                return !!q && this.isFoe(p, q) && view.open(x, y) && !this.knownAt(x, y) && this.roomFor(p, x, y) &&
                     !this.keptOut(p, x, y) && flat(p.x, p.y, ox, oy) && flat(ox, oy, x, y);
             }).map(({x, y, over}) => ({x, y, over:over[0]}));
         },
@@ -360,6 +370,7 @@
             Returns whether it did. */
         playerTumble: function(p, x, y) {
             const to = this.tumbleCells(p).find(c => c.x === x && c.y === y);
+            if (to && this.isLurking(this.pieceAt(x, y))) return this.doAction(p, true, false, () => this.bumpInto(p, x, y));
             return this.doAction(p, !!to, null, () => {
                 const q = this.pieceAt(...to.over);
                 this.applyMoves(p, [[p.id, x, y]], true);
@@ -378,8 +389,9 @@
         
         /*  A view of the board as it is, for resolveStep. With avoid (a piece), where it
             would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), or
-            with lethal, only where it could well die (see Risks.riskAt). */
-        boardView: function(avoid = null, lethal = false) {
+            with lethal, only where it could well die (see Risks.riskAt). With known, as your
+            pieces know it: with nobody where an enemy's lurking (see Stealth.js). */
+        boardView: function(avoid = null, lethal = false, known = false) {
             const // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
                 // Needs.js, Sleep)
                 overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
@@ -392,7 +404,7 @@
                     return [p.x, p.y];
                 },
                 pinned: id => overloaded.has(id) || this.isPinned(this.pieces.get(id)),
-                occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
+                occupant: known ? (x, y) => this.knownAt(x, y)?.id : (x, y) => this.gameMap.board.get(this.key(x, y)),
                 open: avoid ? (x, y) => this.isOpen(x, y) && !hurts(x, y) : (x, y) => this.isOpen(x, y),
                 target: (id, x, y) => {
                     // (Not a fixture: only Attack hits one, see Fixtures.canBreakFixture; but
@@ -400,7 +412,7 @@
                     // attack it, as an enemy (Maynard, 12-11: see Spawners.js). Not a piece
                     // too far up or down to reach: see Attacks.meleeReaches.)
                     const g = this.pieces.get(id),
-                        t = this.pieceAt(x, y),
+                        t = known ? this.knownAt(x, y) : this.pieceAt(x, y),
                         wall = this.wallAt(x, y),
                         f = t || wall ? null : this.fixtureAt(x, y);
                     let hit = null;

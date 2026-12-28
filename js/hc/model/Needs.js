@@ -550,7 +550,7 @@
             Sight.canSee). */
         seesEnemy: function(p) {
             const r = this.visionOf(p);
-            return this.piecesOf('enemy').some(e => this.cellDist(p, e) <= r && this.canSee(p, e));
+            return this.piecesOf('enemy').some(e => !this.isLurking(e) && this.cellDist(p, e) <= r && this.canSee(p, e));
         },
         
         /*  Whether piece p of yours can rouse piece q: q's yours and asleep (passed out,

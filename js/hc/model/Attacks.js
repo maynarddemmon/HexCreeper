@@ -463,6 +463,7 @@
                 attack = can ? this.attackOption(p, d, throwing, ...innate ? [this.attackKit(p, null, innate)] : []) : null,
                 done = !!attack && (attack.dist > 1 || innate?.minRange === 1);
             if (done) {
+                this.strikesFromHiding(p); // (see Stealth.js)
                 if (innate) {
                     this.useInnate(p, innate);
                     this.fx(p.x, p.y, innate.name, '--place-ink', {follow:p.id});
@@ -546,7 +547,7 @@
             a fixture with HP, else a wall (of a solid that's known: solid, its terrain
             record); or null. */
         thingAt: function(p, x, y) {
-            const q = this.pieceAt(x, y),
+            const q = this.knownAt(x, y, p),
                 f = this.fixtureAt(x, y),
                 wall = this.wallAt(x, y);
             return q ? (this.isFoe(q, p) ? {target:q} : null) :

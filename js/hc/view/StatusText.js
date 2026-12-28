@@ -120,7 +120,7 @@
             // effects. A wall, or a fixture you know of that can be broken: what
             // it is and how tough. A hole, or another fixture you know of: what it
             // is. Open ground's surface: what it is, and its cost.
-            const at = game.pieceAt(x, y),
+            const at = game.knownAt(x, y),
                 enemy = at?.owner === 'enemy' && pkg.enemies.get(at.enemyId ?? 'creeper'),
                 sel = game.getSelected(),
                 // (Out of sight, as it was last seen: see Terrain.seenTerrainAt)

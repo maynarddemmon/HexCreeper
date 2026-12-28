@@ -68,6 +68,7 @@
                 pieces = id ? this.spawnGroup(id, spots) : null;
             if (pieces) {
                 this.game.setUnaware(pieces, s.free ? 'roam' : 'leash'); // (see Stealth.js)
+                this.game.goLurking(pieces);
                 for (const p of pieces) {
                     if (s.free) {
                         p.from = {x:f.x, y:f.y};

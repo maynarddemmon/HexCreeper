@@ -1312,8 +1312,9 @@
                     reveal = this.fixtureBlocks(f.x, f.y) ? {mode:'instant', range:0} : kind.reveal;
                 if (f.revealedAt == null && finds(f, reveal)) {
                     f.revealedAt = this.turn;
-                    // (A creature generator, as an enemy coming into sight is: see Spawners.js)
-                    if (kind.spawner) this.logCombat({kind:'generator-seen', what:kind.name});
+                    // (A creature generator, as an enemy coming into sight is: see Spawners.js;
+                    // not a free one: Maynard, 12-28, it gave the black stalagmites away)
+                    if (kind.spawner && !kind.spawner.free) this.logCombat({kind:'generator-seen', what:kind.name});
                 }
                 if (f.revealedAt != null && !f.shown && finds(f, kind.showMagnitude)) {
                     f.shown = true;

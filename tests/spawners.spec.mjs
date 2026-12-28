@@ -288,6 +288,13 @@ test('a creature generator coming into sight is logged, and counts as an enemy i
     expect(r).toEqual({
         before:{seen:0, enemy:false, collect:true}, after:{seen:1, enemy:true, collect:false}, log:['Creeper fissure']
     });
+    // (Not a free one, a black stalagmite: Maynard, 12-28)
+    expect(await withFissure(page, 3, g => {
+        const f = [...g.gameMap.fixtures.values()][0], from = g.combatLog.length;
+        f.revealedAt = null;
+        g.revealFixtures();
+        return [f.revealedAt === g.turn, g.combatLog.slice(from).filter(l => l.kind === 'generator-seen').length, g.enemyInSight()];
+    }, {free:true})).toEqual([true, 0, false]);
 });
 
 test('a creature generator\'s count and countdown, and what it spawned\'s leashes, are saved', async ({page}) => {

@@ -235,7 +235,7 @@
         /*  Whether there's an enemy in your sight, or a creature generator (see
             Spawners.generatorsInSight). */
         enemyInSight: function() {
-            return this.piecesOf('enemy').some(e => this.inSight(e.x, e.y)) || this.generatorsInSight().length > 0;
+            return this.piecesOf('enemy').some(e => this.seesEnemyAt(e)) || this.generatorsInSight().length > 0;
         },
         
         /*  Piece p collects what it would next (see nextCollect), for a take's points, if

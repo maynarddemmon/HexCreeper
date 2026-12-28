@@ -130,7 +130,10 @@
                         high = ([x, y]) => tg.perchAt(x + ',' + y) > 0;
                     pieces = this.spawnGroup(id, leaps ? [...spots.filter(high), ...spots.filter(s => !high(s))] : spots);
                     const how = pieces && pick({post:a.bandsPost, roam:a.bandsRoam, settle:a.bandsSettle}, rng);
-                    if (how) game.setUnaware(pieces, how);
+                    if (how) {
+                        game.setUnaware(pieces, how);
+                        game.goLurking(pieces); // (see Stealth.js)
+                    }
                 }
             }
             const change = a[kind + 'SpawnChanceModifierOn' + (pieces ? 'Success' : 'Failure')];

@@ -96,7 +96,9 @@
             const height = this.heightOf(p),
                 grip = this.gripOf(p), sure = this.traitHas(p, 'roughGround'), swims = this.traitHas(p, 'swims'),
                 pieceCost = (k, x, y) => {
-                    const id = this.gameMap.board.get(k),
+                    const at = this.gameMap.board.get(k),
+                        // (Not one you don't know of: see Stealth.js, lurking)
+                        id = at !== undefined && p.owner === 'player' && this.isLurking(this.pieces.get(at)) ? undefined : at,
                         step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height, sure, swims) * this.gripCost(grip, x, y)));
                     return id === undefined ? step : this.pieces.get(id)?.owner === p.owner ? SWARM_COST * step : 0;
                 },
@@ -139,7 +141,7 @@
             if (this.isOverloaded(p)) return null;
             const high = this.jumpHeightOf(p), height = this.heightOf(p),
                 seen = (x, y) => this.hasSeen(this.key(x, y)),
-                occupant = (x, y) => this.gameMap.board.get(this.key(x, y));
+                occupant = (x, y) => this.knownAt(x, y, p)?.id;
             return (x, y) => !seen(x, y) || this.surfaceAt(x, y)?.noJump ? [] : this.jumpsFrom(x, y).filter(({x:tx, y:ty, over}) =>
                 seen(tx, ty) && occupant(tx, ty) === undefined && over.every(([ox, oy]) => seen(ox, oy) && !costOf(ox, oy, key(ox, oy))) &&
                     costOf(tx, ty, key(tx, ty)) && this.isOpen(tx, ty) && this.jumpClears(high, x, y, over, occupant) &&

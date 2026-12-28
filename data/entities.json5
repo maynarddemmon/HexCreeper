@@ -519,6 +519,14 @@
 			"corrodes":[5, 15],
 			"sureFooted":true
 		},
+		// What hides till it strikes (Maynard, 12-28: enemies with Stealth, a few kinds only: the
+		// kobolds and creepers; see js/hc/model/Stealth.js, lurking)
+		"lurker":{
+			"name":"Lurker",
+			"description":"This creature keeps to the shadows: you have to spot it, and its first blow from hiding does 2 more damage.",
+			"lurks":55,
+			"sneakDamage":2
+		},
 		// Acid (Maynard, 12-27: the Skarumam's, for any creature: "attack", with its "splash", is
 		// in js/hc/model/Traits.js; the blood itself is its species' "body")
 		"acid_blood":{
@@ -816,6 +824,7 @@
 			"name":"Kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
 			"size":"small",
+			"traits":["lurker"],
 			"image":{"count":4},
 			"height":[0.7, 0.9],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}]},
@@ -988,11 +997,13 @@
 			"height":[0.4, 0.6],
 			"damage":{"piercing":[1, 4]},
 			"attackSkill":"bite",
+			"favored":["bite", "throwing"],
 			"stats":{
 				"str":[3, 7, 14],
 				"agl":[4, 10, 16],
 				"con":[5, 10, 15]
-			}
+			},
+			"morale":0
 		},
 		"skarumam":{
 			"extends":"ixskaru",
@@ -1000,8 +1011,8 @@
 			"name":"Skarumam",
 			"description":"A thing of plates and feelers, the color of old iron, that lives on metal.",
 			"traits":[
-				"-creature_small","-acid_spitter_small",
-				"creature_medium","acid_spitter"
+				"-creature_small","-metal_eater_larva","-acid_spitter_small",
+				"creature_medium","metal_eater","acid_spitter"
 			],
 			"image":{"count":4},
 			"height":[0.9, 1.2],
@@ -1021,7 +1032,7 @@
 			"height":[0.5, 1.0],
 			"corpse":"husk",
 			"damage":{"slashing":[1, 4]},
-			"traits":["undead"],
+			"traits":["undead","lurker"],
 			"attackSkill":"claws",
 			"stats":{
 				"str":[3, 8, 18],
@@ -1483,10 +1494,8 @@
 			"hp":45,
 			"xp":50,
 			"level":3,
-			"morale":0,
 			"armor":{"KINETIC":6},
-			"resistance":{"MATERIAL":4},
-			"favored":["bite", "throwing"]
+			"resistance":{"MATERIAL":4}
 		},
 		"ixskaru":{
 			"name":"Ixskaru",
@@ -1494,10 +1503,8 @@
 			"species":"ixskaru",
 			"hp":16,
 			"xp":16,
-			"morale":0,
 			"armor":{"KINETIC":3},
-			"resistance":{"MATERIAL":3},
-			"favored":["bite", "throwing"]
+			"resistance":{"MATERIAL":3}
 		},
 		"goblin":{
 			"name":"Goblin",
