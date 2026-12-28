@@ -1084,7 +1084,7 @@
 			"name":"Ixskagol",
 			"description":"The larva of a Skagolir: a slick green grub, mostly mouth.",
 			"traits":["creature_small","organic_eater_larva","ichor_blood","poison_proof","tinder_skin","slime_spitter_small"],
-			"image":{"name":"ixskaru", "count":2, "tint":"#7fb23a"},
+			"image":{"count":4},
 			"height":[0.4, 0.6],
 			"damage":{"piercing":[1, 4]},
 			"attackSkill":"bite",
@@ -1105,7 +1105,7 @@
 				"-creature_small","-organic_eater_larva","-slime_spitter_small",
 				"creature_medium","organic_eater","slime_spitter"
 			],
-			"image":{"name":"skarumam", "count":4, "tint":"#7fb23a"},
+			"image":{"count":4},
 			"height":[0.9, 1.2],
 			"damage":{"piercing":[1, 6]},
 			"stats":{
