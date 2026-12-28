@@ -98,6 +98,7 @@
         // Status Effects (the ones the code uses: see Effects.js)
         EFFECT_EXHAUSTED:'exhausted',
         EFFECT_OFF_BALANCE:'off_balance', // after a fumble (see Combat.fumble)
+        EFFECT_PINNED:'pinned',           // by a critical shot (see Combat.strike; Movement.isPinned)
         EFFECT_RALLYING:'rallying',
         EFFECT_RALLIED:'rallied',
         EFFECT_SETTLING:'settling',

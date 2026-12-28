@@ -72,7 +72,7 @@
             EFFECT_EXHAUSTED, EFFECT_RALLYING, EFFECT_RALLIED,
             isNatNum, rollD100, clamp,
             TERRAIN_STEPS_PER_METER,
-            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, SKILL_LUCK, SKILL_DODGE, SKILL_UNARMED
+            OUTCOME_CRIT, OUTCOME_HIT, OUTCOME_MISS, OUTCOME_FUMBLE, EFFECT_OFF_BALANCE, EFFECT_PINNED, SKILL_LUCK, SKILL_DODGE, SKILL_UNARMED
         } = pkg,
         
         {I18N:{get:i18n}} = myt,
@@ -91,6 +91,7 @@
         ROLL_ODDS = new Map(), // damageRoll rule|min|max -> each roll's odds, before armor (see damageOdds)
         ODDS_STEPS = 60,       // rolls tried each way in damageOdds (exact for ranges of 1 to 6, 10, 12... values)
         
+        GUARD_HP = 0.25,       // the least of its HP one takes a blow for another with (see guardedBy)
         MIN_COST = 10,         // the least an action can cost (so there's an end to them)
         
         /*  What doing these costs: each the rule of its id (of the piece's level and stats:
@@ -241,9 +242,15 @@
             // (It spends first, then it rallies)
             return this.doAction(p, this.canRally(p), false, () => {
                 this.spend(p, this.rallyCost(p));
-                // (Rallied, its cooldown, once it's over: see Needs.startCooldowns)
-                this.addEffect(p, EFFECT_RALLYING, Math.max(1, this.statRule('rallyTurns', p)));
-                p.rallied = true;
+                const by = this.traitHas(p, 'inspires') ? this.neighbors(p.x, p.y).map(([x, y]) => this.pieceAt(x, y)) : [];
+                // (With a trait for it, those next to it that are hurt too, whether or not they
+                // could themselves: see Traits.js, inspires)
+                for (const q of [p, ...by]) {
+                    if (q !== p && (q?.owner !== p.owner || !this.isHurt(q) || q.rallied || this.effectOn(q, EFFECT_RALLIED))) continue;
+                    // (Rallied, its cooldown, once it's over: see Needs.startCooldowns)
+                    this.addEffect(q, EFFECT_RALLYING, Math.max(1, this.statRule('rallyTurns', q)));
+                    q.rallied = true;
+                }
             });
         },
         
@@ -322,7 +329,8 @@
             2 x 3 = 6 to 6 x 5 = 30. Returns {count (how many are next to it), per (what each
             takes), adj (what's added to its defense: 0, or below)}. With where ({x, y,
             hostileAt(x, y)}), as it would be at (x, y), with hostile pieces where hostileAt
-            says (for the enemies' planning: see SquadAI.js). */
+            says (for the enemies' planning: see SquadAI.js). One with a trait for it can't
+            be, with one of its side next to it (see Traits.js, holdsLine). */
         flanking: function(d, where = {}) {
             const dirs = pkg.hex.dirs,
                 {x = d.x, y = d.y} = where,
@@ -338,8 +346,16 @@
                 for (const j of at) gap = Math.max(gap, Math.min(Math.abs(i - j), dirs.length - Math.abs(i - j)));
             }
             const {flankOpposite, flankSplit, flankAdjacent} = this.gameMap.rules,
-                per = count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
+                per = count < 2 || this.holdsLine(d, x, y) ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
             return {count, per, adj:per ? -per * count : 0};
+        },
+        
+        /*  Whether piece d, at (x, y), can't be flanked there (see flanking). */
+        holdsLine: function(d, x = d.x, y = d.y) {
+            return this.traitHas(d, 'holdsLine') && this.neighbors(x, y).some(([nx, ny]) => {
+                const q = this.pieceAt(nx, ny);
+                return !!q && q !== d && q.owner === d.owner;
+            });
         },
         
         /*  Whether attacker a is flanking piece d (see flanking): d's flanked, and a is one of
@@ -742,12 +758,30 @@
             return this.rngFor('combat', this.combatRolls++)();
         },
         
+        /*  Whom attacker a's blow at piece d falls on: d, or one of its side next to it with a
+            trait to take it (see Traits.js, guards), by its chance: on its feet, awake, and
+            with a quarter of its HP left. */
+        guardedBy: function(a, d) {
+            if (!this.isFoe(a, d)) return d;
+            for (const [x, y] of this.neighbors(d.x, d.y)) {
+                const q = this.pieceAt(x, y), chance = q && q !== d && q.owner === d.owner ? this.traitSum(q, 'guards') : 0;
+                if (chance > 0 && !this.isDown(q) && !this.isProne(q) && this.hpOf(q) >= GUARD_HP * this.baseMaxHpOf(q) &&
+                    rollD100(() => this.combatRoll()) <= chance) {
+                    this.logCombat({kind:'guarded', a:this.whoOf(q), d:this.whoOf(d)});
+                    this.fx(q.x, q.y, i18n('fx-guarded'), '--gain', {follow:q.id});
+                    return q;
+                }
+            }
+            return d;
+        },
+        
         /*  Attacker a attacks piece d: a hit roll, then damage, less its armor (see above).
-            With attack (see Attacks.attackOption), as that: reach, a throw or a shot (what's
+            Another may take it (see guardedBy). With attack (see Attacks.attackOption), as that: reach, a throw or a shot (what's
             shot lands by d, hit or miss, and what's thrown, hitting it; missing, a throw
             lands astray: see Attacks.landingOf, spendMissile). Returns the pieces destroyed
             (see damage), or [] if none. */
         strike: function(a, d, attack) {
+            d = this.guardedBy(a, d);
             const roll = rollD100(() => this.combatRoll()),
                 chance = this.hitChance(a, d, attack ? {attack} : null),
                 // (A critical hit, or a fumble: see critOdds, outcomeOf)
@@ -782,11 +816,17 @@
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
                         lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack));
-                        this.knockBack(d, a, hit.parts); // (blast, sonic: see Knockback.js)
-                        // (A critical hit unarmed knocks it down, with a trait for it: see
-                        // Traits.js, floors)
-                        if (crit && this.pieces.has(d.id) && !this.isProne(d) && (!attack || attack.kind === 'melee') &&
-                            this.traitHas(a, 'floors') && this.attackSkill(a, attack) === SKILL_UNARMED) {
+                        // (Blast, sonic: see Knockback.js; and with traits for them, unarmed,
+                        // any hit a hex, and a critical one knocks it down; and a critical
+                        // shot pins it, through the enemies' turn for one of yours, through
+                        // yours for an enemy's: see Traits.js, shoves, floors, pins)
+                        const fists = (!attack || attack.kind === 'melee') && this.attackSkill(a, attack) === SKILL_UNARMED;
+                        this.knockBack(d, a, hit.parts, fists && this.traitHas(a, 'shoves') ? [1, 1] : null);
+                        if (crit && attack?.kind === 'ranged' && this.pieces.has(d.id) && this.traitHas(a, 'pins')) {
+                            this.extendEffect(d, EFFECT_PINNED, a.owner === 'player' ? 1 : 2);
+                            this.fx(d.x, d.y, i18n('fx-pinned'), '--miss', {});
+                        }
+                        if (crit && fists && this.pieces.has(d.id) && !this.isProne(d) && this.traitHas(a, 'floors')) {
                             this.goProne(d);
                             this.logCombat({kind:'floored', a:this.whoOf(a), d:this.whoOf(d)});
                             this.fx(d.x, d.y, i18n('fx-floored'), '--miss', {});

@@ -69,9 +69,10 @@
         },
         
         /*  Piece p's boon size, and how far its boons reach (hexes): the boonSize and
-            boonRange rules', whole, at least 0. */
+            boonRange rules', whole, at least 0 (and further, with a trait of its own for it:
+            see Traits.js, boonReach). */
         boonSize: function(p) {return this._boonRule('boonSize', p);},
-        boonRange: function(p) {return this._boonRule('boonRange', p);},
+        boonRange: function(p) {return this._boonRule('boonRange', p) + this.traitSum(p, 'boonReach');},
         _boonRule: function(rule, p) {
             return Math.max(0, Math.floor(this.rule(rule, {...this.statVars(p), rank:p.rank ?? 1})) || 0);
         },

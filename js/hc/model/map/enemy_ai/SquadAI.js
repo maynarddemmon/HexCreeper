@@ -1350,6 +1350,7 @@
                                     other = sq === undefined ? this.game.pieceAt(x, y) : null;
                                 return sq ?? (other && !inSquad.has(other.id) ? other.id : undefined);
                             },
+                            pinned: id => this.game.isPinned(byId.get(id)),
                             open: (x, y) => isOpenIn(st, x, y) && !lethal(x, y),
                             // (Not a player piece too far up or down to reach)
                             target: (id, x, y) => {

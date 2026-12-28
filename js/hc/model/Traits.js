@@ -55,6 +55,9 @@
             penetration  more penetration in melee and throwing (see
                          Attacks.attackPenetration)
             attitude     how much better people think of it (see Recruits.attitudeOf)
+            boonReach    how many hexes further its boons reach (see Boons.boonRange)
+            guards       the chance (in %) it takes a blow meant for one of its side next to
+                         it (see Combat.guardedBy)
         What something of its is times, multiplied together:
             seenFrom     how far an enemy sees it from (see Stealth.noticeChance)
             handling     what equipping, taking, dropping and transferring cost it, and
@@ -65,6 +68,7 @@
             smallThrow   what throwing something small costs it (see Attacks.throwCost)
             carry        how much it can carry (see Items.inventoryLimits)
             breaks       its damage to walls and fixtures (see Combat.toolBonus)
+            farAim       what range takes off its aim (see Attacks.attackKit)
         A share:
             shareShield  of what its shield gives it, that those of its side next to it
                          get (see Attacks.sharedShield; the most of any)
@@ -77,6 +81,18 @@
                          Terrain.moveCostAt)
             floors       its critical hits unarmed knock what they hit down (see
                          Combat.strike)
+            shoves       its hits unarmed shove what they hit back a hex, unless it stands
+                         firm (see Knockback.js)
+            cleaves      killing one in melee, it strikes another next to it for nothing
+                         (see Game.cleave)
+            pins         its critical shots pin what they hit where it is for a turn (see
+                         Effects.js, pinned)
+            holdsLine    it can't be flanked with one of its side next to it (see
+                         Combat.flanking)
+            inspires     rallying, it rallies those of its side next to it that are hurt
+                         (see Combat.playerRally)
+        And "fists", what it strikes with unarmed, dice by damage type, if that's more than
+        its own (see Attacks.attackDamage).
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
         and the traits it takes first ("requires": see TraitPoints.js).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
@@ -130,9 +146,9 @@
         FIELDS = ['resistance', 'armor', 'immunities'],
         // What it can do that others can't (see above): numbers added, factors multiplied (and
         // a share), and whether
-        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude'],
-        FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'shareShield'],
-        FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors'],
+        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards'],
+        FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield'],
+        FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires'],
         // The attributes a trait (or a species) can give a base for, and adjust
         BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],
         ADJS = ['heightAdj', 'statsAdj'],
@@ -238,6 +254,8 @@
                         'should be {damage type:% (0 to 100), or [min, max]}'],
                     ['strikes', entry.strikes === undefined || pkg.Damage.isMap(entry.strikes, natRange, {types:true}),
                         'should be dice by damage type ({"shock":[1, 2]})'],
+                    ['fists', entry.fists === undefined || pkg.Damage.isMap(entry.fists, natRange, {types:true}),
+                        'should be dice by damage type ({"bludgeoning":[2, 6]})'],
                     ...SUMS.map(f => [f, entry[f] === undefined || (f === 'killAp' ? pos(entry[f]) : Number.isInteger(entry[f])),
                         'should be ' + (f === 'killAp' ? pos.says : 'a whole number') + ', if given']),
                     ...FACTORS.map(f => [f, entry[f] === undefined || pos(entry[f]), 'should be ' + pos.says + ', if given']),
@@ -255,7 +273,7 @@
                 traits:[...entry.traits ?? []],
                 resistance:structuredClone(resistance ?? null), armor:structuredClone(armor ?? null),
                 immunities:structuredClone(immunities ?? null), ranged:FIELDS.some(f => hasRange(entry[f])),
-                strikes:structuredClone(entry.strikes ?? null),
+                strikes:structuredClone(entry.strikes ?? null), fists:structuredClone(entry.fists ?? null),
                 ...Object.fromEntries([...SUMS.map(f => [f, entry[f] ?? 0]), ...FACTORS.map(f => [f, entry[f] ?? null]),
                     ...FLAGS.map(f => [f, entry[f] === true])]),
                 cost:entry.cost ?? 0, requires:[...entry.requires ?? []], attack, leap, boon,
@@ -556,7 +574,7 @@
         },
         
         /*  The traits piece p has as it stands that give field (one of those it does something
-            with as it's done: strikes, SUMS, FACTORS or FLAGS, see above), as the data has
+            with as it's done: strikes, fists, SUMS, FACTORS or FLAGS, see above), as the data has
             them: its own, and those lent to it by whoever leads it, near enough (see
             Boons.js), each once. */
         traitsWith: function(p, field) {

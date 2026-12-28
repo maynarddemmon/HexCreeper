@@ -516,10 +516,24 @@
                             attack = h.attack || option?.kind === 'melee' ? option : null,
                             lost = this.strike(h.attacker, h.target, attack);   // includes pieces linked below the target
                         kills += lost.length;
+                        if (lost.length && (attack?.kind ?? 'melee') === 'melee') kills += this.cleave(h.attacker);
                     }
                 }
             }
             return {kills, broken};
+        },
+        
+        /*  Piece a has just killed one in melee: with a trait for it (see Traits.js, cleaves),
+            it strikes another next to it that's noticed it, the one with the least HP, for
+            nothing (once: not again for killing that). Returns how many that destroyed. */
+        cleave: function(a) {
+            if (this.over || !this.pieces.has(a.id) || !this.traitHas(a, 'cleaves')) return 0;
+            const next = this.neighbors(a.x, a.y).map(([x, y]) => this.pieceAt(x, y))
+                    .filter(q => q && this.isFoe(a, q) && !this.isUnaware(q)).map(q => ({q, attack:this.attackOption(a, q)}))
+                    .filter(({attack}) => attack?.kind === 'melee').sort((s, t) => this.hpOf(s.q) - this.hpOf(t.q))[0];
+            if (!next) return 0;
+            this.fx(a.x, a.y, i18n('fx-cleave'), '--gain', {follow:a.id});
+            return this.strike(a, next.q, next.attack).length;
         },
         
         // Moves a piece by (dx, dy), if it can (see resolveStep). Returns whether it did.

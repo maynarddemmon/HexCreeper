@@ -862,6 +862,11 @@
 			"description":"Gets no action points back at the end of the turn.",
 			"icon":"battery-low"
 		},
+		"pinned":{
+			"name":"Pinned",
+			"description":"Pinned down by a shot: can't move, but can act.",
+			"icon":"arrow-down-to-line"
+		},
 		"rallying":{
 			"name":"Rallying",
 			"description":"Gets back some HP at the end of each turn.",

@@ -238,3 +238,156 @@ test('Brawler: a critical hit with its fists knocks what it hit down; one with a
     };
     expect(await both(page, 'brawler', hit)).toEqual([[false, false], [true, false]]);
 });
+
+// ---- What's bought after them ----
+
+test('Cleave: killing one in melee, it strikes the weakest other next to it for nothing, once; not one that hasn\'t noticed it', async ({page}) => {
+    const kill = () => {
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        const foe = (i, hp) => {
+                const [dx, dy] = hc.hex.dirs[i], e = g.addPiece('core', 'enemy', c.x + dx, c.y + dy);
+                g.fixMaxHp(e, hp);
+                return e;
+            }, es = [foe(0, 1), foe(1, 1000), foe(2, 1), foe(3, 1)];
+        g.setUnaware([es[3]], 'post');
+        es[3].band = 99;
+        c.ap = 300;
+        g.playerAttack(c, es[0].x, es[0].y);
+        return [es.map(e => g.pieces.has(e.id)), g.hpOf(es[1]), c.ap];
+    };
+    expect(await both(page, 'cleave', kill)).toEqual([[[false, true, true, true], 1000, 200], [[false, true, false, true], 1000, 200]]);
+});
+
+test('Relentless: with Bloodlust, a kill gives back a whole point', async ({page}) => {
+    expect(await page.evaluate(() => {
+        give('bloodlust', 'relentless');
+        const e = g.addPiece('core', 'enemy', c.x + 1, c.y);
+        g.fixMaxHp(e, 1);
+        c.ap = 150;
+        g.playerAttack(c, e.x, e.y);
+        return c.ap;
+    })).toBe(150);
+});
+
+test('Hold the Line: it can\'t be flanked with one of its side next to it, nor struck as if it were', async ({page}) => {
+    expect(await both(page, 'hold_the_line', () => {
+        for (const p of [...g.pieces.values()]) if (p !== c) g.removePiece(p);
+        const D = hc.hex.dirs, a = g.addPiece('core', 'enemy', c.x + D[0][0], c.y + D[0][1]);
+        g.addPiece('core', 'enemy', c.x + D[3][0], c.y + D[3][1]);
+        const out = [g.flanking(c).adj];
+        near(D[1][0], D[1][1]);
+        out.push(g.flanking(c).adj, g.isFlanking(a, c));
+        return out;
+    })).toEqual([[-10, -10, true], [-10, 0, false]]);
+});
+
+test('Inspire: rallying rallies those next to it that are hurt, whether or not they could', async ({page}) => {
+    const rally = () => {
+        for (const p of [...g.pieces.values()]) if (p !== c) g.removePiece(p);
+        c.effects = [];
+        delete c.rallied;
+        c.traits = [...c.traits, 'rally'];
+        c.ap = 300;
+        g.setHp(c, 50);
+        const ps = [near(1, 0), near(0, 1), near(3, 0)];
+        for (const p of ps) g.fixMaxHp(p, 10, 5);
+        g.setHp(ps[1], 10);
+        g.playerRally(c);
+        return [c, ...ps].map(p => !!g.effectOn(p, 'rallying'));
+    };
+    expect(await both(page, 'inspire', rally)).toEqual([[true, false, false, false], [true, true, false, false]]);
+});
+
+test('Long Shot: range takes half as much off its aim', async ({page}) => {
+    expect(await both(page, 'long_shot', () => [1, 2, 4].map(n => g.attackKit(c).rangePenalty(n) + 0))).toEqual([[0, -2, -6], [0, -1, -3]]);
+});
+
+test('Pin Down: a critical shot pins what it hits through the enemies\' turn: it can\'t move, but strikes; not a blow, nor a plain hit', async ({page}) => {
+    expect(await page.evaluate(() => {
+        give('pin_down');
+        const out = [], shot = {kind:'ranged', dist:2, adj:0, ammo:{item:g.makeItem('arrow'), holder:c}}, spend = g.spendMissile;
+        g.spendMissile = () => {};
+        const foe = (x, y) => {
+            const e = g.addPiece('core', 'enemy', c.x + x, c.y + y);
+            g.fixMaxHp(e, 1000);
+            e.ap = 200;
+            return e;
+        };
+        const hit = (e, attack, crit) => {
+            g.gameMap.rules.critChance = crit;
+            g.strike(c, e, attack);
+            return g.isPinned(e);
+        };
+        const a = foe(2, 0);
+        out.push(hit(a, shot, '0'), hit(a, null, '100'), hit(a, shot, '100'), g.legalMoves(a).length);
+        const at = [a.x, a.y], b = foe(1, 0);
+        hit(b, shot, '100');
+        const was = g.combatLog.length;
+        g.endPlayerTurn();
+        out.push(a.x === at[0] && a.y === at[1], g.combatLog.slice(was).some(e => e.kind === 'hit' || e.kind === 'soak' || e.kind === 'miss'), g.isPinned(a));
+        g.endPlayerTurn();
+        out.push(a.x === at[0] && a.y === at[1]);
+        g.spendMissile = spend;
+        return out;
+    })).toEqual([false, false, true, 0, true, true, false, false]);
+});
+
+test('Bodyguard: it takes a blow meant for one next to it a quarter of the time; not lying down, nor nearly dead', async ({page}) => {
+    const r = await page.evaluate(() => {
+        give();
+        const q = near(1, 0, ['bodyguard']), e = g.addPiece('core', 'enemy', c.x, c.y + 1), took = () => {
+            let n = 0;
+            for (let i = 0; i < 400; i++) if (g.guardedBy(e, c) === q) n++;
+            return n / 4;
+        };
+        g.fixMaxHp(q, 100);
+        const out = [took()];
+        g.gameMap.rules.hitMin = 100;
+        q.traits = [];
+        c.traits = [];
+        q.traits = ['bodyguard'];
+        g.traitSum = (was => (p, f) => f === 'guards' && p === q ? 100 : was.call(g, p, f))(g.traitSum);
+        const hp = [g.hpOf(c), g.hpOf(q)];
+        g.strike(e, c, null);
+        out.push(g.hpOf(c) === hp[0], g.hpOf(q) < hp[1]);
+        g.goProne(q);
+        out.push(took());
+        g.standUp(q);
+        g.setHp(q, 20);
+        out.push(took());
+        return out;
+    });
+    expect(Math.abs(r[0] - 25)).toBeLessThan(8);
+    expect(r.slice(1)).toEqual([true, true, 0, 0]);
+});
+
+test('Commander: its boons reach 2 hexes further', async ({page}) => {
+    const [was, now] = await both(page, 'commander', () => g.boonRange(c));
+    expect(now).toBe(was + 2);
+});
+
+test('Iron Fists: unarmed, it hits for 2 to 6; with a weapon, as the weapon does', async ({page}) => {
+    const [was, now] = await both(page, 'iron_fists', () => {
+        c.inventory.items = [];
+        const bare = g.attackDamage(c, null)[0];
+        c.inventory.items.push(g.makeItem('short_sword'));
+        g.equipAll(c);
+        const armed = g.attackDamage(c, null)[0];
+        c.inventory.items = [];
+        return [bare, armed];
+    });
+    expect(now).toEqual([{bludgeoning:[2, 6]}, was[1]]);
+    expect(was[0].bludgeoning[1]).toBeLessThan(6);
+});
+
+test('Throw Down: what its fists hit goes back a hex, unless it stands firm', async ({page}) => {
+    const shove = () => [0, 100].map(firm => {
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        Object.assign(g.gameMap.rules, {knockResist:String(firm), knockBack:'cells', knockProne:'0'});
+        const e = g.addPiece('core', 'enemy', c.x + 1, c.y);
+        g.fixMaxHp(e, 1000);
+        g.strike(c, e, null);
+        return g.cellDist(c, e);
+    });
+    expect(await both(page, 'throw_down', shove)).toEqual([[1, 1], [2, 1]]);
+});

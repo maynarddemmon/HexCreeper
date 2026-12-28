@@ -197,10 +197,10 @@
             shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), innate (given one of its own attacks, only that: see
             Traits.innateAttacks), throwIncrements, pieceInLine (the rule's; 0 with a trait for it: Traits.js, clearShot), rangePenalty(n)
-            (the rule's, for range increment n)}. Worked out once for many targets (see
+            (the rule's, for range increment n, times its traits' farAim)}. Worked out once for many targets (see
             Game.attackTargets). */
         attackKit: function(p, throwing = null, innate = null) {
-            const penalties = new Map(),
+            const penalties = new Map(), farAim = this.traitTimes(p, 'farAim'),
                 {melee, ranged:shot} = this.weaponAttacks(p),
                 // (With a weapon its stats are past the hard limits of, it can't attack but
                 // by throwing: see Items.isUnusable)
@@ -215,7 +215,7 @@
                 throwIncrements:item || innate ? this.throwIncrements(p) : 0,
                 pieceInLine:this.traitHas(p, 'clearShot') ? 0 : this.rule('pieceInLine', this.statVars(p)) || 0,
                 rangePenalty:n => {
-                    if (!penalties.has(n)) penalties.set(n, this.rule('rangePenalty', {rangeIncrement:n}) || 0);
+                    if (!penalties.has(n)) penalties.set(n, Math.round((this.rule('rangePenalty', {rangeIncrement:n}) || 0) * farAim));
                     return penalties.get(n);
                 }
             };
@@ -347,7 +347,12 @@
             } else if (attack?.kind === 'innate') {
                 retval = [attack.innate.damage, null];
             } else {
-                const own = this.weaponOf(p)?.damage ?? p.damage, more = this.traitsWith(p, 'strikes').map(t => t.strikes);
+                // (Unarmed, its fists' of its traits, the most of them, if that's more: see
+                // Traits.js, fists)
+                const held = this.weaponOf(p)?.damage, most = dice => Object.values(dice ?? {}).reduce((n, [, hi]) => n + hi, 0),
+                    fists = held || this.attackSkill(p, attack) !== pkg.SKILL_UNARMED ? [] : this.traitsWith(p, 'fists').map(t => t.fists),
+                    own = held ?? fists.reduce((best, dice) => most(dice) > most(best) ? dice : best, p.damage),
+                    more = this.traitsWith(p, 'strikes').map(t => t.strikes);
                 retval = [more.length && own ? more.reduce((dice, m) => {
                     const sum = {...dice};
                     for (const [type, [lo, hi]] of Object.entries(m)) sum[type] = [(dice[type]?.[0] ?? 0) + lo, (dice[type]?.[1] ?? 0) + hi];

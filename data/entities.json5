@@ -34,10 +34,11 @@
 	//     [min, max], rolled for each creature once;
 	//   - what it can do that others can't, which a leader's boon can lend: numbers added
 	//     ("flankDamage", "sneakDamage", "sneakCrit", "killAp", "treatHeal", "penetration",
-	//     "attitude"), factors ("seenFrom", "handling", "treating", "wear", "appetite",
-	//     "smallThrow", "carry", "breaks": 0.5 is half), a share ("shareShield") and what's
-	//     true or not ("rally", "clearShot", "sureFooted", "roughGround", "floors"): what each
-	//     does, js/hc/model/Traits.js says;
+	//     "attitude", "boonReach", "guards"), factors ("seenFrom", "handling", "treating", "wear", "appetite",
+	//     "smallThrow", "carry", "breaks", "farAim": 0.5 is half), a share ("shareShield") and what's
+	//     true or not ("rally", "clearShot", "sureFooted", "roughGround", "floors", "shoves",
+	//     "cleaves", "pins", "holdsLine", "inspires"), and "fists" (dice): what each does,
+	//     js/hc/model/Traits.js says;
 	//   - "cost": what it takes to buy it, in trait points (it can't be bought, if not
 	//     given), and "requires": the traits it takes first ("a|b": either). See
 	//     js/hc/model/TraitPoints.js. A background's starting trait is in its "traits".
@@ -275,6 +276,77 @@
 			"description":"Its critical hits with its fists knock what they hit down.",
 			"cost":2,
 			"floors":true
+		},
+		// ...and the first of what's bought after them (the thief's: above)
+		"cleave":{
+			"name":"Cleave",
+			"description":"Killing an enemy in melee, it strikes another next to it for nothing.",
+			"cost":1,
+			"requires":["bloodlust"],
+			"cleaves":true
+		},
+		"relentless":{
+			"name":"Relentless",
+			"description":"Killing an enemy gives it back half an action point more: a whole one, with Bloodlust.",
+			"cost":1,
+			"requires":["cleave"],
+			"killAp":0.5
+		},
+		"hold_the_line":{
+			"name":"Hold the Line",
+			"description":"Can't be flanked with one of its side next to it.",
+			"cost":1,
+			"requires":["rally"],
+			"holdsLine":true
+		},
+		"inspire":{
+			"name":"Inspire",
+			"description":"Rallying, it rallies those of its side next to it that are hurt.",
+			"cost":1,
+			"requires":["rally"],
+			"inspires":true
+		},
+		"long_shot":{
+			"name":"Long Shot",
+			"description":"Range spoils its aim half as much, shooting or throwing.",
+			"cost":1,
+			"requires":["clear_shot"],
+			"farAim":0.5
+		},
+		"pin_down":{
+			"name":"Pin Down",
+			"description":"Its critical shots pin what they hit where it is for a turn.",
+			"cost":1,
+			"requires":["long_shot"],
+			"pins":true
+		},
+		"bodyguard":{
+			"name":"Bodyguard",
+			"description":"One time in four, it takes a blow meant for one of its side next to it.",
+			"cost":1,
+			"requires":["shield_bearer"],
+			"guards":25
+		},
+		"commander":{
+			"name":"Commander",
+			"description":"Its boons reach 2 hexes further.",
+			"cost":1,
+			"requires":["shield_bearer|rally"],
+			"boonReach":2
+		},
+		"iron_fists":{
+			"name":"Iron Fists",
+			"description":"Its fists hit as hard as a short sword.",
+			"cost":1,
+			"requires":["brawler"],
+			"fists":{"bludgeoning":[2, 6]}
+		},
+		"throw_down":{
+			"name":"Throw Down",
+			"description":"What its fists hit is shoved back a hex, unless it stands firm.",
+			"cost":1,
+			"requires":["iron_fists"],
+			"shoves":true
 		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{

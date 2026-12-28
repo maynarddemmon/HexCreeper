@@ -32,10 +32,11 @@
         },
         
         /*  Piece p, just hurt by parts (as knockOf) from from ({x, y}: a piece, a fixture),
-            is knocked away from it (see above), if it's still there. Logged. Returns
+            is knocked away from it (see above), if it's still there; by least cells ([min,
+            max]: see Traits.js, shoves), if its types don't knock it. Logged. Returns
             whether it was moved. */
-        knockBack: function(p, from, parts) {
-            const span = this.pieces.has(p.id) && !this.over ? this.knockOf(parts) : null;
+        knockBack: function(p, from, parts, least = null) {
+            const span = this.pieces.has(p.id) && !this.over ? this.knockOf(parts) ?? least : null;
             if (!span) return false;
             const n = Math.round(this.rule('knockBack', {cells:this.rollRange(...span), weight:this.weightOf(p)})) || 0,
                 way = n > 0 ? this.knockWay(p, from, n) : null;

@@ -22,7 +22,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, Parts} = pkg,
+        {EFFECT_EXHAUSTED, EFFECT_PINNED, DAMAGE_BLUDGEONING, Parts} = pkg,
         CARRY_NEAR = 2, // how near a piece (hexes) what's linked below it goes with it, by a teleporter that carries it
         
         // (See jumpOffsets)
@@ -49,7 +49,8 @@
                 occupant(x, y) -> the id of the piece there, or undefined
                 open(x, y) -> whether a piece could stand there (terrain only)
                 target(id, x, y) -> what the piece would hit by moving there, or null
-                pinned(id) -> optional: whether the piece can't move (it's overloaded)
+                pinned(id) -> optional: whether the piece can't move (it's overloaded, or pinned: see
+                                       Effects.js)
                 step(x, y, dx, dy) -> optional: where a step lands (see _stepOn)
             Returns null if it can't be done, {attack:true, hits:[hit]} for an attack, or
             {attack:false, moves:[[id, x, y]]}, where it goes. */
@@ -336,6 +337,9 @@
                 () => this.jumpPiece(p, x, y, true));
         },
         
+        /*  Whether piece p's pinned where it is by a shot (see Effects.js, pinned). */
+        isPinned: function(p) {return !!p && !!this.effectOn(p, EFFECT_PINNED);},
+        
         /*  A view of the board as it is, for resolveStep. With avoid (a piece), where it
             would hurt that piece counts as closed (see Risks.hurtsAt: Maynard, 12-12), or
             with lethal, only where it could well die (see Risks.riskAt). */
@@ -351,7 +355,7 @@
                     const p = this.pieces.get(id);
                     return [p.x, p.y];
                 },
-                pinned: id => overloaded.has(id),
+                pinned: id => overloaded.has(id) || this.isPinned(this.pieces.get(id)),
                 occupant: (x, y) => this.gameMap.board.get(this.key(x, y)),
                 open: avoid ? (x, y) => this.isOpen(x, y) && !hurts(x, y) : (x, y) => this.isOpen(x, y),
                 target: (id, x, y) => {
@@ -397,7 +401,7 @@
             const [dx, dy] = pkg.hex.dirs[i],
                 // (Into an altar, an action: it's in the way, no step onto it)
                 cost = t.altar ? this.actionCost(p) : this.moveCost(p, {moves:[[p.id, x, y]]});
-            if (!t.on || !this.canAfford(p, cost) || this.isOverloaded(p)) return false;
+            if (!t.on || !this.canAfford(p, cost) || this.isOverloaded(p) || this.isPinned(p)) return false;
             if (t.altar && !this.farSanctified(t)) {
                 this.fx(x, y, i18n('fx-altar-closed-far'), '--miss', {});
                 return false;

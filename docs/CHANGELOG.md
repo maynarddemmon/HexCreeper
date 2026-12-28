@@ -4,6 +4,12 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Trees of traits for five more backgrounds** (Maynard, 12-27; to tune in play), each a trait point:
+  - reaver: Cleave (killing one in melee, a free strike at another next to it), then Relentless (half a point more back for a kill)
+  - soldier: Hold the Line (can't be flanked with one of its side next to it); Inspire (rallying, it rallies those next to it that are hurt)
+  - hunter: Long Shot (range takes half as much off its aim), then Pin Down (a critical shot pins what it hits for a turn: a new effect, Pinned, that can't move but can act)
+  - noble: Bodyguard (takes a blow meant for one next to it, one time in four); Commander (boons reach 2 hexes further; Rally will do for it too)
+  - pit fighter: Iron Fists (fists hit as a short sword, 2 to 6), then Throw Down (a hit with them shoves back a hex, unless it stands firm)
 - **Every background but the scholar has its starting trait** (Maynard, 12-27), and its boon lends that, as it is, in place of its +1 to a skill, HP or XP:
   - urchin, Quick Hands (equipping, taking, dropping and handing over cost half); reaver, Bloodlust (a kill gives back half a point); acolyte, Healer's Touch (treating a wound costs half, heals 2 more); noble, Shield-bearer (those next to it get half its shield's armor and defense); hunter, Clear Shot (pieces in the way don't spoil its aim); artisan, Good Care (its gear wears half as fast)
   - hermit, Hardy (thirst and hunger a quarter slower); sailor, Sea Legs (never slips, nor is pushed by the wind); entertainer, Juggler (throwing a dagger or a dart costs half); merchant, Silver Tongue (people think 2 better of it); farmhand, Strong Back (carries a quarter more); clan smith, Armor Breaker (2 more penetration)

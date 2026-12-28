@@ -13,7 +13,7 @@ JS.Packages(file => {
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
         'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.MAX_INCREMENT',
         'hc.NEEDS','hc.VITAL_UNIT',
-        'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
+        'hc.EFFECT_EXHAUSTED','hc.EFFECT_PINNED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.EFFECT_FOCUSING',
         'hc.MODIFIER_WEARINESS','hc.MODIFIER_WASTED','hc.SKILL_LUCK','hc.SKILL_DODGE','hc.SKILL_THROWING','hc.SKILL_UNARMED','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING',
         'hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING','hc.SKILL_CLIMBING','hc.SKILL_SWIMMING','hc.SKILL_WEAPONSMITHING',
@@ -44,7 +44,7 @@ JS.Packages(file => {
     // Model //
     file(MODEL_ROOT + 'Grid.js').provides('hc.hex','hc.makeChunks','hc.hexDist','hc.cellKey','hc.keyCell').requires('hc.cfg');
     file(MODEL_ROOT + 'PieceTypes.js').provides('hc.PIECE_TYPES').requires('hc.hex');
-    file(MODEL_ROOT + 'Movement.js').provides('hc.Movement').requires('hc.hex','hc.EFFECT_EXHAUSTED','hc.Parts');
+    file(MODEL_ROOT + 'Movement.js').provides('hc.Movement').requires('hc.hex','hc.EFFECT_EXHAUSTED','hc.EFFECT_PINNED','hc.Parts');
     file(MODEL_ROOT + 'Navigation.js').provides('hc.Navigation').requires('hc.hex','hc.cfg','hc.FIXTURE_HEAL');
     file(MODEL_ROOT + 'Follow.js').provides('hc.Follow').requires('hc');
     file(MODEL_ROOT + 'AutoFight.js').provides('hc.AutoFight').requires('hc');
@@ -126,7 +126,7 @@ JS.Packages(file => {
         'hc.qualities','hc.Subtypes','hc.Damage','hc.Items','hc.isTraitList','hc.traitAttrChecks','hc.composeAttrs','hc.isStatRange','hc.parseTrait','hc.traitById','hc.expandTraits'
     );
     file(MODEL_ROOT + 'Combat.js').provides('hc.Combat').requires(
-        'hc.EFFECT_EXHAUSTED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.SKILL_LUCK','hc.SKILL_DODGE'
+        'hc.EFFECT_EXHAUSTED','hc.EFFECT_PINNED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.SKILL_LUCK','hc.SKILL_DODGE'
     );
     file(MODEL_ROOT + 'SkillUses.js').provides('hc.SkillUses').requires(
         'hc.ITEM_LOCK_PICK','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING','hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING',
