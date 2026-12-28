@@ -295,7 +295,9 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
 test('each cavern level has two, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
     const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', ''));
     expect(maps.length).toBe(24);
-    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {kind:id === 'caverns_1' ? 'small_black_stalagmite' : 'black_stalagmite', count:2}]);
+    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {
+        kind:id === 'caverns_1' ? 'small_black_stalagmite' : id === 'caverns_2' ? 'young_black_stalagmite' : 'black_stalagmite', count:2
+    }]);
     for (const id of ['caverns_1', 'obsidian_passages_1', 'eolian_caves_1']) {
         const nests = await page.evaluate(id => new Promise(ok => hc.maps.loadMap(id, def => {
             const out = [];
@@ -313,28 +315,34 @@ test('each cavern level has two, out in the open, well off from the way in and e
     }
 });
 
-test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each (Maynard, 12-28)', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const f = g.makeFixture(c.x + 40, c.y, 'small_black_stalagmite', hc.makeRng(1)), kinds = [];
-        g.gameMap.fixtures.set(g.key(f.x, f.y), f);
-        g.world.changed();
-        for (let i = 0; i < 20; i++) {
-            g.tickSpawners();
-            for (const p of [...g.pieces.values()].filter(q => q.from)) {
+test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each; the second\'s, two before a grown one, the only one (Maynard, 12-28)', async ({page}) => {
+    for (const kind of ['small_black_stalagmite', 'young_black_stalagmite']) {
+        const r = await page.evaluate(kind => {
+            const f = g.makeFixture(c.x + 40, c.y, kind, hc.makeRng(1)), kinds = [], first = [];
+            g.gameMap.fixtures.set(g.key(f.x, f.y), f);
+            g.world.changed();
+            const here = () => [...g.pieces.values()].filter(q => q.from);
+            for (let i = 0; i < 5; i++) g.tickSpawners();
+            first.push(...here().map(p => p.enemyId));
+            for (let i = 0; i < 20 && here().length; i++) {
+                const p = here().sort((a, b) => a.id - b.id)[0];
                 kinds.push(p.enemyId);
                 g.removePiece(p);
+                g.tickSpawners();
             }
-        }
-        return {kinds, holds:f.holds, gone:!g.gameMap.fixtures.has(g.key(f.x, f.y))};
-    });
-    expect(r.kinds).toEqual(Array(r.holds).fill('ixskaru'));
-    expect([3, 4, 5]).toContain(r.holds);
-    expect(r.gone).toBe(true);
+            return {first, kinds, holds:f.holds, gone:!g.gameMap.fixtures.has(g.key(f.x, f.y))};
+        }, kind);
+        expect(r.first).toEqual(['ixskaru', 'ixskaru']);
+        expect([3, 4, 5]).toContain(r.holds);
+        expect(r.kinds.length).toBe(r.holds);
+        expect(r.kinds.filter(k => k === 'skarumam').length).toBe(kind === 'young_black_stalagmite' ? 1 : 0);
+        expect(r.gone).toBe(true);
+    }
 });
 
 test('the first out of each are already well off from it, and you; the next comes out of it; they go far afield, wherever you are', async ({page}) => {
     test.setTimeout(60000);
-    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_2', def => {
+    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_3', def => {
         Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
         g.reset();
         const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId), out = {};

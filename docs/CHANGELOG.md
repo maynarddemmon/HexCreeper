@@ -4,7 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
-- **The first cavern's gentler** (Maynard, 12-28): its two black stalagmites are small ones (`small_black_stalagmite`), with only larvae in them. And each stalagmite, there and on every level, has 3 to 5 in it, was 4 to 6.
+- **The first cavern's gentler** (Maynard, 12-28): its two black stalagmites are small ones (`small_black_stalagmite`), with only larvae in them. The second's have two larvae out before a Skarumam comes (`young_black_stalagmite`), one at most from each: he's level 3 by then, when he'd win half the time. And each stalagmite, there and on every level, has 3 to 5 in it, was 4 to 6.
 - **The Skarumam and Ixskaru get about** (Maynard, 12-28: "right next to the black stalagmite. I would have expected them to wander far afield"). They went a few steps at random, as likely back as on; and those on a map you hadn't been to yet waited by it. The first out of each stalagmite are already somewhere out on the map as it's made, and they all head for places 25 to 70 steps off, one after another (`SquadAI.roam`). Anything roaming that can get no nearer where it's going gives up on it now (it could stand there for good). The wind doesn't push them.
 - **Two black stalagmites** on each cavern level (Maynard, 12-28), well apart, a Skarumam and an Ixskaru out of each in turn, the Skarumam first. A map file's `nests`, `{kind, count}`, was `nest`; a spawner's `spawns` can be a list, taken in turn.
 - They spit at what's next to them too (Maynard, 12-28).

@@ -2,7 +2,7 @@
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.62,
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
-	"nests":{"kind":"black_stalagmite", "count":2},
+	"nests":{"kind":"young_black_stalagmite", "count":2},
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream from up to three springs down to a drain or two, or a chasm (see

@@ -1496,7 +1496,8 @@
 		},
 		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js):
 		// two on every cavern level (each map file's "nests"; 12-28, was one), 3 to 5 in each, a
-		// grown one and a larva in turn, two out at a time; the first cavern's have only larvae
+		// grown one and a larva in turn, two out at a time; the first cavern's have only larvae, and the second's
+		// two larvae before a grown one
 		"black_stalagmite":{
 			"type":"feature",
 			"name":"Black stalagmite",
@@ -1518,6 +1519,18 @@
 			},
 			"fillColor":"#15131a",
 			"borderColor":"#3a3444"
+		},
+		"young_black_stalagmite":{
+			"extends":"black_stalagmite",
+			"spawner":{
+				"spawns":["ixskaru", "ixskaru", "skarumam"],
+				"free":true,
+				"spawnRate":1,
+				"maxSpawned":[3, 5],
+				"maxActive":2,
+				"destroyXp":20,
+				"xpProgression":"xp"
+			}
 		},
 		"small_black_stalagmite":{
 			"extends":"black_stalagmite",
