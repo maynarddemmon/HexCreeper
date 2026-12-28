@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **Sneaking up without Stealth mostly fails** (Maynard, 12-28: it was "too easy for my character at 0 stealth to sneak up on goblins"): the `noticeChance` rule doesn't fall off with distance at a Stealth of 0, so what sees you notices you; it's a little harsher than it was at 10, and as it was from 12.5.
 - **Spent black stalagmites stay standing** (Maynard, 12-28), making no more: a spawner's `crumbles`, false for them (see [Creature generators](design/creature-generators.md)). The log says when the last is out, and pointing at one says there's nothing left in it. Breaking a spent one gives no XP.
 - Tidying: a map has one `LocalizedSpawnGenerator` for all its creature generators, `tick(f)`, where one was made for each of them each turn. Nothing plays differently.
 - **Fewer Skarumam at once** (Maynard, 12-28: "way too many of them"): each black stalagmite has one out at a time, was two, and the next comes 10 to 20 turns after it's killed, was the turn after. A spawner's `spawnRate` can be `[least, most]`.

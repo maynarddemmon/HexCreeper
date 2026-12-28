@@ -30,11 +30,13 @@
 		// wis 10). Each turn it notices one it sees with noticeChance (%), of distance
 		// (hexes), range (its perceptionRadius), its level, and your piece's Stealth's value
 		// (stealth): all of 100 right next to it, falling off faster at first, less a point
-		// for each of Stealth. Seeing 11 hexes, at 8, 6, 4 and 2 hexes that's 21, 40, 62 and
-		// 86% with no Stealth. Getting a step nearer than it's been, unnoticed, earns
+		// for each of Stealth. With a Stealth of 0 or less, it doesn't fall off: what sees you
+		// notices you (Maynard, 12-28); the falling off comes in with Stealth, all of it from
+		// 12.5. Seeing 11 hexes, at 10, 8, 6, 4 and 2 hexes that's 30, 49, 64, 77 and 89% with a
+		// Stealth of 5, and 2, 19, 38, 58 and 79 with 10. Getting a step nearer than it's been, unnoticed, earns
 		// Stealth stealthXp, of that chance.
 		"perceptionRadius":"1 + Math.floor(4 * (wis / 3))",
-		"noticeChance":"100 * Math.pow(1 - (distance - 1) / range, 1.5) - stealth",
+		"noticeChance":"100 * Math.pow(1 - (distance - 1) / range, Math.min(1.5, 0.12 * Math.max(0, stealth))) - stealth",
 		"stealthXp":"chance / 20",
 		// How hard an enemy's pocket is to pick (a Stealth check, with a trait for it), of its
 		// level and stats

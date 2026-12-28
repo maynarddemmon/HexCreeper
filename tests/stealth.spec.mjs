@@ -47,6 +47,10 @@ test('the chance goes by how far off it is, how far the enemy sees, and Stealth;
         };
         out.range = g.perceptionOf(e);
         out.none = [1, 2, 4, 6, 8, 11, 12].map(at);
+        stealth = 5;
+        out.some = [1, 2, 4, 6, 8, 11, 12].map(at);
+        stealth = 10;
+        out.ten = [1, 2, 4, 6, 8, 11, 12].map(at);
         stealth = 30;
         out.good = [1, 2, 4, 6, 8, 11, 12].map(at);
         stealth = 0;
@@ -54,13 +58,14 @@ test('the chance goes by how far off it is, how far the enemy sees, and Stealth;
         g.skillValue = real;
         return out;
     });
-    expect(r).toEqual({range:11, none:[100, 86, 62, 40, 21, 2, 0], good:[70, 56, 32, 10, 0, 0, 0]});
+    // (With none, all that see it; then the less for how far off it is, the more Stealth: Maynard, 12-28)
+    expect(r).toEqual({range:11, none:[100, 100, 100, 100, 100, 100, 0], some:[95, 89, 77, 64, 49, 18, 0], ten:[90, 79, 58, 38, 19, 0, 0], good:[70, 56, 32, 10, 0, 0, 0]});
     // (An opaque wall between)
     expect(await page.evaluate(() => {
         const [e] = g.piecesOf('enemy'), chance = g.noticeChance(e, c);
         g.gameMap.terrain.set(g.key(c.x + 2, c.y), g.makeWall(c.x + 2, c.y));
         return [chance, g.noticeChance(e, c)];
-    })).toEqual([52, 0]); // (its own Stealth: agility 10)
+    })).toEqual([58, 0]); // (its own Stealth: agility 10)
 });
 
 test('it goes by the enemy\'s eyes: a piece of yours asleep, that sees nothing, can be noticed', async ({page}) => {

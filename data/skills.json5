@@ -249,7 +249,7 @@
 		},
 		"stealth":{
 			"name":"Stealth",
-			"description":"Not being noticed: a point off the chance an enemy has to, each turn, for each of its value.",
+			"description":"Not being noticed: a point off the chance an enemy has to, each turn, for each of its value. With none, one that sees you notices you; with less than about 10, it mostly does.",
 			"group":"stealth",
 			"abilityExpr":"agl",
 			"useUntrained":true
