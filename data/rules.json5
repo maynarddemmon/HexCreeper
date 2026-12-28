@@ -983,7 +983,7 @@
 		"prone":{
 			"name":"Prone",
 			"description":"Lying on the ground: a third as tall; attacks at a penalty (but with a crossbow); easier to hit in melee, harder with a throw or a shot; can't jump. Crawling, it gets back half its action points. Standing up takes an action.",
-			"icon":"chevrons-down",
+			"icon":"prone",
 			"lasts":true
 		}
 	}

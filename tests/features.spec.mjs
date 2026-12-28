@@ -270,9 +270,10 @@ test('Attack in the menu (or F) highlights what the piece can attack; a click at
         hc.view.mode?.id === 'attack'])).toEqual([1, false]);
 });
 
-test('a damaged feature shows its HP bar', {tag:'@webgl'}, async ({page}) => {
+test('a damaged feature shows its HP bar; one that isn\'t doesn\'t, a creature generator neither (Maynard, 12-28)', {tag:'@webgl'}, async ({page}) => {
     await putFixture(page, 1, 0, 'wall', {hp:1});
     await putFixture(page, 0, 1, 'wall');
+    await putFixture(page, -1, 0, 'creeper_fissure');
     const colors = await page.evaluate(() => {
         const V = hc.view;
         V.cam.size = 80;
@@ -281,12 +282,12 @@ test('a damaged feature shows its HP bar', {tag:'@webgl'}, async ({page}) => {
         V.stopPan();
         V.render(performance.now());
         // Near the left end of where the bar goes: --dmg, if it's there.
-        return [[1, 0], [0, 1]].map(([x, y]) => {
+        return [[1, 0], [0, 1], [-1, 0]].map(([x, y]) => {
             const [cx, cy] = V.cellCenter(x, y);
             return [...V.canvas.getContext('2d').getImageData(Math.round((cx - 80 * 0.25) * V.dpr), Math.round(cy * V.dpr), 1, 1).data].join();
         });
     });
-    expect(colors).toEqual(['255,102,85,255', expect.not.stringMatching(/^255,102,85/)]);
+    expect(colors).toEqual(['255,102,85,255', expect.not.stringMatching(/^255,102,85/), expect.not.stringMatching(/^255,102,85/)]);
 });
 
 // A door at (1, 0) facing 0 (see Fixtures.js: orientable): its front is directions 0 and 1

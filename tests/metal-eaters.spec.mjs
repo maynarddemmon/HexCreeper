@@ -39,7 +39,7 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-test('the data: the grown one\'s medium, armor 5 and a d6 bite that takes 10 to 25; the larva\'s small, 3, a d4 and 5 to 15', async ({page}) => {
+test('the data: the grown one\'s medium, armor 7 and a d6 bite that takes 10 to 25; the larva\'s small, 4, a d4 and 5 to 15', async ({page}) => {
     expect(await page.evaluate(() => ['skarumam', 'ixskaru'].map((id, i) => {
         const e = foe(id, 3 + i, 0);
         return [
@@ -47,7 +47,7 @@ test('the data: the grown one\'s medium, armor 5 and a d6 bite that takes 10 to 
             g.resistanceFor(e, 'fire'), g.resistanceFor(e, 'shock'), g.resistanceFor(e, 'slashing'), e.damage, g.traitsWith(e, 'corrodes')[0].corrodes
         ];
     }))).toEqual([
-        ['medium', 5, 5, 0, 5, 5, 0, {piercing:[1, 6]}, [10, 25]], ['small', 3, 3, 0, 3, 3, 0, {piercing:[1, 4]}, [5, 15]]
+        ['medium', 7, 7, 0, 5, 5, 0, {piercing:[1, 6]}, [10, 25]], ['small', 4, 4, 0, 3, 3, 0, {piercing:[1, 4]}, [5, 15]]
     ]);
 });
 

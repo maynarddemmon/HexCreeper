@@ -1132,7 +1132,7 @@
             const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
             out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, seen:glow.wave ? waveSeen(f, dim) : null, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
-        if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp, always:!!kind.spawner});
+        if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp});
     };
     
     // Ramp or bridge f's deck: across its cell, from its low end (at its facing) to its high,
@@ -1171,7 +1171,7 @@
         for (let i = 1; i < kind.deckLines; i++) line(between(pts[0], pts[3], i / kind.deckLines), between(pts[1], pts[2], i / kind.deckLines), 0.015);
         for (let i = 0; i < 4; i++) line(pts[i], pts[(i + 1) % 4], 0.03);
         out.prisms.push({x:f.x, y:f.y, foot:pts.map(([px, py]) => [px, py]), z0:Math.min(f.low, f.high) / STEPS, z1:(f.low + f.high) / 2 / STEPS});
-        if (f.hp != null) out.bars.push({x:wx + ox, y:wy + oy, z:(f.low + f.high) / 2 / STEPS, hp:f.hp, of:kind.hp ?? f.hp, always:false});
+        if (f.hp != null) out.bars.push({x:wx + ox, y:wy + oy, z:(f.low + f.high) / 2 / STEPS, hp:f.hp, of:kind.hp ?? f.hp});
     };
     
     /*  What stands up of what lies on a cell's ground (stands: see RenderCells.planGround),
@@ -1538,7 +1538,7 @@
             for (let i = 0; i < 4; i++) b[o + 64 + i] = ramp || shown && type.lifts ? 0 : mark[i];
             zLow = Math.min(zLow, zTop, ...line);
             zHigh = Math.max(zHigh, zTop);
-            if (!unseen && wall && t.hp < (solid?.hp ?? t.hp)) out.bars.push({x:cx, y:cy, z, hp:t.hp, of:solid.hp, always:false});
+            if (!unseen && wall && t.hp < (solid?.hp ?? t.hp)) out.bars.push({x:cx, y:cy, z, hp:t.hp, of:solid.hp});
             if (!unseen && spill && !dim && BUBBLES.on) {
                 const current = currents.get(k);
                 if (current && (full || tile[0] >= 0)) {
@@ -2139,13 +2139,13 @@
         if (S.cloudy) c.drawImage(S.it.overhead, 0, 0, V.W, V.H);
     };
     
-    // Bars across the middle of what's damaged in the scene (or always has one), how much it
-    // has left, over it, on c
+    // Bars across the middle of what's damaged in the scene, how much it has left, over it,
+    // on c (a creature generator's too, only then: Maynard, 12-28, it gave it away as a threat)
     const drawBars = c => {
         const cut = cutZ();
-        for (const {x, y, z, hp, of, always} of scene.bars) {
+        for (const {x, y, z, hp, of} of scene.bars) {
             const zc = Math.min(z, cut), s = cam.size * scaleAt(zc);
-            if (!(hp < of || always) || s < 22) continue;
+            if (!(hp < of) || s < 22) continue;
             const [sx, sy] = worldToScreen(x + scene.x, y + scene.y, zc), w = s * 0.56, bh = Math.max(3, s * 0.06);
             c.fillStyle = css('--grid');
             c.fillRect(sx - w / 2, sy - bh / 2, w, bh);

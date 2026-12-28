@@ -979,25 +979,12 @@
 		},
 		// The rust monsters (Maynard, 12-27: see js/hc/model/MetalEaters.js), the grown one and
 		// its larva
-		"skarumam":{
-			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":4000}]}],
-			"name":"Skarumam",
-			"description":"A thing of plates and feelers, the color of old iron, that lives on metal.",
-			"traits":["creature_medium"],
-			"height":[0.9, 1.2],
-			"damage":{"piercing":[1, 6]},
-			"attackSkill":"bite",
-			"stats":{
-				"str":[6, 11, 18],
-				"agl":[4, 8, 14],
-				"con":[8, 13, 18]
-			}
-		},
 		"ixskaru":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":1500}]}],
 			"name":"Ixskaru",
 			"description":"The larva of a Skarumam: soft in the joints yet, and always hungry.",
-			"traits":["creature_small"],
+			"traits":["creature_small","metal_eater_larva","acid_blood","acid_spitter_small"],
+			"image":{"count":2},
 			"height":[0.4, 0.6],
 			"damage":{"piercing":[1, 4]},
 			"attackSkill":"bite",
@@ -1005,6 +992,24 @@
 				"str":[3, 7, 14],
 				"agl":[4, 10, 16],
 				"con":[5, 10, 15]
+			}
+		},
+		"skarumam":{
+			"extends":"ixskaru",
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":4000}]}],
+			"name":"Skarumam",
+			"description":"A thing of plates and feelers, the color of old iron, that lives on metal.",
+			"traits":[
+				"-creature_small","-acid_spitter_small",
+				"creature_medium","acid_spitter"
+			],
+			"image":{"count":4},
+			"height":[0.9, 1.2],
+			"damage":{"piercing":[1, 6]},
+			"stats":{
+				"str":[6, 11, 18],
+				"agl":[4, 8, 14],
+				"con":[8, 13, 18]
 			}
 		},
 		"creeper":{
@@ -1475,22 +1480,20 @@
 			"name":"Skarumam",
 			"description":"It eats metal: what's left lying about, then what you've got on. Wood and leather it doesn't care for.",
 			"species":"skarumam",
-			"traits":["metal_eater", "acid_blood", "acid_spitter"],
-			"hp":20,
-			"xp":25,
+			"hp":45,
+			"xp":50,
 			"level":3,
 			"morale":0,
-			"armor":{"KINETIC":5},
-			"resistance":{"MATERIAL":5},
+			"armor":{"KINETIC":6},
+			"resistance":{"MATERIAL":4},
 			"favored":["bite", "throwing"]
 		},
 		"ixskaru":{
 			"name":"Ixskaru",
 			"description":"A Skarumam's larva. It eats metal, and grows on it.",
 			"species":"ixskaru",
-			"traits":["metal_eater_larva", "acid_blood", "acid_spitter_small"],
-			"hp":8,
-			"xp":8,
+			"hp":16,
+			"xp":16,
 			"morale":0,
 			"armor":{"KINETIC":3},
 			"resistance":{"MATERIAL":3},

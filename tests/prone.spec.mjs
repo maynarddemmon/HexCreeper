@@ -25,7 +25,7 @@ test('the data: each fluid\'s slip, ice\'s dry and wet, the rules, the prone eff
         rules.standUpCost, rules.layDownCost, rules.proneAttackPenalty, rules.proneMeleeDefense, rules.proneRangedDefense]).toEqual([
         0.5, 20, 'slip * Math.max(0, 1 - agl / 40)', 0.33, 0.5, '1', '0.5', 'Math.min(-1, -Math.ceil(Math.abs(skill * 0.35)))', -10, 10
     ]);
-    expect([effects.prone.lasts, effects.prone.icon]).toEqual([true, 'chevrons-down']);
+    expect([effects.prone.lasts, effects.prone.icon]).toEqual([true, 'prone']);
     expect([items.crossbow.subcategory, items.crossbow.equip.attacks.ranged, items.bolt.ammo.type])
         .toEqual(['crossbow', {increment:5, ammo:['bolt'], prone:true}, 'bolt']);
 });
