@@ -87,7 +87,7 @@ test('what a piece can do on the board, each by the game\'s check; the turn ends
         return out;
     });
     expect(r).toEqual({
-        checks:true, keep:['move', 'detach', 'attach', 'swap', 'jump', 'rally', 'attack', 'use', 'dig', 'shovel'], same:true,
+        checks:true, keep:['move', 'detach', 'attach', 'swap', 'jump', 'tumble', 'rally', 'attack', 'use', 'dig', 'shovel'], same:true,
         unknown:'No piece action nope', stepped:[true, 0, true], rallied:[true, 1], gold:[true, 2]
     });
 });

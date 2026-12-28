@@ -104,6 +104,8 @@
                 {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, treat.kind, wound.type);
             label = i18n('btn-treat', item.charAt(0).toUpperCase() + item.slice(1), pkg.woundText(wound));
             tip = i18n('tip-treat', who(), pkg.woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
+        } else if (name === 'pick-pocket') {
+            [label, tip] = [i18n('btn-pick-pocket'), i18n('tip-pick-pocket', who(), game.pickPocketChance(p, game.pieceAt(x, y)))];
         } else if (name === 'pick-lock') {
             [label, tip] = [i18n('btn-pick-lock'), i18n('tip-pick-lock', kind.name,
                 game.checkChance(p, pkg.SKILL_LOCKPICKING, f.lockDifficulty ?? 0), Math.round(game.lockPickBreak(p)))];
@@ -1027,7 +1029,7 @@
                 if (key.startsWith('use:')) {
                     const [x, y] = pkg.hex.cellOf(key.slice(4));
                     at = {x, y, names:game.useActions(p, x, y)
-                        .filter(n => n !== 'rouse' && !game.treatOf(n) && !n.startsWith(SkillUses.BUTCHER))};
+                        .filter(n => n !== 'rouse' && n !== 'pick-pocket' && !game.treatOf(n) && !n.startsWith(SkillUses.BUTCHER))};
                 } else if (key.startsWith('item:')) {
                     const info = snap.items.get(+key.slice(5)), h = info && !info.mine ?
                         snap.hexes.find(x => x.dir === snap.holders.get(info.top)?.dir) : null;

@@ -36,6 +36,9 @@
 		"perceptionRadius":"1 + Math.floor(4 * (wis / 3))",
 		"noticeChance":"100 * Math.pow(1 - (distance - 1) / range, 1.5) - stealth",
 		"stealthXp":"chance / 20",
+		// How hard an enemy's pocket is to pick (a Stealth check, with a trait for it), of its
+		// level and stats
+		"pickPocketDifficulty":"2 + level + wis / 2",
 		
 		// How far out of its way in steps an "explore" will go to pick up what it collects
 		// (gold always: see js/hc/model/Collect.js) or enter a heal tile.

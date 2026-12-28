@@ -337,6 +337,42 @@
                 () => this.jumpPiece(p, x, y, true));
         },
         
+        /*  Where piece p of yours, with a trait for it (Maynard, 12-27: see Traits.js, tumbles),
+            can tumble to now, for an action, [{x, y, over (the enemy's cell)}]: straight past an
+            enemy next to it, however tall, to the cell beyond, if it could step to where each
+            is (no climb, room for it there), and that's open, with nobody on it. Not from what
+            can't be jumped from (mud, water), nor lying prone or pinned. It isn't exhausted, as
+            by a jump. */
+        tumbleCells: function(p) {
+            if (!this.canAct(p) || !this.traitHas(p, 'tumbles')) return [];
+            const view = this.boardView(), h = this.heightOf(p),
+                flat = (ax, ay, bx, by) => !this.isClimb(this.climbRiseOf(ax, ay, bx, by, h), p);
+            if (this.surfaceAt(p.x, p.y)?.noJump || view.pinned?.(p.id) || this.isProne(p)) return [];
+            return this.jumpsFrom(p.x, p.y).filter(({x, y, over}) => {
+                const [ox, oy] = over[0], q = over.length === 1 ? this.pieceAt(ox, oy) : null;
+                return !!q && this.isFoe(p, q) && view.open(x, y) && !this.pieceAt(x, y) && this.roomFor(p, x, y) &&
+                    !this.keptOut(p, x, y) && flat(p.x, p.y, ox, oy) && flat(ox, oy, x, y);
+            }).map(({x, y, over}) => ({x, y, over:over[0]}));
+        },
+        canTumble: function(p) {return this.tumbleCells(p).length > 0;},
+        
+        /*  Piece p of yours tumbles to (x, y), if it can (see tumbleCells), for an action.
+            Returns whether it did. */
+        playerTumble: function(p, x, y) {
+            const to = this.tumbleCells(p).find(c => c.x === x && c.y === y);
+            return this.doAction(p, !!to, null, () => {
+                const q = this.pieceAt(...to.over);
+                this.applyMoves(p, [[p.id, x, y]], true);
+                this.logCombat({kind:'tumble', a:this.whoOf(p), d:this.whoOf(q)});
+                this.fx(x, y, i18n('fx-tumble'), '--place-ink', {});
+                // (Landing, it may slip: see Prone.js)
+                this.slipStep(p);
+                this.cutStep(p);
+                this.burnStep(p);
+                this.steppedNear(p); // (see Discharges.js)
+            });
+        },
+        
         /*  Whether piece p's pinned where it is by a shot (see Effects.js, pinned). */
         isPinned: function(p) {return !!p && !!this.effectOn(p, EFFECT_PINNED);},
         

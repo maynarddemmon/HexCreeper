@@ -688,8 +688,8 @@
                 const q = V.swapAt(sel, V.hover);
                 if (q) ghost = [[sel.id, q.x, q.y], [q.id, sel.x, sel.y]];
             }
-            // Over a cell it can jump to (a click jumps): that, and its ghost there.
-            const jump = !hoverMove && !hoverHits && V.jumpAt(sel, V.hover);
+            // Over a cell it can tumble or jump to (a click does): that, and its ghost there.
+            const jump = !hoverMove && !hoverHits && (V.tumbleAt(sel, V.hover) ?? V.jumpAt(sel, V.hover));
             if (jump) {
                 fillCell(jump.x, jump.y, '--move-hover');
                 hoverMove = {moves:[[sel.id, jump.x, jump.y]]};

@@ -53,6 +53,13 @@
             click:(sel, c) => game.playerJump(sel, c.x, c.y)
         },
         
+        // Tumble: the selected piece past an enemy next to it (see Movement.tumbleCells)
+        tumble:{
+            status:() => i18n('status-tumble'),
+            cells:sel => game.tumbleCells(sel),
+            click:(sel, c) => game.playerTumble(sel, c.x, c.y)
+        },
+        
         // Go to: where the selected piece sets off for (see AutoPilot.js)
         goto:{
             status:() => i18n('status-goto'),

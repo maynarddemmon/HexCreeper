@@ -10,6 +10,7 @@
 	"perceptionRadius":"30",
 	"noticeChance":"100",
 	"stealthXp":"0",
+	"pickPocketDifficulty":"8",
 	"rankBase":1,
 	"creationPoints":2,
 	"creationNegAdj":2,

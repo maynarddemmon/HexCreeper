@@ -305,7 +305,7 @@
                     accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy) +
                         this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy) + this.proneAttackAdj(a, at?.attack, accuracy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
-                        (at?.flank ?? this.flanking(d).adj) + this.proneDefenseAdj(d, at?.attack)
+                        (at?.flank ?? this.flanking(d, {by:a}).adj) + this.proneDefenseAdj(d, at?.attack)
                 })) || 0;
             return Math.min(this.gameMap.rules.hitMax, Math.max(this.gameMap.rules.hitMin, chance));
         },
@@ -330,7 +330,9 @@
             takes), adj (what's added to its defense: 0, or below)}. With where ({x, y,
             hostileAt(x, y)}), as it would be at (x, y), with hostile pieces where hostileAt
             says (for the enemies' planning: see SquadAI.js). One with a trait for it can't
-            be, with one of its side next to it (see Traits.js, holdsLine). */
+            be, with one of its side next to it (see Traits.js, holdsLine). by: the attacker, if
+            that matters: for all but one that distracts d (see distracted), it's flanked as if
+            from opposite sides, by that one alone too. */
         flanking: function(d, where = {}) {
             const dirs = pkg.hex.dirs,
                 {x = d.x, y = d.y} = where,
@@ -346,8 +348,18 @@
                 for (const j of at) gap = Math.max(gap, Math.min(Math.abs(i - j), dirs.length - Math.abs(i - j)));
             }
             const {flankOpposite, flankSplit, flankAdjacent} = this.gameMap.rules,
-                per = count < 2 || this.holdsLine(d, x, y) ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
+                per = this.holdsLine(d, x, y) ? 0 : count && !where.hostileAt && this.distracted(d, where.by) ? flankOpposite : count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
             return {count, per, adj:per ? -per * count : 0};
+        },
+        
+        /*  Whether piece d has its mind on one next to it with a trait for it (Maynard, 12-27: see
+            Traits.js, distracts), awake, that could strike it, other than by (whom it's no help
+            to itself). */
+        distracted: function(d, by = null) {
+            return this.neighbors(d.x, d.y).some(([x, y]) => {
+                const q = this.pieceAt(x, y);
+                return !!q && q !== by && this.isFoe(q, d) && this.traitHas(q, 'distracts') && !this.isAsleep(q) && this.meleeReaches(q, x, y, d);
+            });
         },
         
         /*  Whether piece d, at (x, y), can't be flanked there, with traits for it (see
@@ -363,9 +375,11 @@
         },
         
         /*  Whether attacker a is flanking piece d (see flanking): d's flanked, and a is one of
-            those next to it doing it. */
+            those next to it doing it; or from anywhere, if another distracts it (see
+            distracted). */
         isFlanking: function(a, d) {
-            return this.isFoe(a, d) && this.adjacent(a, d) && this.meleeReaches(a, a.x, a.y, d) && this.flanking(d).adj < 0;
+            return this.isFoe(a, d) && (this.adjacent(a, d) && this.meleeReaches(a, a.x, a.y, d) || this.distracted(d, a)) &&
+                this.flanking(d, {by:a}).adj < 0;
         },
         
         /*  What attacker a's traits (and those lent to it: see Traits.traitsWith) add to its

@@ -15,7 +15,7 @@
   - Noble: Shield-bearer → Bodyguard (`guards` 25: `Combat.guardedBy`, on its feet, awake and with a quarter of its HP; the blow's rolled against it instead); Shield-bearer or Rally → Commander (`boonReach` 2).
   - Pit fighter: Brawler → Iron Fists (`fists` 2 to 6, if that's more than its own) → Throw Down (`shoves`: `Knockback.knockBack` a hex, by the target's weight and its chance to stand firm; into a hole too).
 - **The crafting and travelling backgrounds'** (Maynard, 12-27; tests/trait-trees.spec):
-  - Urchin: Quick Hands → Scrounger (`scrounges` 15: `Collect.scrounge`, by itself, with no enemy in sight, the first time it's next to a corpse nobody of yours has taken from, `corpse.picked`; what's auto-collected doesn't count. One scrap becomes something whose `tatters` come to it, the cheaper the likelier, 35 to 65 durability). To come: Pick Pocket.
+  - Urchin: Quick Hands → Scrounger (`scrounges` 15: `Collect.scrounge`, by itself, with no enemy in sight, the first time it's next to a corpse nobody of yours has taken from, `corpse.picked`; what's auto-collected doesn't count. One scrap becomes something whose `tatters` come to it, the cheaper the likelier, 35 to 65 durability). → Pick Pocket (`pickpocket`: `Stealth.playerPickPocket`, a Use action, `pick-pocket`; the rule `pickPocketDifficulty`; any one of `pocketsOf`, a whole stack).
   - Acolyte: Healer's Touch → Second Dressing (`redresses`: `wound.retreated`) → Vigil (`restful` 2: `Needs.restFactor`, weariness too).
   - Artisan: Good Care → Waste Not (`thrifty`: repairs and crafts) → Master's Hand (`masterly`: a kit still, away from a workshop).
   - Clan smith: Armor Breaker → Sunder (`sunders` 30 durability off one thing it wears, by a critical blow in melee: `Durability.sunder`); Armor Breaker or Good Care → Keen Edge (`hones`: `item.keen`, 1 more damage whoever wields it, till below 75).
@@ -25,6 +25,6 @@
   - Sailor: Sea Legs → Strong Swimmer (`swims`: `Terrain.moveCostAt`, `Swimming.currentOn`; it still has to keep afloat, a Swimming check); Sea Legs → Rigging Climber (`unwinded`).
   - Merchant: Silver Tongue → Connections (`special`: a shop's `specials`, in environs.json5, `item.special`: `Trade.stockFor`); Silver Tongue or Commander → Retinue (`followers` 1, your character's only).
   - Forest warden: Woodsman → Light Sleeper (`wakesAt` 8: `Needs.stirred`, for one that wasn't there before, so it can sleep near a band that stays put; none of those it wakes is wakeful after); Light Step → Silent Shot (`silentShot`: `Combat.strike`).
-  - Entertainer: Tumble and Distraction, to come.
+  - Entertainer: Juggler → Tumble (`tumbles`: `Movement.tumbleCells`; the board mode `tumble`, Y; a click on the cell does it too, before a jump) → Distraction (`distracts`: `Combat.distracted`; `flanking`'s `by`: per piece as if from opposite sides, for a shooter with nobody else next to it too, but not for the one distracting).
 - **What a trait should be**: something a character can do that others can't, not a number a skill has already.
 - The tests play with no trait points (tests/test-rules.json5); `trait-points.spec` has the rule's.

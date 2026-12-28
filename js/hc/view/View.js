@@ -381,6 +381,9 @@
             /*  The cell c, if piece p can jump to it (from jumpTargets), else null. */
             jumpAt: (p, c) => c && p ? V.game.jumpTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
             
+            /*  The cell c, if piece p can tumble to it (from tumbleCells), else null. */
+            tumbleAt: (p, c) => c && p ? V.game.tumbleCells(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
+            
             /*  Starts the camera following the selected piece (or your core), or stops it
                 (on false): while it does, it's centered on the piece, panning (animated) as
                 it moves, or to another piece selected (Tab), at the zoom it's at (see

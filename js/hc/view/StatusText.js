@@ -158,7 +158,7 @@
                         formatRange(game.damageAgainst(at, sel))));
                     // Who's flanked (see Combat.flanking), as the odds have it
                     for (const [who, q] of [['it', at], ['you', sel]]) {
-                        const f = game.flanking(q);
+                        const f = game.flanking(q, {by:who === 'it' ? sel : at});
                         if (f.adj) {
                             status = statusLines(status,
                                 i18n('status-flanked-' + who, f.count, signed(f.adj)));

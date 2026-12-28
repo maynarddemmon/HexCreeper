@@ -120,6 +120,12 @@
                          carries it off (see Swimming.js)
             unwinded     a climb or a jump doesn't exhaust it (see Effects.js)
             special      shops sell it what they keep for a few (see Trade.js)
+            tumbles      it can tumble past an enemy, to the hex beyond (see
+                         Movement.tumbleCells)
+            distracts    an enemy next to it is flanked, for the rest of its side, however
+                         they stand (see Combat.distracted)
+            pickpocket   it can take what an enemy that hasn't noticed your pieces carries,
+                         but what it has equipped (see Stealth.playerPickPocket)
             silentShot   what it kills with a shot or a throw, that hadn't noticed your
                          pieces, doesn't rouse its band (see Combat.strike)
         And "fists", what it strikes with unarmed, dice by damage type, if that's more than
@@ -182,7 +188,8 @@
         FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
             'gathers'],
         FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires',
-            'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'unwinded', 'special', 'silentShot'],
+            'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'unwinded', 'special', 'silentShot',
+            'tumbles', 'distracts', 'pickpocket'],
         // The attributes a trait (or a species) can give a base for, and adjust
         BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],
         ADJS = ['heightAdj', 'statsAdj'],

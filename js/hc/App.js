@@ -534,6 +534,14 @@
                     tip:() => i18n('tip-jump'),
                     enabled:can('jump'),
                     run:choose('jump')
+                },{
+                    // (Only one with a trait for it: Maynard, 12-27)
+                    id:'tumble',
+                    label:() => i18n('btn-tumble'),
+                    shown:() => !!sel() && game.traitHas(sel(), 'tumbles'),
+                    tip:() => i18n('tip-tumble'),
+                    enabled:can('tumble'),
+                    run:choose('tumble')
                 },
                 
                 // Actions
@@ -797,7 +805,7 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            l:'attach', b:'detach', A:'auto', v:'swap', j:'jump', f:'attack', u:'use', D:'dig', r:'rally',
+            l:'attach', b:'detach', A:'auto', v:'swap', j:'jump', y:'tumble', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)

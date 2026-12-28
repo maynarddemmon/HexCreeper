@@ -4,8 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
-- **Trees of traits for the crafting and travelling backgrounds** (Maynard, 12-27; to tune in play), each a trait point. Pick Pocket, Tumble and Distraction are to come:
-  - urchin: Scrounger (first to look in a corpse, 15% to find something better among its scraps)
+- **Trees of traits for the crafting and travelling backgrounds** (Maynard, 12-27; to tune in play), each a trait point. So all but the scholar's have one:
+  - urchin: Scrounger (first to look in a corpse, 15% to find something better among its scraps), then Pick Pocket (Use, next to an enemy that hasn't noticed you: a Stealth check for one thing it hasn't equipped; caught, its band knows of you)
   - acolyte: Second Dressing (treats a wound a second time), then Vigil (those next to it get their fatigue back twice as fast, resting or asleep)
   - artisan: Waste Not (what goes wrong uses nothing up), then Master's Hand (no workshop needed for perfect, or from broken)
   - clan smith: Sunder (critical blows split armor); Keen Edge (a weapon it repairs to perfect does 1 more damage, till it's below good; Good Care will do for it too)
@@ -13,6 +13,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
   - farmhand: Good Harvest (half as much again); Tireless (tires half as fast; Hardy will do for it too)
   - hermit: Iron Stomach (raw meat, mold and rot do no harm); Solitary (can't be flanked, alone)
   - sailor: Strong Swimmer (swims as it walks, currents don't take it); Rigging Climber (climbs and jumps don't exhaust it)
+  - entertainer: Tumble (Y, or a click: past an enemy next to it to the hex beyond, with no exhaustion), then Distraction (an enemy next to it is flanked for everybody else, archers too, and Backstabber works on it from anywhere)
   - merchant: Connections (each shop keeps something special only it can buy); Retinue (one more follower; Commander will do for it too)
   - forest warden: Light Sleeper (wakes as an enemy comes within 8 hexes, and those next to it); Silent Shot, after Light Step (killing one unawares with a shot or a throw doesn't rouse its band)
 - **Trees of traits for five more backgrounds** (Maynard, 12-27; to tune in play), each a trait point:

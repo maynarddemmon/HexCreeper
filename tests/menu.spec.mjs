@@ -145,7 +145,7 @@ test('the menu\'s items are what a piece can do on the board, as the game has it
     const actions = await page.evaluate(() => Object.keys(hc.Game.PIECE_ACTIONS));
     // (The menu's own: looking at the piece, going by itself, throwing, its auto-pilot. Shovel's in
     // Dig, with a shovel.)
-    const own = ['sheet', 'skills', 'traits', 'inventory', 'goto', 'explore', 'throw', 'auto'], out = ['move', 'shovel'];
+    const own = ['sheet', 'skills', 'traits', 'inventory', 'goto', 'explore', 'throw', 'auto'], out = ['move', 'shovel', 'tumble'];
     expect([...actions.filter(id => !out.includes(id)), ...own].sort()).toEqual(IDS.map(([id]) => id).sort());
 });
 

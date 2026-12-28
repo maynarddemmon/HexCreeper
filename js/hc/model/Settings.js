@@ -123,6 +123,7 @@
             rexpr('perceptionRadius', STAT_VARS),
             rexpr('noticeChance', ['distance', 'range', 'stealth', VAR_LEVEL]),
             rexpr('stealthXp', ['chance']),
+            rexpr('pickPocketDifficulty', STAT_VARS),
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Boons.js)
             // Character creation (see Characters.characterProblem): the stat points a character
             // starts with, and how far a stat can go below and above its species' base value.

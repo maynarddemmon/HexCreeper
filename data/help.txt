@@ -36,7 +36,8 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>N</b>        Lantern off / on        <b>Shift+A</b>  Auto (a follower's orders)
 <b>L</b>        Attach (be led)         <b>B</b>        Detach
 <b>Shift+T</b>  Traits                  <b>S</b>        Center on the selected piece
-<b>K</b>        Combat log              <b>Esc</b>      Cancel what you're doing
+<b>K</b>        Combat log              <b>Y</b>        Tumble (with the trait)
+<b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
 - Go to heads for a cell you pick (or double-click the cell). Explore heads for what you haven't seen, going up to 8 steps out of its way for gold, for more of what you auto-collect (the darts you threw, say), and for corpses you haven't searched. Either walks turn after turn until it gets there, an enemy comes into view, you're hurt, or you press a key or click. Where there's no walking on, both jump gaps, but not with an enemy in sight.
 - Swap trades places with a piece of yours next to it. Alt-click (Option-click on a Mac) does it too.

@@ -1146,7 +1146,8 @@
         /*  The names of what piece p of yours can do at cell (x, y), with Use: 'rouse' (a
             piece of yours asleep there: see Needs.canRouse), 'treat:<item kind>:<wound id>'
             for each wound of a piece of yours there it can treat, with each kind of item it
-            could (see SkillUses.treatActions), then the actions it can do to the fixture there
+            could (see SkillUses.treatActions), 'pick-pocket' (an enemy: see
+            Stealth.canPickPocket), then the actions it can do to the fixture there
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
             canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
@@ -1166,6 +1167,7 @@
             return [
                 ...q && this.canRouse(p, q) ? ['rouse'] : [],
                 ...q ? this.treatActions(p, q) : [],
+                ...q && this.canPickPocket(p, q) ? ['pick-pocket'] : [],
                 ...reach ? this.fixtureActions(p, f) : [],
                 ...this.canPickLock(p, f) ? ['pick-lock'] : [],
                 ...this.canHarvest(p, f) ? ['harvest'] : [],
@@ -1189,6 +1191,7 @@
             whether it did. */
         playerUse: function(p, x, y, name) {
             if (name === 'rouse') return this.playerRouse(p, this.pieceAt(x, y));
+            if (name === 'pick-pocket') return this.playerPickPocket(p, this.pieceAt(x, y));
             const treat = this.treatOf(name);
             if (treat) return this.playerTreat(p, this.pieceAt(x, y), treat.kind, treat.woundId);
             if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));

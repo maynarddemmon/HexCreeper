@@ -348,14 +348,20 @@
 			"requires":["iron_fists"],
 			"shoves":true
 		},
-		// The crafting and travelling backgrounds' (Maynard, 12-27; Pick Pocket, Tumble and
-		// Distraction are to come)
+		// The crafting and travelling backgrounds' (Maynard, 12-27)
 		"scrounger":{
 			"name":"Scrounger",
 			"description":"First to look through a corpse, it may find something better among the scraps.",
 			"cost":1,
 			"requires":["quick_hands"],
 			"scrounges":15
+		},
+		"pick_pocket":{
+			"name":"Pick Pocket",
+			"description":"Can take things off an enemy that hasn't noticed your party, but what it has equipped.",
+			"cost":1,
+			"requires":["scrounger"],
+			"pickpocket":true
 		},
 		"second_dressing":{
 			"name":"Second Dressing",
@@ -454,6 +460,20 @@
 			"cost":1,
 			"requires":["sea_legs"],
 			"unwinded":true
+		},
+		"tumble":{
+			"name":"Tumble",
+			"description":"Can tumble past an enemy next to it, to the hex beyond.",
+			"cost":1,
+			"requires":["juggler"],
+			"tumbles":true
+		},
+		"distraction":{
+			"name":"Distraction",
+			"description":"An enemy next to it is flanked for the rest of your party, wherever they stand.",
+			"cost":1,
+			"requires":["tumble"],
+			"distracts":true
 		},
 		"connections":{
 			"name":"Connections",

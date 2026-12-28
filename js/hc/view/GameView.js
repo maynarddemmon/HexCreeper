@@ -108,8 +108,9 @@
                     draw();
                     return !again;
                 }
-                // A move, or a jump to a cell it can jump to (see jumpAt)
-                if (sel && (pkg.app.stepInto(sel, c.x, c.y) || (V.jumpAt(sel, c) && game.playerJump(sel, c.x, c.y)))) {
+                // A move, or a tumble or a jump to a cell it can (see tumbleAt, jumpAt; a
+                // tumble first: it doesn't exhaust it)
+                if (sel && (pkg.app.stepInto(sel, c.x, c.y) || game.playerTumble(sel, c.x, c.y) || (V.jumpAt(sel, c) && game.playerJump(sel, c.x, c.y)))) {
                     this.afterTurn();
                     return false;
                 }

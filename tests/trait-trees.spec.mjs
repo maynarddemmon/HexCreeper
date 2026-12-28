@@ -1,6 +1,6 @@
 /* global g, c, foe, mine, corpseAt, kindsIn */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, hexBtn, invRow} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, hexBtn, invRow, cellOnPage} from './helpers.mjs';
 
 /*  The crafting and travelling backgrounds' trees (Maynard, 12-27: see Traits.js, what it can
     do that others can't), with the game's own data. */
@@ -479,6 +479,91 @@ test('Silent Shot: killing one that hasn\'t noticed you with a shot leaves its b
     expect(await both(page, 'silent_shot', shots)).toEqual([
         [[false, false], [true, false], [false, false], [true, false]], [[false, true], [true, false], [false, false], [true, false]]
     ]);
+});
+
+// ---- Pick Pocket, Tumble and Distraction ----
+
+test('Pick Pocket: next to an enemy that hasn\'t noticed you, a check for one thing it hasn\'t equipped; caught, its band notices', async ({page}) => {
+    const pick = () => {
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        c.inventory.items = [g.makeItem('backpack')];
+        g.equipAll(c);
+        const e = foe(1, 0), b = foe(6, 0), quiver = g.makeItem('quiver'), out = [],
+            uses = () => g.useActions(c, e.x, e.y).filter(n => n === 'pick-pocket').length;
+        g.addItem(quiver, g.makeItem('arrow', 9), true);
+        e.inventory.items = [quiver, g.makeItem('short_bow')];
+        g.equipAll(e);
+        g.addItem(e, g.makeItem('gold_coin', 5), true);
+        e.band = b.band = 7;
+        out.push(uses());
+        g.setUnaware([e, b], 'post');
+        out.push(uses());
+        if (!uses()) return out;
+        g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 100;
+        const found = g.goldFound;
+        for (let i = 0; i < 2; i++) {
+            c.ap = 300;
+            g.playerUse(c, e.x, e.y, 'pick-pocket');
+        }
+        out.push(g.countOf(c, 'arrow'), g.countOf(c, 'gold_coin'), g.goldFound - found, g.countOf(e, 'arrow'), e.inventory.items.length, g.isUnaware(e), uses());
+        g.addItem(e, g.makeItem('dagger'), true);
+        g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;
+        c.ap = 300;
+        g.playerUse(c, e.x, e.y, 'pick-pocket');
+        out.push(g.countOf(c, 'dagger'), g.isUnaware(e), g.isUnaware(b), g.combatLog.filter(l => l.kind === 'pick-pocket').map(l => l.success));
+        return out;
+    };
+    expect(await both(page, 'pick_pocket', pick)).toEqual([[0, 0], [0, 1, 9, 5, 5, 0, 2, true, 0, 0, false, false, [true, true, false]]]);
+});
+
+test('Tumble: past an enemy to the cell straight beyond, for an action, not exhausted; not onto a wall or somebody, nor past one of yours', async ({page}) => {
+    expect(await both(page, 'tumble', () => {
+        const home = [c.x, c.y], out = [];
+        c.effects = [];
+        foe(1, 0);
+        foe(-1, 0);
+        foe(-2, 0);
+        foe(0, 1);
+        mine(0, -1);
+        g.gameMap.terrain.set(g.key(c.x, c.y + 2), g.makeWall(c.x, c.y + 2, 'granite'));
+        c.ap = 300;
+        out.push(g.tumbleCells(c).map(({x, y}) => [x - c.x, y - c.y]));
+        out.push(g.playerTumble(c, c.x + 2, c.y), c.x - home[0], c.ap, !!g.effectOn(c, 'exhausted'));
+        return out;
+    })).toEqual([[[], false, 0, 300, false], [[[2, 0]], true, 2, 200, false]]);
+});
+
+test('Tumble: Y offers the cells, only with it; or a click on one does it', async ({page}) => {
+    await page.evaluate(() => {
+        g.playerCoreId = c.id;
+        g.selectedId = c.id;
+        foe(1, 0);
+        c.traits = [];
+        hc.view.draw();
+    });
+    await page.keyboard.press('y');
+    expect(await page.evaluate(() => hc.view.mode?.id ?? null)).toBe(null);
+    await page.evaluate(() => {c.traits = ['tumble'];});
+    await page.keyboard.press('y');
+    expect(await page.evaluate(() => [hc.view.mode?.id, hc.boardModes.tumble.cells(c).length])).toEqual(['tumble', 1]);
+    await page.keyboard.press('Escape');
+    const at = await page.evaluate(() => [c.x + 2, c.y]);
+    await page.mouse.click(...await cellOnPage(page, ...at));
+    expect(await page.evaluate(() => [c.x, c.y, !!g.effectOn(c, 'exhausted')])).toEqual([...at, false]);
+});
+
+test('Distraction: one next to it is flanked for the others, a shooter too, and however they stand; not for it; Backstabber counts', async ({page}) => {
+    expect(await both(page, 'distraction', () => {
+        for (const p of [...g.pieces.values()]) if (p !== c) g.removePiece(p);
+        const D = hc.hex.dirs, e = foe(1, 0), far = mine(4, 0, ['backstabber']), out = [],
+            adj = by => g.flanking(e, {by}).adj;
+        out.push(adj(far) + 0, adj(c) + 0, g.flankExtra(far, e), g.flankExtra(c, e));
+        // (Another, side by side with it)
+        const [x, y] = g.neighbors(e.x, e.y).find(([x, y]) => g.cellDist(c, {x, y}) === 1),
+            near = mine(x - c.x, y - c.y);
+        out.push(adj(near), adj(c), D.length);
+        return out;
+    })).toEqual([[0, 0, 0, 0, -6, -6, 6], [-5, 0, 1, 0, -10, -6, 6]]);
 });
 
 test('what they leave is saved: a keen edge, a corpse picked over, a shop\'s special, a wound treated twice, who was heard', async ({page}) => {

@@ -27,7 +27,8 @@
 (pkg => {
     'use strict';
     
-    const {SKILL_STEALTH, XP_UNIT, clamp, rollD100} = pkg,
+    const {I18N:{get:i18n}} = myt,
+        {SKILL_STEALTH, ITEM_GOLD, XP_UNIT, clamp, rollD100} = pkg,
         HOWS = ['post', 'roam', 'settle', 'leash'];
     
     pkg.Stealth = new JS.Module('Stealth', {
@@ -79,6 +80,56 @@
             }
             if (by) this.logCombat({kind:'noticed', a:this.whoOf(e), d:this.whoOf(by)});
             this.fx(e.x, e.y, '!', '--alert', {follow:e.id});
+        },
+        
+        // ---- Picking pockets (Maynard, 12-27: see Traits.js, pickpocket) ----
+        /*  What enemy e carries that could be lifted off it, [{item, holder}]: what isn't
+            equipped, or in its hands, nor part of it: loose, or in what it has equipped (a
+            quiver's arrows, a pouch's coins); a thing with what's in it, whole. */
+        pocketsOf: function(e) {
+            const out = [],
+                look = holder => {
+                    for (const item of holder.inventory?.items ?? []) {
+                        const worn = item.equipped || item.held || this.itemKind(item).innate;
+                        if (worn) look(item); else if (!this.isLiquid(item)) out.push({item, holder});
+                    }
+                };
+            look(e);
+            return out;
+        },
+        
+        /*  Whether piece p of yours can try to pick e's pocket: an enemy next to it, in reach,
+            that hasn't noticed your pieces, with something to lift, p with a trait for it and
+            the points. */
+        canPickPocket: function(p, e) {
+            return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && this.isUnaware(e) &&
+                this.adjacent(p, e) && this.inReach(p, e.x, e.y, this.heightOf(e)) && this.pocketsOf(e).length > 0;
+        },
+        
+        /*  How likely (in %) piece p is to pick e's pocket: a Stealth check against the
+            pickPocketDifficulty rule's, of e's level and stats. */
+        pickPocketChance: function(p, e) {return this.checkChance(p, SKILL_STEALTH, this.pickPocketDifficulty(e));},
+        pickPocketDifficulty: function(e) {return this.rule('pickPocketDifficulty', this.statVars(e)) || 0;},
+        
+        /*  Piece p of yours tries to pick e's pocket (see canPickPocket), for an action: a
+            Stealth check, and on a success it has one of the things there are (see pocketsOf),
+            any as likely, a whole stack, on the ground under it if it can't carry it; failing,
+            e's band has noticed it (see alertBand). XP only for a success. Returns whether it
+            tried. */
+        playerPickPocket: function(p, e) {
+            return this.doAction(p, this.canPickPocket(p, e), null, () => {
+                const {success, roll, chance} = this.skillCheck(p, SKILL_STEALTH, this.pickPocketDifficulty(e), 'success'),
+                    all = this.pocketsOf(e), {item, holder} = all[Math.floor(this.combatRoll() * all.length)],
+                    what = success ? this.itemLabel(item) : '';
+                this.usedSkill(p, {kind:'pick-pocket', d:this.whoOf(e), what, success, roll, chance}, e.x, e.y,
+                    success ? '+' + what : i18n('fx-caught'));
+                if (success) {
+                    if (!item.left) this.goldFound += this.countOf({inventory:{items:[item]}}, ITEM_GOLD);
+                    this.giveItem(p, this.takeOut(holder, item));
+                } else {
+                    this.alertBand(e, p);
+                }
+            });
         },
         
         /*  Each unaware band of roots (the tops of the current map's enemy squads) looks for

@@ -49,6 +49,7 @@
             attach:{can:'canAttach', keepsTurn:true},
             swap:{can:'canSwap', keepsTurn:true},
             jump:{can:'canJump', keepsTurn:true},
+            tumble:{can:'canTumble', keepsTurn:true},
             rally:{can:'canRally', keepsTurn:true},
             attack:{can:'canAttack', keepsTurn:true},
             use:{can:'canUse', keepsTurn:true},
