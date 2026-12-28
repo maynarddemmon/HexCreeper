@@ -214,7 +214,7 @@
 		},
 		"first_aid":{
 			"name":"First Aid",
-			"description":"Binding wounds and stopping the bleeding.",
+			"description":"Binding wounds and stopping the bleeding. Without it, a bandage does only a little.",
 			"group":"survival",
 			"abilityExpr":"(int + wis) / 2"
 		},

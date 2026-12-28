@@ -200,6 +200,9 @@
 		// a critical 4 HP one 34%, a critical 10 HP one 25%; a bandage heals 1d6.
 		"firstAidDifficulty":"5 + amount + 10 * crit",
 		"firstAidBonus":"(wis - 10) / 2 + Math.max(0, skill) / 10",
+		// Without First Aid, anyone can still tie a bandage on (Maynard, 12-28): no roll, and it
+		// heals this much (%) of what the item rolls, rounded up (33: 1 or 2 HP). 0: they can't
+		"untrainedBandaging":33,
 		
 		// Lockpicking (with Use, on a locked door or chest, trained, with a lock pick): how
 		// likely (%) the pick is to break each try, success or not, of skill (Lockpicking's

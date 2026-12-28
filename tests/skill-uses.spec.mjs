@@ -398,7 +398,35 @@ test('the data: the crafts, Harvesting, Butchering, Camping, Cooking and First A
     expect(rules.skillTrainCost).toBe(4);
 });
 
-test('untrained, what can\'t be used untrained isn\'t offered (Maynard, 12-20): no Treat, Butcher, Harvest or Repair; trained, it is', async ({page}) => {
+test('without First Aid, a bandage heals untrainedBandaging % of what it would, rounded up, with no roll, bonus or XP, once a wound; a critical wound too, still critical; at 0 it can\'t be used (Maynard, 12-28)', async ({page}) => {
+    expect(readData('rules.json5', {real:true}).rules.untrainedBandaging).toBe(33);
+    await treatGoes(page, 'fumble'); // (which it can't)
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {rules} = g.gameMap, out = {}, [w] = c.wounds;
+        hc.items.get('bandage').treat.heal = {KINETIC:[1, 6]};
+        c.skills = {};
+        out.none = [g.canBind(c), g.useActions(c, 0, 0).length];
+        rules.untrainedBandaging = 33;
+        out.range = g.treatHeal(c, 'bandage', w.type);
+        out.offered = g.useActions(c, 0, 0);
+        // (Each roll a bandage can make)
+        out.heals = [1, 2, 3, 4, 5, 6].map(n => g.bound(n, 0.33));
+        g.setCritical(c, w, true);
+        g.rollRange = () => 6;
+        const hp = g.hpOf(c), done = g.playerTreat(c, c, 'bandage', w.id);
+        delete g.rollRange;
+        out.did = [done, g.hpOf(c) - hp, w.isCrit, w.treated, g.countOf(c, 'bandage'), c.xp, c.skills.first_aid?.xp ?? 0, g.combatLog.at(-1).outcome, g.canTreat(c, c)];
+        g.trainSkill(c, 'first_aid');
+        out.trained = [g.bindShare(c), g.treatHeal(c, 'bandage', w.type)];
+        return out;
+    });
+    expect(r).toEqual({
+        none:[false, 0], range:[1, 2], offered:[expect.stringMatching(/^treat:bandage:/)], heals:[1, 1, 1, 2, 2, 2],
+        did:[true, 2, true, true, 2, 0, 0, 'bound', false], trained:[null, [2, 7]]
+    });
+});
+
+test('untrained, what can\'t be used untrained isn\'t offered (Maynard, 12-20): no Treat (with untrainedBandaging 0), Butcher, Harvest or Repair; trained, it is', async ({page}) => {
     await butcherable(page);
     const corpse = await corpseAt(page, 1, 0);
     await patchAt(page, 0, 1);

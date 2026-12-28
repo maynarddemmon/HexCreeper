@@ -101,11 +101,11 @@ Traits change what a character can do. Nearly every background starts you with o
 
 <span style="font-size:16px;">SKILLS</span>
 Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows, Throwing, Unarmed, Dodge, Light Armor, Shields...), survival (Harvesting, Butchering, Cooking, First Aid, Swimming, Climbing...), Lockpicking, Stealth, Haggle and Luck. Each goes from 0 to 100, and all your XP comes from using them.
-- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills can't be used at all untrained: Harvesting, Butchering, Camping, Cooking, Fletching, First Aid, Weaponsmithing, Armorsmithing, Tinkering and Lockpicking. Untrained, what they do isn't offered (but anyone can try to light a fire, or cook on one).
+- A skill is untrained, trained (it starts at 1) or favored (trained, and it learns a little faster). Untrained, it learns at half the rate, and a weapon skill starts below 0, so an unfamiliar weapon is harder to hit with. Some skills can't be used at all untrained: Harvesting, Butchering, Camping, Cooking, Fletching, First Aid, Weaponsmithing, Armorsmithing, Tinkering and Lockpicking. Untrained, what they do isn't offered (but anyone can try to light a fire, or cook on one, and tie on a bandage).
 - Skill points buy levels in skills you're trained in, or train a new one (4 points). Every 10 levels you can favor one more.
 - Light and Heavy Armor add armor while you wear their kind; Shields adds defense while you carry one.
 - Outside a fight, a skill is a roll against how hard the job is, and you learn from it, more when it goes well:
-  - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid.
+  - First Aid: Use a bandage on a wound of yours, or of a piece of yours next to you. It heals that wound, critical ones too, more the better your First Aid. Without First Aid, a bandage always works, but heals only 1 or 2 HP.
   - First Aid makes medicine as well: see Steep…, under Thirst, hunger and fatigue.
   - Lockpicking: some doors and chests are locked (a dot on them). With a lock pick, Use it to try; a pick may break. Iron-bound and ornate chests are harder to open, and to break, and hold better things. Breaking a chest open takes a strong arm (a sledgehammer helps) and harms what's inside: cloth, food and glass may be destroyed, leather and wood are worn badly, and metal weapons and armor a little. Coins come to no harm.
   - Camping: lighting a fire, or a torch, with a flint and steel.

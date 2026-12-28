@@ -260,7 +260,7 @@
             // Skill checks (see SkillUses.js): the chance (of the skill's value and the task's
             // difficulty), kept from min to max, and the XP a check earns (of those, and
             // whether it succeeded: 1 or 0); First Aid's difficulty (of the wound's amount, and
-            // whether it's critical: 1 or 0) and what it heals; how likely (%) a lock pick is
+            // whether it's critical: 1 or 0) and what it heals, and how much of that (%) without it; how likely (%) a lock pick is
             // to break, each try (of Lockpicking's level)
             rexpr('skillCheck', ['value', 'difficulty']),
             rnum('skillCheckMin', 0, 100),
@@ -268,6 +268,7 @@
             rexpr('useXp', ['difficulty', 'value', 'success']),
             rexpr('firstAidDifficulty', ['amount', 'crit']),
             rexpr('firstAidBonus', SKILL_USE_VARS),
+            rnum('untrainedBandaging', 0, 100),
             rexpr('lockPickBreak', ['skill']),
             // Lighting a fire (see Lighting.js), of how readily what's lit catches (0 to 1)
             rexpr('lightDifficulty', ['catches']),

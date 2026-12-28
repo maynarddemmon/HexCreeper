@@ -12,7 +12,8 @@
     
     Butchering, Harvesting, First Aid (and the smithing skills: see Repair.js) can't be
     used untrained (Maynard, 12-20: skills.json5's useUntrained): untrained, a piece isn't
-    offered them (see butcherables, canHarvest, treatKinds).
+    offered them (see butcherables, canHarvest, treatKinds), but for bandaging, less well (see
+    First Aid).
     
     First Aid ('treat:<item kind>:<wound id>', with Use: see Fixtures.useActions): a piece
     of yours that can use First Aid, carrying an item that treats (its kind's treat: a bandage, say; see
@@ -27,7 +28,10 @@
     treated (wound.treated): no more First Aid for it, other healing still. A miss does
     nothing, the item kept, so it can be tried again; a fumble uses the item, and makes
     the wound critical, or a critical one worse by the item's fumble range (which can
-    kill). Only a success earns XP (see playerTreat).
+    kill). Only a success earns XP (see playerTreat). One that can't use First Aid binds it
+    all the same (Maynard, 12-28), if the untrainedBandaging rule's over 0: no roll, it heals
+    that % of the item's heal range rolled, rounded up, and nothing else (no bonus, no critical
+    success or fumble, no XP); the item's used, the wound treated.
     
     Lockpicking ('pick-lock', with Use): a piece of yours trained in Lockpicking, carrying a
     lock pick (ITEM_LOCK_PICK), picks the lock of a locked fixture you know of next to it
@@ -70,6 +74,7 @@
         {I18N:{get:i18n}} = myt,
         
         BUTCHER = 'butcher:', // a Use action's name's start: then the corpse's item id
+        BOUND = 'bound', // how a wound treated without First Aid came out, in the log
         TREAT = 'treat:'; // a Use action's name's start: then the item's kind and the wound's id
     
     pkg.SkillUses = new JS.Module('SkillUses', {
@@ -130,11 +135,19 @@
         },
         
         // ---- First Aid ----
+        /*  Whether piece p can treat a wound at all: it can use First Aid, or bind one without
+            (see bindShare). */
+        canBind: function(p) {return this.canUseSkill(p, SKILL_FIRST_AID) || this.bindShare(p) > 0;},
+        
+        /*  How much (of 1) of what an item heals piece p gets out of it, without First Aid: the
+            untrainedBandaging rule's %; or null, if it can use First Aid (see above). */
+        bindShare: function(p) {return this.canUseSkill(p, SKILL_FIRST_AID) ? null : (this.gameMap.rules.untrainedBandaging ?? 0) / 100;},
+        
         /*  The kinds of item piece p carries (anywhere in what it carries) that First Aid
-            treats with (see Items.js, treat): their ids; none if it can't use First Aid
-            (Maynard, 12-20: untrained), so it's offered nothing to treat with. */
+            treats with (see Items.js, treat): their ids; none if it can't (see canBind), so
+            it's offered nothing to treat with. */
         treatKinds: function(p) {
-            if (!this.canUseSkill(p, SKILL_FIRST_AID)) return [];
+            if (!this.canBind(p)) return [];
             return pkg.items.list().filter(k => k.treat && this.countOf(p, k.id) > 0).map(k => k.id);
         },
         
@@ -207,11 +220,17 @@
         
         /*  What piece p treating a wound of damage type type with the kind of item with id
             kind heals on a success: [min, max], its heal range for it plus p's
-            firstAidBonus, not below 0. */
+            firstAidBonus, not below 0; or without First Aid, its share of it (see bound). */
         treatHeal: function(p, kind, type) {
-            const [min, max] = this.treatRange(kind, type) ?? [0, 0], bonus = this.firstAidBonus(p);
+            const [min, max] = this.treatRange(kind, type) ?? [0, 0], share = this.bindShare(p);
+            if (share !== null) return [this.bound(min, share), this.bound(max, share)];
+            const bonus = this.firstAidBonus(p);
             return [Math.max(0, min + bonus), Math.max(0, max + bonus)];
         },
+        
+        /*  What n HP of healing comes to without First Aid, share of it (see bindShare): whole
+            points, rounded up. */
+        bound: (n, share) => Math.ceil(n * share - 1e-9),
         
         /*  Piece p of yours treats wound woundId of piece q with the kind of item with id
             kind (see canTreat), for its treatCost: a d100 roll as an attack's (see treatOdds,
@@ -222,31 +241,39 @@
             (wound.treated: no more First Aid for it), and First Aid earns its useXp. A
             miss does nothing (the item's kept). A fumble uses the item and makes the wound
             critical, or a critical one worse by kind's fumble range, rolled (see
-            Vitals.worsenWound: that can kill). Logged, and shown. Returns whether it did. */
+            Vitals.worsenWound: that can kill). Without First Aid, there's no roll (see above).
+            Logged, and shown. Returns whether it did. */
         playerTreat: function(p, q, kind, woundId) {
             return this.doAction(p, this.canTreat(p, q, kind, woundId), () => this.treatCost(p), () => {
                 const wound = q.wounds.find(w => w.id === woundId),
-                    item = pkg.items.get(kind),
-                    difficulty = this.treatDifficulty(wound),
+                    item = pkg.items.get(kind), share = this.bindShare(p),
+                    // (It's treated with the item, healing n)
+                    treated = n => {
+                        entry.hp = this.heal(q, n, {crit:true, treats:w => w === wound});
+                        if (wound.treated) wound.retreated = true;
+                        wound.treated = true;
+                        this.removeKind(p, kind, 1);
+                        this.fx(q.x, q.y, `+${entry.hp} HP`, '--heal', {});
+                    };
+                let entry = {kind:'treat', outcome:BOUND, a:this.whoOf(p), d:this.whoOf(q), self:p === q, item:item.name, wound:pkg.Damage.namesOf(wound.type).wound};
+                if (share !== null) {
+                    treated(this.bound(this.rollRange(...this.treatRange(kind, wound.type)), share));
+                    this.logCombat(entry);
+                    return;
+                }
+                const difficulty = this.treatDifficulty(wound),
                     {chance, crit, fumble} = this.treatOdds(p, wound),
                     roll = rollD100(() => this.combatRoll()),
-                    outcome = this.outcomeOf(roll, chance, {crit, fumble}),
-                    entry = {
-                        kind:'treat', outcome, a:this.whoOf(p), d:this.whoOf(q), self:p === q, item:item.name,
-                        wound:pkg.Damage.namesOf(wound.type).wound, roll, chance
-                    };
+                    outcome = this.outcomeOf(roll, chance, {crit, fumble});
+                entry = {...entry, outcome, roll, chance};
                 let lost = 0;
                 if (outcome === OUTCOME_CRIT || outcome === OUTCOME_HIT) {
                     const bonus = this.firstAidBonus(p),
                         [min, max] = this.treatRange(kind, wound.type),
                         n = Math.max(0, (outcome === OUTCOME_CRIT ? max : this.rollRange(min, max)) + bonus);
                     if (outcome === OUTCOME_CRIT && wound.isCrit) this.setCritical(q, wound, false);
-                    entry.hp = this.heal(q, n, {crit:true, treats:w => w === wound});
-                    if (wound.treated) wound.retreated = true;
-                    wound.treated = true;
-                    this.removeKind(p, kind, 1);
+                    treated(n);
                     this.earnUseXp(p, SKILL_FIRST_AID, difficulty, true);
-                    this.fx(q.x, q.y, `+${entry.hp} HP`, '--heal', {});
                 } else if (outcome === OUTCOME_FUMBLE) {
                     this.removeKind(p, kind, 1);
                     entry.worse = wound.isCrit ? this.worsenWound(q, wound, this.rollRange(...item.treat.fumble)) : 0;

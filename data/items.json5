@@ -1699,7 +1699,7 @@
 			"category":"medical",
 			"name":"bandage",
 			"inventoryIcon":"bandage",
-			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid). It treats cuts, punctures, crushes, burns and frostbite, once each.",
+			"description":"Clean linen for binding a wound: Use it on a hurt piece of yours, or yourself (First Aid; without it, it does only a little). It treats cuts, punctures, crushes, burns and frostbite, once each.",
 			"value":1,
 			"material":"cloth",
 			"volume":40,

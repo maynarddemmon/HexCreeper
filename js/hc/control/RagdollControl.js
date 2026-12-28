@@ -102,8 +102,9 @@
         } else if (wound) {
             const item = pkg.items.get(treat.kind)?.name ?? treat.kind,
                 {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, treat.kind, wound.type);
+            const untrained = game.bindShare(p) !== null;
             label = i18n('btn-treat', item.charAt(0).toUpperCase() + item.slice(1), pkg.woundText(wound));
-            tip = i18n('tip-treat', who(), pkg.woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
+            tip = untrained ? i18n('tip-bind', who(), pkg.woundText(wound), item, min, max) : i18n('tip-treat', who(), pkg.woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
         } else if (name === 'pick-pocket') {
             [label, tip] = [i18n('btn-pick-pocket'), i18n(game.isUnaware(game.pieceAt(x, y)) ? 'tip-pick-pocket' : 'tip-pick-pocket-flank', who(), game.pickPocketChance(p, game.pieceAt(x, y)))];
         } else if (name === 'pick-lock') {
@@ -875,11 +876,11 @@
             // wound chosen in the sentence, the worst first) ----
             
             /*  The kind of what the thing key names is, if it's something p carries that
-                treats (a bandage's 'bandage'), and p can use First Aid (Maynard, 12-20: it's
-                trained; else no Treat…), else null. */
+                treats (a bandage's 'bandage'), and p can treat a wound (see SkillUses.canBind),
+                else null. */
             treatKindOf = key => {
                 const info = key?.startsWith('item:') ? snap.items.get(+key.slice(5)) : null;
-                return info?.mine && game.itemKind(info.item).treat && game.canUseSkill(p, pkg.SKILL_FIRST_AID) ? info.item.kind : null;
+                return info?.mine && game.itemKind(info.item).treat && game.canBind(p) ? info.item.kind : null;
             },
             
             /*  The piece the place key names is, to treat: p ('holder:piece', what it
@@ -970,7 +971,7 @@
                     ask:askOf(a), complete, problem, cost:complete ? cost(game.treatCost(p)) : '', most:0, ml:w?.id ?? null,
                     canAmount, asks:canAmount && !problem,
                     choices:canAmount ? wounds.map(x => ({value:x.id, text:pkg.woundText(x), on:x === w})) : null,
-                    note:complete && !problem ? i18n('say-treat-odds', game.treatOdds(p, w).chance, min, max) : ''
+                    note:!complete || problem ? '' : game.bindShare(p) !== null ? i18n('say-bind', min, max) : i18n('say-treat-odds', game.treatOdds(p, w).chance, min, max)
                 };
             },
             
