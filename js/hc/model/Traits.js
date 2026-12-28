@@ -649,12 +649,11 @@
             return idsOf(counts);
         },
         
-        /*  What the traits with these ids train and favor: {trained:Set, favored:Set} of
-            skill ids (favored ones are trained too). */
-        traitSkills: function(ids) {
+        /*  What the traits with these ids train and favor, and the species with speciesId, if
+            given (see Characters.js): {trained:Set, favored:Set} of skill ids (favored ones are trained too). */
+        traitSkills: function(ids, speciesId = null) {
             const trained = new Set(), favored = new Set();
-            for (const id of ids) {
-                const t = pkg.traitById(id);
+            for (const t of [pkg.species.get(speciesId), ...ids.map(pkg.traitById)]) {
                 for (const s of t?.trained ?? []) trained.add(s);
                 for (const s of t?.favored ?? []) {
                     trained.add(s);

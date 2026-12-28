@@ -666,7 +666,9 @@
 	// ceiling's lower above the ground (see js/hc/model/Terrain.js, Heights). "material":
 	// what it's made of (a material in environs.json5: "flesh" if not given; an iron
 	// golem's "iron"), whose hardness, or its armor's, is how hard it is to what's thrown
-	// at it (see items.json5: "shatters"). "image": the
+	// at it (see items.json5: "shatters"). "trained" and "favored": skills all of it train and
+	// favor, and "morale", each as an enemy's (below), whose own are on top (its morale in
+	// place of it). "image": the
 	// picture its pieces' tokens show, {"name", "count"}: files in img/sprites/creature/,
 	// name (its id if not given) then, with a count, "_0" to one less than count
 	// ("goblin_0.webp"...), or without one, nothing more ("goblin.webp"); one is picked for

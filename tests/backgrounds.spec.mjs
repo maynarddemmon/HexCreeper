@@ -251,3 +251,29 @@ test('a background adjusts its species\' base stats: the baseline, kept in the s
     // A gnome's str is at most 8. The range is 2 below and 3 above the baseline (12).
     expect(r).toEqual({human:[12, 8, 10], gnome:8, piece:[12, 8], range:[10, 15], bad:[false, false, false]});
 });
+
+test('a species\' skills and morale are all of its creatures\', a sub-species\' too; an enemy\'s own on top; a field no species has is warned of (Maynard, 12-28)', async ({page}) => {
+    const warned = [];
+    page.on('console', m => m.type() === 'warning' && warned.push(m.text()));
+    const r = await withData(page, () => {
+        hc.species.define({
+            human:{name:'Human', playable:true},
+            grub:{name:'Grub', trained:['dodge'], favored:['throwing'], morale:0, armour:3},
+            beetle:{extends:'grub', name:'Beetle'}
+        });
+        hc.defineEnemies({
+            creeper:{name:'Creeper', species:'human'},
+            beetle:{name:'Beetle', species:'beetle', favored:['short_blades']},
+            coward:{name:'Coward', species:'beetle', morale:50}
+        }, {});
+        const g = hc.app.game, e = g.addPiece('core', 'enemy', 9, 9, null, 'beetle'), out = {
+            trained:['dodge', 'throwing', 'short_blades'].map(id => g.isTrained(e, id)), favored:g.favoredSkills(e).sort(),
+            picks:g.creationSkills([], null, 'beetle').train.filter(id => ['dodge', 'throwing', 'short_blades'].includes(id)),
+            morale:['beetle', 'coward'].map(id => hc.enemies.get(id).morale ?? hc.species.get('beetle').morale)
+        };
+        g.removePiece(e);
+        return out;
+    });
+    expect(r).toEqual({trained:[true, true, true], favored:['short_blades', 'throwing'], picks:['short_blades'], morale:[0, 50]});
+    expect(warned.filter(w => /which no species does/.test(w))).toEqual(['Species grub has armour, which no species does: it does nothing', 'Species beetle has armour, which no species does: it does nothing']);
+});

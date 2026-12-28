@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **A species can have `trained`, `favored` and `morale`** (Maynard, 12-28, who'd moved the Skarumam's there, where they did nothing: it hit a sixth less, spat worse, and could flee). A field a species can't have is warned of.
 - **Enemies that hide** (Maynard, 12-28): kobolds and creepers lurk till one of your pieces spots them, by its wisdom, or they strike, 2 damage more from hiding (see [Stealth](design/stealth.md)).
 - **The Skarumam and Ixskaru are tougher** (Maynard, 12-28: "more like an elite enemy"): 45 and 16 HP, were 20 and 8; armor 6, was 5, the larva's still 3; and worth twice the XP, 50 and 16. Their traits are their species' now, a Skarumam's an Ixskaru's but for what it changes.
 - A creature generator's HP bar shows only once it's damaged, and the log doesn't say so as a black stalagmite comes into sight (Maynard, 12-28); and Prone has an icon of its own, somebody lying down (`img/icons/prone.svg`).

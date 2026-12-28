@@ -21,6 +21,11 @@
     there are, numbered from 0 after an underscore ("goblin_0.webp" to "goblin_3.webp" for
     4), or if not given, one with no number ("goblin.webp"). A sub-species has its parent's
     unless it says otherwise (null for none), its own id the name if it doesn't give one.
+    It may have "trained" and "favored", skills every one of it trains and favors, on top of
+    its traits', its backgrounds' and its profile's (see Skills.giveSkills), and "morale", as a
+    profile's, for the enemies of it whose profile doesn't say (Maynard, 12-28: the Ixskaru's).
+    A field it has that none of this is, is warned of (see SPECIES_FIELDS): it would do
+    nothing.
     
     A background (`backgrounds`) is where a creature comes from: a trait of type
     "background" (Maynard, 12-14: see Traits.js; its statsAdj, trained,
@@ -100,6 +105,13 @@
         // Skills a background or profile trains or favors (see Skills.js): a list of ids
         isSkillIds = says(v => v === undefined || listOf(text)(v), 'a list of skill ids, if given'),
         
+        // Every field a species can have (see above)
+        SPECIES_FIELDS = ['name', 'description', 'extends', 'traits', 'stats', 'statsAdj', 'height', 'heightAdj', 'size', 'doll',
+            'damage', 'attackSkill', 'resistance', 'immunities', 'playable', 'backgrounds', 'trained', 'favored', 'morale',
+            'corpse', 'butchered', 'body', 'image', 'material'],
+        // (The % of its band's HP below which a squad flees: see SquadAI.stanceOf)
+        isMorale = says(v => v === undefined || check.percent(v), 'a number from 0 to 100, if given'),
+        
         /*  A species as the data has it, made usable ({ranges:{stat:[min, max]},
             base:{stat:n}, damage (dice by damage type: {type:[min, max]}), resistance
             and immunities (by damage type, or null: see Damage.js), traits (a list: see
@@ -118,6 +130,10 @@
             elsewhere, see templateFor) too. */
         parseSpecies = (entry, id, at = check.problems(), more = []) => {
             const raw = entry;
+            // (As the data has it, not again for a creature with more traits)
+            if (!more.length) {
+                for (const k of Object.keys(entry)) if (!SPECIES_FIELDS.includes(k)) console.warn('Species', id, 'has', k + ', which no species does: it does nothing');
+            }
             // (Its bases and adjustments, and each stat it gives, as the data has them)
             let good = at.all(entry, [...pkg.traitAttrChecks(entry, {stats:false}), ['traits', pkg.isTraitList],
                 ['stats', entry.stats === undefined || isObj(entry.stats), 'should be {stat:[min, max] or [min, base, max]}']]);
@@ -154,6 +170,7 @@
                     'should be ' + pos.says + ', or [min, max] of them'],
                 ['corpse', optText],
                 ['attackSkill', optText],
+                ['trained', isSkillIds], ['favored', isSkillIds], ['morale', isMorale],
                 ['material', optText]
             ]);
             for (const s of STATS) {
@@ -172,7 +189,8 @@
                 immunities:structuredClone(entry.immunities ?? null),
                 playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
-                attackSkill:entry.attackSkill ?? null, butchered, body, images,
+                attackSkill:entry.attackSkill ?? null, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
+                morale:entry.morale ?? null, butchered, body, images,
                 height:(heightRange[0] + heightRange[1]) / 2, heightRange:[...heightRange],
                 material:entry.material ?? 'flesh', traits:[...entry.traits ?? []], raw,
                 // (Its body's parts and its size: see Dolls.js)
@@ -290,8 +308,7 @@
                 ['trained', isSkillIds], ['favored', isSkillIds], ['traits', pkg.isTraitList],
                 ['skills', entry.skills === undefined || (isObj(entry.skills) && Object.values(entry.skills).every(isNatNum)),
                     'should be {skill id:level (a whole number, at least 0)}'],
-                ['morale', entry.morale === undefined || (Number.isFinite(entry.morale) && entry.morale >= 0 && entry.morale <= 100),
-                    'should be a number from 0 to 100'],
+                ['morale', isMorale],
                 ['backgrounds', !!backgrounds, 'should be a background block: [[count, a background id, a list of them, or "*"], ...]']
             ]) && ok;
             if (!ok) return null;
@@ -466,11 +483,11 @@
         /*  The skills a character with the backgrounds with these ids can pick in creation
             (see Skills.js), ids in the data's order: {train, favor}. It trains one it isn't
             (not npcOnly, nor innate), then favors one it's trained in, that one (train) or
-            one its traits train (its species' with speciesId, and its backgrounds': see
-            Traits.traitSkills), that they don't favor. */
+            one its species (speciesId) or its traits train (its species' and its backgrounds':
+            see Traits.traitSkills), that they don't favor. */
         creationSkills: function(backgroundIds, train = null, speciesId = null) {
             const {trained, favored} = this.traitSkills(this.traitIdsIn([pkg.species.get(speciesId)?.traits,
-                    ...backgroundIds.map(id => [id])])),
+                    ...backgroundIds.map(id => [id])]), speciesId),
                 pickable = pkg.skills.list().filter(s => !s.npcOnly && !s.innate),
                 can = pickable.filter(s => !trained.has(s.id)).map(s => s.id),
                 trains = id => trained.has(id) || (id === train && can.includes(train));

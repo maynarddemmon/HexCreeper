@@ -196,14 +196,14 @@
         /*  How squad (its pieces; root, its leader) stands this turn (Maynard, 12-13: fight
             or flight): FLIGHT if its morale breaks, its band (the pieces spawned with it: see
             Generators.spawnGroup; or with none, the squad) down to under morale % of its HP
-            all told (its leader's profile's morale, or this AI's: see ATTRS), and worse off
+            all told (its leader's profile's morale, else its species', or this AI's: see ATTRS), and worse off
             (a smaller share of its HP) than your pieces within planRange of it are; else
             FIGHT once it's engaged (it has struck one of your pieces, or been struck, or run
             out of patience: see takeTurn); else WARY. */
         stanceOf: function(root, squad) {
             const g = this.game,
                 // (A piece without a profile of its own is a creeper: see Characters.giveProfile)
-                morale = pkg.enemies.get(root.enemyId ?? 'creeper')?.morale ?? this.attrs.morale,
+                morale = pkg.enemies.get(root.enemyId ?? 'creeper')?.morale ?? pkg.species.get(root.species)?.morale ?? this.attrs.morale,
                 band = this.bandOf(root, squad),
                 share = root.might > 0 ? band.reduce((n, p) => n + g.hpOf(p), 0) / root.might : 1;
             if (share * 100 < morale) {

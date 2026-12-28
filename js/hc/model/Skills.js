@@ -252,11 +252,11 @@
             }
         },
         
-        /*  Piece p gets the skills its traits (its backgrounds too: Maynard, 12-14, see
+        /*  Piece p gets the skills its species (Maynard, 12-28) and its traits (its backgrounds too: Maynard, 12-14, see
             Traits.traitSkills) train and favor, and profile's ({trained, favored,
             skills:{id:levels}}: an enemy's), and nothing else. */
         giveSkills: function(p, profile) {
-            const {trained, favored} = this.traitSkills(this.traitIds(p));
+            const {trained, favored} = this.traitSkills(this.traitIds(p), p.species);
             p.skills = {};
             for (const id of [...trained, ...profile?.trained ?? []]) this.trainSkill(p, id);
             for (const id of [...favored, ...profile?.favored ?? []]) this.favorSkill(p, id);

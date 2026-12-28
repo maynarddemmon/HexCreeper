@@ -449,7 +449,7 @@
                             for (const b of s.backgrounds ?? []) {
                                 if (!pkg.backgrounds.get(b)) console.warn('Species', s.id, 'allows background', b, 'which there is none of');
                             }
-                            if (s.attackSkill) pkg.warnSkills([s.attackSkill], 'Species ' + s.id, s.playable);
+                            pkg.warnSkills([...s.trained, ...s.favored, ...s.attackSkill ? [s.attackSkill] : []], 'Species ' + s.id, s.playable);
                             const {DEFAULT_CORPSE, NO_CORPSE} = pkg.Items,
                                 corpse = s.corpse ?? DEFAULT_CORPSE;
                             if (corpse !== NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
