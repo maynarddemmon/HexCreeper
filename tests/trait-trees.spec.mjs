@@ -113,15 +113,31 @@ test('Scrounger: not in one another\'s taken from, nor twice, nor without it; on
         look(b);
         b.inventory.items = [g.makeItem('leather_scraps')];
         look(b);
-        // (With an enemy about, it isn't looked in till something's taken from it)
+        // (With an enemy about too)
         g.groundAt(c.x + 1, c.y).inventory.items = [];
         foe(4, 0);
-        const d = corpseAt(1, 0, 'leather_scraps', 'dagger');
-        look(d);
-        g.playerTake(c, d.inventory.items[1].id);
-        look(d);
+        look(corpseAt(1, 0, 'leather_scraps', 'dagger'));
         return out;
-    })).toEqual([false, true, true, false, true, true, false]);
+    })).toEqual([false, true, true, false, true, false]);
+});
+
+test('Scrounger: taking the last scrap from a corpse before it\'s looked in takes that, and nothing else with it; Take All takes what\'s found', async ({page}) => {
+    await corpse(page);
+    expect(await page.evaluate(() => {
+        hc.traits.get('scrounger').scrounges = 100;
+        c.traits = ['scrounger'];
+        c.inventory.items = [g.makeItem('backpack')];
+        g.equipAll(c);
+        const a = corpseAt(1, 0, 'leather_scraps', 'dagger', 'dart'), out = [];
+        g.playerTake(c, a.inventory.items[0].id);
+        out.push(g.countOf(c, 'leather_scraps'), kindsIn(a));
+        g.groundAt(c.x + 1, c.y).inventory.items = [];
+        c.ap = 300;
+        const b = corpseAt(1, 0, 'leather_scraps', 'dagger');
+        g.playerTakeAll(c, b.id);
+        out.push(g.countOf(c, 'leather_scraps'), g.countOf(c, 'dagger'), kindsIn(b));
+        return out;
+    })).toEqual([1, ['dagger', 'dart'], 1, 1, []]);
 });
 
 // ---- Acolyte ----
@@ -514,6 +530,23 @@ test('Pick Pocket: next to an enemy that hasn\'t noticed you, a check for one th
         return out;
     };
     expect(await both(page, 'pick_pocket', pick)).toEqual([[0, 0], [0, 1, 9, 5, 5, 0, 2, true, 0, 0, false, false, [true, true, false]]]);
+});
+
+test('Pick Pocket: one that\'s noticed you too, while it\'s flanking it', async ({page}) => {
+    expect(await both(page, 'pick_pocket', () => {
+        for (const p of [...g.pieces.values()]) if (p !== c) g.removePiece(p);
+        c.inventory.items = [];
+        const e = foe(1, 0), out = [], can = () => g.canPickPocket(c, e);
+        g.addItem(e, g.makeItem('dagger'), true);
+        out.push(can());
+        mine(2, 0);
+        out.push(can());
+        g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 100;
+        c.ap = 300;
+        g.playerPickPocket(c, e);
+        out.push(g.countOf(c, 'dagger'), can());
+        return out;
+    })).toEqual([[false, false, 0, false], [false, true, 1, false]]);
 });
 
 test('Tumble: past an enemy to the cell straight beyond, for an action, not exhausted; not onto a wall or somebody, nor past one of yours', async ({page}) => {

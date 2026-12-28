@@ -105,7 +105,7 @@
             label = i18n('btn-treat', item.charAt(0).toUpperCase() + item.slice(1), pkg.woundText(wound));
             tip = i18n('tip-treat', who(), pkg.woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
         } else if (name === 'pick-pocket') {
-            [label, tip] = [i18n('btn-pick-pocket'), i18n('tip-pick-pocket', who(), game.pickPocketChance(p, game.pieceAt(x, y)))];
+            [label, tip] = [i18n('btn-pick-pocket'), i18n(game.isUnaware(game.pieceAt(x, y)) ? 'tip-pick-pocket' : 'tip-pick-pocket-flank', who(), game.pickPocketChance(p, game.pieceAt(x, y)))];
         } else if (name === 'pick-lock') {
             [label, tip] = [i18n('btn-pick-lock'), i18n('tip-pick-lock', kind.name,
                 game.checkChance(p, pkg.SKILL_LOCKPICKING, f.lockDifficulty ?? 0), Math.round(game.lockPickBreak(p)))];
@@ -360,7 +360,7 @@
                     }
                     holders.set(s.ref, {
                         ref:s.ref, title:s.title, items:s.rows.filter(r => r.item).map(r => r.id), open:s.open,
-                        totals:s.totals, note:s.note ?? null, shop:!!s.shop, source:s.source ?? null,
+                        totals:s.totals, note:s.note ?? null, shop:!!s.shop, takeAll:s.takeAll ?? null, source:s.source ?? null,
                         place:s.place !== false, gold:!!s.gold
                     });
                     if (s.source) sources.set(s.source.ref, s.source);

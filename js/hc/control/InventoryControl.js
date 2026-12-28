@@ -115,6 +115,11 @@
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
                             );
                         }
+                        // All that's in one that isn't yours, a corpse or a sack, at once (see
+                        // Reach.playerTakeAll).
+                        if (!carried && !party && !viewOnly && game.takeAllFrom(it).length) {
+                            actions.takeAll = why(game.takeAllProblem(p, it.id));
+                        }
                         // What it carries that a shop it can trade with buys can be sold (see
                         // Trade.js), for what all of it fetches.
                         const sells = carried && !party && !worn && !kind.fluid && !viewOnly && !!game.shopFor(p, it);
@@ -262,6 +267,7 @@
                     },
                     cost = n => formatAp(n),
                     qtyHint = stack => stack ? ' ' + i18n('tip-qty-hint') : '',
+                    takeAllTip = what => i18n('tip-takeAll', what, cost(game.takeCost(p))),
                     // How many of item id p could buy (in a shop's stock) or sell (what it
                     // carries), to say how many (Maynard, 12-19: in the Inventory's sentence):
                     // {count, fits, label}; or null.
@@ -310,6 +316,9 @@
                                 expanded:top.ref.startsWith('fixture:') && !top.down ?
                                     top.holder.expanded !== false : null,
                                 gold:top.ref === 'piece',
+                                // (All that's in a chest or the like, at once: see Reach.playerTakeAll)
+                                ...top.ref.startsWith('fixture:') && top.open && !top.down && game.takeAllFrom(top.holder).length ?
+                                    {takeAll:{ref:top.ref, tip:takeAllTip(title(top)), problem:why(game.takeAllProblem(p, top.ref))}} : {},
                                 rows:top.open && !top.down ? rows(top.holder, top.ref === 'piece') : [],
                                 ...top.down ? {note:top.open ? 'inv-below' : 'inv-below-shut'} : {}
                             }),
@@ -349,6 +358,7 @@
                     tips:{
                         // (Of a stack, how many is asked: see Ragdoll's _act.)
                         take:(what, stack) => i18n('tip-take', what, cost(game.takeCost(p))) + qtyHint(stack),
+                        takeAll:what => takeAllTip(what),
                         drop:(what, stack) => i18n('tip-drop', what, cost(game.dropCost(p))) + qtyHint(stack),
                         equip:(what, id) => i18n(
                             'tip-equip', what, cost(game.equipCostOf(p, game.findItem(p, id).item))
@@ -409,6 +419,7 @@
                         const done = ['equip', 'unequip', 'hold', 'stow'].includes(action) ?
                                 game.playerEquip(p, id, action === 'unequip' || action === 'stow') :
                             action === 'take' ? game.playerTake(p, id, count) :
+                            action === 'takeAll' ? game.playerTakeAll(p, ref) :
                             action === 'drop' ? game.playerDrop(p, id, count) :
                             action === 'transfer' ? game.playerTransfer(p, id, ref, count) :
                             action === 'eat' || action === 'drink' ? game.playerConsume(p, id) :

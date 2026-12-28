@@ -288,13 +288,14 @@
             taken anything out of it, see Reach._takeFound; what's collected by itself
             doesn't count): by that chance, one of the scraps loose in it turns out to be
             something of what comes to such scraps (see scrapKinds), the cheaper the likelier,
-            worn. Logged, and shown. Returns what it found, or null. */
-        scrounge: function(p, corpse) {
+            worn. Not of taking, what p has its hands on just now. Logged, and shown. Returns
+            what it found, or null. */
+        scrounge: function(p, corpse, taking = null) {
             const chance = corpse.picked ? 0 : this.traitSum(p, 'scrounges');
             if (!(chance > 0)) return null;
             corpse.picked = true;
             const rng = this.rngFor('scrounge', corpse.id),
-                scraps = corpse.inventory.items.filter(it => !it.equipped && scrapKinds(it.kind).length);
+                scraps = corpse.inventory.items.filter(it => it !== taking && !it.equipped && scrapKinds(it.kind).length);
             if (!scraps.length || rng() * 100 >= chance) return null;
             const scrap = scraps[Math.floor(rng() * scraps.length)], kinds = scrapKinds(scrap.kind),
                 odds = kinds.map(k => 1 / (1 + (k.value ?? 0)));
@@ -319,13 +320,13 @@
             }
         },
         
-        /*  Piece p is taking something out of holder, or something in it, at the top of which
-            is ground: any corpse it's in has been picked over (see scrounge), by p first, if
-            it can. */
-        pickOver: function(p, holder, ground) {
+        /*  Piece p is taking something (taking, if given) out of holder, or something in it, at
+            the top of which is ground: any corpse it's in has been picked over (see scrounge),
+            by p first, if it can. */
+        pickOver: function(p, holder, ground, taking = null) {
             for (const it of ground?.inventory?.items ?? []) {
                 if (it.remainsOf && it.inventory && !it.picked && (it === holder || this.findItem(it, holder.id))) {
-                    this.scrounge(p, it);
+                    this.scrounge(p, it, taking);
                     it.picked = true;
                 }
             }
@@ -334,9 +335,11 @@
         /*  Each of your pieces collects all it can (see above), and looks in the corpses
             round it. */
         autoCollect: function() {
-            if (this.over || this.enemyInSight()) return;
-            // (Those who look for more, before anything's taken: see scrounge)
+            if (this.over) return;
+            // (Those who look for more, before anything's taken, enemies about or not: see
+            // scrounge)
             for (const p of this.piecesOf('player')) if (!this.isDown(p)) this.scroungeAround(p);
+            if (this.enemyInSight()) return;
             for (const p of this.piecesOf('player')) {
                 if (this.isDown(p)) continue;
                 this.searchAround(p);

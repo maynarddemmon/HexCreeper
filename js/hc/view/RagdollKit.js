@@ -59,7 +59,7 @@
         // Each action's icon, for those that have one (Maynard, 12-16: as the Inventory
         // dialog's were, before its name on its card)
         ICONS = {
-            take:'hand-grab', equip:'shield-plus', unequip:'shield-minus', hold:'hand-fist', stow:'pack',
+            take:'hand-grab', takeAll:'hand-grab', equip:'shield-plus', unequip:'shield-minus', hold:'hand-fist', stow:'pack',
             drop:'arrow-down-to-line', dropTo:'arrow-down-to-line', giveTo:'hand', move:'arrow-right-left', collect:'magnet', uncollect:'magnet', craft:'hammer'
         },
         

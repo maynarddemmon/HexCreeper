@@ -358,7 +358,7 @@
 		},
 		"pick_pocket":{
 			"name":"Pick Pocket",
-			"description":"Can take things off an enemy that hasn't noticed your party, but what it has equipped.",
+			"description":"Can take things off an enemy it's flanking, or that hasn't noticed your party, but what it has equipped.",
 			"cost":1,
 			"requires":["scrounger"],
 			"pickpocket":true

@@ -352,15 +352,19 @@
         
         /** @private What can be begun with the thing or place key names (see
             RagdollControl's verbs, starts), as a card's buttons are, lit while it's being
-            done, in a row; with usesFirst, what Use does there first. */
+            done, in a row; with usesFirst, what Use does there first. A chest's Take All,
+            before them (Maynard, 12-27). */
         _startBtns: function(key, usesFirst = false) {
             const d = this._doing, starts = this._opts.viewOnly ? [] : this._opts.verbs.starts(key),
                 // (And what Use does there, at once: Rouse, a piece of yours': Maynard, 12-19)
                 uses = this._opts.viewOnly ? [] : this._opts.uses.of(key),
                 begin = starts.map(x => this._btn('verb', null, x.tip, x.problem,
                     {verb:x.verb, role:x.role, key:x.key}, x.label, !!d && d.verb === x.verb && d[x.role] === x.key)),
-                use = uses.map(x => this._btn('use', null, x.tip, '', {key, name:x.name}, x.label));
-            return starts.length || uses.length ? buttonRow(usesFirst ? [...use, ...begin] : [...begin, ...use]) : '';
+                use = uses.map(x => this._btn('use', null, x.tip, '', {key, name:x.name}, x.label)),
+                {takeAll} = (key.startsWith('holder:') && !this._opts.viewOnly && this._snap.holders.get(key.slice(7))) || {},
+                all = takeAll ? [this._btn('takeAll', null, takeAll.tip, takeAll.problem, {ref:takeAll.ref})] : [],
+                row = usesFirst ? [...all, ...use, ...begin] : [...all, ...begin, ...use];
+            return row.length ? buttonRow(row) : '';
         },
         
         /** @private A section's heading's buttons, for the place key names (Maynard,
@@ -429,6 +433,8 @@
             } else if (a.take != null) {
                 out.take = one('take', tips.take(label, stack), a.take);
             }
+            // (All that's in a corpse, or a sack that isn't yours: Maynard, 12-27)
+            if (a.takeAll != null) out.uses.push(one('takeAll', tips.takeAll(label), a.takeAll, {ref:id}));
             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
             for (const craft of info.crafts) {
                 out.uses.push(one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n('btn-rag-craft', craft.name)));

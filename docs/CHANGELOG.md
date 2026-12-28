@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Take All** (Maynard, 12-27): a button in the Inventory for a corpse, or anything on the ground with things in it (on its card), and an open chest (by its name): each thing a take, till the points run out. What's worn, and what can't be carried, stays. (`Reach.playerTakeAll` was there, with no button since the Ragdoll.)
+- **Pick Pocket** works on an enemy it's flanking too (Maynard, 12-27), noticed or not.
+- Scrounger looks through a corpse with enemies about too. Fixed: taking the last scrap out of a corpse, enemies in sight, could now and then take something else out with it.
 - **Trees of traits for the crafting and travelling backgrounds** (Maynard, 12-27; to tune in play), each a trait point. So all but the scholar's have one:
   - urchin: Scrounger (first to look in a corpse, 15% to find something better among its scraps), then Pick Pocket (Use, next to an enemy that hasn't noticed you: a Stealth check for one thing it hasn't equipped; caught, its band knows of you)
   - acolyte: Second Dressing (treats a wound a second time), then Vigil (those next to it get their fatigue back twice as fast, resting or asleep)

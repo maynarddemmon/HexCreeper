@@ -113,7 +113,7 @@
                     text = i18n(e.success ? 'log-pick-lock' : 'log-pick-lock-fail', a, e.what, e.roll, e.chance) +
                         (e.broke ? ' ' + i18n('log-pick-broke', a) : '');
                     break;
-                case 'pick-pocket': text = i18n(e.success ? 'log-pick-pocket' : 'log-pick-pocket-fail', a, d, e.what, e.roll, e.chance); break;
+                case 'pick-pocket': text = i18n(e.success ? 'log-pick-pocket' : e.unaware ? 'log-pick-pocket-caught' : 'log-pick-pocket-fail', a, d, e.what, e.roll, e.chance); break;
                 case 'tumble': text = i18n('log-tumble', a, d); break;
                 case 'craft':
                     text = i18n(e.success ? 'log-craft' : e.kept ? 'log-craft-kept' : 'log-craft-fail', a, e.success ? e.got : e.what, e.from, e.roll, e.chance);

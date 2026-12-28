@@ -228,7 +228,7 @@
             nor left it there, and one will carry it now (carried). p: who's taking them. Returns
             them. */
         _takeFound: function({item, holder, top}, n, carried, p = null) {
-            if (p && !this.isYours(top)) this.pickOver(p, holder, top.holder); // (see Collect.js)
+            if (p && !this.isYours(top)) this.pickOver(p, holder, top.holder, item); // (see Collect.js)
             const finds = carried && !this.isYours(top) && !item.left, taken = this.takeOut(holder, item, n);
             this.unequip(taken);
             if (finds) this.goldFound += this.countOf({inventory:{items:[taken]}}, ITEM_GOLD);
@@ -418,7 +418,7 @@
         /*  Why piece p can't take all that's in the holder ref names (see reachHolder; not
             itself): '' if it can take something of it, else 'over', 'player', 'nowhere',
             'empty', 'worn' (all there is in it is: see moveProblem), 'ap', or why the first
-            thing in it doesn't fit (see addProblem). What's worn it leaves. */
+            thing in it can't be taken (see takeProblem). What's worn it leaves. */
         takeAllProblem: function(p, ref) {
             const from = p?.owner === 'player' && ref !== 'piece' ? this.reachHolder(p, ref, true) : null,
                 all = from ? this.takeAllFrom(from) : [],
@@ -437,7 +437,7 @@
             } else if (!this.canAfford(p, this.takeCost(p))) {
                 retval = 'ap';
             } else {
-                retval = items.some(it => !this.addProblem(p, it, 1)) ? '' : this.addProblem(p, items[0], 1);
+                retval = items.some(it => !this.takeProblem(p, it.id)) ? '' : this.takeProblem(p, items[0].id);
             }
             return retval;
         },
@@ -468,8 +468,10 @@
                 const from = this.reachHolder(p, ref),
                     cost = this.takeCost(p),
                     took = [];
+                // (Looked through first, so what's found there is taken too: see Collect.scrounge)
+                for (const top of this.reachHolders(p)) if (!this.isYours(top)) this.pickOver(p, from, top.holder);
                 for (const it of this.takeAllFrom(from).filter(i => !i.equipped)) {
-                    if (this.canAfford(p, cost) && !this.addProblem(p, it, 1)) {
+                    if (!this.takeProblem(p, it.id)) {
                         took.push(this._move(p, it.id, 'piece'));
                         this.spend(p, cost);
                     }

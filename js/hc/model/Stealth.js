@@ -99,10 +99,10 @@
         },
         
         /*  Whether piece p of yours can try to pick e's pocket: an enemy next to it, in reach,
-            that hasn't noticed your pieces, with something to lift, p with a trait for it and
-            the points. */
+            that hasn't noticed your pieces, or that p is flanking (Maynard, 12-27: see
+            Combat.isFlanking), with something to lift, p with a trait for it and the points. */
         canPickPocket: function(p, e) {
-            return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && this.isUnaware(e) &&
+            return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && (this.isUnaware(e) || this.isFlanking(p, e)) &&
                 this.adjacent(p, e) && this.inReach(p, e.x, e.y, this.heightOf(e)) && this.pocketsOf(e).length > 0;
         },
         
@@ -114,15 +114,15 @@
         /*  Piece p of yours tries to pick e's pocket (see canPickPocket), for an action: a
             Stealth check, and on a success it has one of the things there are (see pocketsOf),
             any as likely, a whole stack, on the ground under it if it can't carry it; failing,
-            e's band has noticed it (see alertBand). XP only for a success. Returns whether it
+            e's band has noticed it, if it hadn't (see alertBand). XP only for a success. Returns whether it
             tried. */
         playerPickPocket: function(p, e) {
             return this.doAction(p, this.canPickPocket(p, e), null, () => {
                 const {success, roll, chance} = this.skillCheck(p, SKILL_STEALTH, this.pickPocketDifficulty(e), 'success'),
                     all = this.pocketsOf(e), {item, holder} = all[Math.floor(this.combatRoll() * all.length)],
-                    what = success ? this.itemLabel(item) : '';
-                this.usedSkill(p, {kind:'pick-pocket', d:this.whoOf(e), what, success, roll, chance}, e.x, e.y,
-                    success ? '+' + what : i18n('fx-caught'));
+                    what = success ? this.itemLabel(item) : '', unaware = this.isUnaware(e);
+                this.usedSkill(p, {kind:'pick-pocket', d:this.whoOf(e), what, success, roll, chance, unaware}, e.x, e.y,
+                    success ? '+' + what : i18n(unaware ? 'fx-caught' : 'fx-nothing'));
                 if (success) {
                     if (!item.left) this.goldFound += this.countOf({inventory:{items:[item]}}, ITEM_GOLD);
                     this.giveItem(p, this.takeOut(holder, item));
