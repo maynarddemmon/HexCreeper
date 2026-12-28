@@ -68,12 +68,20 @@
             return this.shopsInReach(p).find(top => this.fixtureType(top.holder).shop.buys.includes(category)) ?? null;
         },
         
+        /*  What shop f sells piece p: its stock, but what it keeps for a few (it.special: its
+            kind's shop's specials, see Fixtures.js; Maynard, 12-27, a merchant's: "show me your
+            special wares"), only with a trait for it (see Traits.js, special), first. */
+        stockFor: function(p, f) {
+            const {items} = f.inventory, specials = items.filter(it => it.special);
+            return !specials.length ? items : [...this.traitHas(p, 'special') ? specials : [], ...items.filter(it => !it.special)];
+        },
+        
         /** @private Item id, in the stock of a shop piece p can trade with (not in
             something there): {item, holder (the shop), top (as shopsInReach has it)}, or
             null. */
         _stockItem: function(p, id) {
             for (const top of this.shopsInReach(p)) {
-                const item = top.holder.inventory.items.find(it => it.id === id);
+                const item = this.stockFor(p, top.holder).find(it => it.id === id);
                 if (item) return {item, holder:top.holder, top};
             }
             return null;
@@ -135,6 +143,7 @@
                 // (Carried as it is for now, then equipped: as what's taken to equip, see
                 // Equipment._takeToEquip)
                 const bought = this.takeOut(holder, item, n);
+                delete bought.special;
                 (p.inventory ??= {items:[]}).items.push(bought);
                 this._haggled(p, holder, item.kind, price);
                 const plan = this.equipPlan(p, bought, at);
@@ -174,7 +183,9 @@
                     price = this.tradePrice(p, item, n, 'buy'),
                     label = this.itemLabel(item, n);
                 this.removeKind(p, ITEM_GOLD, price);
-                this.putItem(p, this.takeOut(holder, item, n)); // (where it carries things: see Equipment.stow)
+                const bought = this.takeOut(holder, item, n);
+                delete bought.special;
+                this.putItem(p, bought); // (where it carries things: see Equipment.stow)
                 this._haggled(p, holder, item.kind, price);
                 this.fx(p.x, p.y, i18n('fx-buy', label, price), '--place-ink', {});
             });

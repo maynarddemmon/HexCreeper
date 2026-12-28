@@ -423,6 +423,7 @@
                 // if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
                 if (!Number.isInteger(piece.band)) delete piece.band;
+                if (Array.isArray(piece.heard)) piece.heard = [...piece.heard]; else delete piece.heard; // (see Needs.stirred)
                 if (!pkg.ORDERS.includes(piece.order)) delete piece.order; // (see AutoFight.js)
                 if (!pkg.PARENT_DEATHS.includes(piece.parentDeath)) delete piece.parentDeath;
                 // (An enemy's missiles: see Attacks.noteMissiles)

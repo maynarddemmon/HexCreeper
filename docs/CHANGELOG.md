@@ -4,6 +4,17 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Trees of traits for the crafting and travelling backgrounds** (Maynard, 12-27; to tune in play), each a trait point. Pick Pocket, Tumble and Distraction are to come:
+  - urchin: Scrounger (first to look in a corpse, 15% to find something better among its scraps)
+  - acolyte: Second Dressing (treats a wound a second time), then Vigil (those next to it get their fatigue back twice as fast, resting or asleep)
+  - artisan: Waste Not (what goes wrong uses nothing up), then Master's Hand (no workshop needed for perfect, or from broken)
+  - clan smith: Sunder (critical blows split armor); Keen Edge (a weapon it repairs to perfect does 1 more damage, till it's below good; Good Care will do for it too)
+  - miner: Tunneler (breaking through gives back a point); Stone Sense (knows the cave's shape 4 hexes round, through walls)
+  - farmhand: Good Harvest (half as much again); Tireless (tires half as fast; Hardy will do for it too)
+  - hermit: Iron Stomach (raw meat, mold and rot do no harm); Solitary (can't be flanked, alone)
+  - sailor: Strong Swimmer (swims as it walks, currents don't take it); Rigging Climber (climbs and jumps don't exhaust it)
+  - merchant: Connections (each shop keeps something special only it can buy); Retinue (one more follower; Commander will do for it too)
+  - forest warden: Light Sleeper (wakes as an enemy comes within 8 hexes, and those next to it); Silent Shot, after Light Step (killing one unawares with a shot or a throw doesn't rouse its band)
 - **Trees of traits for five more backgrounds** (Maynard, 12-27; to tune in play), each a trait point:
   - reaver: Cleave (killing one in melee, a free strike at another next to it), then Relentless (half a point more back for a kill)
   - soldier: Hold the Line (can't be flanked with one of its side next to it); Inspire (rallying, it rallies those next to it that are hurt)

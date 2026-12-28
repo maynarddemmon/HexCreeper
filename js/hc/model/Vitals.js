@@ -70,6 +70,7 @@
             isWounds: v => Array.isArray(v) && v.every(w => isObj(w) && Number.isInteger(w.id) &&
                 typeof w.type === 'string' && Number.isFinite(w.amount) && w.amount > 0 &&
                 typeof w.isCrit === 'boolean' && (w.treated === undefined || typeof w.treated === 'boolean') &&
+                (w.retreated === undefined || typeof w.retreated === 'boolean') &&
                 (w.hitAt === undefined || Number.isInteger(w.hitAt)))
         },
         

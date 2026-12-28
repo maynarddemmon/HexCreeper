@@ -297,7 +297,7 @@
                     // Combat.whoOf)
                     seen = this.inSight(p.x, p.y);
                 this.applyMoves(p, [[p.id, x, y]], true);
-                this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
+                if (!this.traitHas(p, 'unwinded')) this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
                 this.fx(x, y, 'jump', '--place-ink', {});
                 // (Landing, it may slip: see Prone.js)
                 this.slipStep(p);

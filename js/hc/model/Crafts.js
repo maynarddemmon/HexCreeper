@@ -58,14 +58,16 @@
         },
         
         /*  Piece p tries craft id, if it can (see craftProblem), for an action: what it takes
-            is used up either way. Logged, and shown. Returns whether it tried. */
+            is used up either way (but failing, with a trait for it: see Traits.js, thrifty).
+            Logged, and shown. Returns whether it tried. */
         playerCraft: function(p, id) {
             return this.doAction(p, !this.craftProblem(p, id), null, () => {
                 const craft = pkg.crafts.get(id), {from, into:what} = this.craftLabels(craft),
                     {success, roll, chance} = this.skillCheck(p, craft.skill, craft.difficulty, 'success');
-                for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, n);
-                const got = this.giveRolled(p, success ? craft.into : craft.spoiled, () => this.combatRoll()).join(', ');
-                this.usedSkill(p, {kind:'craft', what, from, got, success, roll, chance}, p.x, p.y, got || myt.I18N.get('fx-nothing'));
+                const kept = !success && this.traitHas(p, 'thrifty');
+                if (!kept) for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, n);
+                const got = kept ? '' : this.giveRolled(p, success ? craft.into : craft.spoiled, () => this.combatRoll()).join(', ');
+                this.usedSkill(p, {kind:'craft', what, from, got, success, roll, chance, ...kept ? {kept} : {}}, p.x, p.y, got || myt.I18N.get('fx-nothing'));
             });
         }
     });

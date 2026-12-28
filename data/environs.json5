@@ -519,11 +519,12 @@
 	//     from it, and it's drawn as a pool on its top: a font.
 	//   offerings: ["<fluid>", ...]: what it takes in, poured or wrung out onto its cell by
 	//     one of your pieces (not onto the ground), counted on it: an altar's blood.
-	//   shop: {"restock":n, "buys":[categories]}: it's a shop (a store's counter: see
+	//   shop: {"restock":n, "buys":[categories], "specials":[items]}: it's a shop (a store's counter: see
 	//     js/hc/model/Trade.js), with an inventory: its contents are its stock, new, rolled
 	//     again every n turns. A piece of yours next to it buys what's in it, and sells it
 	//     what it carries of the item categories it buys (see items.json5: value), in the
-	//     Inventory. Nothing in it can be got at any other way.
+	//     Inventory. Nothing in it can be got at any other way. specials, a list as contents
+	//     is, is what it shows only to one with a trait for it (Connections).
 	//   spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
 	//     "wanderRange", "aggroRange", "protectGenerator", "activeRange"}: it's a creature
 	//     generator (as in Gauntlet: see js/hc/model/map/spawn/LocalizedSpawnGenerator.js),
@@ -982,7 +983,12 @@
 			],
 			"shop":{
 				"restock":500,
-				"buys":["food", "drink", "weapon", "armor", "ammo", "tool", "medical", "material", "container", "jewelry"]
+				"buys":["food", "drink", "weapon", "armor", "ammo", "tool", "medical", "material", "container", "jewelry"],
+				// (What each shop keeps for a few: Maynard, 12-27, a merchant's connections)
+				"specials":[{"oneOf":[
+					{"kind":"short_bow", "quality":{"fine":70, "masterwork":30}}, {"kind":"crossbow", "quality":{"fine":70, "masterwork":30}},
+					{"kind":"pickaxe", "quality":{"fine":70, "masterwork":30}}, {"kind":"wooden_shield", "quality":{"fine":70, "masterwork":30}}
+				]}]
 			},
 			"fillColor":"#8a6a44",
 			"borderColor":"#4a3420"
@@ -1026,7 +1032,13 @@
 			],
 			"shop":{
 				"restock":500,
-				"buys":["weapon", "armor", "ammo"]
+				"buys":["weapon", "armor", "ammo"],
+				"specials":[{"oneOf":[
+					{"kind":"dagger", "quality":{"fine":60, "masterwork":40}}, {"kind":"short_sword", "quality":{"fine":60, "masterwork":40}},
+					{"kind":"long_sword", "quality":{"fine":60, "masterwork":40}}, {"kind":"greatsword", "quality":{"fine":60, "masterwork":40}},
+					{"kind":"spear", "quality":{"fine":60, "masterwork":40}}, {"kind":"steel_helm", "quality":{"fine":60, "masterwork":40}},
+					{"kind":"chain_shirt", "quality":{"fine":60, "masterwork":40}}, {"kind":"breastplate", "quality":{"fine":60, "masterwork":40}}
+				]}]
 			},
 			"fillColor":"#5b5f66",
 			"borderColor":"#2c2f35"
@@ -1080,7 +1092,11 @@
 			],
 			"shop":{
 				"restock":500,
-				"buys":["armor", "clothing"]
+				"buys":["armor", "clothing"],
+				"specials":[{"oneOf":[
+					{"kind":"leather_armor", "quality":{"fine":50, "masterwork":50}}, {"kind":"leather_gloves", "quality":{"fine":50, "masterwork":50}},
+					{"kind":"leather_boots", "quality":{"fine":50, "masterwork":50}}
+				]}]
 			},
 			"fillColor":"#8a5a3a",
 			"borderColor":"#4a2d1a"
@@ -1109,7 +1125,12 @@
 			],
 			"shop":{
 				"restock":500,
-				"buys":["medical", "drink"]
+				"buys":["medical", "drink"],
+				// (Nothing of its is made well or badly: something it wouldn't put on the counter)
+				"specials":[{"oneOf":[
+					{"kind":"glass_flask", "count":3, "contents":[{"kind":"acid", "count":250}]},
+					{"kind":"crystal_flask", "contents":[{"kind":"quicksilver", "count":250}]}
+				]}]
 			},
 			"fillColor":"#6f7f5a",
 			"borderColor":"#35422c"

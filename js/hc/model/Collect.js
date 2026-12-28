@@ -34,7 +34,13 @@
 (pkg => {
     'use strict';
     
-    const {ITEM_GOLD} = pkg;
+    const {I18N:{get:i18n}} = myt,
+        {ITEM_GOLD, rollBetween} = pkg,
+        
+        SCROUNGED = [35, 65], // how worn what's found among scraps is (see scrounge)
+        
+        // The kinds of item that come to scraps of kind on a corpse (see Items.js, tatters)
+        scrapKinds = kind => pkg.items.list().filter(k => k.tatters?.into === kind);
     
     pkg.Collect = new JS.Module('Collect', {
         /*  Whether item it can be flagged to auto-collect (it stacks). */
@@ -277,10 +283,60 @@
             }
         },
         
+        /*  Piece p looks through corpse (Maynard, 12-27: Scrounger), if it has a trait for it
+            (see Traits.js, scrounges) and none of yours has yet (corpse.picked, saved: nor
+            taken anything out of it, see Reach._takeFound; what's collected by itself
+            doesn't count): by that chance, one of the scraps loose in it turns out to be
+            something of what comes to such scraps (see scrapKinds), the cheaper the likelier,
+            worn. Logged, and shown. Returns what it found, or null. */
+        scrounge: function(p, corpse) {
+            const chance = corpse.picked ? 0 : this.traitSum(p, 'scrounges');
+            if (!(chance > 0)) return null;
+            corpse.picked = true;
+            const rng = this.rngFor('scrounge', corpse.id),
+                scraps = corpse.inventory.items.filter(it => !it.equipped && scrapKinds(it.kind).length);
+            if (!scraps.length || rng() * 100 >= chance) return null;
+            const scrap = scraps[Math.floor(rng() * scraps.length)], kinds = scrapKinds(scrap.kind),
+                odds = kinds.map(k => 1 / (1 + (k.value ?? 0)));
+            let r = rng() * odds.reduce((a, b) => a + b, 0), i = 0;
+            while (i < kinds.length - 1 && r >= odds[i]) r -= odds[i++];
+            this.takeOut(corpse, scrap, 1);
+            const it = this.makeItem(kinds[i].id);
+            if (this.isDurable(it)) this.setDurability(it, rollBetween(...SCROUNGED, rng));
+            this.addItem(corpse, it, true);
+            const label = this.itemLabel(it);
+            this.logCombat({kind:'scrounged', a:this.whoOf(p), what:label, corpse:this.itemName(corpse)});
+            this.fx(p.x, p.y, i18n('fx-scrounged', label), '--gain', {follow:p.id});
+            return it;
+        },
+        
+        /*  Piece p looks through each corpse on its cell or next to it, in reach (see
+            scrounge). */
+        scroungeAround: function(p) {
+            if (!(this.traitSum(p, 'scrounges') > 0)) return;
+            for (const {x, y} of this.cellsAround(p, 'hand')) {
+                for (const {item} of this._groundItems(x, y)) if (item.remainsOf && item.inventory) this.scrounge(p, item);
+            }
+        },
+        
+        /*  Piece p is taking something out of holder, or something in it, at the top of which
+            is ground: any corpse it's in has been picked over (see scrounge), by p first, if
+            it can. */
+        pickOver: function(p, holder, ground) {
+            for (const it of ground?.inventory?.items ?? []) {
+                if (it.remainsOf && it.inventory && !it.picked && (it === holder || this.findItem(it, holder.id))) {
+                    this.scrounge(p, it);
+                    it.picked = true;
+                }
+            }
+        },
+        
         /*  Each of your pieces collects all it can (see above), and looks in the corpses
             round it. */
         autoCollect: function() {
             if (this.over || this.enemyInSight()) return;
+            // (Those who look for more, before anything's taken: see scrounge)
+            for (const p of this.piecesOf('player')) if (!this.isDown(p)) this.scroungeAround(p);
             for (const p of this.piecesOf('player')) {
                 if (this.isDown(p)) continue;
                 this.searchAround(p);

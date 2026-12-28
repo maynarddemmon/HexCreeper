@@ -1,6 +1,6 @@
 # Traits, and buying them
 (What a trait can give: `model/Traits.js`, and Traits in [Stats and combat](combat.md). Buying them: Maynard, 12-27; `model/TraitPoints.js`, a module in Game.)
-- **The plan** (Maynard): each background has a starting trait; levels give points to buy traits; traits require others first; so what you buy makes a broad character or a deep one. Its boon lends the starting trait to those it leads, as it is (see [Boons](boons.md)). All but the scholar have one (its is to be some knowledge, not XP: Maynard, 12-27); the thief, the reaver, the soldier, the hunter, the noble and the pit fighter have more of a tree so far (Maynard, 12-27: to tune in play).
+- **The plan** (Maynard): each background has a starting trait; levels give points to buy traits; traits require others first; so what you buy makes a broad character or a deep one. Its boon lends the starting trait to those it leads, as it is (see [Boons](boons.md)). All but the scholar have one (its is to be some knowledge, not XP: Maynard, 12-27); the thief, the reaver, the soldier, the hunter, the noble, the pit fighter, and since, the rest, have more of a tree (Maynard, 12-27: to tune in play).
 - **Trait points** (`piece.traitPoints`, `{available, spent}`, saved): the rule `traitPointsPerLevel` at each level up, of the new level: 1 every second level. A piece from before there were any has those for its levels (`traitPoints`). Yours only; a follower comes with its own unspent, for you to spend.
 - **A trait for sale** has a **`cost`** (1; 2 for a starting trait, which its background has for nothing) and may have **`requires`**, `["a", "b|c"]`: all of them, of `"b|c"` either, so trees can join. One the piece has, from anywhere, isn't sold. What's bought is its own (`piece.traits`, by `gainTrait`: stats, skills and all), for good.
 - **Trees** (`traitTrees`): a trait shows under the first it requires; those that require nothing are roots, anyone's to buy.
@@ -14,5 +14,17 @@
   - Hunter: Clear Shot → Long Shot (`farAim` 0.5, of `rangePenalty`) → Pin Down (`pins`: the effect `pinned`, for the enemies' turn: it can't step, jump or leap, but attacks: `Movement.isPinned`).
   - Noble: Shield-bearer → Bodyguard (`guards` 25: `Combat.guardedBy`, on its feet, awake and with a quarter of its HP; the blow's rolled against it instead); Shield-bearer or Rally → Commander (`boonReach` 2).
   - Pit fighter: Brawler → Iron Fists (`fists` 2 to 6, if that's more than its own) → Throw Down (`shoves`: `Knockback.knockBack` a hex, by the target's weight and its chance to stand firm; into a hole too).
+- **The crafting and travelling backgrounds'** (Maynard, 12-27; tests/trait-trees.spec):
+  - Urchin: Quick Hands → Scrounger (`scrounges` 15: `Collect.scrounge`, by itself, with no enemy in sight, the first time it's next to a corpse nobody of yours has taken from, `corpse.picked`; what's auto-collected doesn't count. One scrap becomes something whose `tatters` come to it, the cheaper the likelier, 35 to 65 durability). To come: Pick Pocket.
+  - Acolyte: Healer's Touch → Second Dressing (`redresses`: `wound.retreated`) → Vigil (`restful` 2: `Needs.restFactor`, weariness too).
+  - Artisan: Good Care → Waste Not (`thrifty`: repairs and crafts) → Master's Hand (`masterly`: a kit still, away from a workshop).
+  - Clan smith: Armor Breaker → Sunder (`sunders` 30 durability off one thing it wears, by a critical blow in melee: `Durability.sunder`); Armor Breaker or Good Care → Keen Edge (`hones`: `item.keen`, 1 more damage whoever wields it, till below 75).
+  - Miner: Breaker → Tunneler (`breakAp` 1, as `killAp`: walls and fixtures); Breaker → Stone Sense (`stoneSense` 4: `Sight.senseStone`, as if seen before, but not what lies there).
+  - Farmhand: Strong Back → Good Harvest (`gathers` 1.5, a part by its chance); Strong Back or Hardy → Tireless (`tiring` 0.5).
+  - Hermit: Hardy → Iron Stomach (immunities to `poison.mold`, `poison.rotten` and `disease.parasite`, so to mold's spores too); Hardy → Solitary (`solitary` 3: `Combat.holdsLine`).
+  - Sailor: Sea Legs → Strong Swimmer (`swims`: `Terrain.moveCostAt`, `Swimming.currentOn`; it still has to keep afloat, a Swimming check); Sea Legs → Rigging Climber (`unwinded`).
+  - Merchant: Silver Tongue → Connections (`special`: a shop's `specials`, in environs.json5, `item.special`: `Trade.stockFor`); Silver Tongue or Commander → Retinue (`followers` 1, your character's only).
+  - Forest warden: Woodsman → Light Sleeper (`wakesAt` 8: `Needs.stirred`, for one that wasn't there before, so it can sleep near a band that stays put; none of those it wakes is wakeful after); Light Step → Silent Shot (`silentShot`: `Combat.strike`).
+  - Entertainer: Tumble and Distraction, to come.
 - **What a trait should be**: something a character can do that others can't, not a number a skill has already.
 - The tests play with no trait points (tests/test-rules.json5); `trait-points.spec` has the rule's.

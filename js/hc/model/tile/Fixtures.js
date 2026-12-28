@@ -148,13 +148,15 @@
       tall as the tallest: see Signs.js.
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
-    - shop: {"restock", "buys"}: it's a shop (a store's counter: see Trade.js), and needs
+    - shop: {"restock", "buys", "specials"}: it's a shop (a store's counter: see Trade.js), and needs
       an inventory. What's in it is its stock, its contents, new (not worn), rolled when
       it's made and again every restock turns (restockAt, saved: on the schedule, see
       Schedule.js),
       dropping what was there. It can't be got at but by buying (nothing in it taken,
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
-      categories it buys (see items.json5: itemCategories).
+      categories it buys (see items.json5: itemCategories). specials: a list of items
+      (none, if not given), rolled with its stock, that it shows only to a few
+      (item.special: see Trade.stockFor).
     - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire
       (Maynard, 12-26: see Recruits.js): how many there are in all, here or away, how many
       turns each stays here and stays away, [min, max] each, and the names they're given.
@@ -405,8 +407,9 @@
         
         // (A shop's: see above)
         parseShop = v => v === undefined ? null :
-            isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) ?
-                {restock:v.restock, buys:[...v.buys]} : undefined,
+            isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) &&
+            pkg.Items.parseItemList(v.specials) ?
+                {restock:v.restock, buys:[...v.buys], specials:pkg.Items.parseItemList(v.specials)} : undefined,
         
         // (A board's of adventurers for hire: see above)
         parseForHire = v => v === undefined ? null :
@@ -599,7 +602,7 @@
                         'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +
                         'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
-                    ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories)}'],
+                    ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories), specials (a list of items, if given)}'],
                     ['forHire', own.forHire !== undefined, 'should be {people, here, away ([min, max] turns, at least 1), names}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
@@ -780,6 +783,7 @@
             if (kind.inventory) {
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng, kind.shop ? null : CONTENTS_WORN); // (see Durability.js)
+                if (kind.shop) this.stockSpecials(f, rng);
             }
             if (kind.shop) {
                 f.restockAt = this.turn + kind.shop.restock;
@@ -1455,8 +1459,20 @@
             const kind = this.fixtureType(f);
             f.inventory = {items:[]};
             this.rollItems(f, kind.contents, Math.random);
+            if (kind.shop) this.stockSpecials(f, Math.random);
             f.restockAt = this.turn + (kind.shop?.restock ?? Infinity);
             this.schedule('restock', f);
+        },
+        
+        /*  Shop f gets what it keeps for a few (its kind's shop's specials: see shop, and
+            Trade.stockFor), rolled by rng. */
+        stockSpecials: function(f, rng) {
+            const got = {inventory:{items:[]}};
+            this.rollItems(got, this.fixtureType(f).shop.specials, rng);
+            for (const it of got.inventory.items) {
+                it.special = true;
+                f.inventory.items.push(it);
+            }
         },
         
         /*  How much liquid fixture f holds (see holds), in mL (0 for one that holds none). */

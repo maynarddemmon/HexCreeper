@@ -114,7 +114,7 @@
                         (e.broke ? ' ' + i18n('log-pick-broke', a) : '');
                     break;
                 case 'craft':
-                    text = i18n(e.success ? 'log-craft' : 'log-craft-fail', a, e.success ? e.got : e.what, e.from, e.roll, e.chance);
+                    text = i18n(e.success ? 'log-craft' : e.kept ? 'log-craft-kept' : 'log-craft-fail', a, e.success ? e.got : e.what, e.from, e.roll, e.chance);
                     break;
                 case 'butcher':
                 case 'harvest':
@@ -165,6 +165,8 @@
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)
                 case 'guarded': text = i18n('log-guarded', a, d); break;
+                case 'scrounged': text = i18n('log-scrounged', a, e.what, e.corpse); break;
+                case 'stirred': text = i18n('log-stirred', a); break;
                 case 'floored': text = i18n('log-floored', a, d); break;
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;

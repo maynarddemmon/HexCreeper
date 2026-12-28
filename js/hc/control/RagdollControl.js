@@ -887,7 +887,7 @@
             
             /*  Piece q's wounds what's of kind could treat (any kind p carries, if none's
                 given), the worst first: critical ones, then the most HP. */
-            woundsFor = (q, kind = null) => (kind ? game.treatable(q, kind) : game.treatKinds(p).flatMap(k => game.treatable(q, k)))
+            woundsFor = (q, kind = null) => (kind ? game.treatable(q, kind, p) : game.treatKinds(p).flatMap(k => game.treatable(q, k, p)))
                 .filter((w, i, all) => all.findIndex(x => x.id === w.id) === i)
                 .sort((a, b) => Number(!!b.isCrit) - Number(!!a.isCrit) || b.amount - a.amount),
             
@@ -899,7 +899,7 @@
                     const kind = treatKindOf(act.src);
                     for (const key of ['holder:piece', ...[...snap.holders.values()].filter(h => h.party).map(h => 'holder:' + h.ref)]) {
                         const q = treatPiece(key);
-                        if (q && game.treatable(q, kind).length) {
+                        if (q && game.treatable(q, kind, p).length) {
                             const ok = game.canTreat(p, q, kind);
                             map.set(key, {ok, text:ok ? '' : why('ap'), label:i18n('btn-end-treat-tgt')});
                         }
@@ -908,7 +908,7 @@
                     const q = treatPiece(act.tgt), seen = new Set();
                     for (const info of snap.items.values()) {
                         const kind = treatKindOf('item:' + info.id);
-                        if (!kind || seen.has(kind) || !q || !game.treatable(q, kind).length) continue;
+                        if (!kind || seen.has(kind) || !q || !game.treatable(q, kind, p).length) continue;
                         seen.add(kind);
                         const ok = game.canTreat(p, q, kind);
                         map.set('item:' + info.id, {ok, text:ok ? '' : why('ap'), label:i18n('btn-end-treat-src')});

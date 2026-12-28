@@ -95,6 +95,27 @@
             return this._sight;
         },
         
+        /*  Your pieces with a trait for it (see Traits.js, stoneSense; not asleep) come to know
+            the shape of what's round them, through walls: each cell within so many hexes is
+            one you've seen (seenCells), out of sight, but not what lies on its ground (see
+            Items.seenGroundAt), nor its fixtures (they're found by sight: see
+            Fixtures.revealFixtures). */
+        senseStone: function() {
+            if (!VISION.fog || this.over) return;
+            const {seenCells, rememberedGround, ground} = this.world;
+            for (const p of this.piecesOf('player')) {
+                const n = this.isAsleep(p) ? 0 : this.traitSum(p, 'stoneSense');
+                if (!(n > 0)) continue;
+                const sight = this.cellsInSight();
+                for (const {x, y} of this.cellsNear(p, n)) {
+                    const k = this.key(x, y);
+                    if (seenCells.has(k) || sight.has(k)) continue;
+                    seenCells.add(k);
+                    if (ground.get(k)?.inventory.items.length) rememberedGround.set(k, {x, y, inventory:{items:[]}});
+                }
+            }
+        },
+        
         /*  What your pieces see through bridges (see Terrain.cellsNear): {via (bridge -> the
             keys of the cells seen through it, on its twin's side), from (bridge -> where
             the pieces that see through it are, [{x, y}]), direct (the keys of those seen

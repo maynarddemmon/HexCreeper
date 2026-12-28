@@ -221,7 +221,7 @@
             currentBrinkLeast rule's mm a turn runs there, it takes nobody. */
         currentOn: function(p, x = p.x, y = p.y) {
             const liquid = this.liquidOn(x, y), current = this.world.currents.get(this.key(x, y));
-            if (!liquid || !current) return null;
+            if (!liquid || !current || this.traitHas(p, 'swims') && this.canSwimIn(x, y)) return null; // (see Traits.js)
             const [vx, vy] = current, flux = Math.hypot(vx, vy),
                 speed = this.currentSpeed(flux, liquid.mm),
                 rules = this.gameMap.rules,

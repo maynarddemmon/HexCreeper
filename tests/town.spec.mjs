@@ -140,7 +140,7 @@ test('the apothecary, in the building north-east of the general store: its count
             of = kind => all.filter(f => f.subtype === kind), [apothecary] = of('apothecary_counter'), [store] = of('store_counter'),
             [ax, ay] = hc.hex.center(apothecary.x, apothecary.y), [sx, sy] = hc.hex.center(store.x, store.y),
             // (What's in each vial, or the thing)
-            stock = f => [...new Set(f.inventory.items.map(it => Object.keys(g.liquidIn(it)?.parts ?? {})[0] ?? it.kind))].sort(),
+            stock = f => [...new Set(f.inventory.items.filter(it => !it.special).map(it => Object.keys(g.liquidIn(it)?.parts ?? {})[0] ?? it.kind))].sort(),
             medical = ['bandage', 'holy_water', 'wormwood_tonic'];
         // (From the door, over open floor, to beside it)
         const door = of('town_door').sort((a, b) => g.cellDist(a, apothecary) - g.cellDist(b, apothecary))[0],

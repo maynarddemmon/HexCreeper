@@ -155,7 +155,7 @@
             // (Each by its own height, for wading: see Swimming.wadeFactor)
             const mult = Math.max(...m.moves.map(([id, x, y]) => {
                 const q = this.pieces.get(id);
-                return this.stepCost(...posOf(id), x, y, this.heightOf(q), this.traitHas(q, 'roughGround')) * this.gripCost(this.gripOf(q), x, y);
+                return this.stepCost(...posOf(id), x, y, this.heightOf(q), this.traitHas(q, 'roughGround'), this.traitHas(q, 'swims')) * this.gripCost(this.gripOf(q), x, y);
             }));
             return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
         },
@@ -350,8 +350,12 @@
             return {count, per, adj:per ? -per * count : 0};
         },
         
-        /*  Whether piece d, at (x, y), can't be flanked there (see flanking). */
+        /*  Whether piece d, at (x, y), can't be flanked there, with traits for it (see
+            flanking, Traits.js): with one of its side next to it, or with none within so many
+            hexes. */
         holdsLine: function(d, x = d.x, y = d.y) {
+            const alone = this.traitSum(d, 'solitary');
+            if (alone > 0 && !this.nearPieces().some(q => q !== d && q.owner === d.owner && this.cellDist(q, {x, y}) <= alone)) return true;
             return this.traitHas(d, 'holdsLine') && this.neighbors(x, y).some(([nx, ny]) => {
                 const q = this.pieceAt(nx, ny);
                 return !!q && q !== d && q.owner === d.owner;
@@ -392,7 +396,7 @@
                 // (And what its weapon's condition adds, and how well it's made: see
                 // Durability.js, Quality.js)
                 weapon = this.attackingWith(a, attack),
-                bonus = extra + (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon) +
+                bonus = extra + (rule ? this.attackRule(rule, a, attack) : 0) + (this.conditionOf(weapon)?.damage ?? 0) + this.qualityDamage(weapon) + this.keenDamage(weapon) +
                     this.boonOf(a, 'damage'); // (what one that leads it adds: see Boons.js)
             return Object.entries(dice ?? {}).map(([type, raw], i) => ({
                 type, raw, min:Math.max(0, raw[0] + (i ? 0 : bonus)), max:Math.max(0, raw[1] + (i ? 0 : bonus))
@@ -791,8 +795,11 @@
             return this.flight(a, attack, x, y, () => {
                 // (What stops it, before d's band knows of a, hit or miss: see sneakExtra,
                 // Stealth.js)
-                const guard = this.guardOf(d, a, attack);
-                this.alertBand(d);
+                const guard = this.guardOf(d, a, attack),
+                    // (Killed unawares by one with a trait for it, its band's none the wiser: see
+                    // Traits.js, silentShot)
+                    quiet = !!attack && attack.kind !== 'melee' && this.isUnaware(d) && this.traitHas(a, 'silentShot');
+                if (!quiet) this.alertBand(d);
                 let lost = [], broken = false;
                 const crit = outcome === OUTCOME_CRIT,
                     entry = {a:this.whoOf(a), d:this.whoOf(d), roll, chance, ...crit ? {crit} : {}};
@@ -815,11 +822,12 @@
                     if (hit.parts.some(h => h.immune)) this.fx(d.x, d.y, i18n('fx-immune'), '--miss', {});
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
-                        lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack));
+                        lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack), {quiet});
                         // (Blast, sonic: see Knockback.js; and with traits for them, unarmed,
                         // any hit a hex, and a critical one knocks it down; and a critical
                         // shot pins it, through the enemies' turn for one of yours, through
                         // yours for an enemy's: see Traits.js, shoves, floors, pins)
+                        if (crit && (!attack || attack.kind === 'melee') && this.pieces.has(d.id)) this.sunder(a, d);
                         const fists = (!attack || attack.kind === 'melee') && this.attackSkill(a, attack) === SKILL_UNARMED;
                         this.knockBack(d, a, hit.parts, fists && this.traitHas(a, 'shoves') ? [1, 1] : null);
                         if (crit && attack?.kind === 'ranged' && this.pieces.has(d.id) && this.traitHas(a, 'pins')) {
@@ -836,6 +844,7 @@
                         this.fx(d.x, d.y, '0', '--miss', {bump:{from:a}});
                     }
                 }
+                if (quiet && this.pieces.has(d.id)) this.alertBand(d);
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y, broken);
                 return lost;
             });

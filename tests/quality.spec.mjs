@@ -104,7 +104,7 @@ test('picked in the Inventory, a weapon says its damage and armor what it stops,
     await expect(card(armor)).toContainText('Armor: physical 3');
 });
 
-test('the data\'s: each cave\'s first map has plain chests, its second iron-bound, its third ornate, with something of its own; and the blacksmith sells fine work, never masterwork', async ({page}) => {
+test('the data\'s: each cave\'s first map has plain chests, its second iron-bound, its third ornate, with something of its own; and the blacksmith sells fine work, never masterwork (but to a merchant: see trait-trees.spec)', async ({page}) => {
     await startGame(page, {realData:true});
     for (const cave of CAVES) {
         for (const n of [1, 2, 3]) {
@@ -116,7 +116,7 @@ test('the data\'s: each cave\'s first map has plain chests, its second iron-boun
     }
     const r = await page.evaluate(() => {
         const g = hc.app.game, grades = new Set();
-        for (let i = 0; i < 40; i++) for (const it of g.makeFixture(0, 0, 'blacksmith_counter').inventory.items) grades.add(it.quality ?? 'plain');
+        for (let i = 0; i < 40; i++) for (const it of g.makeFixture(0, 0, 'blacksmith_counter').inventory.items.filter(it => !it.special)) grades.add(it.quality ?? 'plain');
         const worth = kind => {
             let sum = 0;
             for (let i = 0; i < 300; i++) for (const it of g.makeFixture(0, 0, kind).inventory.items) sum += g.itemValue(it) ?? 0;

@@ -280,6 +280,8 @@
             upper, weariness builds up by the fatigueWeariness rule's share of it, rounded up
             to the hundredth (see Weariness, above). */
         tickNeed: function(p, need, delta) {
+            // (Slower, with a trait for it: see Traits.js, tiring)
+            if (need === 'fatigue' && delta < 0) delta *= this.traitTimes(p, 'tiring');
             if (need === 'fatigue' && delta < 0 && this.needValue(p, need) <= this.needBounds(p, need).upper) {
                 // (Less a hair, so a share that comes out whole isn't rounded up past it.)
                 this.changeWeariness(p, Math.ceil(-delta * Math.max(0, this.needRule('fatigueWeariness', p)) - 1e-9));
@@ -295,6 +297,7 @@
             for (const p of this.mapPieces()) {
                 if (this.hasNeeds(p) && this.pieces.has(p.id) && !this.over) {
                     if (this.effectOn(p, EFFECT_NODDING_OFF) && this.seesEnemy(p)) this.wake(p);
+                    this.stirred(p);
                     const asleep = this.isAsleep(p),
                         // (Resting or asleep, fatigue doesn't go down.)
                         still = asleep || this.isResting(p),
@@ -364,7 +367,7 @@
             const {upper, max} = this.needBounds(p, 'fatigue'),
                 top = Math.min(upper, max),
                 v = this.needValue(p, 'fatigue'),
-                gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p));
+                gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p)) * this.restFactor(p);
             p.restedTurns = (p.restedTurns ?? 0) + 1;
             this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, top - v)));
             if (this.needValue(p, 'fatigue') >= top) this.removeEffect(p, EFFECT_RESTING);
@@ -377,6 +380,13 @@
             this.removeEffect(p, EFFECT_RESTING);
             this.wake(p);
             this.startCooldowns(p);
+        },
+        
+        /*  How many times as fast piece p's rest or sleep does it good: the most of what those
+            of its side next to it have a trait for (see Traits.js, restful), or 1. */
+        restFactor: function(p) {
+            return Math.max(1, ...this.neighbors(p.x, p.y).map(([x, y]) => this.pieceAt(x, y))
+                .filter(q => q && q !== p && q.owner === p.owner).map(q => this.traitTimes(q, 'restful')));
         },
         
         // ---- Cooldowns (see above) ----
@@ -470,6 +480,7 @@
                 this.removeEffect(p, EFFECT_SETTLING);
                 this.removeEffect(p, EFFECT_RESTING);
                 this.addEffect(p, EFFECT_NODDING_OFF, this.nodOffTurns(p));
+                this._heard(p);
             }
             return done;
         },
@@ -485,10 +496,11 @@
             wakes. */
         sleepTurn: function(p) {
             const stat = p.vitals.fatigue,
-                lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)));
+                eased = this.restFactor(p),
+                lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)) * eased);
             p.sleptTurns = (p.sleptTurns ?? 0) + 1;
             this.changeWeariness(p, -lifts);
-            this.changeNeed(p, 'fatigue', Math.max(0, VITAL_UNIT * this.sleepRule('sleepingEffectFatigue', p)));
+            this.changeNeed(p, 'fatigue', Math.max(0, VITAL_UNIT * this.sleepRule('sleepingEffectFatigue', p)) * eased);
             if (!this.weariness(p) && stat.isFull()) this.wake(p);
         },
         
@@ -500,6 +512,38 @@
                 this.removeEffect(p, EFFECT_SLEEPING);
                 this.startCooldowns(p);
             }
+        },
+        
+        /*  Piece p of yours, asleep, with a trait for it (Maynard, 12-27: Light Sleeper; see
+            Traits.js, wakesAt), wakes as an enemy comes within so many hexes: one that wasn't
+            when it lay down, or the last time it was asked (p.heard, their ids, saved), so it
+            can sleep near those that stay where they are. It rouses those of yours next to
+            it, and none of them is wakeful after. Not one that's passed out. Returns whether
+            it woke. */
+        stirred: function(p) {
+            if (!this.isAsleep(p) || this.isPassedOut(p)) return false;
+            const was = p.heard ?? [], now = this._heard(p),
+                e = now.map(id => this.pieces.get(id)).find(q => !was.includes(q.id));
+            if (!e) return false;
+            this.logCombat({kind:'stirred', a:this.whoOf(p)});
+            this.fx(p.x, p.y, i18n('fx-stirred'), '--alert', {follow:p.id});
+            for (const q of [p, ...this.neighbors(p.x, p.y).map(([x, y]) => this.pieceAt(x, y))]) {
+                if (q?.owner !== 'player' || !this.isAsleep(q) || this.isPassedOut(q)) continue;
+                delete q.sleptTurns;
+                this.wake(q);
+            }
+            delete p.heard;
+            return true;
+        },
+        
+        /** @private The enemies within piece p's wakesAt (see stirred), their ids, kept. */
+        _heard: function(p) {
+            const n = this.traitSum(p, 'wakesAt');
+            if (!(n > 0)) {
+                delete p.heard;
+                return [];
+            }
+            return p.heard = this.piecesOf('enemy').filter(e => this.cellDist(p, e) <= n).map(e => e.id);
         },
         
         /*  Whether piece p would see an enemy, if it were awake (in its sight: see

@@ -348,6 +348,141 @@
 			"requires":["iron_fists"],
 			"shoves":true
 		},
+		// The crafting and travelling backgrounds' (Maynard, 12-27; Pick Pocket, Tumble and
+		// Distraction are to come)
+		"scrounger":{
+			"name":"Scrounger",
+			"description":"First to look through a corpse, it may find something better among the scraps.",
+			"cost":1,
+			"requires":["quick_hands"],
+			"scrounges":15
+		},
+		"second_dressing":{
+			"name":"Second Dressing",
+			"description":"Can treat a wound that's been treated once more.",
+			"cost":1,
+			"requires":["healers_touch"],
+			"redresses":true
+		},
+		"vigil":{
+			"name":"Vigil",
+			"description":"Those of its side next to it get their fatigue back twice as fast, resting or asleep.",
+			"cost":1,
+			"requires":["second_dressing"],
+			"restful":2
+		},
+		"waste_not":{
+			"name":"Waste Not",
+			"description":"A repair or a craft that goes wrong uses nothing up.",
+			"cost":1,
+			"requires":["good_care"],
+			"thrifty":true
+		},
+		"masters_hand":{
+			"name":"Master's Hand",
+			"description":"Needs no workshop to bring a thing up to perfect, or back from broken: a kit will do.",
+			"cost":1,
+			"requires":["waste_not"],
+			"masterly":true
+		},
+		"sunder":{
+			"name":"Sunder",
+			"description":"Its critical blows in melee split the armor or the shield of what they hit.",
+			"cost":1,
+			"requires":["armor_breaker"],
+			"sunders":30
+		},
+		"keen_edge":{
+			"name":"Keen Edge",
+			"description":"A weapon it repairs to perfect does 1 more damage, till it's worn below good.",
+			"cost":1,
+			"requires":["armor_breaker|good_care"],
+			"hones":true
+		},
+		"tunneler":{
+			"name":"Tunneler",
+			"description":"Breaking through a wall, a door or the like gives it back an action point.",
+			"cost":1,
+			"requires":["breaker"],
+			"breakAp":1
+		},
+		"stone_sense":{
+			"name":"Stone Sense",
+			"description":"Knows the shape of the cave 4 hexes round it, through walls.",
+			"cost":1,
+			"requires":["breaker"],
+			"stoneSense":4
+		},
+		"good_harvest":{
+			"name":"Good Harvest",
+			"description":"Gets half as much again harvesting and butchering.",
+			"cost":1,
+			"requires":["strong_back"],
+			"gathers":1.5
+		},
+		"tireless":{
+			"name":"Tireless",
+			"description":"Tires half as fast.",
+			"cost":1,
+			"requires":["strong_back|hardy"],
+			"tiring":0.5
+		},
+		"iron_stomach":{
+			"name":"Iron Stomach",
+			"description":"Raw meat, mold and rot do it no harm.",
+			"cost":1,
+			"requires":["hardy"],
+			"immunities":{"poison.mold":100, "poison.rotten":100, "disease.parasite":100}
+		},
+		"solitary":{
+			"name":"Solitary",
+			"description":"Can't be flanked with none of its side within 3 hexes.",
+			"cost":1,
+			"requires":["hardy"],
+			"solitary":3
+		},
+		"strong_swimmer":{
+			"name":"Strong Swimmer",
+			"description":"Swims and wades as easily as it walks, and no current carries it off.",
+			"cost":1,
+			"requires":["sea_legs"],
+			"swims":true
+		},
+		"rigging_climber":{
+			"name":"Rigging Climber",
+			"description":"Climbing and jumping don't exhaust it.",
+			"cost":1,
+			"requires":["sea_legs"],
+			"unwinded":true
+		},
+		"connections":{
+			"name":"Connections",
+			"description":"Each shop shows it something special that it keeps for a few.",
+			"cost":1,
+			"requires":["silver_tongue"],
+			"special":true
+		},
+		"retinue":{
+			"name":"Retinue",
+			"description":"Your character's: you can have one more follower.",
+			"cost":1,
+			"requires":["silver_tongue|commander"],
+			"followers":1
+		},
+		"light_sleeper":{
+			"name":"Light Sleeper",
+			"description":"Wakes as an enemy comes within 8 hexes, and wakes those next to it.",
+			"cost":1,
+			"requires":["woodsman"],
+			"wakesAt":8
+		},
+		"silent_shot":{
+			"name":"Silent Shot",
+			"description":"Killing an enemy that hasn't noticed your party with a shot or a throw doesn't rouse the rest of its band.",
+			"cost":1,
+			"requires":["light_step"],
+			"silentShot":true
+		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{
 			"name":"Fire-born",

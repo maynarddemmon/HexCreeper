@@ -488,7 +488,7 @@
                 }
                 for (const c of climbs) {
                     const q = this.pieces.get(c.id);
-                    if (q) this.addEffect(q, EFFECT_EXHAUSTED, this.climbExhaustion(c.rise));
+                    if (q && !this.traitHas(q, 'unwinded')) this.addEffect(q, EFFECT_EXHAUSTED, this.climbExhaustion(c.rise));
                 }
                 if (check && !check.success && this.pieces.has(climb.id)) {
                     this.fall(this.pieces.get(climb.id), this.fallHeight(climb, check), check, seen);
@@ -508,7 +508,10 @@
                         // (A hit roll first, as at a piece: see Attacks.strikeThing)
                         const still = h.solid ? this.terrainAt(h.target.x, h.target.y) === h.target :
                             this.gameMap.fixtures.get(this.key(h.target.x, h.target.y)) === h.target;
-                        if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) broken++;
+                        if (still && this.strikeThing(h.attacker, h.target, !!h.solid, h.attack ?? null)) {
+                            broken++;
+                            this.givesBack(h.attacker, 'breakAp');
+                        }
                     } else if (this.pieces.has(h.target.id)) {
                         // (Melee, as its weapon has it: a pike next to it, say; see
                         // Attacks.attackOption)
@@ -553,7 +556,7 @@
         // Wounds; and hurt), and it bleeds for those it had (see Bodies.bleed). With
         // skill (the id of the skill attacker hit it with), a piece of yours earns of an
         // enemy's damage share, by the HP it took (see Skills.damaged).
-        damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING} = {}) {
+        damage: function(target, dmg, attacker, skill = null, {type = DAMAGE_BLUDGEONING, quiet = false} = {}) {
             if (this.isPerson(target)) return []; // (see People.js)
             const hp = target.vitals.hp, was = hp.value, span = Math.max(1, hp.effectiveMax - hp.min),
                 parts = Array.isArray(dmg) ? dmg : [{type, crit:0, dmg}];
@@ -562,7 +565,7 @@
             if (attacker && attacker.owner !== target.owner) {
                 target.struckOn = this.turn;
                 if (this.cellDist(attacker, target) > 1) target.shotOn = this.turn;
-                this.alertBand(target); // (see Stealth.js)
+                if (!quiet) this.alertBand(target); // (see Stealth.js; quiet, Combat.strike)
             }
             for (const part of parts) if (part.crit > 0) this.addWound(target, part.type, part.crit, true);
             for (const part of parts) if (part.dmg > 0) this.addWound(target, part.type, part.dmg);
@@ -609,17 +612,22 @@
             this.recomputeRanks();
             // (Killing one of the other side gives it points back, with a trait for it: once it has
             // paid for the blow, see Combat.spend; Traits.js, killAp)
-            const back = attacker && attacker.owner !== target.owner && this.pieces.has(attacker.id) ? this.traitSum(attacker, 'killAp') : 0;
-            if (back) {
-                attacker.killAp = (attacker.killAp ?? 0) + Math.round(back * AP_UNIT);
-                this.fx(attacker.x, attacker.y, i18n('fx-kill-ap', back), '--gain', {follow:attacker.id});
-            }
+            if (attacker && attacker.owner !== target.owner) this.givesBack(attacker, 'killAp');
             const enemies = lost.filter(g => g.owner !== 'player');
             if (skill && attacker?.owner === 'player' && enemies.length) {
                 const xp = enemies.reduce((n, g) => n + this.killXp(g), 0);
                 this.pendingKills.push({killerId:attacker.id, skill, count:enemies.length, xp});
             }
             return lost;
+        },
+        
+        /*  What piece p has just done gives it points back, by its traits' field (killAp,
+            breakAp: see Traits.js), once it's paid for (see Combat.spend: p.killAp). */
+        givesBack: function(p, field) {
+            const back = this.pieces.has(p.id) ? this.traitSum(p, field) : 0;
+            if (!back) return;
+            p.killAp = (p.killAp ?? 0) + Math.round(back * AP_UNIT);
+            this.fx(p.x, p.y, i18n('fx-kill-ap', back), '--gain', {follow:p.id});
         },
         
         /*  What happens to the pieces linked to piece p when it dies (one of
@@ -639,6 +647,7 @@
             // (And the tiles of the maps its bridges go to, where your pieces could see into
             // them: see Sight.lookouts)
             for (const m of this.nearMaps()) this.withMap(m, () => m.tileGenerator.piecesMoved());
+            this.senseStone(); // (see Sight.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.piecesMoved();
         },

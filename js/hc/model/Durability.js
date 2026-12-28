@@ -47,6 +47,7 @@
         
         // The most and least durability
         WHOLE = 100,
+        KEEN = 75,  // less durability than this, and a keen edge is gone (see keenDamage)
         
         // [min, max] of durabilities (0 to WHOLE)
         isRange = range(intBetween(0, WHOLE));
@@ -152,7 +153,13 @@
             } else {
                 it.durability = v;
             }
+            if (v < KEEN) delete it.keen;
         },
+        
+        /*  What a weapon's keen edge adds to its damage (Maynard, 12-27): 1, if somebody with
+            a trait for it (see Traits.js, hones) brought it to perfect (it.keen, saved: see
+            Repair.playerRepair), till it's worn below good (KEEN: see setDurability). */
+        keenDamage: function(it) {return it?.keen ? 1 : 0;},
         
         /*  Item it, which piece p has (or had) equipped, may wear (see above): {hard (the DR
             of what it hit: 0 for a piece), solid (whether that's a wall or the ground), tool
@@ -172,9 +179,15 @@
             if (!(rng() * 100 < chance * this.traitTimes(p, 'wear'))) return 0;
             const rolled = rollBetween(...kind.durability.loss, rng),
                 loss = Math.max(0, Math.round(this.rule('wearLoss', {loss:rolled, solid:+solid, tool:+tool, fumble:+fumble}) || 0));
-            if (!loss) return 0;
+            return this.wearBy(p, it, loss);
+        },
+        
+        /*  Item it, which piece p has (or had) equipped, loses loss durability; said, if its
+            condition's another now. Returns loss. */
+        wearBy: function(p, it, loss) {
+            if (!(loss > 0)) return 0;
             const was = this.conditionOf(it);
-            this.setDurability(it, d - loss);
+            this.setDurability(it, this.durabilityOf(it) - loss);
             const now = this.conditionOf(it);
             if (now !== was && now.name !== was.name) {
                 const label = this.itemName({...it, count:1, durability:WHOLE});
@@ -182,6 +195,20 @@
                 if (now.broken) this.fx(p.x, p.y, i18n('fx-broke', label), '--miss', {follow:p.id});
             }
             return loss;
+        },
+        
+        /*  Attacker a's critical blow in melee has landed on piece d: with a trait for it (see
+            Traits.js, sunders), one of the pieces of armor, shields too, d has equipped, any
+            as likely, loses that much durability. Returns it, or null. */
+        sunder: function(a, d) {
+            const loss = this.traitSum(a, 'sunders'),
+                worn = loss > 0 ? this.equipment(d).filter(it => this.itemKind(it).category === 'armor' && this.durabilityOf(it) > 0) : [],
+                it = worn[Math.floor(this.rngFor('sunder', d.id, this.turn, this.combatRolls)() * worn.length)] ?? null;
+            if (it) {
+                this.fx(d.x, d.y, i18n('fx-sundered', this.itemName({...it, durability:undefined})), '--dmg', {});
+                this.wearBy(d, it, loss);
+            }
+            return it;
         },
         
         /** @private How many times item it has rolled to wear this turn, counting this one

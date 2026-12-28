@@ -225,8 +225,10 @@
         /** @private N of the item found (see reachItem) are taken out of where they are, to go
             somewhere else, no longer equipped or held (the rest of a stack held still is).
             The gold in them is found (see Items.js: goldFound) if none of your pieces had it,
-            nor left it there, and one will carry it now (carried). Returns them. */
-        _takeFound: function({item, holder, top}, n, carried) {
+            nor left it there, and one will carry it now (carried). p: who's taking them. Returns
+            them. */
+        _takeFound: function({item, holder, top}, n, carried, p = null) {
+            if (p && !this.isYours(top)) this.pickOver(p, holder, top.holder); // (see Collect.js)
             const finds = carried && !this.isYours(top) && !item.left, taken = this.takeOut(holder, item, n);
             this.unequip(taken);
             if (finds) this.goldFound += this.countOf({inventory:{items:[taken]}}, ITEM_GOLD);
@@ -242,7 +244,7 @@
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
                 to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), item),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this.carrierRoom(p, found, ref), count)),
-                label = this.itemLabel(item, n), moved = this._takeFound(found, n, carried);
+                label = this.itemLabel(item, n), moved = this._takeFound(found, n, carried, p);
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
             // one, it can be again: see Collect.js)
             if (carried) {

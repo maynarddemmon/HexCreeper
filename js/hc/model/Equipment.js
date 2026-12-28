@@ -371,7 +371,7 @@
             can get at, which it doesn't carry) to equip it, carried as it is for now.
             Returns it. */
         _takeToEquip: function(p, found) {
-            const moved = this._takeFound(found, found.item.count, true);
+            const moved = this._takeFound(found, found.item.count, true, p);
             delete moved.left;
             this.decayIn(moved, p);
             (p.inventory ??= {items:[]}).items.push(moved);

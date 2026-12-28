@@ -209,7 +209,7 @@
         followers: function() {return this.allPiecesOf('player').filter(p => p.id !== this.playerCoreId);},
         followersMost: function() {
             const core = this.getPlayerCore();
-            return core ? Math.max(0, this.statRule('followersMost', core)) : 0;
+            return core ? Math.max(0, this.statRule('followersMost', core)) + this.traitSum(core, 'followers') : 0; // (see Traits.js)
         },
         
         // ---- Joining you ----

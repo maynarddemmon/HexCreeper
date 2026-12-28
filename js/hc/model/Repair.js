@@ -81,31 +81,36 @@
         /*  Why piece p can't repair item id (see above): '' if it can, else 'over',
             'player', 'missing', 'unworn' (it doesn't wear), 'whole' (it's as good as it
             gets), 'untrained' (it can't use the skill for it: Maynard, 12-20), 'workshop' (the next condition takes a workshop, and there's none next to
-            it), 'nokit' (no kit for it, and no workshop) or 'ap'. */
+            it, nor has it a trait to do without: see Traits.js, masterly), 'nokit' (no kit for it, and no workshop) or 'ap'. */
         repairProblem: function(p, id) {
             const it = p?.owner === 'player' ? this.findItem(p, id)?.item : null,
                 odds = this.repairOdds(p, id);
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !it ? 'missing' :
                 !this.isDurable(it) ? 'unworn' : !odds ? 'whole' : !this.canUseSkill(p, odds.skill) ? 'untrained' :
-                odds.target.repair.workshop && !odds.workshop ? 'workshop' : !odds.workshop && !odds.kit ? 'nokit' :
+                odds.target.repair.workshop && !odds.workshop && !this.traitHas(p, 'masterly') ? 'workshop' : !odds.workshop && !odds.kit ? 'nokit' :
                 !this.canAfford(p, this.repairCost(p)) ? 'ap' : '';
         },
         
         /*  Piece p tries to repair item id, if it can (see repairProblem): a check of its
             skill (see repairOdds); on a success, it's at the next condition's least. Away
-            from a workshop, a kit is used up either way. Only a success earns XP. Logged,
-            and shown. Returns whether it tried. */
+            from a workshop, a kit is used up either way (but failing, with a trait for it: see
+            Traits.js, thrifty). A weapon brought to perfect may be keen (hones: see
+            Durability.keenDamage). Only a success earns XP. Logged, and shown. Returns whether it tried. */
         playerRepair: function(p, id) {
             return this.doAction(p, !this.repairProblem(p, id), () => this.repairCost(p), () => {
                 const {item} = this.findItem(p, id),
                     {skill, target, difficulty, kit} = this.repairOdds(p, id),
                     name = this.itemName({...item, durability:undefined}),
                     {success, roll, chance} = this.skillCheck(p, skill, difficulty, 'success');
-                if (kit) this.removeKind(p, kit.kind, 1);
-                if (success) this.setDurability(item, target.min);
+                const used = kit && (success || !this.traitHas(p, 'thrifty')) ? kit : null;
+                if (used) this.removeKind(p, used.kind, 1);
+                if (success) {
+                    this.setDurability(item, target.min);
+                    if (!this.repairTarget(item) && this.itemKind(item).role === 'weapon' && this.traitHas(p, 'hones')) item.keen = true;
+                }
                 this.logCombat({
                     kind:'repair', a:this.whoOf(p), item:name, success, condition:target.name, roll, chance,
-                    kit:kit ? this.itemKind(kit).name : null
+                    kit:used ? this.itemKind(used).name : null
                 });
                 this.fx(p.x, p.y, i18n(success ? 'fx-repaired' : 'fx-repair-failed', name), success ? '--gain' : '--miss', {});
             });

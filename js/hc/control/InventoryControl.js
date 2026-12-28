@@ -162,7 +162,8 @@
                     // bought (Buy), for what all of it costs; what's in it is in its label
                     // ("flask (250 mL of ale)"), not rows of its own: not its parts, but what's
                     // in them (Maynard, 12-16: not "breeches (pocket, pocket, pocket, pocket)")
-                    stockRows = shop => rows(shop, false).map(row => {
+                    // (But what it keeps from p: see Trade.stockFor)
+                    stockRows = shop => rows({...shop, inventory:{items:game.stockFor(p, shop)}}, false).map(row => {
                         const it = shop.inventory.items.find(i => i.id === row.id),
                             inside = [...(it.inventory?.items ?? []).filter(i => !game.itemKind(i).innate),
                                 ...game.holdingParts(it).flatMap(part => part.inventory?.items ?? [])]
@@ -382,7 +383,7 @@
                         },
                         craft:id => {
                             const craft = pkg.crafts.get(id), {from, into, spoiled} = game.craftLabels(craft);
-                            return i18n('tip-craft', into, from, game.checkChance(p, craft.skill, craft.difficulty),
+                            return i18n(game.traitHas(p, 'thrifty') ? 'tip-craft-thrifty' : 'tip-craft', into, from, game.checkChance(p, craft.skill, craft.difficulty),
                                 pkg.skills.get(craft.skill).name, spoiled, cost(game.actionCost(p)));
                         },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(

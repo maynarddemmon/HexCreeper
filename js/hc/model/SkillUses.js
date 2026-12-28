@@ -110,11 +110,13 @@
         },
         
         /** @private Rolls list (an item list: see Items.parseItemList) with rng, giving
-            what comes of it to piece p (what it can't carry falls under it). Returns the
-            labels of what it got. */
-        giveRolled: function(p, list, rng) {
+            what comes of it to piece p (what it can't carry falls under it), each times as
+            many as times says (a part of one, by its chance). Returns the labels of what it
+            got. */
+        giveRolled: function(p, list, rng, times = 1) {
             const got = {inventory:{items:[]}};
             this.rollItems(got, list, rng);
+            if (times !== 1) for (const it of got.inventory.items) if (!this.isDurable(it)) it.count = Math.max(1, Math.floor(it.count * times + rng()));
             const labels = got.inventory.items.map(it => this.itemLabel(it));
             for (const it of got.inventory.items) this.giveItem(p, it);
             return labels;
@@ -144,9 +146,11 @@
         },
         
         /*  Piece q's wounds the kind of item with id kind could treat: of a type it treats,
-            not treated yet (see above). */
-        treatable: function(q, kind) {
-            return (q?.wounds ?? []).filter(w => this.treatRange(kind, w.type) && !w.treated);
+            not treated yet (see above); or by piece p, with a trait for it (see Traits.js,
+            redresses), treated only once (w.retreated: twice). */
+        treatable: function(q, kind, p = null) {
+            const again = !!p && this.traitHas(p, 'redresses');
+            return (q?.wounds ?? []).filter(w => this.treatRange(kind, w.type) && (!w.treated || again && !w.retreated));
         },
         
         /*  Whether piece p (yours) can treat piece q (wound id woundId of it, with the kind
@@ -157,7 +161,7 @@
         canTreat: function(p, q, kind = null, woundId = null) {
             return this.canAct(p, 'treatCost') && q?.owner === 'player' && this.inReach(p, q.x, q.y, this.heightOf(q)) &&
                 this.treatKinds(p).some(k => (kind === null || k === kind) &&
-                    this.treatable(q, k).some(w => woundId === null || w.id === woundId));
+                    this.treatable(q, k, p).some(w => woundId === null || w.id === woundId));
         },
         
         /*  What treating a wound costs piece p: an action, times its traits' treating (see
@@ -169,7 +173,7 @@
             could. */
         treatActions: function(p, q) {
             return this.canTreat(p, q) ?
-                this.treatKinds(p).flatMap(k => this.treatable(q, k).map(w => TREAT + k + ':' + w.id)) : [];
+                this.treatKinds(p).flatMap(k => this.treatable(q, k, p).map(w => TREAT + k + ':' + w.id)) : [];
         },
         
         /*  A treat Use action's name (see treatActions) as {kind, woundId}, or null if it
@@ -238,6 +242,7 @@
                         n = Math.max(0, (outcome === OUTCOME_CRIT ? max : this.rollRange(min, max)) + bonus);
                     if (outcome === OUTCOME_CRIT && wound.isCrit) this.setCritical(q, wound, false);
                     entry.hp = this.heal(q, n, {crit:true, treats:w => w === wound});
+                    if (wound.treated) wound.retreated = true;
                     wound.treated = true;
                     this.removeKind(p, kind, 1);
                     this.earnUseXp(p, SKILL_FIRST_AID, difficulty, true);
@@ -315,7 +320,7 @@
                 const table = pkg.species.get(it.remainsOf.species).butchered,
                     what = this.itemName(it),
                     {success, roll, chance} = this.skillCheck(p, SKILL_BUTCHERING, table.difficulty),
-                    got = success ? this.giveRolled(p, table.items, this.rngFor('butcher', it.id)) : [];
+                    got = success ? this.giveRolled(p, table.items, this.rngFor('butcher', it.id), this.traitTimes(p, 'gathers')) : [];
                 it.butchered = true;
                 this.usedSkill(p, {kind:'butcher', what, success, roll, chance, got}, x, y,
                     got.length ? got.join(', ') : i18n('fx-nothing'));
@@ -342,7 +347,7 @@
                     rng = this.rngFor('harvest', this.key(f.x, f.y), this.turn),
                     {success, roll, chance} = this.skillCheck(p, SKILL_HARVESTING, harvest.difficulty,
                         f.harvested ? 'none' : 'always'),
-                    got = success ? this.giveRolled(p, harvest.items, rng) : [],
+                    got = success ? this.giveRolled(p, harvest.items, rng, this.traitTimes(p, 'gathers')) : [],
                     {min, max} = harvest.regrow;
                 f.state = {...f.state, grown:false};
                 f.regrowAt = this.turn + rollBetween(min, max, rng);

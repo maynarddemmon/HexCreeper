@@ -58,6 +58,20 @@
             boonReach    how many hexes further its boons reach (see Boons.boonRange)
             guards       the chance (in %) it takes a blow meant for one of its side next to
                          it (see Combat.guardedBy)
+            scrounges    the chance (in %) it finds something better than scraps in a corpse
+                         it's the first of yours to look through (see Collect.scrounge)
+            sunders      durability its critical blows in melee take off what their target
+                         wears (see Durability.sunder)
+            breakAp      action points back for breaking a wall or a fixture (see
+                         Game.applyHits)
+            stoneSense   how many hexes round it it knows the shape of, through walls (see
+                         Sight.senseStone)
+            solitary     it can't be flanked with none of its side within so many hexes (see
+                         Combat.holdsLine)
+            followers    more followers you can have, your character's (see
+                         Recruits.followersMost)
+            wakesAt      asleep, it wakes as an enemy comes within so many hexes (see
+                         Needs.stirred)
         What something of its is times, multiplied together:
             seenFrom     how far an enemy sees it from (see Stealth.noticeChance)
             handling     what equipping, taking, dropping and transferring cost it, and
@@ -69,6 +83,11 @@
             carry        how much it can carry (see Items.inventoryLimits)
             breaks       its damage to walls and fixtures (see Combat.toolBonus)
             farAim       what range takes off its aim (see Attacks.attackKit)
+            tiring       how fast its fatigue goes down (see Needs.tickNeed)
+            restful      how fast those of its side next to it get their fatigue back,
+                         resting or asleep (the most of any: see Needs.restFactor)
+            gathers      how much it gets harvesting and butchering (see
+                         SkillUses.giveRolled)
         A share:
             shareShield  of what its shield gives it, that those of its side next to it
                          get (see Attacks.sharedShield; the most of any)
@@ -91,6 +110,18 @@
                          Combat.flanking)
             inspires     rallying, it rallies those of its side next to it that are hurt
                          (see Combat.playerRally)
+            redresses    it can treat a wound that's been treated once more (see
+                         SkillUses.treatable)
+            thrifty      a repair or a craft of its that fails uses nothing up (see
+                         Repair.js, Crafts.js)
+            masterly     it needs no workshop for a repair that takes one (see Repair.js)
+            hones        a weapon it repairs to perfect is keen (see Durability.keenDamage)
+            swims        swimming and wading cost it no more than walking, and no current
+                         carries it off (see Swimming.js)
+            unwinded     a climb or a jump doesn't exhaust it (see Effects.js)
+            special      shops sell it what they keep for a few (see Trade.js)
+            silentShot   what it kills with a shot or a throw, that hadn't noticed your
+                         pieces, doesn't rouse its band (see Combat.strike)
         And "fists", what it strikes with unarmed, dice by damage type, if that's more than
         its own (see Attacks.attackDamage).
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
@@ -146,9 +177,12 @@
         FIELDS = ['resistance', 'armor', 'immunities'],
         // What it can do that others can't (see above): numbers added, factors multiplied (and
         // a share), and whether
-        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards'],
-        FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield'],
-        FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires'],
+        SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards',
+            'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt'],
+        FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
+            'gathers'],
+        FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires',
+            'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'unwinded', 'special', 'silentShot'],
         // The attributes a trait (or a species) can give a base for, and adjust
         BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],
         ADJS = ['heightAdj', 'statsAdj'],
