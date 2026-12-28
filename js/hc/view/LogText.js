@@ -169,6 +169,12 @@
                 case 'guarded': text = i18n('log-guarded', a, d); break;
                 case 'scrounged': text = i18n('log-scrounged', a, e.what, e.corpse); break;
                 case 'stirred': text = i18n('log-stirred', a); break;
+                // (What eats metal: see MetalEaters.js)
+                case 'ate-metal': text = i18n('log-ate-metal', a, e.what); break;
+                case 'corroded': text = i18n('log-corroded', a, d, e.what, e.n); break;
+                case 'ate-carried': text = i18n('log-ate-carried', a, d, e.what); break;
+                case 'grew': text = i18n('log-grew', a, e.into); break;
+                case 'generator-spent': text = i18n('log-generator-spent', lowerFirst(e.what)); break;
                 case 'floored': text = i18n('log-floored', a, d); break;
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;

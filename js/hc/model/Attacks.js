@@ -616,12 +616,13 @@
         },
         
         /*  Where what piece a throws or shoots (attack) at what's by (x, y) lands, by the
-            outcome of its roll (against chance): there, but for a throw that misses
+            outcome of its roll (against chance): there, but for a throw (or an attack of its
+            own that splashes: see Traits.js) that misses
             (Maynard, 12-12), which lands astray (see strayCell): from (x, y), as many
             hexes as the throwStray rule's (of missBy, how much the roll missed by); a
             fumble, from a, 1 to 3. [x, y]. */
         landingOf: function(a, attack, [x, y], roll, chance, outcome) {
-            if (attack?.kind !== 'thrown' || (outcome !== OUTCOME_MISS && outcome !== OUTCOME_FUMBLE)) return [x, y];
+            if ((attack?.kind !== 'thrown' && !attack?.innate?.splash) || (outcome !== OUTCOME_MISS && outcome !== OUTCOME_FUMBLE)) return [x, y];
             if (outcome === OUTCOME_FUMBLE) return this.strayCell(a.x, a.y, 1 + Math.floor(this.combatRoll() * 3));
             const n = Math.round(this.rule('throwStray', {missBy:Math.max(1, roll - chance)}));
             return this.strayCell(x, y, Number.isFinite(n) ? Math.max(1, n) : 1);
@@ -722,10 +723,7 @@
             by it at once, its kind's splashHit for that ring (% of a roll of each fluid's
             immersion: see Swimming.splashOn). Returns the cells it splashed: [[x, y]]. */
         splash: function(x, y, it) {
-            const kind = this.itemKind(it),
-                shares = [...kind.splash ?? [100]],
-                hits = kind.splashHit ?? [100],
-                parts = {};
+            const kind = this.itemKind(it), parts = {};
             for (const c of it.inventory?.items ?? []) {
                 if (this.isLiquid(c)) {
                     for (const [f, ml] of Object.entries(c.parts)) parts[f] = (parts[f] ?? 0) + ml;
@@ -733,7 +731,16 @@
                     this.addItem(this.groundAt(x, y, true), c, true);
                 }
             }
+            return this.splashLiquid(x, y, parts, kind.splash ?? [100], kind.splashHit ?? [100]);
+        },
+        
+        /*  Liquid of these parts ({fluid:mL}) bursts at (x, y): shares of it (%) on the cell
+            and each ring round it, doing hits (% of a roll) at once to those there (see
+            splash). A flask's, or an attack's of a piece's own (see Traits.js, splash).
+            Returns the cells it splashed: [[x, y]]. */
+        splashLiquid: function(x, y, parts, shareList, hits) {
             if (!Object.keys(parts).length) return [];
+            const shares = [...shareList];
             const rings = this.splashRings(x, y, shares.length);
             for (let r = shares.length - 1; r > 0; r--) {
                 if (!rings[r].length) {
@@ -754,15 +761,19 @@
         },
         
         /*  The fluids of the liquid item it holds (see Items.liquidIn): {fluid:mL}, {} if
-            none. */
+            none. Or those of the splash of it, a piece's own attack (see Traits.js). */
         fluidsIn: function(it) {
+            if (it.splash) {
+                return Object.fromEntries(Object.entries(pkg.liquids.sharesOf(it.splash.liquid) ?? {}).map(([f, s]) => [f, s * it.splash.ml]));
+            }
             return {...this.liquidIn(it)?.parts ?? {}};
         },
         
         /*  Whether item it, thrown, could break and splash something that hurts (a glass
-            flask of acid: a fluid with an immersion, see splash, Swimming.immersionOf). */
+            flask of acid: a fluid with an immersion, see splash, Swimming.immersionOf); or
+            whether it, a piece's own attack, does (see Traits.js, splash). */
         isBomb: function(it) {
-            return !!this.itemKind(it).shatters && Object.keys(this.fluidsIn(it)).some(f => pkg.items.get(f)?.immersion);
+            return (!!it.splash || !!this.itemKind(it).shatters) && Object.keys(this.fluidsIn(it)).some(f => pkg.items.get(f)?.immersion);
         },
         
         /*  The cells a splash at (x, y) reaches (see splash): (x, y), then each ring round
@@ -795,14 +806,15 @@
             {chance, fluids, cells:[{x, y, hit}]}; or null if it holds no liquid, or can't
             break. */
         splashOf: function(it, x, y) {
-            const kind = this.itemKind(it),
+            // (A piece's own attack that splashes always does)
+            const own = it.splash, kind = own ? {splash:own.shares, splashHit:own.hits} : this.itemKind(it),
                 fluids = this.fluidsIn(it);
-            if (!kind.shatters || !Object.keys(fluids).length) return null;
+            if (!(own || kind.shatters) || !Object.keys(fluids).length) return null;
             const hits = kind.splashHit ?? [100],
                 cells = this.splashRings(x, y, (kind.splash ?? [100]).length)
                     .flatMap((ring, r) => ring.map(([cx, cy]) => ({x:cx, y:cy, hit:(hits[r] ?? 0) / 100})))
                     .filter(c => c.hit > 0);
-            return {chance:this.shatterChance(it, this.hardnessAt(x, y)) / 100, fluids, cells};
+            return {chance:own ? 1 : this.shatterChance(it, this.hardnessAt(x, y)) / 100, fluids, cells};
         },
         
         /*  The cell next to t on the way from piece a: next to t (through a bridge too), a
@@ -819,9 +831,12 @@
             doesn't break: see above); into a hole, it's lost; broken (a fumble's: see
             Combat.fumble), it's gone. What's thrown may break as it lands, by its shatters
             (see shatterChance: on what's at (x, y), and struck, the wall or fixture it hit,
-            if any: see hardnessAt), splashing what it held (see splash). */
+            if any: see hardnessAt), splashing what it held (see splash). An attack of its
+            own that splashes does there. */
         spendMissile: function(p, attack, x, y, broken = false, struck = null) {
             let one = null;
+            const own = attack.innate?.splash;
+            if (own && !this.isBottomless(x, y)) this.splashLiquid(x, y, this.fluidsIn(attack.innate), own.shares, own.hits);
             if (attack.kind === 'thrown') {
                 // (From what it carries, or what it's in: a bandolier)
                 one = this.useUp(p, this.findItem(p, attack.item.id)?.holder ?? p, attack.item, 1);

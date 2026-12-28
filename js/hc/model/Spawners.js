@@ -21,12 +21,19 @@
     
     pkg.Spawners = new JS.Module('Spawners', {
         /*  Each creature generator in the current map has its turn (see
-            LocalizedSpawnGenerator.tick), at the end of the turn. */
+            LocalizedSpawnGenerator.tick), at the end of the turn. One that's free is gone
+            once it's made its last. */
         tickSpawners: function() {
             const m = this.gameMap;
             for (const f of [...this.fixturesToTick(m).spawners]) {
                 if (m.fixtures.get(this.key(f.x, f.y)) === f) {
                     new pkg.LocalizedSpawnGenerator(this, m, f).tick();
+                    const {spawner, name} = this.fixtureType(f);
+                    if (spawner.free && f.holds && f.spawned >= f.holds) {
+                        if (f.revealedAt != null) this.logCombat({kind:'generator-spent', what:name});
+                        this.removeFixture(f);
+                        this.world.changed();
+                    }
                 }
             }
         },
@@ -40,8 +47,10 @@
         /*  Those of your pieces (in the current map and those bridged to it) that enemy e
             goes after: with a leash, those within its aggro of its generator's cell, or
             those threatening the generator, for a guard while there are any (see above);
-            without, all of them. */
+            without, all of them. One that eats metal goes by its own rule: see
+            MetalEaters.preyOf. */
         leashTargets: function(e) {
+            if (this.eatsOf(e)) return this.preyOf(e);
             const leash = this.leashOf(e),
                 players = this.piecesOf('player');
             if (!leash) return players;
@@ -51,14 +60,15 @@
         },
         
         /*  The creature generators you know of (see Fixtures.fixtureAt) in your sight (or,
-            without fog, those on the current map): each an enemy in sight, for what stops
+            without fog, those on the current map), but those whose spawn roams free (they
+            don't fight for it: see Fixtures.js, spawner): each an enemy in sight, for what stops
             for one (Maynard, 12-11): collecting, Go to and Explore (see Collect.js,
             AutoPilot.js). */
         generatorsInSight: function() {
             const sight = this.cellsInSight(),
                 m = this.gameMap;
             return [...(sight ? m.fixtures.values() : m.own(m.fixtures))].filter(f => f.revealedAt != null &&
-                !!this.fixtureType(f).spawner && (!sight || sight.has(this.key(f.x, f.y))));
+                !!this.fixtureType(f).spawner && !this.fixtureType(f).spawner.free && (!sight || sight.has(this.key(f.x, f.y))));
         },
         
         /*  Those of your pieces threatening the creature generator on cell home ({x, y}): within

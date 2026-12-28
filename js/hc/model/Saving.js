@@ -423,6 +423,10 @@
                 // if it has them and they're usable
                 if (typeof piece.enemyId !== 'string') delete piece.enemyId;
                 if (!Number.isInteger(piece.band)) delete piece.band;
+                // (What eats metal, and what a creature generator let go: see MetalEaters.js,
+                // LocalizedSpawnGenerator.js)
+                if (!isNum(piece.eaten)) delete piece.eaten;
+                if (!pkg.isObj(piece.from) || ![piece.from.x, piece.from.y].every(Number.isInteger)) delete piece.from; else piece.from = {...piece.from};
                 if (Array.isArray(piece.heard)) piece.heard = [...piece.heard]; else delete piece.heard; // (see Needs.stirred)
                 if (!pkg.ORDERS.includes(piece.order)) delete piece.order; // (see AutoFight.js)
                 if (!pkg.PARENT_DEATHS.includes(piece.parentDeath)) delete piece.parentDeath;

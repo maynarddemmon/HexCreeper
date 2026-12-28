@@ -21,6 +21,7 @@
         Decayable.js  what rots, and when
         Fixtures.js   heals, harms, doors and other fixtures
         Spawners.js   creature generators, and what they spawn staying near them
+        MetalEaters.js  the enemies that eat metal
         Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
         Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
@@ -71,7 +72,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.MetalEaters, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -154,6 +155,7 @@
             this.gameMap.tileGenerator.start();
             this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
             this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
+            this.placeNest(this.gameMap); // (see MetalEaters.js)
             this.emitGases(true); // (fires that are never let go out: see Gases.js)
             this.revealFixtures();
             this.gameMap.spawnGenerator.start();
@@ -342,6 +344,7 @@
                 m.tileGenerator.start();
                 this.settleSpills(m);
                 this.clearBurnt(m);
+                this.placeNest(m);
                 this.emitGases(true);
                 this.revealFixtures();
                 m.spawnGenerator.start();

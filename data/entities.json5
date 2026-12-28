@@ -503,6 +503,38 @@
 			"requires":["light_step"],
 			"silentShot":true
 		},
+		// What eats metal (Maynard, 12-27: see js/hc/model/MetalEaters.js)
+		"metal_eater":{
+			"name":"Metal Eater",
+			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on.",
+			"eats":{"smells":10, "near":3},
+			"corrodes":[10, 25]
+		},
+		"metal_eater_larva":{
+			"name":"Metal Eater, larva",
+			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on. Grown on enough of it, it's a Skarumam.",
+			"eats":{"smells":10, "near":3, "grows":{"into":"skarumam", "grams":2500}},
+			"corrodes":[5, 15]
+		},
+		// Acid (Maynard, 12-27: the Skarumam's, for any creature: "attack", with its "splash", is
+		// in js/hc/model/Traits.js; the blood itself is its species' "body")
+		"acid_blood":{
+			"name":"Acid Blood",
+			"description":"What runs in this creature is acid, so acid does nothing to it. Mind where it bleeds.",
+			"immunities":{"acid":100}
+		},
+		"acid_spitter":{
+			"name":"Acid Spitter",
+			"description":"This creature spits a gout of acid that bursts where it lands, over all around. It takes a few turns to bring up more.",
+			"attack":{"name":"spits acid", "damage":{"acid":[1, 4]}, "increment":3, "cooldown":[4, 6], "color":"#9ac22a",
+				"splash":{"liquid":"acid", "ml":1500, "shares":[40, 60], "hits":[100, 50]}}
+		},
+		"acid_spitter_small":{
+			"name":"Acid Spitter, small",
+			"description":"This creature spits a little acid that bursts where it lands. It takes a few turns to bring up more.",
+			"attack":{"name":"spits acid", "increment":3, "cooldown":[4, 6], "color":"#9ac22a",
+				"splash":{"liquid":"acid", "ml":500, "shares":[40, 60], "hits":[100, 50]}}
+		},
 		// What lives in the fire and ice caverns (Maynard, 12-22)
 		"fire_born":{
 			"name":"Fire-born",
@@ -941,6 +973,36 @@
 			"description":"An ogre that weighs less than it should. Nobody's asked it how.",
 			"traits":["wind_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#a8f0c0"}
+		},
+		// The rust monsters (Maynard, 12-27: see js/hc/model/MetalEaters.js), the grown one and
+		// its larva
+		"skarumam":{
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":4000}]}],
+			"name":"Skarumam",
+			"description":"A thing of plates and feelers, the color of old iron, that lives on metal.",
+			"traits":["creature_medium"],
+			"height":[0.9, 1.2],
+			"damage":{"piercing":[1, 6]},
+			"attackSkill":"bite",
+			"stats":{
+				"str":[6, 11, 18],
+				"agl":[4, 8, 14],
+				"con":[8, 13, 18]
+			}
+		},
+		"ixskaru":{
+			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":1500}]}],
+			"name":"Ixskaru",
+			"description":"The larva of a Skarumam: soft in the joints yet, and always hungry.",
+			"traits":["creature_small"],
+			"height":[0.4, 0.6],
+			"damage":{"piercing":[1, 4]},
+			"attackSkill":"bite",
+			"stats":{
+				"str":[3, 7, 14],
+				"agl":[4, 10, 16],
+				"con":[5, 10, 15]
+			}
 		},
 		"creeper":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":2000}]}],
@@ -1403,6 +1465,33 @@
 			"morale":0,
 			"trained":["dodge"],
 			"favored":["claws"]
+		},
+		// The rust monsters (Maynard, 12-27: see js/hc/model/MetalEaters.js): armor, so that
+		// penetration tells; but fire, cold, acid and shock don't meet armor, so resistance to those
+		"skarumam":{
+			"name":"Skarumam",
+			"description":"It eats metal: what's left lying about, then what you've got on. Wood and leather it doesn't care for.",
+			"species":"skarumam",
+			"traits":["metal_eater", "acid_blood", "acid_spitter"],
+			"hp":20,
+			"xp":25,
+			"level":3,
+			"morale":0,
+			"armor":{"KINETIC":5},
+			"resistance":{"MATERIAL":5},
+			"favored":["bite", "throwing"]
+		},
+		"ixskaru":{
+			"name":"Ixskaru",
+			"description":"A Skarumam's larva. It eats metal, and grows on it.",
+			"species":"ixskaru",
+			"traits":["metal_eater_larva", "acid_blood", "acid_spitter_small"],
+			"hp":8,
+			"xp":8,
+			"morale":0,
+			"armor":{"KINETIC":3},
+			"resistance":{"MATERIAL":3},
+			"favored":["bite", "throwing"]
 		},
 		"goblin":{
 			"name":"Goblin",

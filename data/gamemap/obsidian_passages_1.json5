@@ -6,6 +6,8 @@
 	// js/hc/model/map/tile/PassagesTileGenerator.js.)
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.5,
+	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
+	"nest":"black_stalagmite",
 	"tileGenerator":{
 		"type":"passages",
 		"maxSize":1800,

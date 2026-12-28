@@ -54,7 +54,7 @@
                 from = way.bridge ? [a.x + way.bridge.move[0], a.y + way.bridge.move[1]] : [a.x, a.y],
                 ms = way.dist * MISSILE.HEX_MS,
                 dur = pkg.animMs(Math.min(MISSILE.MAX_MS, Math.max(MISSILE.MIN_MS, ms)));
-            this.fx(x, y, '', '--missile', {missile:{from, ...it ? this.missileLook(it) : {shape:'wave', size:0.45, width:0.06, color:attack.innate.color}}, dur, bump:{from:a}});
+            this.fx(x, y, '', '--missile', {missile:{from, ...it ? this.missileLook(it) : {...attack.innate.splash ? {shape:'dot', size:0.18, width:0.06} : {shape:'wave', size:0.45, width:0.06}, color:attack.innate.color}}, dur, bump:{from:a}});
             this.actionTakes(dur + pkg.animMs(ANIM.BUMP_MS));
             return dur;
         },

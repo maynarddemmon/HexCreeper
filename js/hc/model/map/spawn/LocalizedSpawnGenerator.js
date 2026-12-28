@@ -17,6 +17,12 @@
     it tries again next turn. The first time it's active its countdown starts at its
     spawnRate. Once it's made its maxSpawned (0, no limit) it makes no more.
     
+    One that's free (Maynard, 12-27: the Skarumam's) spawns wherever your pieces are on its
+    map, and what it spawns isn't leashed to it, but roams the map (piece.from, {x, y}, its
+    cell, to know it by), as many levels over its kind's as the map's other enemies are. Its
+    maxSpawned can be [least, most], rolled for each (f.holds, saved); and once it's made the
+    last of them, a free one is gone (see Spawners.tickSpawners).
+    
     What it spawns is leashed to it (piece.leash, saved with the piece: see Spawners.js):
     {x, y}, its cell, where it is in the world; and each piece's own wander and aggro,
     rolled from its wanderRange and aggroRange, and guard, whether it guards it (its
@@ -46,8 +52,11 @@
                 s = this.spawner,
                 mc = this.mapCells,
                 home = mc.where(f);
-            if (!s || (s.maxSpawned && (f.spawned ?? 0) >= s.maxSpawned) ||
-                !mc.nearPlayers().some(p => mc.cellDist(p, home) <= s.activeRange)) return null;
+            if (!s) return null;
+            const most = f.holds ??= typeof s.maxSpawned === 'number' ? s.maxSpawned :
+                rollBetween(s.maxSpawned.min, s.maxSpawned.max, this.game.rngFor('spawner-holds', f.x, f.y));
+            if ((most && (f.spawned ?? 0) >= most) ||
+                !(s.free || mc.nearPlayers().some(p => mc.cellDist(p, home) <= s.activeRange))) return null;
             f.spawned ??= 0;
             f.spawnIn ??= this.rate();
             if (s.maxActive && this.activeCount() >= s.maxActive) return null;
@@ -57,9 +66,12 @@
                 id = pkg.attrs.pick(s.spawns, rng),
                 pieces = id ? this.spawnGroup(id, this.spots(rng)) : null;
             if (pieces) {
-                this.game.setUnaware(pieces, 'leash'); // (see Stealth.js)
+                this.game.setUnaware(pieces, s.free ? 'roam' : 'leash'); // (see Stealth.js)
                 for (const p of pieces) {
-                    p.leash = {
+                    if (s.free) {
+                        p.from = {x:f.x, y:f.y};
+                        this.game.raiseLevel(p, mc.map.spawnGenerator?.attrs?.enemyLevels ?? 0);
+                    } else p.leash = {
                         x:f.x, y:f.y,
                         wander:rollBetween(s.wanderRange.min, s.wanderRange.max, rng),
                         aggro:rollBetween(s.aggroRange.min, s.aggroRange.max, rng),
@@ -85,7 +97,7 @@
         /*  How many of what it's made are alive, on any map. */
         activeCount: function() {
             const f = this.fixture;
-            return [...this.game.pieces.values()].filter(p => p.leash?.x === f.x && p.leash.y === f.y).length;
+            return [...this.game.pieces.values()].map(p => p.leash ?? p.from).filter(at => at?.x === f.x && at.y === f.y).length;
         },
         
         /*  The turns till it spawns again, by its spawnRate, from now: at least 1. */

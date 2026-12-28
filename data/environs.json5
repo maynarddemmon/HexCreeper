@@ -530,7 +530,9 @@
 	//     generator (as in Gauntlet: see js/hc/model/map/spawn/LocalizedSpawnGenerator.js),
 	//     making enemies near it while one of your pieces is within activeRange (15), till
 	//     it's broken: spawns, an enemy or group id, or {"id":weight}; spawnRate, the turns
-	//     between them (4), or a formula of spawnCount, activeCount and level; maxSpawned,
+	//     between them (4), or a formula of spawnCount, activeCount and level; free, whether
+	//     what it makes roams the whole map, wherever your pieces are, and it's gone once
+	//     it's made its last (false); maxSpawned (or [least, most]),
 	//     the most it makes (0: no limit), maxActive, the most of them alive at once (3; 0,
 	//     no limit); spawnDistance ([0, 1]), how far from it they come up; wanderRange
 	//     ([3, 6]) and aggroRange ([8, 12]), how far from it each wanders, and how far from
@@ -1487,6 +1489,30 @@
 			"breaksInto":["stalagmite"],
 			"fillColor":"#9a8f7e",
 			"borderColor":"#b3a894"
+		},
+		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js): one
+		// on every cavern level (each map file's "nest"), 4 to 6 larvae in it, two out at a time
+		"black_stalagmite":{
+			"type":"feature",
+			"name":"Black stalagmite",
+			"description":"A black stalagmite, ridged and hollow. Something's scratching about inside.",
+			"height":1.5,
+			"shape":"circle", "size":0.6, "taper":0.8,
+			"composition":"calcite",
+			"hp":20,
+			"moveCost":0,
+			"leaves":"loose_stone",
+			"spawner":{
+				"spawns":"ixskaru",
+				"free":true,
+				"spawnRate":1,
+				"maxSpawned":[4, 6],
+				"maxActive":2,
+				"destroyXp":20,
+				"xpProgression":"xp"
+			},
+			"fillColor":"#15131a",
+			"borderColor":"#3a3444"
 		},
 		"ice_spike":{
 			"type":"feature",

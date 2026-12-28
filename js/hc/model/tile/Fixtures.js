@@ -185,13 +185,14 @@
       gives it, see parsePlacedFixtures).
     - spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
       "wanderRange", "aggroRange", "protectGenerator", "activeRange", "destroyXp",
-      "xpProgression"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
+      "xpProgression", "free"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
       LocalizedSpawnGenerator.js), making enemies near it while one of your pieces is near,
       till it's broken. spawns: an enemy
       or group id (see Enemies.js), or {id:weight} to pick one from each time; spawnRate:
       the turns between them (default 4), or a formula of spawnCount (how many it's made),
       activeCount (how many of them are alive) and level (your highest piece's level);
-      maxSpawned, the most it makes (default 0: no limit); maxActive, the most of them
+      maxSpawned, the most it makes (default 0: no limit; [least, most], rolled for
+      each); maxActive, the most of them
       alive at once (default 3; 0, no limit: it waits till one's dead); spawnDistance
       ([min, max], default [0, 1]): how far from it they come up; wanderRange ([3, 6])
       and aggroRange ([8, 12]): how far from it each wanders, with none of your pieces to
@@ -203,7 +204,9 @@
       xpProgression (default "xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it
       spawns is worth, as its kind says: see Characters.js) and spawnCount (how many it
       made before that one: 0 for the first) for what that one's worth, in xp points (not
-      below 0), so one can't be farmed. A step of yours into one in the way attacks it
+      below 0), so one can't be farmed; and free (default false): it makes them wherever
+      your pieces are on its map, they roam it, and it's gone once it's made its last
+      (Maynard, 12-27: the Skarumam's; its ranges are nothing to it). A step of yours into one in the way attacks it
       (see Movement.boardView: target), as into an enemy; enemies don't break it (see
       Terrain.barrierAt).
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
@@ -437,7 +440,8 @@
                 out = {
                     spawns,
                     spawnRate:parseFormula(v.spawnRate, 4, SPAWNER_VARS),
-                    maxSpawned:v.maxSpawned ?? 0,
+                    maxSpawned:Array.isArray(v.maxSpawned) ? parseSpan(v.maxSpawned) : v.maxSpawned ?? 0,
+                    free:v.free ?? false,
                     maxActive:v.maxActive ?? 3,
                     spawnDistance:span(v.spawnDistance, 0, 1),
                     wanderRange:span(v.wanderRange, 3, 6),
@@ -447,7 +451,7 @@
                     destroyXp:v.destroyXp ?? 0,
                     xpProgression:parseFormula(v.xpProgression, 'xp * 0.75 ^ spawnCount', SPAWN_XP_VARS)
                 };
-            return spawns && out.spawnRate !== undefined && isNatNum(out.maxSpawned) && isNatNum(out.maxActive) &&
+            return spawns && out.spawnRate !== undefined && (isNatNum(out.maxSpawned) || !!out.maxSpawned?.min) && isNatNum(out.maxActive) && typeof out.free === 'boolean' &&
                 out.spawnDistance && out.wanderRange && out.aggroRange && isNatNum(out.protectGenerator) &&
                 out.protectGenerator <= 100 && isIntOfAtLeast(out.activeRange, 1) && nonNeg(out.destroyXp) &&
                 out.xpProgression !== undefined ? out : undefined;

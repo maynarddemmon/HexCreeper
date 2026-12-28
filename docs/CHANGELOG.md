@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-27
 
+- **Acid for the Skarumam and Ixskaru** (Maynard, 12-27): it's their blood, it does nothing to them, and every 4 to 6 turns they spit some that bursts over a hex and all round it. Any creature can have that by a trait (`acid_spitter`): a trait's `attack` can have a `splash` (see [Combat](design/combat.md)). Acid on the ground hurts who stands in it, as ichor does: it lay too thin to do anything.
+- **The Skarumam**, a rust monster, and its larva, the **Ixskaru** (Maynard, 12-27): see [What eats metal](design/metal-eaters.md). They wander each cavern level eating metal off the ground and out of corpses, smell what you've got on from 10 hexes, and take durability off it a bite at a time (or eat what you carry, gold too). A larva grows up on 2.5 kg. They come out of a **black stalagmite**, one on each of the 24 levels, 4 to 6 in all, two at a time. A map file's `nest`, a spawner's `free`, a trait's `eats` and `corrodes` are new. A saved game's maps already made have none.
 - **Take All** (Maynard, 12-27): a button in the Inventory for a corpse, or anything on the ground with things in it (on its card), and an open chest (by its name): each thing a take, till the points run out. What's worn, and what can't be carried, stays. (`Reach.playerTakeAll` was there, with no button since the Ragdoll.)
 - **Pick Pocket** works on an enemy it's flanking too (Maynard, 12-27), noticed or not.
 - Scrounger looks through a corpse with enemies about too. Fixed: taking the last scrap out of a corpse, enemies in sight, could now and then take something else out with it.

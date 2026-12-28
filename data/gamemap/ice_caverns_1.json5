@@ -1,6 +1,8 @@
 {
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.75,
+	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
+	"nest":"black_stalagmite",
 	"tileGenerator":{
 		"type":"caverns",
 		"baseMix":"frost",

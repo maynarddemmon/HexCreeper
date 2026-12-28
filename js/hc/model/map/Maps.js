@@ -428,6 +428,7 @@
                         pkg.backgrounds.define(data.backgrounds);
                         // (Backgrounds are traits too, one set of ids: none giving itself)
                         pkg.checkTraitLoops();
+                        pkg.checkTraitLiquids();
                         for (const s of pkg.species.list()) pkg.warnTraits(s.traits, 'Species ' + s.id);
                         for (const t of [...pkg.traits.list(), ...pkg.backgrounds.list()]) {
                             const whose = (t.type === 'background' ? 'Background ' : 'Trait ') + t.id;
@@ -675,6 +676,9 @@
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),
                     // (What its chests hold besides: see Fixtures.addLoot)
                     loot:lootOf(data.loot, where),
+                    // (What stands somewhere in it, a fixture kind's id: see MetalEaters.placeNest)
+                    nest:data.nest === undefined ? null : pkg.fixtures.get(data.nest) ? data.nest :
+                        (console.warn(where, 'nest should be a fixture kind\'s id that there is'), null),
                     // (Its gusts of wind: see Gusts.js)
                     gusts:pkg.parseGusts(data.gusts) === undefined ?
                         (console.warn(where, 'gusts should be {every:[least, most] (turns, 2 at the least), cells (1 or more)}'), null) : pkg.parseGusts(data.gusts),

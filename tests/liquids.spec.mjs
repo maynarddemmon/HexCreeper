@@ -35,10 +35,10 @@ test('the data: fluids, mixes, names, traits, the drink effects, blood and salt'
     expect([effects.passed_out.wakesAt, effects.passed_out.rousableAt, effects.alcohol_poisoning.hurts])
         .toEqual(['tipsy', 'drunk', {poison:1}]);
     expect([rules.bloodAlcohol, rules.alcoholBurn]).toEqual(['alcohol / blood * 8', 'blood * con / 400000']);
-    // (In a blood sac, Maynard, 12-15: in the doll's "body_fluid", holding only blood or ichor)
+    // (In a blood sac, Maynard, 12-15: in the doll's "body_fluid", holding only blood, ichor or acid)
     const sac = (kind, count) => [{kind:'body_fluid', contents:[{kind, count}]}];
     expect([species.human.body, species.ogre.body, species.creeper.body]).toEqual([sac('blood', 5000), sac('blood', 15000), sac('ichor', 2000)]);
-    expect(items.body_fluid.inventory).toEqual({capacity:1, volume:100000, volumeFactor:0, fluids:true, only:['blood', 'ichor']});
+    expect(items.body_fluid.inventory).toEqual({capacity:1, volume:100000, volumeFactor:0, fluids:true, only:['blood', 'ichor', 'acid']});
 });
 
 test('acid and vinegar are powders dissolved in water, named by how much; acid burns as it did, weak acid less (Maynard, 12-13)', async ({page}) => {

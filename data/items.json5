@@ -30,7 +30,7 @@
 	//              can hold (none if not given: what's "hot" goes only in what withstands
 	//              it; see "liquidTraits"). "only":[ids]: the categories, subcategories
 	//              or kinds it holds (a bandolier: ["flask"]; of a liquid, its main fluid's:
-	//              a blood sac's ["blood", "ichor"]); "quick":true: what's in it,
+	//              a blood sac's ["blood", "ichor", "acid"]; a mix's id, a liquid of it); "quick":true: what's in it,
 	//              while it's worn, can be thrown straight from it (Maynard, 12-15);
 	//              "equipFactor": what equipping what's in it, or putting it back, costs,
 	//              times its equip cost (Maynard, 12-16: a scabbard's 0.4; 1 if not given).
@@ -1476,7 +1476,9 @@
 			"fluid":true,
 			"slip":6,
 			"solubility":2, "crust":"acid_crust",
-			"immersion":{"acid":[2, 8]},
+			// (A quarter of a roll at least, standing in a millimeter of it, as ichor's and
+			// vitriol's: 12-27, for a Skarumam's blood and spit, too thin to do anything else)
+			"immersion":{"acid":[2, 8]}, "touch":0.25,
 			"dose":250,
 			"hurts":{"acid":[2, 12]}
 		},
@@ -2334,7 +2336,7 @@
 			"equipsInto":["pocket"],
 			"inventory":{"capacity":2, "volume":200, "weight":2000, "volumeFactor":0.5}
 		},
-		// (A body's: its blood, or ichor, hidden; a species' "body" gives it, with what's in it
+		// (A body's: its blood, ichor or acid, hidden; a species' "body" gives it, with what's in it
 		// (Maynard, 12-15: see js/hc/model/Bodies.js))
 		"body_fluid":{
 			"category":"container",
@@ -2342,7 +2344,7 @@
 			"innate":true,
 			"volume":0,
 			"equipsInto":["body_fluid"],
-			"inventory":{"capacity":1, "volume":100000, "volumeFactor":0, "fluids":true, "only":["blood", "ichor"]}
+			"inventory":{"capacity":1, "volume":100000, "volumeFactor":0, "fluids":true, "only":["blood", "ichor", "acid"]}
 		},
 		"backpack":{
 			"category":"container",

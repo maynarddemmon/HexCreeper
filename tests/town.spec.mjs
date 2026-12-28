@@ -93,7 +93,7 @@ test('a creeper fissure below the cave mouth: creepers crawl out of it once you\
             },
             out = {fromMouth:g.cellDist(f, mouth), started:g.cellDist(core, f) > s.activeRange};
         turns(6);
-        out.far = g.piecesOf('enemy').length;
+        out.far = g.piecesOf('enemy').filter(e => map.has(e.x, e.y)).length;
         // (Your core at the edge of its activeRange: near enough to stir it, and out of their
         // reach if that's further than their aggro)
         const spot = hc.hex.disk(f.x, f.y, s.activeRange).find(c => g.cellDist(c, f) === s.activeRange &&

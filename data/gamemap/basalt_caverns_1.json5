@@ -4,6 +4,8 @@
 	// columns, with a river of it still running through.
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.55,
+	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/MetalEaters.js)
+	"nest":"black_stalagmite",
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream of lava, down to a chasm, and stone bridges over it and the chasms (wood

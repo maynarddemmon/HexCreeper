@@ -1280,7 +1280,7 @@
             const {burns = null} = holder.kind !== undefined ? this.itemKind(holder) : {};
             if (burns && (!main || Object.keys(it.parts).some(f => f !== burns.fluid))) {
                 retval = 'kind';
-            } else if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory)) {
+            } else if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory || (main && this.isMixOf(it, id)))) {
                 retval = 'kind';
             } else if (k.fluid && !limits.fluids) {
                 retval = 'fluid';

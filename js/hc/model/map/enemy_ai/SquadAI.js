@@ -88,6 +88,7 @@
         // resting ROAM_REST of its turns; and one looking for a place of its own stays
         // where there's no other enemy within SETTLE_CLEAR hexes.
         ROAM_NEAR = 6, ROAM_FAR = 16, ROAM_REST = 0.25, SETTLE_CLEAR = 10,
+        ROAM_KEEP = 6, // turns a way worked out is kept, though things have changed (see roam)
         
         // A piece keeps its distance (see standoff, in planSquad) only if the best it could
         // strike from there is at least this much of what it would next to its target
@@ -323,8 +324,11 @@
                         // A squad leashed to a creature generator (see Spawners.js) goes after
                         // only those of your pieces its leash lets it, by its own distances to
                         // them; with none, it wanders near the generator (see wander).
-                        const leash = this.game.leashOf(root),
-                            targets = leash ? this.game.leashTargets(root) : players;
+                        // One that eats metal eats first (see graze), and goes after whom it
+                        // smells, or roams.
+                        const leash = this.game.leashOf(root), eats = !!this.game.eatsOf(root),
+                            targets = leash || eats ? this.game.leashTargets(root) : players;
+                        if (eats && this.graze(root)) continue;
                         const shot = this.noteSquad(root, squad),
                             struck = new Set(); // (the ids of its pieces that strike this turn)
                         let stance = this.stanceOf(root, squad);
@@ -332,11 +336,11 @@
                         root.turnWas = this.game.turn;
                         if (!targets.length) {
                             // (It has lost them: see Stealth.js)
-                            this.game.setUnaware(squad, 'leash');
-                            this.wander(root);
+                            this.game.setUnaware(squad, leash ? 'leash' : 'roam');
+                            if (leash) this.wander(root); else this.roam([root], 'roam');
                             continue;
                         }
-                        const sf = leash ? this.fieldTo(targets, squad, squad) : fieldBy.get(root),
+                        const sf = leash || eats ? this.fieldTo(targets, squad, squad) : fieldBy.get(root),
                             near = nearest(squad, sf) <= this.attrs.planRange || this.canShoot(squad, targets) || this.scavenging(squad);
                         if (near) {
                             // Patience: the longer a nearby squad goes without landing a hit, the
@@ -461,12 +465,40 @@
                 if (!band.length) continue;
                 const how = band[0].unaware;
                 for (const r of band) r.turnWas = g.turn;
+                if (g.eatsOf(band[0])) {
+                    // (With none of yours on its map, it stays where it is, as those on the maps
+                    // that aren't in play do: working out its ways costs)
+                    if (!g.allPiecesOf('player').some(p => p.mapId === band[0].mapId)) continue;
+                    let ate = false;
+                    this.atOnce(band[0], () => {ate = this.graze(band[0]);});
+                    if (ate) continue;
+                }
                 if (how === 'leash') {
                     for (const r of band) this.atOnce(r, () => this.wander(r));
                 } else if (how === 'post' || !this.roam(band, how)) {
                     for (const r of band) this.atOnce(r, () => this.coolOff(r));
                 }
             }
+        },
+        
+        /*  Piece p, which eats metal (see MetalEaters.js), eats what's in its reach, a thing an
+            action, while it has the points; or if there's nothing, unless it's been attacked,
+            goes for the nearest it can get to of what it smells lying about. Returns whether
+            it did either (then that's its turn). */
+        graze: function(p) {
+            const g = this.game, {smells} = g.eatsOf(p);
+            let did = false;
+            while (g.pieces.has(p.id) && g.canAfford(p) && g.eatLoose(p)) {
+                g.spend(p);
+                g.endAction();
+                did = true;
+            }
+            if (did || p.provoked || !g.canAfford(p)) return did;
+            const cells = g.metalNear(p, smells);
+            if (!cells.length) return false;
+            const field = g.distanceField(cells, 3 * smells, false, [], this.hazardCost([p]), this.jumpOf([p]));
+            while (field.get(g.key(p.x, p.y)) > 0 && g.canAfford(p) && g.pieces.has(p.id) && this.marchPiece(p, field, cells)) did = true;
+            return did;
         },
         
         /** @private What fn does is squad root's (see Game.enemyPhase). */
@@ -504,12 +536,16 @@
                 const [x, y] = cells[Math.floor(rng() * cells.length)];
                 lead.roam = {x, y};
             }
-            // (The way there, kept while nothing on the maps changes: it's slow to work out)
-            const goal = lead.roam, ways = this._ways ??= new Map(),
-                sig = [goal.x, goal.y, g.world.version, g.world.airs, squad.length].join(),
-                was = ways.get(lead.id), field = was?.sig === sig ? was.field : fieldFrom(goal, 2 * ROAM_FAR);
+            // (The way there, kept while nothing on the maps changes, or for ROAM_KEEP turns while
+            // it's getting on with it: it's slow to work out, and each step's looked at as it's
+            // taken, see marchPiece)
+            const goal = lead.roam, ways = this._ways ??= new Map(), to = [goal.x, goal.y, squad.length].join(),
+                sig = [to, g.world.version, g.world.airs].join(), here = g.key(lead.x, lead.y),
+                was = ways.get(lead.id),
+                keep = !!was && (was.sig === sig || was.to === to && g.turn - was.turn < ROAM_KEEP && was.here !== here),
+                field = keep ? was.field : fieldFrom(goal, 2 * ROAM_FAR);
             for (const id of ways.keys()) if (!g.pieces.has(id)) ways.delete(id);
-            ways.set(lead.id, {sig, field});
+            ways.set(lead.id, {sig:keep ? was.sig : sig, to, here, turn:keep ? was.turn : g.turn, field});
             if (field.get(g.key(lead.x, lead.y)) === undefined) {
                 delete lead.roam;
                 return false;
@@ -1036,14 +1072,16 @@
                 // (throwFlask). The splash it leaves on the ground isn't counted (Maynard,
                 // 12-13: the next turn's plans weigh it, see Risks.js). Each kind of bomb
                 // (what it is and what it holds) is tried once, with the first of them the
-                // piece has left.
+                // piece has left. An attack of a piece's own that splashes (Maynard, 12-27: see
+                // Traits.js, splash) is one too, that costs nothing but its points.
+                bombOf = kit => kit.item ?? kit.innate,
                 bombSigs = new Map(), // a bomb kit -> its kind and what it holds, as text
                 bombsOf = new Map(squad.map(p => {
                     const groups = new Map();
                     for (const kit of kitsOf.get(p.id)) {
-                        if (kit.item && !kit.weaponThrow && this.game.isBomb(kit.item)) {
-                            const liquid = this.game.fluidsIn(kit.item),
-                                sig = kit.item.kind + JSON.stringify(Object.keys(liquid).sort().map(f => [f, liquid[f]]));
+                        if (bombOf(kit) && !kit.weaponThrow && this.game.isBomb(bombOf(kit))) {
+                            const liquid = this.game.fluidsIn(bombOf(kit)),
+                                sig = (kit.item?.kind ?? kit.src) + JSON.stringify(Object.keys(liquid).sort().map(f => [f, liquid[f]]));
                             bombSigs.set(kit, sig);
                             groups.set(sig, [...groups.get(sig) ?? [], kit]);
                         }
@@ -1059,7 +1097,7 @@
                     const k = q.id + bombSigs.get(kit) + ':' + hit;
                     if (!splashHarms.has(k)) {
                         splashHarms.set(k, this.game.expectedHarm(q,
-                            this.game.immersionOf(this.game.fluidsIn(kit.item), hit)));
+                            this.game.immersionOf(this.game.fluidsIn(bombOf(kit)), hit)));
                     }
                     return splashHarms.get(k);
                 },
@@ -1072,7 +1110,7 @@
                     if (!splashes.has(k)) {
                         const cells = new Map();
                         for (const l of this.game.throwLandings({...byId.get(id), x, y}, t, chance * 100)) {
-                            const sp = this.game.splashOf(kit.item, l.x, l.y);
+                            const sp = this.game.splashOf(bombOf(kit), l.x, l.y);
                             if (!sp || !(sp.chance > 0)) continue;
                             for (const c of sp.cells) {
                                 const ck = nk(c.x, c.y);
@@ -1125,7 +1163,7 @@
                 bombShot = (st, id, x, y, t, kit) => {
                     const s = shotWith(id, kit, x, y, t, flankOf(st, t));
                     if (!s) return 0;
-                    const sp = this.game.splashOf(kit.item, t.x, t.y),
+                    const sp = this.game.splashOf(bombOf(kit), t.x, t.y),
                         hit = sp?.cells.find(c => c.x === t.x && c.y === t.y)?.hit ?? 0;
                     return s.chance * (s.mean + (sp ? sp.chance * splashHarm(t, kit, hit) : 0));
                 },
@@ -1189,7 +1227,7 @@
                                 const s = shotOn(st, id, x, y, t);
                                 if (s && !s.kit.weaponThrow) b = Math.max(b, c * s.chance * s.mean);
                                 for (const kit of bombsLeft(st, id)) {
-                                    if (dist <= kit.reach) b = Math.max(b, c * bombShot(st, id, x, y, t, kit));
+                                    if (!kit.innate && dist <= kit.reach) b = Math.max(b, c * bombShot(st, id, x, y, t, kit));
                                 }
                             }
                         }
@@ -1480,14 +1518,14 @@
                         for (const kit of away ? [] : bombsLeft(st, id)) {
                             for (const t of players) {
                                 const dist = this.game.cellDist({x:x0, y:y0}, t),
-                                    b = dist > 1 && dist <= kit.reach && there(st, t.id) > 1e-9 ?
+                                    b = dist > 1 && dist <= kit.reach && (!kit.innate || can(st, id, kit.cost)) && there(st, t.id) > 1e-9 ?
                                         bombOn(st, id, x0, y0, t, kit) : null;
                                 if (!b) continue;
-                                const n = next(id, {x:t.x, y:t.y, ranged:true, item:kit.item.id, splash:true}, {
+                                const n = next(id, {x:t.x, y:t.y, ranged:true, item:kit.item?.id, innate:kit.innate?.id, splash:true}, {
                                     hp:new Map(st.hp),
                                     used:new Map(st.used).set(id + ':' + kit.src, usedOf(st, id, kit.src) + 1),
-                                    gain:st.gain - killValue(st) - A.throwFlask
-                                });
+                                    gain:st.gain - killValue(st) - (kit.innate ? 0 : A.throwFlask)
+                                }, kit.cost);
                                 for (const [q, strike] of [[t, b.s], ...b.players.map(e => [e.q, splashStrike(e)])]) {
                                     const h = hpOdds(n, q.id),
                                         after = struck(h, strike);

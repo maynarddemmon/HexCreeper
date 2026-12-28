@@ -130,6 +130,10 @@
                          pieces, doesn't rouse its band (see Combat.strike)
         And "fists", what it strikes with unarmed, dice by damage type, if that's more than
         its own (see Attacks.attackDamage).
+        And for an enemy that eats metal (Maynard, 12-27: see MetalEaters.js), "eats",
+        {smells (how far off it knows of metal, hexes), near (how far off it notices one of
+        your pieces with none on), grows ({into (an enemy's id), grams}, if it does)}; and
+        "corrodes", the durability its blows take off something metal, [least, most].
       - What buying it costs, in trait points ("cost"; it can't be bought, if not given),
         and the traits it takes first ("requires": see TraitPoints.js).
       - An attack of its own past the cells next to it ("attack": Maynard, 12-23, a
@@ -137,7 +141,12 @@
         close (null: it can't), apCost (1), cooldown ([least, most] turns), color}: aimed
         and ranged as a dart is (thrown: see Attacks.js, innate), adding nothing for its
         stats, for apCost's points, and not again till it's ready (p.cooldowns, {trait
-        id:the turn it is}, saved).
+        id:the turn it is}, saved). With a "splash" (Maynard, 12-27, a Skarumam's acid),
+        {liquid (a fluid's id, or a mix's), ml, shares (% of it on the cell it lands on, then
+        each ring round it: [40, 60] if not given), hits (% of a roll of its immersion it does
+        at once to those there, for each: [100, 50])}, it bursts where it lands, as a flask of
+        it would (see Attacks.splash), and like one lands astray if it misses; its damage, what
+        it does besides to what it's aimed at, may be none.
       - A leap ("leap": Maynard, 12-23, "some sort of flight ability", the wind-born's),
         {name, range (hexes), apCost (1), cooldown}: a jump up to that far, over anything
         but a solid (a wall), up onto anything it has room to stand on or down to anything
@@ -177,7 +186,7 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, STATS, AP_UNIT, isObj, rollBetween, check:{nat, pos, natRange, optBool}} = pkg,
+    const {Subtypes, STATS, AP_UNIT, isObj, rollBetween, check:{nat, pos, nonNeg, natRange, optBool}} = pkg,
         
         // What a trait adds to (see above), its numbers rolled
         FIELDS = ['resistance', 'armor', 'immunities'],
@@ -246,15 +255,27 @@
                 Math.round((v[0] + rng() * (v[1] - v[0])) * 100) / 100 :
             isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, roll(x, rng)])) : v,
         
+        /*  An attack's splash as the data has it (see above), made usable, or null if it isn't.
+            (Whether there's such a liquid: see checkTraitLiquids.) */
+        parseSplash = v => {
+            if (!isObj(v)) return null;
+            const {liquid, ml, shares = [40, 60], hits = [100, 50]} = v,
+                list = a => Array.isArray(a) && a.length > 0 && a.every(nonNeg);
+            return typeof liquid === 'string' && !!liquid && pos(ml) && list(shares) && list(hits) &&
+                Math.abs(shares.reduce((a, b) => a + b, 0) - 100) < 0.01 ? {liquid, ml, shares:[...shares], hits:[...hits]} : null;
+        },
+        
         /*  A trait's attack as the data has it (see above), made usable, or null if it
             isn't. */
         parseAttack = v => {
             if (!isObj(v)) return null;
-            const {name, damage, increment, minRange = 2, close = null, apCost = 1, cooldown = [1, 1], color = null} = v;
+            const {name, damage = v.splash ? {} : undefined, increment, minRange = 2, close = null, apCost = 1, cooldown = [1, 1], color = null} = v,
+                splash = v.splash === undefined ? null : parseSplash(v.splash);
             return typeof name === 'string' && !!name && pkg.Damage.isMap(damage, natRange, {types:true}) && pos(increment) &&
+                (v.splash === undefined || !!splash) &&
                 nat(minRange) && minRange >= 1 && (close === null || Number.isFinite(close)) && pos(apCost) &&
                 natRange(cooldown) && cooldown[0] >= 1 && (color === null || typeof color === 'string') ?
-                {name, damage:structuredClone(damage), increment, minRange, close, apCost, cooldown:[...cooldown], color} : null;
+                {name, damage:structuredClone(damage), increment, minRange, close, apCost, cooldown:[...cooldown], color, splash} : null;
         },
         
         /*  A trait's leap as the data has it (see above), made usable, or null if it isn't. */
@@ -264,6 +285,11 @@
             return typeof name === 'string' && !!name && nat(range) && range >= 1 && range <= 10 && pos(apCost) &&
                 natRange(cooldown) && cooldown[0] >= 1 ? {name, range, apCost, cooldown:[...cooldown]} : null;
         },
+        
+        /*  A trait's eats as the data has it (see above), made usable, or null if it isn't. */
+        parseEats = v => isObj(v) && nat(v.smells) && nat(v.near) &&
+            (v.grows === undefined || (isObj(v.grows) && typeof v.grows.into === 'string' && !!v.grows.into && pos(v.grows.grams))) ?
+            {smells:v.smells, near:v.near, grows:v.grows ? {into:v.grows.into, grams:v.grows.grams} : null} : null,
         
         // Whether v is a list of skill ids, if given
         isSkillIds = v => v === undefined || (Array.isArray(v) && v.every(s => typeof s === 'string' && !!s)),
@@ -277,6 +303,7 @@
             const {resistance, armor, immunities} = entry,
                 attack = entry.attack === undefined ? null : parseAttack(entry.attack),
                 leap = entry.leap === undefined ? null : parseLeap(entry.leap),
+                eats = entry.eats === undefined ? null : parseEats(entry.eats),
                 boon = entry.boon === undefined ? null : pkg.parseBoon(entry.boon),
                 items = pkg.Items.parseItemList(entry.items),
                 ok = at.all(entry, [
@@ -306,6 +333,8 @@
                     ['attack', entry.attack === undefined || !!attack,
                         'should be {name, damage, increment, minRange, close, apCost, cooldown, color}, as Traits.js says'],
                     ['leap', entry.leap === undefined || !!leap, 'should be {name, range (1 to 10), apCost, cooldown}, as Traits.js says'],
+                    ['eats', entry.eats === undefined || !!eats, 'should be {smells, near (hexes), grows:{into (an enemy\'s id), grams}}, as Traits.js says'],
+                    ['corrodes', entry.corrodes === undefined || natRange(entry.corrodes), 'should be [least, most]'],
                     ['boon', entry.boon === undefined || !!boon, 'should be {skills:{id:n}, untrained, damage, hp, xp, share, traits:[ids]}, as Boons.js says'],
                     ...attrChecks(entry)
                 ]);
@@ -317,7 +346,8 @@
                 strikes:structuredClone(entry.strikes ?? null), fists:structuredClone(entry.fists ?? null),
                 ...Object.fromEntries([...SUMS.map(f => [f, entry[f] ?? 0]), ...FACTORS.map(f => [f, entry[f] ?? null]),
                     ...FLAGS.map(f => [f, entry[f] === true])]),
-                cost:entry.cost ?? 0, requires:[...entry.requires ?? []], attack, leap, boon,
+                cost:entry.cost ?? 0, requires:[...entry.requires ?? []], attack, leap, eats, boon,
+                corrodes:entry.corrodes === undefined ? null : Array.isArray(entry.corrodes) ? [...entry.corrodes] : [entry.corrodes, entry.corrodes],
                 attrs:Object.fromEntries([...BASES, ...ADJS].filter(f => entry[f] !== undefined)
                     .map(f => [f, structuredClone(entry[f])]))
             } : null;
@@ -403,6 +433,20 @@
             const set = sets.find(s => s.get(id));
             console.error('Bad ' + set.kind, id + ':', why);
             set.byId.delete(id);
+        }
+    };
+    
+    /*  Warns of the traits whose attack splashes a liquid there isn't (see above, "splash"),
+        once they and the liquids are loaded, and takes the attack from them. */
+    pkg.checkTraitLiquids = () => {
+        for (const set of [pkg.traits, pkg.backgrounds]) {
+            for (const t of set.list()) {
+                const liquid = t.attack?.splash?.liquid;
+                if (liquid && !pkg.liquids.isLiquidId(liquid)) {
+                    console.warn(set.kind, t.id + ':', 'its attack splashes', liquid + ', which isn\'t a liquid');
+                    t.attack = null;
+                }
+            }
         }
     };
     
@@ -615,7 +659,7 @@
         },
         
         /*  The traits piece p has as it stands that give field (one of those it does something
-            with as it's done: strikes, fists, SUMS, FACTORS or FLAGS, see above), as the data has
+            with as it's done: strikes, fists, eats, corrodes, SUMS, FACTORS or FLAGS, see above), as the data has
             them: its own, and those lent to it by whoever leads it, near enough (see
             Boons.js), each once. */
         traitsWith: function(p, field) {

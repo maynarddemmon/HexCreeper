@@ -190,6 +190,14 @@
         /*  The fluid liquid it has the most of, or null if it's empty. */
         mainFluid: function(it) {return Parts.main(it.parts);},
         
+        /*  Whether liquid it is the mix with this id (one of "liquidMixes": acid), whatever
+            little else is in it: all of its fluids in it, and one of them what it has the most
+            of. */
+        isMixOf: function(it, id) {
+            const shares = pkg.liquids.sharesOf(id);
+            return !!shares && Object.hasOwn(shares, this.mainFluid(it)) && Object.keys(shares).every(f => it.parts[f] > 0);
+        },
+        
         /*  What liquid it is called (see above). */
         liquidName: function(it) {
             const shares = this.liquidShares(it), named = pkg.liquids.nameFor(shares), main = this.mainFluid(it);
