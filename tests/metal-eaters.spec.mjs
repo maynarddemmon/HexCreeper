@@ -240,7 +240,7 @@ test('goblins and it leave each other be', async ({page}) => {
     })).toEqual([false, true]);
 });
 
-test('the black stalagmite has 4 to 6 in it, a grown one and a larva in turn, two out at a time, wherever you are, roaming; the next as one dies; with the last, it\'s gone', async ({page}) => {
+test('the black stalagmite has 3 to 5 in it, a grown one and a larva in turn, two out at a time, wherever you are, roaming; the next as one dies; with the last, it\'s gone', async ({page}) => {
     const r = await page.evaluate(() => {
         const f = g.makeFixture(c.x + 40, c.y, 'black_stalagmite', hc.makeRng(1)), out = {counts:[], made:0};
         f.revealedAt = g.turn;
@@ -269,8 +269,8 @@ test('the black stalagmite has 4 to 6 in it, a grown one and a larva in turn, tw
     });
     expect(r.counts.slice(0, 4)).toEqual([1, 2, 2, 2]);
     expect(r.counts.slice(4).every(n => n === 2)).toBe(true);
-    expect(r.holds).toBeGreaterThanOrEqual(4);
-    expect(r.holds).toBeLessThanOrEqual(6);
+    expect(r.holds).toBeGreaterThanOrEqual(3);
+    expect(r.holds).toBeLessThanOrEqual(5);
     expect([r.made, r.kinds, r.gone, r.said, r.how, r.stops]).toEqual([r.holds, true, true, true, [['roam', false, true], ['roam', false, true]], 0]);
 });
 
@@ -295,14 +295,14 @@ test('broken, no more come out of it; those out go on', async ({page}) => {
 test('each cavern level has two, out in the open, well off from the way in and each other, the same each time for a seed', async ({page}) => {
     const maps = fs.readdirSync('data/gamemap').filter(n => /_[123]\.json5$/.test(n)).map(n => n.replace('.json5', ''));
     expect(maps.length).toBe(24);
-    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {kind:'black_stalagmite', count:2}]);
+    for (const id of maps) expect([id, readData(`gamemap/${id}.json5`, {real:true}).nests]).toEqual([id, {kind:id === 'caverns_1' ? 'small_black_stalagmite' : 'black_stalagmite', count:2}]);
     for (const id of ['caverns_1', 'obsidian_passages_1', 'eolian_caves_1']) {
         const nests = await page.evaluate(id => new Promise(ok => hc.maps.loadMap(id, def => {
             const out = [];
             for (let i = 0; i < 2; i++) {
                 Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
                 g.reset();
-                const at = [...g.gameMap.own(g.gameMap.fixtures)].filter(f => f.subtype === 'black_stalagmite');
+                const at = [...g.gameMap.own(g.gameMap.fixtures)].filter(f => /black_stalagmite$/.test(f.subtype));
                 out.push(at.length, at.map(f => [f.x, f.y]), hc.hexDist(at[0], at[1]) >= 20,
                     at.every(f => hc.hexDist(f, {x:0, y:0}) >= 10 && g.neighbors(f.x, f.y).every(([x, y]) => g.isOpen(x, y))));
             }
@@ -313,9 +313,28 @@ test('each cavern level has two, out in the open, well off from the way in and e
     }
 });
 
+test('the first cavern\'s stalagmites have only larvae in them, 3 to 5 each (Maynard, 12-28)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const f = g.makeFixture(c.x + 40, c.y, 'small_black_stalagmite', hc.makeRng(1)), kinds = [];
+        g.gameMap.fixtures.set(g.key(f.x, f.y), f);
+        g.world.changed();
+        for (let i = 0; i < 20; i++) {
+            g.tickSpawners();
+            for (const p of [...g.pieces.values()].filter(q => q.from)) {
+                kinds.push(p.enemyId);
+                g.removePiece(p);
+            }
+        }
+        return {kinds, holds:f.holds, gone:!g.gameMap.fixtures.has(g.key(f.x, f.y))};
+    });
+    expect(r.kinds).toEqual(Array(r.holds).fill('ixskaru'));
+    expect([3, 4, 5]).toContain(r.holds);
+    expect(r.gone).toBe(true);
+});
+
 test('the first out of each are already well off from it, and you; the next comes out of it; they go far afield, wherever you are', async ({page}) => {
     test.setTimeout(60000);
-    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_1', def => {
+    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('caverns_2', def => {
         Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed:5, character:null});
         g.reset();
         const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId), out = {};

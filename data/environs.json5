@@ -1495,8 +1495,8 @@
 			"borderColor":"#b3a894"
 		},
 		// Where the rust monsters come from (Maynard, 12-27: see js/hc/model/MetalEaters.js):
-		// two on every cavern level (each map file's "nests"; 12-28, was one), 4 to 6 in each, a
-		// grown one and a larva in turn, two out at a time
+		// two on every cavern level (each map file's "nests"; 12-28, was one), 3 to 5 in each, a
+		// grown one and a larva in turn, two out at a time; the first cavern's have only larvae
 		"black_stalagmite":{
 			"type":"feature",
 			"name":"Black stalagmite",
@@ -1511,13 +1511,28 @@
 				"spawns":["skarumam", "ixskaru"],
 				"free":true,
 				"spawnRate":1,
-				"maxSpawned":[4, 6],
+				"maxSpawned":[3, 5],
 				"maxActive":2,
 				"destroyXp":20,
 				"xpProgression":"xp"
 			},
 			"fillColor":"#15131a",
 			"borderColor":"#3a3444"
+		},
+		"small_black_stalagmite":{
+			"extends":"black_stalagmite",
+			"name":"Small black stalagmite",
+			"description":"A stubby black stalagmite, ridged and hollow. Something small is scratching about inside.",
+			"height":1, "size":0.45,
+			"spawner":{
+				"spawns":"ixskaru",
+				"free":true,
+				"spawnRate":1,
+				"maxSpawned":[3, 5],
+				"maxActive":2,
+				"destroyXp":20,
+				"xpProgression":"xp"
+			}
 		},
 		"ice_spike":{
 			"type":"feature",
