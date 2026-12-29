@@ -47,7 +47,7 @@ test('one held burns its oil, dims and flickers when it\'s low, and goes out; on
         g.burnLamps();
         const low = g.lightOf(c);
         out.low = [low.flickers, low.radius < glow.radius, low.strength < glow.strength, logged()];
-        set(1.5);
+        set(burns.rate * 1.5);
         const last = g.lightOf(c);
         out.dimmer = last.strength < low.strength && last.radius < low.radius && last.strength > 0;
         g.burnLamps();
@@ -58,13 +58,15 @@ test('one held burns its oil, dims and flickers when it\'s low, and goes out; on
         out.still = logged().length;
         return out;
     });
-    expect(r.burns).toEqual({fluid:'oil', rate:0.15, low:50});
+    // (However fast it burns: Maynard tunes it)
+    const {rate} = r.burns;
+    expect(r.burns).toMatchObject({fluid:'oil', rate:expect.any(Number)});
     expect(r.full).toBe(true);
-    expect(r.turn).toEqual([499.8, 500]);
+    expect(r.turn).toEqual([500 - rate, 500]);
     expect(r.atLow).toEqual([true, []]);
     expect(r.low).toEqual([true, true, true, ['lamp-low']]);
     expect(r.dimmer).toBe(true);
-    expect(r.left).toBe(0.5);
+    expect(r.left).toBeCloseTo(rate / 2, 2);
     expect(r.out).toEqual([0, null, null, ['lamp-low', 'lamp-out']]);
     expect(r.still).toBe(2);
     // (Said in the log)
@@ -109,7 +111,7 @@ test('it\'s filled as a flask is, with oil and nothing else, and poured out', as
 
 test('one lying on the ground burns too; out of sight, it is as bright as it was last seen', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), lamp = lantern(2), {glow} = hc.items.get('lantern');
+        const g = hc.app.game, c = g.getPlayerCore(), {glow, burns} = hc.items.get('lantern'), lamp = lantern(burns.rate * 3);
         g.addItem(g.groundAt(c.x + 2, c.y, true), lamp, true);
         g.cellsInSight();
         const seen = () => g.itemGlow(g.seenGroundAt(c.x + 2, c.y).inventory.items.find(i => i.kind === 'lantern')),
@@ -147,7 +149,7 @@ test('an adventurer\'s lantern starts full, and the general store sells full one
 
 test('turned off, it is dark and burns nothing, and says so, till it\'s turned on (Maynard, 12-26): one worn or held, or on the ground in reach, not one packed away; saved', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), {glow} = hc.items.get('lantern'), lamp = lantern(500, ['doll/chest/arm#0/hand|hold|0']), out = {},
+        const g = hc.app.game, c = g.getPlayerCore(), {glow, burns} = hc.items.get('lantern'), lamp = lantern(500, ['doll/chest/arm#0/hand|hold|0']), out = {rate:burns.rate},
             ap = n => {c.ap = n;};
         ap(900);
         out.of = g.lampOf(c) === lamp;
@@ -193,10 +195,10 @@ test('turned off, it is dark and burns nothing, and says so, till it\'s turned o
     expect(r.kept).toBe(500);
     expect(r.saved).toBe(true);
     expect(r.on).toEqual([true, undefined, true, 'lantern']);
-    expect(r.burns).toBe(499.85);
+    expect(r.burns).toBe(500 - r.rate);
     expect([r.ap, r.empty, r.worn]).toEqual(['ap', 'lamp-empty', 'lamp-worn']);
     expect(r.ground).toEqual([['', true, true], ['', true, true], ['missing', false, false], ['missing', false, false]]);
-    expect(r.left).toEqual([100, 100, 99, 100]);
+    expect(r.left).toEqual([100, 100, 100 - r.rate, 100]);
     expect(r.dark).toEqual([null, true]);
     expect(r.none).toBe(null);
 });

@@ -2364,7 +2364,7 @@
 			"category":"tool",
 			"name":"lantern",
 			"inventoryIcon":"lantern",
-			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't, and burns no oil. It holds half a liter, and burns a milliliter a turn; fill it as you would a flask, and turn it off to save it.",
+			"description":"A brass oil lantern with a ring to hang it by: on a belt, strapped to your chest, or in your hand, it lights the way. In a pack, it doesn't, and burns no oil. It holds half a liter, which burns for over 3,000 turns; fill it as you would a flask, and turn it off to save it.",
 			"value":5,
 			"material":"brass",
 			"volume":900,
@@ -2418,7 +2418,7 @@
 			"lights":null,
 			"lit":{"out":"torch", "low":40},
 			"glow":{"color":"#ff9c48", "radius":6, "strength":0.6},
-			"decay":{"byCountdown":300, "insideOf":["hex", "piece"]}
+			"decay":{"byCountdown":400, "insideOf":["hex", "piece"]}
 		},
 		"tinker_kit":{
 			"category":"tool",

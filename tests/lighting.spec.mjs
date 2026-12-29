@@ -116,6 +116,8 @@ test('what can be lit: what burns next to you, not where you stand, nor what\'s 
 test('a torch burns down while it\'s lit, dimming at the end, and keeps what\'s left put out; it can\'t be packed lit', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, p = g.getPlayerCore(), out = {}, sack = hold('small_sack'), torch = hold('torch'), key = hc.verbs.itemKey(torch.id);
+        out.turns = g.decayTurnsLeft(g.makeItem('torch'));
+        out.each = ['torch', 'burning_torch'].map(k => g.decayTurnsLeft(g.makeItem(k)));
         out.fresh = [g.decayTurnsLeft(torch), torch.decayAt ?? null, g.itemGlow(torch)];
         g.turn += 50;
         out.still = g.decayTurnsLeft(torch);
@@ -143,14 +145,17 @@ test('a torch burns down while it\'s lit, dimming at the end, and keeps what\'s 
         out.gone = [g.countOf(p, 'burning_torch'), g.combatLog.at(-1)?.kind];
         return out;
     });
-    expect(r.fresh).toEqual([400, null, null]);
-    expect(r.still).toBe(300);
-    expect(r.burnt).toEqual([200, 'lit', 6]);
-    expect(r.out).toEqual([true, 'torch', 200, '', null]);
-    expect(r.kept).toBe(200);
+    // (However long it burns: Maynard tunes it; lit, as long as unlit)
+    const {turns} = r, left = turns - 100;
+    expect(r.each).toEqual([turns, turns]);
+    expect(r.fresh).toEqual([turns, null, null]);
+    expect(r.still).toBe(turns);
+    expect(r.burnt).toEqual([left, 'lit', 6]);
+    expect(r.out).toEqual([true, 'torch', left, '', null]);
+    expect(r.kept).toBe(left);
     expect(r.packed).toBe(true);
     expect(r.full).toEqual([0, 'hands']);
-    expect(r.inHand).toEqual(['burning_torch', true, true, 200]);
+    expect(r.inHand).toEqual(['burning_torch', true, true, left]);
     expect(r.dim).toEqual([true, true]);
     expect(r.gone).toEqual([0, 'torch-out']);
 });
@@ -229,7 +234,7 @@ test('in the Inventory: Light… from either end, how likely in its sentence, Pu
         lay('wood_scraps', 3, p.x, p.y + 1);
         roll(1);
         p.ap = 100000;
-        return {flint:flint.id, torch:torch.id};
+        return {flint:flint.id, torch:torch.id, turns:g.decayTurnsLeft(torch)};
     });
     const torch = () => page.evaluate(id => hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item.kind, ids.torch);
     await page.keyboard.press('i');
@@ -244,7 +249,7 @@ test('in the Inventory: Light… from either end, how likely in its sentence, Pu
     await page.keyboard.press('Escape');
     // The torch, its card: with the one thing there is to light it, at once
     await pick(page, ids.torch);
-    await expect(page.locator(`.hc-rag-card[data-card="${ids.torch}"]`)).toContainText('Burns for 400 more turns');
+    await expect(page.locator(`.hc-rag-card[data-card="${ids.torch}"]`)).toContainText(`Burns for ${ids.turns} more turns`);
     await expect(verbBtn(page, 'snuff')).toHaveCount(0);
     await verbBtn(page, 'light').click();
     await sayClosed(page);

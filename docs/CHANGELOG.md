@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **Lanterns and torches burn longer** (Maynard, 12-28): a full lantern over 3,000 turns (0.15 mL of oil a turn, not 1), a torch 400 (it was 300).
 - **Hides** (Maynard, 12-28): butchering gives one at times; the new tannery in the town, south of the leather shop, makes leather of it, and Leatherworking goblin hide boots, ogre skin gloves and the rest. Armor of the fire, ice, storm and howling kinds' hides resists 1 of theirs, of a Skarumam's 2 acid, of a Skagolir's 2 poison (see [Items](design/items.md)). Both can be butchered now.
 - **Making weapons and armor** (Maynard, 12-28) of ingots at a forge, by Weaponsmithing and Armorsmithing: plain on a success, fine on a critical one, masterwork with a Feyrugda (see [Items](design/items.md)).
 - **Leatherworking** (Maynard, 12-28), a new skill, with its kit: boots, belts, armor, bags and sheaths of leather scraps, and mending what's of leather, which was Armorsmithing's. The leather shop sells kits and scraps, and its counter's a place to work.
