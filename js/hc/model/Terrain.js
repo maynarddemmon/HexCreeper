@@ -640,15 +640,21 @@
                 this.dropDebris(solid?.material, wall, dmg, attacker, wall.hp > 0, attack);
                 this.fx(wall.x, wall.y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
                 if (wall.hp <= 0) {
-                    const top = (this.mapAt(wall.x, wall.y) ?? this.gameMap).reliefAt(wall.x, wall.y) || null;
-                    this.gameMap.terrain.set(this.key(wall.x, wall.y),
-                        this.makeTerrain(wall.x, wall.y, {solid:wall.solid, top, mix:pkg.surfaceMix(solid?.leaves)}));
-                    this.fx(wall.x, wall.y, '', '--solid', {burst:true});
-                    this.settleAround(wall.x, wall.y);
+                    this.openWall(wall);
                     broken = true;
                 }
             }
             return broken;
+        },
+        
+        /*  Wall (its terrain record) is broken: open ground of its solid (its map's plain
+            ground, if it was ore: see Veins.js) in its place, as damageWall says. */
+        openWall: function({x, y, solid}) {
+            const top = (this.mapAt(x, y) ?? this.gameMap).reliefAt(x, y) || null;
+            this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y,
+                {solid:this.oreOf({solid}) ? null : solid, top, mix:pkg.surfaceMix(pkg.solids.get(solid)?.leaves)}));
+            this.fx(x, y, '', '--solid', {burst:true});
+            this.settleAround(x, y);
         },
         
         /*  What a blow of dmg damage knocks off thing (a wall's terrain record or a fixture,

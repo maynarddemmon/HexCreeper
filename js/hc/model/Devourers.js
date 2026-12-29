@@ -7,7 +7,8 @@
     grams}, leaves:{item, grams}}, wanders its map eating what it eats that's left lying about:
     loose, in a corpse, in a sack or whatever else is on the ground (what's in a chest is
     safe). What it eats is what's made of one of its of, materials' ids (environs.json5), or
-    "metal", any that's a metal (coins too); not what's liquid, burning (a torch), or about to
+    "metal", any that's a metal (coins too), or "ore", any that's an ore (counting only the
+    metal in it), and veins of it too, with nothing better about (see Veins.js); not what's liquid, burning (a torch), or about to
     hatch.
     
     It goes by smell, not by sight, so neither walls nor Stealth are any use (see preyOf):
@@ -47,7 +48,10 @@
         NEST_APART = 30, // how many hexes apart its nests are, if there's room
         ANYWHERE = 400, // ...and at most
         BAIT = 500,     // how much of what it eats on a cell (grams) draws it off one of your pieces
-        METAL = 'metal'; // (Among what it eats: anything that's a metal)
+        SATED = 150,    // for how many turns, having left something, it's not after a vein (see Veins.gnaws)
+        METAL = 'metal', ORE = 'ore'; // (Among what it eats: anything that's a metal; or an ore)
+    
+    pkg.EATS_ORE = ORE;
     
     pkg.Devourers = new JS.Module('Devourers', {
         /*  What piece p's trait has it eat (see above): {of, smells, near, mouthful, grows, leaves (the
@@ -58,7 +62,7 @@
         isEaten: function(eats, it) {
             const kind = this.itemKind(it), m = pkg.solids.getMaterial(kind.material);
             return !!m && !kind.fluid && !this.isLiquid(it) && !kind.hatches && !(m.burns && this.isLit(it)) &&
-                (eats.of.includes(kind.material) || (!!m.metal && eats.of.includes(METAL)));
+                (eats.of.includes(kind.material) || (!!m.metal && eats.of.includes(METAL)) || (m.ore > 0 && eats.of.includes(ORE)));
         },
         
         /*  What piece p has equipped (see Equipment.equipment) that eats has it eat. */
@@ -79,10 +83,10 @@
         },
         
         /*  How much there is to eat of item it (all of it), grams: less what's left of it, and
-            what's gone already (see above). */
+            what's gone already (see above); of an ore, the metal in it. */
         eatenGrams: function(eats, it) {
-            const rest = this.restOf(eats, it);
-            return Math.max(0, (this.itemKind(it).weight - (rest ? pkg.items.get(rest).weight : 0)) * it.count - (it.bitten ?? 0));
+            const rest = this.restOf(eats, it), {ore} = pkg.solids.getMaterial(this.itemKind(it).material) ?? {};
+            return (ore > 0 ? ore / 100 : 1) * Math.max(0, (this.itemKind(it).weight - (rest ? pkg.items.get(rest).weight : 0)) * it.count - (it.bitten ?? 0));
         },
         
         // ---- Who it goes for ----
@@ -171,6 +175,7 @@
             if (n > 0 && this.pieces.has(p.id)) {
                 const its = this.makeLeft(leaves.item, n), it = its[0], what = this.itemLabel(it, n);
                 p.eaten -= n * leaves.grams;
+                p.sated = this.turn + SATED;
                 for (const i of its) this.addItem(this.groundAt(p.x, p.y, true), i, true);
                 this.world.changed();
                 this.logCombat({kind:this.itemKind(it).hatches ? 'laid-egg' : 'left-ore', a:this.whoOf(p), what});

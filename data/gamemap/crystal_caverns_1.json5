@@ -10,6 +10,8 @@
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)
 	"litter":["rocks", "metal"],
+	// (Its veins of ore: Maynard, 12-28, see js/hc/model/Veins.js)
+	"veins":{"count":[2, 3], "kinds":{"silver_vein":3, "gold_vein":2, "copper_vein":1, "iron_vein":1}},
 	"tileGenerator":{
 		"type":"caverns",
 		// Each cavern a bowl, down in shelves to its middle, with causeways across and a ramp

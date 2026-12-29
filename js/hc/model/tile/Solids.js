@@ -67,7 +67,7 @@
         // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
         // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool);
         // burns, how it burns, or null; metal, whether it's metal, which wears in a fire (see
-        // Fires.js)
+        // Fires.js); ore, how much of it is metal, %, if it's an ore (0: it isn't; see Veins.js)
         materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {
             const debris = parseDebris(m.debris), burns = pkg.parseBurnable(m.burns),
                 ok = at.all(m, [
@@ -77,13 +77,14 @@
                     ['color', optString],
                     ['debris', !!debris, 'should be a list of {kind (an item id), perDamage (above 0)}'],
                     ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
-                    ['organic', optBool], ['metal', optBool],
+                    ['organic', optBool], ['metal', optBool], ['ore', optPercent],
+                    ['ore', !m.ore || !!debris?.length, 'needs debris, the chunks it comes away in'],
                     ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke, keeps (true or false)}']
                 ]);
             return ok ? {
                 hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, color:m.color || null, debris,
                 soaks:m.soaks ?? 0,
-                organic:!!m.organic, burns, metal:!!m.metal
+                organic:!!m.organic, burns, metal:!!m.metal, ore:m.ore ?? 0
             } : null;
         }),
         

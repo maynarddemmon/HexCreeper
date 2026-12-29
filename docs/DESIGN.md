@@ -31,6 +31,7 @@ Each topic is a file in `design/`:
 - [Caverns](design/caverns.md)
 - [Caverns spawning](design/caverns-spawning.md)
 - [Creature generators](design/creature-generators.md)
+- [Veins of ore](design/veins.md)
 - [What eats what lies about: the Skarumam and the Skagolir](design/devourers.md)
 - [Fog of war](design/fog-of-war.md)
 - [Enemy pathing and spawning](design/enemy-pathing.md)

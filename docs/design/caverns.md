@@ -25,3 +25,4 @@
 - Without a `maxSize`, cells are made as your pieces go, out to where they could see, a block (radius 4) at a time; each cell comes from the seed alone, so it's the same whatever order it's made in. The generator keeps which blocks it has made, and its network if it has one.
 - Rock fills every cell made, so a long game holds many walls (about 10k after a lot of exploring, ~0.5 MB saved). If that's too much, only the rock next to open space could be made, and more when one is broken.
 - **Litter** (Maynard, 12-28; `model/Litter.js`, any map's): bits of rock and metal lie about from the start, by the map file's `litter` (kinds from environs.json5's `litter`, `{per, items}`), laid last, by its own rolls (see [What eats what lies about](devourers.md)).
+- **Veins of ore** (Maynard, 12-28; `model/Veins.js`): laid over the finished map, by its file's `veins`: see [Veins of ore](veins.md).

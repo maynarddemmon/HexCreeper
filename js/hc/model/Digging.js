@@ -153,24 +153,34 @@
                 this.fx(x, y, '0', '--miss', {bump:{from:attacker}});
                 return 0;
             }
-            const t = this.terrainAt(x, y),
+            const against = this._floorAgainst(x, y);
+            this.fx(x, y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
+            const steps = this.lowerFloor(x, y, dmg);
+            this.dropDebris(solid.material, {x, y, hp:(this.terrainAt(x, y)?.hp ?? 0) + steps}, dmg, attacker, false);
+            // (What dug it wears: see Durability.js)
+            this.wearWeapon(attacker, null, solid.dr, against);
+            return steps;
+        },
+        
+        /*  The ground at (x, y) loses dmg HP, down a step for each block of it gone (see
+            damageFloor). A floor of ore with none left is its map's plain ground from there
+            (see Veins.floorSpent). Returns how many steps it went down. */
+        lowerFloor: function(x, y, dmg) {
+            const t = this.terrainAt(x, y), ore = !!this.oreOf(t),
                 {bottom} = (this.mapAt(x, y) ?? this.gameMap).frame(),
                 {left:had, block} = this.digLeft(x, y);
-            let top = t?.top ?? 0, left = had - dmg, steps = 0;
-            while (left <= 0 && top - 1 > bottom) {
+            let top = t?.top ?? 0, left = had - dmg, steps = 0, spent = false;
+            while (left <= 0 && top - 1 > bottom && !spent) {
                 top--;
                 steps++;
                 left += block;
+                spent = ore && this.floorSpent(x, y, top);
             }
             if (left <= 0) left = block; // (at the bottom: it goes no further)
-            this.fx(x, y, `-${dmg}`, '--dmg', {bump:{from:attacker}});
             this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {
-                ...t ?? {}, top, hp:left, mix:t ? t.mix : this.mixAt(x, y)
+                ...t ?? {}, top, hp:spent ? null : left, mix:t ? t.mix : this.mixAt(x, y), ...spent ? {solid:null} : {}
             }));
-            this.dropDebris(solid.material, {x, y, hp:left + steps}, dmg, attacker, false);
-            // (What dug it wears: see Durability.js)
-            this.wearWeapon(attacker, null, solid.dr, this._floorAgainst(x, y));
             if (steps) {
                 this.wakeAt(x, y);
                 this.settle(x, y);

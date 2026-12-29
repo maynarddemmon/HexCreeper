@@ -22,6 +22,7 @@
         Fixtures.js   heals, harms, doors and other fixtures
         Spawners.js   creature generators, and what they spawn staying near them
         Devourers.js  the enemies that eat metal
+        Veins.js        the veins of ore in the rock
         Litter.js       the bits of rock and metal lying about from the start
         Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
@@ -73,7 +74,7 @@
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
-            pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Attacks, pkg.Collect, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -156,6 +157,7 @@
             this.gameMap.tileGenerator.start();
             this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
             this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
+            this.layVeins(this.gameMap); // (see Veins.js)
             this.placeNests(this.gameMap); // (see Devourers.js)
             this.layLitter(this.gameMap); // (see Litter.js)
             this.emitGases(true); // (fires that are never let go out: see Gases.js)
@@ -346,6 +348,7 @@
                 m.tileGenerator.start();
                 this.settleSpills(m);
                 this.clearBurnt(m);
+                this.layVeins(m);
                 this.placeNests(m);
                 this.layLitter(m);
                 this.emitGases(true);

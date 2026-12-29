@@ -491,7 +491,9 @@
             thing an action, while it has the points; or if there's nothing, unless it's been attacked,
             goes for the nearest it can get to of what it smells lying about. Returns whether
             it did either (then that's its turn). With one of your pieces to go for, not for
-            a few scraps (see Devourers.stopsFor), but it finishes a pile it's begun. */
+            a few scraps (see Devourers.stopsFor), but it finishes a pile it's begun. With
+            nothing lying about, and none of yours to go for, it gnaws at a vein, or goes to one,
+            if it would (see Veins.gnaws). */
         graze: function(p) {
             const g = this.game, {smells} = g.eatsOf(p), least = g.stopsFor(p);
             let did = false;
@@ -501,8 +503,18 @@
                 did = true;
             }
             if (did || p.provoked || !g.canAfford(p)) return did;
-            const cells = g.eatenNear(p, smells, least);
-            if (!cells.length) return false;
+            let cells = g.eatenNear(p, smells, least);
+            if (!cells.length) {
+                if (least > 0 || !g.gnaws(p)) return false;
+                while (g.pieces.has(p.id) && g.canAfford(p) && g.gnaws(p) && g.gnaw(p)) {
+                    g.spend(p);
+                    g.endAction();
+                    did = true;
+                }
+                if (did) return true;
+                cells = g.gnawedFrom(p, smells);
+                if (!cells.length) return false;
+            }
             const field = g.distanceField(cells, 3 * smells, false, [], this.hazardCost([p]), this.jumpOf([p]));
             while (field.get(g.key(p.x, p.y)) > 0 && g.canAfford(p) && g.pieces.has(p.id) && this.marchPiece(p, field, cells)) did = true;
             return did;

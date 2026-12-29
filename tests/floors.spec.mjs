@@ -27,6 +27,8 @@ test('surfaces come from init.json5, with a moveCost, in the order their whens a
         ['bloodstain', 1, true], ['dried_blood', 1, true], ['salt_crust', 1, true], ['acid_crust', 1, true],
         ['vinegar_crust', 1, true], ['ashen_floor', 1, true], ['dusty_floor', 1, true], ['wet_floor', 1, true], ['stone_floor', 1, true], ['cave_floor', 1, true],
         ['basalt_floor', 1, true], ['scoria_floor', 1, true], ['eolian_floor', 1, true], ['scoured_floor', 1, true], ['geode_floor', 1, true], ['obsidian_floor', 1, true], ['dirt_floor', 1, true], ['dirt_path', 0.75, true], ['marble_floor', 1, true], ['blue_marble_floor', 1, true], ['black_marble_floor', 1, true], ['violet_marble_floor', 1, true], ['gold_marble_floor', 1, true],
+        ['iron_vein_floor', 1, true], ['copper_vein_floor', 1, true], ['tin_vein_floor', 1, true], ['zinc_vein_floor', 1, true],
+        ['lead_vein_floor', 1, true], ['silver_vein_floor', 1, true], ['gold_vein_floor', 1, true], ['cinnabar_vein_floor', 1, true],
         ['pit', 1, false], ['chasm', 1, false], ['glass_chasm', 1, false], ['wind_chasm', 1, false], ['sinkhole', 1, false]
     ]);
     expect(await page.evaluate(() => {

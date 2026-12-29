@@ -686,6 +686,8 @@
                         pkg.isObj(n) && pkg.fixtures.get(n.kind) && Number.isInteger(n.count ?? 1) && (n.count ?? 1) > 0 ? {kind:n.kind, count:n.count ?? 1} :
                             (console.warn(where, 'nests should be {kind (a fixture kind\'s id that there is), count (at least 1)}, or a list of those'), null)
                     ).filter(Boolean),
+                    // (The veins of ore in its rock: see Veins.js)
+                    veins:pkg.parseVeins(data.veins, where),
                     // (What lies about its floor from the start: see Litter.js)
                     litter:pkg.litter.parse(data.litter, where),
                     // (Its gusts of wind: see Gusts.js)

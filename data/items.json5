@@ -1731,6 +1731,104 @@
 			"volume":5,
 			"stack":100
 		},
+		// Ore, 5 kg a chunk (Maynard, 12-28: out of the veins, see environs.json5; to be refined at a
+		// forge)
+		"iron_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of iron ore",
+			"plural":"chunks of iron ore",
+			"description":"Hematite: heavy, rust-red, and about half iron.",
+			"value":1,
+			"material":"iron_ore",
+			"volume":1250,
+			"weight":5000,
+			"stack":10
+		},
+		"copper_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of copper ore",
+			"plural":"chunks of copper ore",
+			"description":"Chalcopyrite: brassy yellow where it's fresh, green where it isn't. About half of what comes out of it is copper.",
+			"value":2,
+			"material":"copper_ore",
+			"volume":1250,
+			"weight":5000,
+			"stack":10
+		},
+		"tin_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of tin ore",
+			"plural":"chunks of tin ore",
+			"description":"Cassiterite: black, glassy grains in pale rock, heavier than it looks. It's what makes bronze of copper.",
+			"value":3,
+			"material":"tin_ore",
+			"volume":1111,
+			"weight":5000,
+			"stack":10
+		},
+		"zinc_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of zinc ore",
+			"plural":"chunks of zinc ore",
+			"description":"Calamine: a chalky, pinkish crust that crumbles in the hand. With copper, it makes brass.",
+			"value":2,
+			"material":"zinc_ore",
+			"volume":1429,
+			"weight":5000,
+			"stack":10
+		},
+		"lead_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of lead ore",
+			"plural":"chunks of lead ore",
+			"description":"Galena: gray cubes that shine like a mirror where they break. It's mostly lead.",
+			"value":1,
+			"material":"lead_ore",
+			"volume":833,
+			"weight":5000,
+			"stack":10
+		},
+		"silver_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of silver ore",
+			"plural":"chunks of silver ore",
+			"description":"Galena with silver in it: a little brighter than the common kind, and worth a good deal more. The rest of it's lead.",
+			"value":10,
+			"material":"silver_ore",
+			"volume":833,
+			"weight":5000,
+			"stack":10
+		},
+		"gold_ore":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of gold ore",
+			"plural":"chunks of gold ore",
+			"description":"White quartz with threads of gold in it: a chunk has a few coins' worth.",
+			"value":12,
+			"material":"gold_ore",
+			"volume":1786,
+			"weight":5000,
+			"stack":10
+		},
+		"cinnabar":{
+			"category":"material",
+			"subcategory":"rock",
+			"name":"chunk of cinnabar",
+			"plural":"chunks of cinnabar",
+			"description":"Cinnabar: scarlet and heavy. Roasted, it sweats quicksilver.",
+			"value":6,
+			"material":"cinnabar",
+			"volume":833,
+			"weight":5000,
+			"stack":10
+		},
 		"wood_scraps":{
 			"category":"material",
 			"name":"wood scrap",

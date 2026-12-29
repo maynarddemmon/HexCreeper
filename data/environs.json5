@@ -113,6 +113,18 @@
 		"halite":      {"name":"halite",     "color":"#d8d0c4", "hardness":3,  "density":2.16, "description":"Halite is rock salt", "debris":[{"kind":"salt_crystal", "perDamage":0.25}, {"kind":"salt_granules", "perDamage":1}]},
 		"rubble":      {"name":"rubble",     "color":"#7a6f63", "hardness":2,  "density":1.6,  "description":"Loose broken rock, as from a collapse", "debris":[{"kind":"rock", "perDamage":0.25}, {"kind":"pebbles", "perDamage":1}]},
 		
+		// Ores (Maynard, 12-28; see js/hc/model/Veins.js): "ore" is how much of one is metal, %.
+		// A vein's hex is 40 HP, and comes away in 5 kg chunks: 25 kg of them by pickaxe, half
+		// that by anything else
+		"iron_ore":   {"name":"iron ore", "color":"#b4603a", "hardness":9, "density":4, "ore":50, "description":"Hematite", "debris":[{"kind":"iron_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"copper_ore": {"name":"copper ore", "color":"#58b482", "hardness":7, "density":4, "ore":50, "description":"Chalcopyrite", "debris":[{"kind":"copper_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"tin_ore":    {"name":"tin ore", "color":"#a9b2bd", "hardness":8, "density":4.5, "ore":50, "description":"Cassiterite", "debris":[{"kind":"tin_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"zinc_ore":   {"name":"zinc ore", "color":"#dcc3b0", "hardness":5, "density":3.5, "ore":50, "description":"Calamine", "debris":[{"kind":"zinc_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"lead_ore":   {"name":"lead ore", "color":"#7f90bb", "hardness":5, "density":6, "ore":50, "description":"Galena", "debris":[{"kind":"lead_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"silver_ore": {"name":"silver ore", "color":"#e2eaf4", "hardness":5, "density":6, "ore":50, "description":"Galena with silver in it", "debris":[{"kind":"silver_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"gold_ore":   {"name":"gold ore", "color":"#f0c848", "hardness":10, "density":2.8, "ore":1, "description":"White quartz with threads of gold in it", "debris":[{"kind":"gold_ore", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		"cinnabar":   {"name":"cinnabar", "color":"#e8503a", "hardness":4, "density":6, "ore":50, "description":"Cinnabar", "debris":[{"kind":"cinnabar", "perDamage":0.0625}, {"kind":"pebbles", "perDamage":0.5}]},
+		
 		// See-through
 		"glass":  {"name":"glass",   "color":"#9cc8d8", "hardness":3, "density":2.5,  "opacity":10, "description":"", "debris":[{"kind":"glass_shards", "perDamage":0.25}, {"kind":"glass_splinters", "perDamage":1}]},
 		"ice":    {"name":"ice",     "color":"#9cf",    "hardness":2, "density":0.92, "opacity":50, "description":"", "debris":[{"kind":"ice_shards", "perDamage":0.25}, {"kind":"ice_shavings", "perDamage":1}]},
@@ -204,7 +216,16 @@
 		"scoured_wall":    {"name":"Scoured wall",       "composition":"scoured_stone", "hp":35, "fillColor":"#4a5357", "borderColor":"#b4bfc2", "leaves":"loose_stone"},
 		"geode_wall":      {"name":"Geode wall",         "composition":"geode",     "hp":35, "fillColor":"#2c3a42", "borderColor":"#7fa6ac", "leaves":"loose_stone"},
 		"obsidian_wall":   {"name":"Obsidian wall",      "composition":"obsidian",  "hp":40, "fillColor":"#241b40", "borderColor":"#6a52b0", "leaves":"broken_obsidian"},
-		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"}
+		"obsidian_pane":   {"name":"Obsidian pane",      "composition":"thin_obsidian", "hp":10, "fillColor":"#3d2f74", "borderColor":"#9478e8", "leaves":"broken_obsidian"},
+		// Veins of ore (Maynard, 12-28; each map file's "veins"; see js/hc/model/Veins.js)
+		"iron_vein":     {"name":"Iron vein", "composition":"iron_ore", "hp":40, "digHp":4, "fillColor":"#6b4335", "borderColor":"#b4603a", "leaves":"loose_stone"},
+		"copper_vein":   {"name":"Copper vein", "composition":"copper_ore", "hp":40, "digHp":4, "fillColor":"#46604c", "borderColor":"#58b482", "leaves":"loose_stone"},
+		"tin_vein":      {"name":"Tin vein", "composition":"tin_ore", "hp":40, "digHp":4, "fillColor":"#4c5058", "borderColor":"#a9b2bd", "leaves":"loose_stone"},
+		"zinc_vein":     {"name":"Zinc vein", "composition":"zinc_ore", "hp":40, "digHp":4, "fillColor":"#7b6a5e", "borderColor":"#dcc3b0", "leaves":"loose_stone"},
+		"lead_vein":     {"name":"Lead vein", "composition":"lead_ore", "hp":40, "digHp":4, "fillColor":"#474e63", "borderColor":"#7f90bb", "leaves":"loose_stone"},
+		"silver_vein":   {"name":"Silver vein", "composition":"silver_ore", "hp":40, "digHp":4, "fillColor":"#626c78", "borderColor":"#e2eaf4", "leaves":"loose_stone"},
+		"gold_vein":     {"name":"Gold vein", "composition":"gold_ore", "hp":40, "digHp":4, "fillColor":"#7d7044", "borderColor":"#f0c848", "leaves":"loose_stone"},
+		"cinnabar_vein": {"name":"Cinnabar vein", "composition":"cinnabar", "hp":40, "digHp":4, "fillColor":"#7a2f2c", "borderColor":"#e8503a", "leaves":"loose_stone"}
 	},
 	
 	// Surfaces: what a cell that isn't a wall is like (see js/hc/model/Terrain.js). On open
@@ -296,6 +317,15 @@
 		"black_marble_floor":{"when":"on_black_marble", "name":"Black marble floor", "description":"Black flagstones veined with gold, your own shape dim in them.", "fillColor":"#352b2e"},
 		"violet_marble_floor":{"when":"on_violet_marble", "name":"Violet marble floor", "description":"Violet flagstones, polished like glass.", "fillColor":"#4d3b68"},
 		"gold_marble_floor": {"when":"on_gold_marble", "name":"Honey marble floor", "description":"Honey-colored flagstones, their edges worn round.", "fillColor":"#8a7750"},
+		// A vein of ore's (see "solids")
+		"iron_vein_floor":    {"when":"on_iron_ore", "name":"Iron vein", "description":"A band of iron ore, running through the rock.", "fillColor":"#6b4335"},
+		"copper_vein_floor":  {"when":"on_copper_ore", "name":"Copper vein", "description":"A band of copper ore, running through the rock.", "fillColor":"#46604c"},
+		"tin_vein_floor":     {"when":"on_tin_ore", "name":"Tin vein", "description":"A band of tin ore, running through the rock.", "fillColor":"#4c5058"},
+		"zinc_vein_floor":    {"when":"on_zinc_ore", "name":"Zinc vein", "description":"A band of zinc ore, running through the rock.", "fillColor":"#7b6a5e"},
+		"lead_vein_floor":    {"when":"on_lead_ore", "name":"Lead vein", "description":"A band of lead ore, running through the rock.", "fillColor":"#474e63"},
+		"silver_vein_floor":  {"when":"on_silver_ore", "name":"Silver vein", "description":"A band of silver ore, running through the rock.", "fillColor":"#626c78"},
+		"gold_vein_floor":    {"when":"on_gold_ore", "name":"Gold vein", "description":"A band of gold ore, running through the rock.", "fillColor":"#7d7044"},
+		"cinnabar_vein_floor":{"when":"on_cinnabar", "name":"Cinnabar vein", "description":"A band of cinnabar, running through the rock.", "fillColor":"#7a2f2c"},
 		// Holes (a map's wallHole, clumpHole or holeTable: what a hole is). One with a depth
 		// (meters) is a hollow instead: open ground that far down, climbed into and out of,
 		// told by its depth (see js/hc/model/tile/Solids.js)

@@ -134,7 +134,7 @@
         And "fists", what it strikes with unarmed, dice by damage type, if that's more than
         its own (see Attacks.attackDamage).
         And for an enemy that eats what lies about (Maynard, 12-27: see Devourers.js), "eats",
-        {of (what: materials' ids, or "metal", any that is), smells (how far off it knows of
+        {of (what: materials' ids, or "metal", any that is, or "ore"), smells (how far off it knows of
         some, hexes), near (how far off it notices one of your pieces with none on), mouthful
         (the most it eats in an action, grams; a whole thing or stack if not given), grows
         ({into (an enemy's id), grams}, if it does), leaves ({item (its id), grams}: one for

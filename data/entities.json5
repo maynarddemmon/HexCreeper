@@ -506,8 +506,8 @@
 		// What eats metal (Maynard, 12-27: see js/hc/model/Devourers.js)
 		"metal_eater":{
 			"name":"Metal Eater",
-			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on.",
-			"eats":{"of":["metal"], "smells":10, "near":3, "leaves":{"item":"feyruda", "grams":3000}},
+			"description":"Lives on metal, smells it from 10 hexes off, and eats at what its prey has on. It gnaws at veins of ore, too.",
+			"eats":{"of":["metal", "ore"], "smells":10, "near":3, "leaves":{"item":"feyruda", "grams":3000}},
 			"corrodes":[10, 25],
 			// (Heavy and clawed: else the gusts empty the wind caverns of them, 12-28)
 			"sureFooted":true
