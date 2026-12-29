@@ -708,7 +708,8 @@
 	// given; "none" leaves nothing but what it had). "butchered": {"difficulty":n,
 	// "items":[...]}: what butchering its corpse gives on a success (a Butchering check
 	// against difficulty: see js/hc/model/SkillUses.js), as an enemy's "items"; one without it
-	// can't be butchered. "body": what's in its body, as an enemy's "items" (see
+	// can't be butchered. "hide": whose hide a raw hide among them is (an id of items.json5's
+	// "hides": Maynard, 12-28). "body": what's in its body, as an enemy's "items" (see
 	// js/hc/model/Bodies.js): its blood sac ("body_fluid", in its doll's slot of that name:
 	// Maynard, 12-15) with its blood in it, milliliters of it (5000 for a human), which
 	// what it drinks that's absorbed (alcohol) goes into. Without blood, it can't get drunk.
@@ -836,11 +837,12 @@
 		"goblin":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2500}]}],
 			"name":"Goblin",
+			"hide":"goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
 			"traits":["creature_small", "goblinoid"],
 			"image":{"count":4},
 			"heightAdj":[0.1, 0.2],
-			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}]},
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}, {"kind":"small_hide", "chance":50}]},
 			"statsAdj":{
 				"str":[0, 1, 0],
 				"agl":[3, 0, 0],
@@ -857,11 +859,12 @@
 		"hobgoblin":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5500}]}],
 			"name":"Hobgoblin",
+			"hide":"hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
 			"traits":["creature_medium", "goblinoid"],
 			"image":{"count":4},
 			"heightAdj":[0, -0.2],
-			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":1}]},
+			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":1}, {"kind":"medium_hide", "chance":50}]},
 			"stats":{
 				"str":[6, 11, 17],
 				"agl":[4, 10, 16],
@@ -876,12 +879,13 @@
 		"kobold":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2000}]}],
 			"name":"Kobold",
+			"hide":"kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
 			"size":"small",
 			"traits":["lurker"],
 			"image":{"count":4},
 			"height":[0.7, 0.9],
-			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}]},
+			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}, {"kind":"small_hide", "chance":50}]},
 			"corpse":"small_corpse",
 			"damage":{"piercing":[1, 3]},
 			"attackSkill":"bite",
@@ -899,11 +903,12 @@
 		"orc":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":6500}]}],
 			"name":"Orc",
+			"hide":"orc",
 			"description":"Big, fierce and brutal raiders.",
 			"traits":["creature_medium","mold_eater"],
 			"image":{"count":4},
 			"heightAdj":[0.2, 0],
-			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":1}]},
+			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":1}, {"kind":"medium_hide", "chance":50}]},
 			"damage":{"bludgeoning":[1, 3]},
 			"stats":{
 				"str":[5, 12, 19],
@@ -919,12 +924,13 @@
 		"ogre":{
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":15000}]}],
 			"name":"Ogre",
+			"hide":"ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
 			"size":"large",
 			"traits":["mold_eater", "carrion_eater"],
 			"image":{"count":5},
 			"height":[2.7, 3.1],
-			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[2, 3]}]},
+			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[2, 3]}, {"kind":"large_hide", "chance":75}]},
 			"corpse":"large_corpse",
 			"damage":{"bludgeoning":[2, 6]},
 			"stats":{
@@ -943,6 +949,7 @@
 		"fire_hobgoblin":{
 			"extends":"hobgoblin",
 			"name":"Fire Hobgoblin",
+			"hide":"fire_hobgoblin",
 			"description":"Hobgoblins bred in the heat of the lava, their skin the red of coals.",
 			"traits":["fire_born"],
 			"image":{"name":"hobgoblin", "count":4, "tint":"#e0401a"}
@@ -950,6 +957,7 @@
 		"fire_orc":{
 			"extends":"orc",
 			"name":"Fire Orc",
+			"hide":"fire_orc",
 			"description":"Orcs of the fire caverns, scorched dark and hard as clinker.",
 			"traits":["fire_born"],
 			"image":{"name":"orc", "count":4, "tint":"#e0401a"}
@@ -957,6 +965,7 @@
 		"fire_ogre":{
 			"extends":"ogre",
 			"name":"Fire Ogre",
+			"hide":"fire_ogre",
 			"description":"An ogre that sleeps beside lava, its hide cracked and glowing at the seams.",
 			"traits":["fire_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#e0401a"}
@@ -964,6 +973,7 @@
 		"ice_hobgoblin":{
 			"extends":"hobgoblin",
 			"name":"Ice Hobgoblin",
+			"hide":"ice_hobgoblin",
 			"description":"Hobgoblins of the frozen caverns, blue-skinned and slow to shiver.",
 			"traits":["ice_born"],
 			"image":{"name":"hobgoblin", "count":4, "tint":"#58b0ff"}
@@ -971,6 +981,7 @@
 		"ice_orc":{
 			"extends":"orc",
 			"name":"Ice Orc",
+			"hide":"ice_orc",
 			"description":"Orcs of the ice, frost in their hair and their breath like smoke.",
 			"traits":["ice_born"],
 			"image":{"name":"orc", "count":4, "tint":"#58b0ff"}
@@ -978,6 +989,7 @@
 		"ice_ogre":{
 			"extends":"ogre",
 			"name":"Ice Ogre",
+			"hide":"ice_ogre",
 			"description":"An ogre grown thick and pale in the cold, rimed with frost.",
 			"traits":["ice_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#58b0ff"}
@@ -986,6 +998,7 @@
 		"shock_orc":{
 			"extends":"orc",
 			"name":"Storm Orc",
+			"hide":"shock_orc",
 			"description":"Orcs bred among the crystals, their hair on end and sparks between their teeth.",
 			"traits":["crystal_born", "storm_born"],
 			"image":{"name":"orc", "count":4, "tint":"#38e0ff"}
@@ -993,6 +1006,7 @@
 		"shock_ogre":{
 			"extends":"ogre",
 			"name":"Storm Ogre",
+			"hide":"shock_ogre",
 			"description":"An ogre that sleeps against the blue crystals. The air snaps when it moves.",
 			"traits":["crystal_born", "storm_born"],
 			"image":{"name":"ogre", "count":5, "tint":"#38e0ff"}
@@ -1000,6 +1014,7 @@
 		"sonic_orc":{
 			"extends":"orc",
 			"name":"Howling Orc",
+			"hide":"sonic_orc",
 			"description":"Orcs bred among the singing crystals, who have learned to sing back.",
 			"traits":["crystal_born", "howler"],
 			"image":{"name":"orc", "count":4, "tint":"#b45cff"}
@@ -1007,6 +1022,7 @@
 		"sonic_ogre":{
 			"extends":"ogre",
 			"name":"Howling Ogre",
+			"hide":"sonic_ogre",
 			"description":"An ogre with a chest like a cave, and a howl that cracks stone.",
 			"traits":["crystal_born", "howler"],
 			"image":{"name":"ogre", "count":5, "tint":"#b45cff"}
@@ -1063,6 +1079,8 @@
 			"extends":"ixskaru",
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":4000}]}],
 			"name":"Skarumam",
+			"hide":"skarumam",
+			"butchered":{"difficulty":14, "items":[{"kind":"medium_hide", "chance":60}]},
 			"description":"A thing of plates and feelers, the color of old iron, that lives on metal.",
 			"traits":[
 				"-creature_small","-metal_eater_larva","-acid_spitter_small",
@@ -1100,6 +1118,8 @@
 			"extends":"ixskagol",
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":4000}]}],
 			"name":"Skagolir",
+			"hide":"skagolir",
+			"butchered":{"difficulty":14, "items":[{"kind":"medium_hide", "chance":60}]},
 			"description":"A fat, wet, many-legged thing that eats the dead, and whatever they had on.",
 			"traits":[
 				"-creature_small","-organic_eater_larva","-slime_spitter_small",

@@ -144,6 +144,9 @@
                    [min, max]}; what can be equipped (has a slot) and doesn't stack wears
                    (3% and [1, 3]) if it doesn't say, and so does what else is metal and
                    doesn't stack, but only in a fire (0%: a lantern, a flask); null, it doesn't
+        ofHide     what it's called, of a creature's hide (see Hides.js): a name with {hide} (or
+                   {hides}) where the hide's goes, or [for one, for more]; if not given, the
+                   hide's name before its own
         repairKit  a repair kit's: the id of the skill it's for (Weaponsmithing...), a try
                    at a repair using one up (see Repair.js)
         innate     whether it's part of what it's equipped into, not carried (Maynard,
@@ -420,6 +423,7 @@
                 cures = entry.cures ?? [],
                 cooks = pkg.parseCooks(entry.cooks),
                 tatters = entry.tatters ?? null,
+                ofHide = entry.ofHide === undefined ? null : [entry.ofHide].flat(),
                 immersion = entry.immersion ?? null,
                 touch = entry.touch ?? 0,
                 radiates = entry.radiates ?? null,
@@ -451,6 +455,8 @@
                     ['tool', tool !== undefined,
                         'should be {solids, fixtures, organic: {penetration, damage}, debris:{large, small}, shovel}'],
                     ['durability', durability !== undefined, 'should be {chance (%), loss:[min, max]}, or null'],
+                    ['ofHide', ofHide === null || (ofHide.length > 0 && ofHide.length <= 2 && ofHide.every(s => typeof s === 'string' && /\{hides?\}/.test(s))),
+                        'should be a name with {hide} in it, or [for one, for more]'],
                     ['repairKit', repairKit === null || (optString(repairKit) && !!repairKit), 'should be a skill id'],
                     ['durability', !(durability && stack > 1), 'should be null for something that stacks'],
                     ...CONSUME_EFFECTS.map(e => [e, !!effects[e], 'should be a number, or {species id:number}']),
@@ -545,7 +551,7 @@
                 material:entry.material ?? null,
                 volume,
                 weight:entry.weight ?? volume * (material?.density ?? 0),
-                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ...effects, heals:structuredClone(heals),
+                capacity, stack, inventory, equip, ammo, missile, treat, absorbs, tool, durability, repairKit, ofHide:ofHide && [ofHide[0], ofHide[1] ?? ofHide[0]], ...effects, heals:structuredClone(heals),
                 hurts:structuredClone(hurts), infects, cures:[...cures], cooks,
                 tatters:tatters && {into:tatters.into, chance:tatters.chance, count:tatters.count === undefined ? null : spanOf(tatters.count)}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, hatches, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
@@ -789,7 +795,7 @@
         // An item of a kind that isn't known: it weighs nothing, and takes a place.
         FALLBACK = {
             plural:'', material:null, volume:0, weight:0, capacity:1, stack:1, inventory:null, equip:null, treat:null,
-            absorbs:null, tool:null, durability:null, repairKit:null,
+            absorbs:null, tool:null, durability:null, repairKit:null, ofHide:null,
             quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, tatters:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, hatches:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
@@ -803,7 +809,7 @@
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
         // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?, picked?, keen?, special?,
-        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?,
+        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, hide?,
         // collects?, inventory?}, all the way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' &&
@@ -820,7 +826,7 @@
                 [it.remainsOf.name, it.remainsOf.species].some(s => typeof s === 'string'))) &&
             (it.soaked === undefined || (isObj(it.soaked) && Object.values(it.soaked).every(v => nonNeg(v) && v >= 0))) &&
             (it.durability === undefined || (Number.isInteger(it.durability) && it.durability >= 0 && it.durability <= 100)) &&
-            optString(it.quality) &&
+            optString(it.quality) && optString(it.hide) &&
             (it.collects === undefined || (Array.isArray(it.collects) && it.collects.every(k => typeof k === 'string'))) &&
             (it.inventory === undefined || isInventory(it.inventory)));
     
@@ -964,6 +970,7 @@
             this.makeParts(it);
             if (this.itemKind(it).autocollect) it.autocollect = true; // (see Collect.js)
             if (like) {
+                if (like.hide !== undefined && like.kind === kind) it.hide = like.hide;
                 this.keepDecay(like, it);
             } else {
                 this.startDecay(it);
@@ -983,8 +990,9 @@
             than one); "butchered" if it's been (see SkillUses.js, Butchering). */
         itemName: function(it) {
             const k = this.itemKind(it),
-                // (And how well it's made, "fine long sword": see Quality.js)
-                name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : this.qualityName(it, it.count === 1 ? k.name : k.plural));
+                // (And how well it's made, "fine long sword", and what of, "ogre skin gloves": see
+                // Quality.js, Hides.js)
+                name = it.name ?? (this.isLiquid(it) ? this.liquidName(it) : this.qualityName(it, this.hideName(it, it.count === 1 ? k.name : k.plural)));
             // (What it's soaked with: "rag (wet)", "3 sponges (oily)": see Absorbents.js;
             // its condition, "long sword (fair)": see Durability.js;
             // and a lamp, "lantern (off)": see Lamps.js)
@@ -1036,9 +1044,9 @@
         
         /*  Whether item b can go in item a's stack (decaying near enough together: see
             Decayable.decayStacks; soaked so they're called the same, their liquid pooled:
-            see Absorbents.js). (Two liquids mix instead: see addItem.) */
+            see Absorbents.js; of the same hide: see Hides.js). (Two liquids mix instead: see addItem.) */
         stacksWith: function(a, b) {
-            return a.kind === b.kind && !this.isLiquid(a) && this.itemKind(a).stack > 1 && a.name === undefined && b.name === undefined &&
+            return a.kind === b.kind && !this.isLiquid(a) && this.itemKind(a).stack > 1 && a.name === undefined && b.name === undefined && a.hide === b.hide &&
                 !a.equipped && !b.equipped && !a.cooking && !b.cooking && this.decayStacks(a, b) && this.soakAdjective(a) === this.soakAdjective(b);
         },
         
@@ -1425,26 +1433,27 @@
         },
         
         /*  How many items of the kind with id kind holder holds (at any depth): of a
-            fluid, how many milliliters of it there are in its liquids. */
-        countOf: function(holder, kind) {
+            fluid, how many milliliters of it there are in its liquids. With hide (an id, or
+            null for none), only those of it (see Hides.js). */
+        countOf: function(holder, kind, hide) {
             return kind !== pkg.liquids.LIQUID && pkg.items.get(kind)?.fluid ? this.fluidIn(holder, kind) : (holder.inventory?.items ?? [])
-                .reduce((n, it) => n + (it.kind === kind ? it.count : 0) + this.countOf(it, kind), 0);
+                .reduce((n, it) => n + (it.kind === kind && (hide === undefined || (it.hide ?? null) === hide) ? it.count : 0) + this.countOf(it, kind, hide), 0);
         },
         
         /*  Takes up to n items of the kind with id kind out of holder (at any depth, what
-            it holds directly first), used by piece by (see Collect.useUp). Returns how many
-            it took. */
-        removeKind: function(holder, kind, n, by = holder) {
+            it holds directly first), used by piece by (see Collect.useUp); with hide, only
+            those of it (see countOf). Returns how many it took. */
+        removeKind: function(holder, kind, n, by = holder, hide = undefined) {
             let taken = 0;
             for (const it of [...holder.inventory?.items ?? []]) {
-                if (taken < n && it.kind === kind) {
+                if (taken < n && it.kind === kind && (hide === undefined || (it.hide ?? null) === hide)) {
                     const m = Math.min(n - taken, it.count);
                     this.useUp(by, holder, it, m);
                     taken += m;
                 }
             }
             for (const it of holder.inventory?.items ?? []) {
-                if (taken < n) taken += this.removeKind(it, kind, n - taken, by);
+                if (taken < n) taken += this.removeKind(it, kind, n - taken, by, hide);
             }
             return taken;
         },
@@ -1692,7 +1701,7 @@
         },
         
         /*  What's left of items, what piece p had, now it's dead: each of its plain bags,
-            clothes and gear (what its kind's tatters say, but for one that's well made, or has
+            clothes and gear (what its kind's tatters say, but for one that's well made, of a creature's hide, or has
             a name) may be broken, what was in it or on it lying loose, and what they come to
             is left: a rag for all that's cloth, a scrap or more for each that's leather or
             metal (Maynard, 12-27: fewer things to look through, and scraps to make things of:
@@ -1711,7 +1720,7 @@
                 },
                 whole = list => list.filter(it => {
                     const {tatters} = this.itemKind(it);
-                    if (tatters && !it.quality && it.name === undefined && rng() * 100 < tatters.chance) {
+                    if (tatters && !it.quality && !it.hide && it.name === undefined && rng() * 100 < tatters.chance) {
                         left.set(tatters.into, tatters.count ? (left.get(tatters.into) ?? 0) + rollBetween(...tatters.count, rng) : 1);
                         empty(it);
                         return false;

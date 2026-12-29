@@ -38,6 +38,9 @@
                             host.refresh();
                         }
                     },
+                    // Whose hide item it is, for what it's made into (see Crafts.craftHide): an id, or
+                    // null for plain leather, or undefined if it couldn't be of any
+                    ownHide = it => it && game.takesHide(it) ? it.hide ?? null : undefined,
                     // A category, in words (its id, if there are none), or '' for none
                     typeName = c => {
                         const key = 'cat-' + c, text = c ? i18n(key) : '';
@@ -149,8 +152,21 @@
                             // (The kinds it goes on auto-collecting with none in it, by name: see Collect.js)
                             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
                             crafts:!carried || party || viewOnly ? [] : game.craftsWith(p, it.kind).map(craft => {
-                                const {from, into} = game.craftLabels(craft), problem = game.craftProblem(p, craft.id);
-                                return {id:craft.id, name:into, refines:craft.refines, needs:game.craftLabels(craft.best ? {...craft, from:Object.fromEntries(Object.entries(craft.from).filter(([k]) => k !== it.kind))} : craft).from, chance:game.checkChance(p, game.craftSkill(p, craft), craft.difficulty), problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
+                                const hide = game.craftHide(p, craft, ownHide(it)), {from, into} = game.craftLabels(craft, hide),
+                                    problem = game.craftProblem(p, craft.id, hide),
+                                    // (On a Feyrugda's card, what else the best takes; on a hide's, so many
+                                    // of these, its name being long)
+                                    rest = Object.fromEntries(Object.entries(craft.from).filter(([k]) => !(craft.best || hide) || k !== it.kind)),
+                                    needs = [
+                                        hide && craft.from[it.kind] ? i18n('rag-craft-these', craft.from[it.kind]) : null,
+                                        Object.keys(rest).length ? game.craftLabels({...craft, from:rest}, hide).from : null
+                                    ].filter(Boolean).join(', ');
+                                return {
+                                    id:craft.id, name:into, refines:craft.refines, tans:craft.tans, needs, short:hide ? game.bareName(craft.into[0].kind) : into,
+                                    chance:game.checkChance(p, game.craftSkill(p, craft), craft.difficulty),
+                                    problem:problem === 'short' ? i18n('inv-why-short', from) :
+                                        problem === 'place' ? i18n('inv-why-place', pkg.fixtures.get(craft.workshop)?.name ?? craft.workshop) : why(problem)
+                                };
                             }),
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,
@@ -391,9 +407,10 @@
                                     odds.kit ? i18n('repair-using', game.itemKind(odds.kit).name) : i18n('repair-needs'),
                                 cost(game.repairCost(p))) : '';
                         },
-                        craft:id => {
-                            const craft = pkg.crafts.get(id), skill = game.craftSkill(p, craft), {from, into, spoiled} = game.craftLabels(craft);
-                            return i18n((craft.refines ? 'tip-refine' : 'tip-craft') + (game.traitHas(p, 'thrifty') ? '-thrifty' : ''), into, from, game.checkChance(p, skill, craft.difficulty),
+                        craft:(id, itemId) => {
+                            const craft = pkg.crafts.get(id), skill = game.craftSkill(p, craft),
+                                {from, into, spoiled} = game.craftLabels(craft, game.craftHide(p, craft, ownHide(game.findItem(p, itemId)?.item)));
+                            return i18n((craft.refines ? 'tip-refine' : craft.tans ? 'tip-tan' : 'tip-craft') + (game.traitHas(p, 'thrifty') ? '-thrifty' : ''), into, from, game.checkChance(p, skill, craft.difficulty),
                                 pkg.skills.get(skill).name, spoiled, cost(game.actionCost(p)));
                         },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(
@@ -427,7 +444,7 @@
                             action === 'lampOff' || action === 'lampOn' ? game.playerLamp(p, id) :
                             action === 'buy' ? game.playerBuy(p, id, count) :
                             action === 'sell' ? game.playerSell(p, id, count) :
-                            action === 'craft' ? game.playerCraft(p, ref) :
+                            action === 'craft' ? game.playerCraft(p, ref, ownHide(game.findItem(p, id)?.item)) :
                             action === 'uncollect' ? game.stopCollecting(p, id, ref) :
                             // (Turned on, it collects at once, if it can: see Collect.js)
                             action === 'collect' && game.toggleAutocollect(p, id) && (game.autoCollect(), true);

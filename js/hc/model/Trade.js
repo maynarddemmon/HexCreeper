@@ -38,8 +38,8 @@
             const value = this.itemKind(it).value;
             if (value == null) return null;
             const share = this.isDurable(it) ? this.conditionOf(it)?.value ?? 1 : 1;
-            // (And how well it's made: see Quality.js)
-            const each = value + (this.qualityOf(it)?.value ?? 0);
+            // (And how well it's made, and what of: see Quality.js, Hides.js)
+            const each = this.hideValue(it, value) + (this.qualityOf(it)?.value ?? 0);
             return (it.inventory?.items ?? []).reduce((v, i) => v + (this.itemValue(i) ?? 0), each * it.count * share);
         },
         

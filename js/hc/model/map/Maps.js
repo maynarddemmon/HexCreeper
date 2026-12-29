@@ -254,6 +254,8 @@
                         for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
                         // (How well what's worn and wielded is made: see Quality.js)
                         for (const problem of pkg.qualities.define(data.itemQualities)) console.warn('Quality:', problem);
+                        // (What leather's the hide of: see Hides.js)
+                        for (const problem of pkg.hides.define(data.hides)) console.warn('Hides:', problem);
                         // Liquids (see Liquids.js: after the items, their fluids)
                         for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
                         for (const f of pkg.fixtures.list()) {
@@ -328,6 +330,9 @@
                             const unknown = [...Object.keys(r.from).filter(id => !pkg.items.get(id)), ...pkg.Items.unknownIn(r.into),
                                 ...pkg.Items.unknownIn(r.spoiled)];
                             if (unknown.length) console.warn('Craft', r.id, 'takes or makes', unknown.join(', '), 'which there is none of');
+                            if (typeof r.workshop === 'string' && !pkg.fixtures.get(r.workshop)) {
+                                console.warn('Craft', r.id, 'takes fixture', r.workshop, 'which there is none of');
+                            }
                         }
                         for (const e of pkg.effects.list()) {
                             for (const id of [e.wakesAt, e.rousableAt].filter(Boolean)) {
@@ -458,6 +463,7 @@
                             if (corpse !== NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
                                 console.warn('Species', s.id, 'leaves corpse', corpse, 'which there is none of that holds things');
                             }
+                            if (s.hide && !pkg.hides.get(s.hide)) console.warn('Species', s.id, 'has hide', s.hide, 'which there is none of');
                             for (const {kind} of pkg.Items.listEntries(s.butchered?.items ?? [])) {
                                 if (!pkg.items.get(kind)) {
                                     console.warn('Species', s.id, 'is butchered for item', kind, 'which there is none of');

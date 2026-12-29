@@ -117,12 +117,14 @@
         /** @private Rolls list (an item list: see Items.parseItemList) with rng, giving
             what comes of it to piece p (what it can't carry falls under it), each times as
             many as times says (a part of one, by its chance), and of a grade, if given, if it
-            can be (see Quality.js). Returns the labels of what it got. */
-        giveRolled: function(p, list, rng, times = 1, grade = null) {
+            can be (see Quality.js), and of a hide, the same (see Hides.js). Returns the labels
+            of what it got. */
+        giveRolled: function(p, list, rng, times = 1, grade = null, hide = null) {
             const got = {inventory:{items:[]}};
             this.rollItems(got, list, rng);
             if (times !== 1) for (const it of got.inventory.items) if (!this.isDurable(it)) it.count = Math.max(1, Math.floor(it.count * times + rng()));
             if (grade) for (const it of got.inventory.items) if (it.quality === undefined && this.takesQuality(it)) it.quality = grade;
+            if (hide) for (const it of got.inventory.items) this.setHide(it, hide);
             const labels = got.inventory.items.map(it => this.itemLabel(it));
             for (const it of got.inventory.items) this.giveItem(p, it);
             return labels;
@@ -340,15 +342,16 @@
         
         /*  Piece p of yours butchers the corpse with this item id at (x, y) (see
             butcherables), for an action: a check against its species' difficulty, and on a
-            success, what its butchered table rolls to, given to p. The corpse is butchered
+            success, what its butchered table rolls to, given to p (a raw hide, its species'
+            own: see Hides.js). The corpse is butchered
             either way. Returns whether it did. */
         playerButcher: function(p, x, y, id) {
             const it = this.butcherables(p, x, y).find(i => i.id === id);
             return this.doAction(p, !!it, null, () => {
-                const table = pkg.species.get(it.remainsOf.species).butchered,
+                const {butchered:table, hide} = pkg.species.get(it.remainsOf.species),
                     what = this.itemName(it),
                     {success, roll, chance} = this.skillCheck(p, SKILL_BUTCHERING, table.difficulty),
-                    got = success ? this.giveRolled(p, table.items, this.rngFor('butcher', it.id), this.traitTimes(p, 'gathers')) : [];
+                    got = success ? this.giveRolled(p, table.items, this.rngFor('butcher', it.id), this.traitTimes(p, 'gathers'), null, hide) : [];
                 it.butchered = true;
                 this.usedSkill(p, {kind:'butcher', what, success, roll, chance, got}, x, y,
                     got.length ? got.join(', ') : i18n('fx-nothing'));

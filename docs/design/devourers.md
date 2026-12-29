@@ -17,6 +17,7 @@
 - **Measured** (alone, 30 fights, 12-28, with the HP and armor above): the balance hero, with a long sword, wins 97% against a larva at level 2; against a Skarumam none at level 3, 10% at 4, 80% at 6. A mountain dwarf reaver with a greatsword, 43% at level 3, 73% at 4, 97% at 6. What it costs besides is gear, about 17 durability a bite.
 - **What it leaves** (Maynard, 12-27, 12-28; `eats`' **`leaves`**, `{item, grams}`): a grown one drops a **Feyruda** where it is for every 3 kg it eats, what it bites off you too; killed, the one it was making is in its corpse, if it had eaten half of that (`unfinished`). The larva has none: what it eats, it grows on. The ore's no metal, so nothing eats it.
 - **Feyrugda** is what three Feyruda are refined into at a forge: a craft (see [Items](items.md)) by Weaponsmithing or Armorsmithing, whichever's the better, a check of 14 (as mending to good); gone wrong, two of the three are left. It's a metal, harder than steel, and one lying about is eaten.
+- **Their hides** (12-28): the grown ones can be butchered (14), for a hide 60% of the time, whose armor resists 2 acid (the Skarumam's) or 2 poison (the Skagolir's): see [Items](items.md).
 - **Feyrugda** goes into masterwork weapons and armor (12-28): see [Items](items.md).
 
 ## The Skagolir

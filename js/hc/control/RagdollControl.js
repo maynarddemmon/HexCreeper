@@ -284,8 +284,9 @@
                     // (Its icon, Maynard, 12-16; its letters till that's drawn)
                     glyph:{color:colorOf(it), icon:row.icon, text:abbr(kind.name ?? it.kind), count:it.count > 1 ? it.count : null},
                     description:kind.description ?? '',
-                    // (What it resists, worn: a ring of fire)
-                    resists:pkg.Damage.describe(kind.equip?.resistance ?? null), gear:[...fightText(it), gearText(kind.equip)].filter(Boolean).join(' · '), where:whereOf(it, top, parent, title),
+                    // (What it resists, worn: a ring of fire; and what armor made of it would, a hide)
+                    resists:pkg.Damage.describe(game.itemResistance(it)),
+                    hideResists:kind.category === 'material' ? pkg.Damage.describe(game.hideOf(it)?.resistance ?? null) : '', gear:[...fightText(it), gearText(kind.equip)].filter(Boolean).join(' · '), where:whereOf(it, top, parent, title),
                     at:mine && it.at?.length ? [...it.at] : [], parent:parent?.id ?? top, top, mine,
                     worn:mine && !!it.equipped && !it.held && !game.inHand(it), held:mine && !!it.held,
                     inHand:mine && game.inHand(it), corpse:!mine && !!it.equipped,

@@ -163,11 +163,11 @@ test('the apothecary, in the building north-east of the general store: its count
         steps:2, buys:['medical', 'drink'], core:'town'});
 });
 
-test('the blacksmith, by the forge, has the metal armor and weapons, the leather shop, in the building north-west of it, the leather; the general store none of them; each counter\'s reached from its door (Maynard, 12-24)', async ({page}) => {
+test('the blacksmith, by the forge, has the metal armor and weapons, the leather shop, in the building north-west of it, the leather; the general store none of them; the tannery\'s south of the leather shop (12-28); each counter\'s reached from its door (Maynard, 12-24)', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await inTown(page, g => {
         const map = g.gameMap, all = [...map.fixtures.values()].filter(f => map.has(f.x, f.y)), of = kind => all.filter(f => f.subtype === kind),
-            [smith, leather, store, forge] = ['blacksmith_counter', 'leather_counter', 'store_counter', 'forge'].map(k => of(k)[0]),
+            [smith, leather, store, forge, tannery] = ['blacksmith_counter', 'leather_counter', 'store_counter', 'forge', 'tannery'].map(k => of(k)[0]),
             kinds = f => hc.Items.listEntries(hc.fixtures.get(f.subtype).contents).map(c => c.kind),
             made = (list, ...materials) => list.filter(k => materials.includes(hc.items.get(k).material)),
             arms = list => list.filter(k => ['weapon', 'armor', 'clothing'].includes(hc.items.get(k).category)),
@@ -184,14 +184,14 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
         }
         return {
             one:[of('blacksmith_counter').length, of('leather_counter').length], byForge:g.cellDist(smith, forge) <= 4, way:[lx < sx, ly < sy, g.cellDist(smith, leather) < 16],
-            reached:[smith, leather].map(f => g.neighbors(f.x, f.y).some(([x, y]) => seen.has(g.key(x, y)))),
+            reached:[smith, leather, tannery].map(f => g.neighbors(f.x, f.y).some(([x, y]) => seen.has(g.key(x, y)))),
             smith:kinds(smith).every(k => METAL.includes(hc.items.get(k).material) || ['spear', 'pike', 'charcoal'].includes(k)),
             has:['dagger', 'short_sword', 'long_sword', 'spear', 'iron_helm', 'chain_shirt'].every(k => kinds(smith).includes(k)),
             leather:kinds(leather).every(k => hc.items.get(k).material === 'leather'), hides:['leather_armor', 'leather_gloves', 'leather_boots', 'leather_belt'].every(k => kinds(leather).includes(k)),
             store:[made(arms(kinds(store)), ...METAL), made(arms(kinds(store)), 'leather').filter(k => hc.items.get(k).category !== 'weapon'), kinds(store).includes('spear')]
         };
     });
-    expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
+    expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
 });
 
 test('the tavern, across the square from the store, has its board of adventurers for hire (Maynard, 12-26), that can be walked to, some there from the start', async ({page}) => {

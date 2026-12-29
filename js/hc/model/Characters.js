@@ -108,7 +108,7 @@
         // Every field a species can have (see above)
         SPECIES_FIELDS = ['name', 'description', 'extends', 'traits', 'stats', 'statsAdj', 'height', 'heightAdj', 'size', 'doll',
             'damage', 'attackSkill', 'resistance', 'immunities', 'playable', 'backgrounds', 'trained', 'favored', 'morale',
-            'corpse', 'butchered', 'body', 'image', 'material'],
+            'corpse', 'butchered', 'hide', 'body', 'image', 'material'],
         // (The % of its band's HP below which a squad flees: see SquadAI.stanceOf)
         isMorale = says(v => v === undefined || check.percent(v), 'a number from 0 to 100, if given'),
         
@@ -120,7 +120,7 @@
             raw: the entry as the data has it, for creatures with more traits (see
             templateFor),
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null, body: an item list, what's in its body: see Bodies.js}, material: what it's
+            null, hide: whose hide it gives, the id of one, or null (see Hides.js), body: an item list, what's in its body: see Bodies.js}, material: what it's
             made of, a material's id (flesh, if not given: an iron golem's, iron; its hardness
             is how hard it is to what's thrown at it, see Attacks.hardnessAt), images: the paths
             of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
@@ -168,7 +168,7 @@
                 ['butchered', butchered !== undefined, 'should be {difficulty, items}'],
                 ['height', heightRange.length === 2 && heightRange.every(pos) && heightRange[0] <= heightRange[1],
                     'should be ' + pos.says + ', or [min, max] of them'],
-                ['corpse', optText],
+                ['corpse', optText], ['hide', optText],
                 ['attackSkill', optText],
                 ['trained', isSkillIds], ['favored', isSkillIds], ['morale', isMorale],
                 ['material', optText]
@@ -190,7 +190,7 @@
                 playable:entry.playable === true,
                 backgrounds:entry.backgrounds ? [...entry.backgrounds] : null, corpse:entry.corpse,
                 attackSkill:entry.attackSkill ?? null, trained:[...entry.trained ?? []], favored:[...entry.favored ?? []],
-                morale:entry.morale ?? null, butchered, body, images,
+                morale:entry.morale ?? null, butchered, hide:entry.hide ?? null, body, images,
                 height:(heightRange[0] + heightRange[1]) / 2, heightRange:[...heightRange],
                 material:entry.material ?? 'flesh', traits:[...entry.traits ?? []], raw,
                 // (Its body's parts and its size: see Dolls.js)

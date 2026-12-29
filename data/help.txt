@@ -82,7 +82,7 @@ From level 4 your character can have followers, one for each 4 levels. They're c
 
 <span style="font-size:16px;">THE TOWN</span>
 A new game starts here by default, and the caves' altars can bring you back (see The Map).
-- The general store sells and buys a bit of everything. The apothecary, in the building north-east of it, has medicine: tonics, holy water, bandages. The blacksmith, across the bridge, by the forge, has metal weapons and armor. The leather shop, north-west of the forge, has leather armor, gloves, boots and belts.
+- The general store sells and buys a bit of everything. The apothecary, in the building north-east of it, has medicine: tonics, holy water, bandages. The blacksmith, across the bridge, by the forge, has metal weapons and armor. The leather shop, north-west of the forge, has leather armor, gloves, boots and belts; the tannery, south of it, buys hides and leather, and is where you tan a hide.
 - To buy, drag what you want onto your list, or straight onto a box to wear it. Sell is on your things, opened. Haggle improves your prices.
 - The tavern, west of the square, is where followers are hired.
 - A fire always burns in the middle of the square, to cook on.
@@ -115,6 +115,7 @@ Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows,
   - Refining ore: next to a forge, with Weaponsmithing or Armorsmithing, a chunk of ore's card has a button to refine it into an ingot (cinnabar, into quicksilver, if you've an empty flask). Iron and charcoal make steel, copper and tin bronze, copper and zinc brass. A wood fire may leave charcoal, and the blacksmith in the town sells a little; he buys ore and ingots.
   - Smithing: next to a forge, an ingot's card has Make…, with all it can be made into: weapons with Weaponsmithing, armor with Armorsmithing. Do it very well, and it's fine. With a Feyrugda (its own card's Make…), it's masterwork.
   - Leatherworking: leather scraps make boots, gloves, belts, armor, packs and sheaths. It takes a leatherworker's kit in your pack (it isn't used up), or a forge or the leather shop to work at.
+  - Hides: butchering sometimes gives a raw hide as well as meat. At the tannery in town, its card has a button to tan it, with Leatherworking, into leather, and what you make of that is goblin hide boots, ogre skin gloves and so on. Some hides are worth more than leather: armor, gloves and boots of a fire, ice, storm or howling creature's each resist a little of what it does, a Skarumam's 2 acid, a Skagolir's 2 poison.
   - Butchering: Use on a corpse of something that can be butchered for raw meat, a good meal once it's cooked. Raw meat rots.
   - Climbing and Swimming: see The Map.
   - Haggle: better prices in shops, and for followers.

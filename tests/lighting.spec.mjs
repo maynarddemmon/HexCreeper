@@ -143,7 +143,7 @@ test('a torch burns down while it\'s lit, dimming at the end, and keeps what\'s 
         out.gone = [g.countOf(p, 'burning_torch'), g.combatLog.at(-1)?.kind];
         return out;
     });
-    expect(r.fresh).toEqual([300, null, null]);
+    expect(r.fresh).toEqual([400, null, null]);
     expect(r.still).toBe(300);
     expect(r.burnt).toEqual([200, 'lit', 6]);
     expect(r.out).toEqual([true, 'torch', 200, '', null]);
@@ -244,7 +244,7 @@ test('in the Inventory: Light… from either end, how likely in its sentence, Pu
     await page.keyboard.press('Escape');
     // The torch, its card: with the one thing there is to light it, at once
     await pick(page, ids.torch);
-    await expect(page.locator(`.hc-rag-card[data-card="${ids.torch}"]`)).toContainText('Burns for 300 more turns');
+    await expect(page.locator(`.hc-rag-card[data-card="${ids.torch}"]`)).toContainText('Burns for 400 more turns');
     await expect(verbBtn(page, 'snuff')).toHaveCount(0);
     await verbBtn(page, 'light').click();
     await sayClosed(page);

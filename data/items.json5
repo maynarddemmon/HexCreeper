@@ -344,7 +344,7 @@
 		{"id":"tool", "inventoryIcon":"wrench"},
 		// (A pyramid of each material in a cell's middle, as big as how much of it there is)
 		{
-			"id":"material", "inventoryIcon":"granules", "subcategories":[{"id":"rock", "inventoryIcon":"stone"}, {"id":"ore", "inventoryIcon":"stone"}, {"id":"ingot", "inventoryIcon":"ingot"}],
+			"id":"material", "inventoryIcon":"granules", "subcategories":[{"id":"rock", "inventoryIcon":"stone"}, {"id":"ore", "inventoryIcon":"stone"}, {"id":"ingot", "inventoryIcon":"ingot"}, {"id":"hide", "inventoryIcon":"shirt"}, {"id":"leather", "inventoryIcon":"shirt"}],
 			"groundIcon":{"shape":"pyramid"}
 		},
 		{"id":"container", "inventoryIcon":"backpack"},
@@ -398,6 +398,34 @@
 		{"id":"fine",       "name":"fine",       "damage":1, "armor":1, "value":80},
 		{"id":"masterwork", "name":"masterwork", "damage":2, "armor":2, "value":300}
 	],
+	
+	// The hides butchering gives (Maynard, 12-28: see js/hc/model/Hides.js), by id, that a species
+	// has ("hide": see entities.json5), and what leather's made of them, and what's made of
+	// that, is called and does: "name" ("ogre skin": raw ogre skin, ogre skin gloves), "plural"
+	// (an s on it, if not given), "description", "resistance" (by damage type: each piece of armor
+	// made of it gives that, worn), "value" (what it's worth, raw or tanned, or made into
+	// something, times what plain leather is: 1 if not given), and "gear" (coins more, for armor
+	// made of it).
+	"hides":{
+		"goblin":{"name":"goblin hide", "description":"Thin, green and none too clean."},
+		"kobold":{"name":"kobold hide", "description":"Small dull scales, the color of mud."},
+		"hobgoblin":{"name":"hobgoblin hide", "value":1.2, "description":"Tough and close-grained, with old scars in it."},
+		"orc":{"name":"orc hide", "value":1.2, "description":"Coarse, gray-green and thick at the shoulders."},
+		"ogre":{"name":"ogre skin", "value":1.5, "description":"As thick as a finger, and a whole tent of it."},
+		"fire_hobgoblin":{"name":"fire hobgoblin hide", "resistance":{"fire":1}, "value":4, "gear":25, "description":"Red as coals, and it won't scorch."},
+		"fire_orc":{"name":"fire orc hide", "resistance":{"fire":1}, "value":4, "gear":25, "description":"Scorched dark, and warm to the touch still."},
+		"fire_ogre":{"name":"fire ogre skin", "resistance":{"fire":1}, "value":4, "gear":25, "description":"Cracked and blackened. Sparks go out on it."},
+		"ice_hobgoblin":{"name":"ice hobgoblin hide", "resistance":{"cold":1}, "value":4, "gear":25, "description":"Blue, and thick with fat. The cold stays out of it."},
+		"ice_orc":{"name":"ice orc hide", "resistance":{"cold":1}, "value":4, "gear":25, "description":"Pale and shaggy. Frost doesn't take to it."},
+		"ice_ogre":{"name":"ice ogre skin", "resistance":{"cold":1}, "value":4, "gear":25, "description":"White, and thick as a mattress."},
+		"shock_orc":{"name":"storm orc hide", "resistance":{"shock":1}, "value":4, "gear":25, "description":"The hairs on it stand up when it's stroked."},
+		"shock_ogre":{"name":"storm ogre skin", "resistance":{"shock":1}, "value":4, "gear":25, "description":"It crackles when it's folded."},
+		"sonic_orc":{"name":"howling orc hide", "resistance":{"sonic":1}, "value":4, "gear":25, "description":"It drinks up sound: slap it, and there's hardly a pat."},
+		"sonic_ogre":{"name":"howling ogre skin", "resistance":{"sonic":1}, "value":4, "gear":25, "description":"Slack and heavy. A shout goes dead against it."},
+		// (Maynard, 12-28: 2)
+		"skarumam":{"name":"Skarumam hide", "resistance":{"acid":2}, "value":8, "gear":60, "description":"The gray stuff from under its plates. Its own spit runs off it."},
+		"skagolir":{"name":"Skagolir hide", "resistance":{"poison":2}, "value":8, "gear":60, "description":"Slick and green, even dry. Nothing foul soaks into it."}
+	},
 	
 	// Liquids (see js/hc/model/Liquids.js): a liquid is a mix of fluids (the items with
 	// "fluid":true), so much of each, in milliliters. Pour two together and they mix.
@@ -791,6 +819,7 @@
 			"category":"armor",
 			"subcategory":"light_armor",
 			"name":"leather armor",
+			"ofHide":"{hide} armor",
 			"plural":"leather armor",
 			"description":"A jerkin of boiled leather.",
 			"value":15,
@@ -877,6 +906,7 @@
 			"category":"armor",
 			"subcategory":"light_armor",
 			"name":"leather gloves",
+			"ofHide":["{hide} gloves", "pairs of {hide} gloves"],
 			"inventoryIcon":"hand",
 			"plural":"pairs of leather gloves",
 			"description":"Worn but supple. No protection to speak of, yet.",
@@ -891,6 +921,7 @@
 			"category":"armor",
 			"subcategory":"light_armor",
 			"name":"leather boots",
+			"ofHide":["{hide} boots", "pairs of {hide} boots"],
 			"inventoryIcon":"boot",
 			"plural":"pairs of leather boots",
 			"description":"Sturdy boots. No protection to speak of, yet.",
@@ -1989,13 +2020,46 @@
 		// kit is made of it: see recipes.json5's crafts)
 		"leather_scraps":{
 			"category":"material",
+			"subcategory":"leather",
 			"name":"leather scrap",
 			"plural":"leather scraps",
-			"description":"A torn bit of leather, big enough to patch something with.",
+			// (What a tannery makes of a hide: Maynard, 12-28)
+			"ofHide":["piece of tanned {hide}", "pieces of tanned {hide}"],
+			"description":"A bit of leather, big enough to patch something with. A few of them make a pair of boots.",
 			"value":0.5,
 			"material":"leather",
 			"volume":100,
 			"stack":20
+		},
+		// The hides of what's been butchered (Maynard, 12-28: see js/hc/model/Hides.js), by how big
+		// it was. A tannery makes leather of them (see recipes.json5's crafts)
+		"small_hide":{
+			"category":"material",
+			"subcategory":"hide",
+			"name":"small raw hide",
+			"plural":"small raw hides",
+			"ofHide":["raw {hide}", "raw {hides}"],
+			"description":"The raw hide of something small, scraped and rolled up. A tannery could make leather of it.",
+			"value":0.7,
+			"material":"leather",
+			"volume":500,
+			"stack":5
+		},
+		"medium_hide":{
+			"extends":"small_hide",
+			"name":"raw hide",
+			"plural":"raw hides",
+			"description":"The raw hide of something the size of a man, scraped and rolled up. A tannery could make leather of it.",
+			"value":1.4,
+			"volume":1000
+		},
+		"large_hide":{
+			"extends":"small_hide",
+			"name":"large raw hide",
+			"plural":"large raw hides",
+			"description":"The raw hide of something huge, scraped and rolled up: a load in itself. A tannery could make leather of it.",
+			"value":3.5,
+			"volume":2500
 		},
 		"metal_scraps":{
 			"category":"material",
@@ -2308,7 +2372,7 @@
 			"equipsInto":["[hang|chest].strap"],
 			"inventory":{"capacity":1, "volume":500, "fluids":true, "volumeFactor":0},
 			"glow":{"color":"#ffc074", "radius":7, "strength":0.55},
-			"burns":{"fluid":"oil", "rate":1, "low":50}
+			"burns":{"fluid":"oil", "rate":0.15, "low":50}
 		},
 		// Fire to carry, and to start one (Maynard, 12-23; see js/hc/model/Lighting.js): flint and
 		// steel's Light… is a Camping check, a burning torch's never fails
@@ -2330,7 +2394,7 @@
 			"name":"torch",
 			"plural":"torches",
 			"inventoryIcon":"torch",
-			"description":"A stick with a head of rag soaked in pitch. Light it with flint and steel, or at a fire, and it burns for 300 turns; put out, it keeps what it has left. Until then, it's a poor club.",
+			"description":"A stick with a head of rag soaked in pitch. Light it with flint and steel, or at a fire, and it burns for 400 turns; put out, it keeps what it has left. Until then, it's a poor club.",
 			"value":0.5,
 			"material":"pinewood",
 			"volume":700,
@@ -2340,7 +2404,7 @@
 			"equip":{"damage":{"bludgeoning":[1, 3]}, "cost":0.25, "attacks":{"melee":{"range":[1, 1]}, "thrown":{"increment":2, "close":-2}}},
 			"durability":null,
 			"lights":{"into":"burning_torch", "catches":0.7},
-			"decay":{"byCountdown":300, "insideOf":[]}
+			"decay":{"byCountdown":400, "insideOf":[]}
 		},
 		// (Its turns left are the torch's; no light if it's packed, as it can't be)
 		"burning_torch":{
@@ -2587,6 +2651,7 @@
 		"leather_belt":{
 			"category":"clothing",
 			"name":"leather belt",
+			"ofHide":["{hide} belt", "{hide} belts"],
 			"inventoryIcon":"belt",
 			"description":"A plain leather belt, with room to hang a thing or two from it.",
 			"value":2,

@@ -1156,7 +1156,7 @@
 			],
 			"shop":{
 				"restock":500,
-				"buys":["armor", "clothing"],
+				"buys":["armor", "clothing", "material.leather"],
 				"specials":[{"oneOf":[
 					{"kind":"leather_armor", "quality":{"fine":50, "masterwork":50}}, {"kind":"leather_gloves", "quality":{"fine":50, "masterwork":50}},
 					{"kind":"leather_boots", "quality":{"fine":50, "masterwork":50}}
@@ -1165,6 +1165,29 @@
 			"workshop":["leatherworking"],
 			"fillColor":"#8a5a3a",
 			"borderColor":"#4a2d1a"
+		},
+		
+		// Where hides are made leather (Maynard, 12-28: see recipes.json5's crafts), and sold
+		"tannery":{
+			"type":"feature",
+			"name":"Tannery",
+			"description":"Vats of bark and lime sunk in a bench, hides stretched on frames behind it. It reeks. Tan a hide here with Leatherworking, or sell it (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"leather_scraps", "count":[10, 20]}
+			],
+			"shop":{
+				"restock":500,
+				"buys":["material.hide", "material.leather"]
+			},
+			"fillColor":"#6a5a34",
+			"borderColor":"#33290f"
 		},
 		
 		// Medicine (Maynard, 12-23: "anything medical related that's more complex than a bandage

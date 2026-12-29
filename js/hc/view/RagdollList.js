@@ -439,8 +439,8 @@
             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
             // (More than a few, one button that opens a list of them under the rest: see _card)
             const crafts = info.crafts.map(craft => ({
-                ...one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : 'btn-rag-craft', craft.name)),
-                short:cap(craft.name), needs:i18n('rag-craft-needs', craft.needs, craft.chance)
+                ...one('craft', tips.craft(craft.id, id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : craft.tans ? 'btn-rag-tan' : 'btn-rag-craft', craft.name)),
+                short:cap(craft.short), needs:i18n('rag-craft-needs', craft.needs, craft.chance)
             }));
             if (crafts.length > CRAFTS_SHOWN) {
                 const on = this._making === info.kind;
@@ -516,6 +516,7 @@
                 acts = this._opts.viewOnly ? null : this._actionsOf(info),
                 facts = [info.liquidText ? i18n('rag-holds', info.liquidText) : null,
                     info.resists ? i18n('rag-resists', info.resists) : null,
+                    info.hideResists ? i18n('rag-hide-resists', info.hideResists) : null,
                     info.gear || null,
                     info.durability != null ? cap(i18n('rag-durability', info.durability, pkg.durability.WHOLE)) : null,
                     info.burns != null ? i18n('rag-burns', info.burns) : null, info.cooks];

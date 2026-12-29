@@ -39,11 +39,12 @@
         },
         
         /*  A workshop for the skill with this id (see above) piece p is on or next to, in
-            reach (a fixture you know of), or null. */
-        workshopNear: function(p, skill) {
+            reach (a fixture you know of), or null. With kind (a fixture kind's id), one of that
+            instead. */
+        workshopNear: function(p, skill, kind = null) {
             for (const {x, y} of this.cellsAround(p, 'hand')) {
                 const f = this.fixtureAt(x, y);
-                if (f && this.fixtureType(f).workshop?.includes(skill)) return f;
+                if (f && (kind ? f.subtype === kind : this.fixtureType(f).workshop?.includes(skill))) return f;
             }
             return null;
         },

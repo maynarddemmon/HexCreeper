@@ -26,11 +26,12 @@
 	// Crafts (Maynard, 12-27; see js/hc/model/Crafts.js): what's fashioned out of scraps, by a
 	// button on their cards in the Inventory, for an action. Each has a name, and
 	//   skill:       the skill it takes, trained (skills.json5), or a list, any of which will do
-	//   workshop:    true if it takes one for the skill, next to the piece (a forge)
+	//   workshop:    true if it takes one for the skill, next to the piece (a forge), or the id of the
+	//                kind of fixture it takes there (a tannery)
 	//   kit:         true if a repair kit for the skill will do in place of the workshop (it isn't
 	//                used up)
 	//   masterwork:  true if it can be made masterwork as well, with a Feyrugda
-	//   refines:     true if it's called refining, not fashioning
+	//   refines:     true if it's called refining, not fashioning; tans: tanning
 	//   from:        what it takes, all used up either way: {"<item>":how many}
 	//   into:        what it makes: a list of items (see items.json5)
 	//   spoiled:     what's left if it goes wrong: a list of items ([] if not given)
@@ -172,7 +173,21 @@
 			"name":"wooden shield", "skill":"armorsmithing", "difficulty":8,
 			"from":{"wood_scraps":6, "metal_scraps":1}, "into":["wooden_shield"], "spoiled":[{"kind":"wood_scraps", "count":3}]
 		},
-		// Leather (Maynard, 12-28), with a leatherworker's kit to hand, or at a forge, or the leather
+		// Tanning hides at the tannery (Maynard, 12-28), into leather of whatever's they were (see
+		// js/hc/model/Hides.js)
+		"small_leather":{
+			"name":"leather", "skill":"leatherworking", "workshop":"tannery", "tans":true, "difficulty":8,
+			"from":{"small_hide":1}, "into":[{"kind":"leather_scraps", "count":2}], "spoiled":["leather_scraps"]
+		},
+		"medium_leather":{
+			"name":"leather", "skill":"leatherworking", "workshop":"tannery", "tans":true, "difficulty":8,
+			"from":{"medium_hide":1}, "into":[{"kind":"leather_scraps", "count":4}], "spoiled":[{"kind":"leather_scraps", "count":2}]
+		},
+		"large_leather":{
+			"name":"leather", "skill":"leatherworking", "workshop":"tannery", "tans":true, "difficulty":8,
+			"from":{"large_hide":1}, "into":[{"kind":"leather_scraps", "count":10}], "spoiled":[{"kind":"leather_scraps", "count":5}]
+		},
+		// Leather goods (Maynard, 12-28), with a leatherworker's kit to hand, or at a forge, or the leather
 		// shop's counter
 		"leatherworker_kit":{
 			"name":"leatherworker's kit", "skill":"leatherworking", "difficulty":8,

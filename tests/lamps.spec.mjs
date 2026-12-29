@@ -58,9 +58,9 @@ test('one held burns its oil, dims and flickers when it\'s low, and goes out; on
         out.still = logged().length;
         return out;
     });
-    expect(r.burns).toEqual({fluid:'oil', rate:1, low:50});
+    expect(r.burns).toEqual({fluid:'oil', rate:0.15, low:50});
     expect(r.full).toBe(true);
-    expect(r.turn).toEqual([499, 500]);
+    expect(r.turn).toEqual([499.8, 500]);
     expect(r.atLow).toEqual([true, []]);
     expect(r.low).toEqual([true, true, true, ['lamp-low']]);
     expect(r.dimmer).toBe(true);
@@ -107,7 +107,7 @@ test('it\'s filled as a flask is, with oil and nothing else, and poured out', as
     expect(r.poured).toEqual([0, null]);
 });
 
-test('one lying on the ground burns too; out of sight, it\'s as bright as it was last seen', async ({page}) => {
+test('one lying on the ground burns too; out of sight, it is as bright as it was last seen', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), lamp = lantern(2), {glow} = hc.items.get('lantern');
         g.addItem(g.groundAt(c.x + 2, c.y, true), lamp, true);
@@ -145,7 +145,7 @@ test('an adventurer\'s lantern starts full, and the general store sells full one
     expect(r.oil).toContainEqual(['flask', 250]);
 });
 
-test('turned off, it\'s dark and burns nothing, and says so, till it\'s turned on (Maynard, 12-26): one worn or held, or on the ground in reach, not one packed away; saved', async ({page}) => {
+test('turned off, it is dark and burns nothing, and says so, till it\'s turned on (Maynard, 12-26): one worn or held, or on the ground in reach, not one packed away; saved', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), {glow} = hc.items.get('lantern'), lamp = lantern(500, ['doll/chest/arm#0/hand|hold|0']), out = {},
             ap = n => {c.ap = n;};
@@ -193,7 +193,7 @@ test('turned off, it\'s dark and burns nothing, and says so, till it\'s turned o
     expect(r.kept).toBe(500);
     expect(r.saved).toBe(true);
     expect(r.on).toEqual([true, undefined, true, 'lantern']);
-    expect(r.burns).toBe(499);
+    expect(r.burns).toBe(499.85);
     expect([r.ap, r.empty, r.worn]).toEqual(['ap', 'lamp-empty', 'lamp-worn']);
     expect(r.ground).toEqual([['', true, true], ['', true, true], ['missing', false, false], ['missing', false, false]]);
     expect(r.left).toEqual([100, 100, 99, 100]);
