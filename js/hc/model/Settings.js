@@ -381,6 +381,9 @@
             rexpr('pourCost', STAT_VARS),
             rexpr('soakCost', STAT_VARS),
             rexpr('wringCost', STAT_VARS),
+            // How much of what it can hold an absorbent lying in a liquid soaks up a turn, and
+            // of what it holds, changes with it (see Absorbents.steepSoaked)
+            rnum('soakRate', 0, 1, 0.05),
             rexpr('shovelCost', STAT_VARS),
             rexpr('repairCost', STAT_VARS),
             // Praying (see Prayer.js: Maynard, 12-20): what it costs (action points), how

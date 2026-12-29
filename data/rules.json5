@@ -613,6 +613,10 @@
 		"pourCost":"0.5",                  // pouring a liquid out on the ground
 		"soakCost":"0.5",                  // soaking a rag or sponge in a liquid (see Absorbents.js)
 		"wringCost":"0.5",                 // wringing one out, into a flask or onto the ground
+		// A rag or sponge lying in a liquid soaks it up by itself (Maynard, 12-29): each turn,
+		// this share of the most it holds; and as great a share of what it holds changes places
+		// with what it lies in (a bloody rag in a stream is clean in 5 turns or so).
+		"soakRate":0.4,
 		"shovelCost":"1",                  // shoveling what lies on a cell onto another (see Digging.js)
 		"repairCost":"1",                  // a try at repairing something (see Repair.js)
 		

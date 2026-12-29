@@ -262,3 +262,39 @@ test('what a rag is soaked with dries only in the maps in play, as what\'s spill
     });
     expect(r).toEqual([0, true, 100, true]);
 });
+
+test('lying in a liquid, a rag soaks it up by itself, soakRate of what it holds a turn, and what it held leaks out; not one that doesn\'t mix; on dry ground nothing', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {},
+            lay = (x, y, parts, soaked) => {
+                const it = g.makeItem('rag');
+                if (soaked) it.soaked = soaked;
+                if (parts) g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:parts, still:true}));
+                g.addItem(g.groundAt(x, y, true), it, true);
+                return it;
+            },
+            turn = () => g.drySoaked(undefined, g.steepSoaked()),
+            // Spilled blood: 50 mL a turn (the tests' 0.5), 70 mL in all; then none's left
+            rag = lay(1, 0, {blood:70});
+        out.blood = [1, 2, 3].map(() => {
+            turn();
+            return [window.soaked(rag).blood, Math.round(g.mixAt(1, 0).blood ?? 0)];
+        });
+        // In a pool, a bloody one: half of it out, and as much water in, a turn; none's lost
+        const bloody = lay(2, 0, {water:1e6}, {blood:100});
+        turn();
+        out.pool = [Math.round(bloody.soaked.blood), Math.round(g.soakedTotal(bloody)), Math.round(g.mixAt(2, 0).blood)];
+        for (let i = 0; i < 12; i++) turn();
+        out.clean = [g.itemLabel(bloody), Math.round(bloody.soaked.blood + g.mixAt(2, 0).blood)];
+        // (Alike now: it's left as it is, the ground too)
+        const was = g.terrainAt(2, 0);
+        turn();
+        out.still = g.terrainAt(2, 0) === was;
+        // Lava doesn't mix with what it holds; and on dry ground, it only dries
+        const wet = lay(3, 0, {lava:1e5}, {water:50}), dry = lay(0, 1, null, {water:50});
+        turn();
+        out.other = [window.soaked(wet), window.soaked(dry).water < 50 && window.soaked(dry).water > 40];
+        return out;
+    });
+    expect(r).toEqual({blood:[[50, 20], [70, 0], [70, 0]], pool:[50, 100, 50], clean:['rag (wet)', 100], still:true, other:[{water:50}, true]});
+});

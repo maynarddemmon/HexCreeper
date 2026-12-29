@@ -19,14 +19,18 @@
     consumeCost rule's) sucks a dose out of it, down to what it keeps, so a rag can get a
     drink out of a puddle too thin to drink from.
     
-    Each turn what it's soaked with dries as the ground does, and where the ground does, in
+    Lying in a liquid, loose on a cell's ground, it soaks it up by itself, and what it held
+    leaks out into it (Maynard, 12-29: see steepSoaked): a rag on spilled blood takes it up
+    over a few turns, and a bloody one in a stream comes clean.
+    
+    Each turn what it's soaked with, lying in none, dries as the ground does, and where the ground does, in
     the maps in play (see Flow.js: each fluid's evaporates, mm a hundred turns, over its
     kind's absorbs.area square meters each), what doesn't evaporate (blood, salt) staying. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {Parts} = pkg,
+        {Parts, clamp} = pkg,
         
         // Less than this many milliliters in each of a stack, it isn't called soaked (see
         // soakAdjective); less than a trace in all (see Parts.js), it isn't soaked at all.
@@ -35,6 +39,10 @@
         // At least this share of one fluid, it's called by that fluid's adjective, if no
         // liquid name but the catch-all ("*") fits (see soakAdjective)
         MAIN_SHARE = 0.9,
+        
+        // What it's soaked with and what it lies in are as good as the same if no fluid's
+        // share differs by more (see steepSoaked)
+        ALIKE = 0.01,
         
         // A flask's soak or wring ref (see soakSources, wringProblem): 'flask:<id>'
         FLASK = 'flask:';
@@ -358,17 +366,58 @@
             });
         },
         
+        // ---- Lying in a liquid ----
+        /*  A turn of every rag and sponge lying in a liquid on the ground (not in anything
+            there) in maps, sunk or floating (see liquidOn: not what runs under a bridge it's
+            on): it soaks up the soakRate rule's share of the most it holds, as much as it has
+            room for and there is; then as great a share of what it holds changes places with
+            as much of what it lies in, till they're alike (so a stream it's in can go quiet:
+            see Flow.js). Not what doesn't mix with what it holds, nor what it can't withstand
+            (see _soakWhy). Returns those lying in a liquid, a Set: they don't dry. */
+        steepSoaked: function(maps = this.liveMaps()) {
+            const steeping = new Set(), rate = clamp(this.gameMap.rules.soakRate ?? 0, 0, 1);
+            for (const m of maps) {
+                for (const g of [...m.own(m.ground)]) {
+                    const {x, y} = g;
+                    for (const it of g.inventory.items) {
+                        const most = (this.absorbsOf(it)?.ml ?? 0) * it.count,
+                            // (As it is now: another there may have soaked some up)
+                            fluids = most > 0 ? this.liquidOn(x, y)?.fluids : null,
+                            ml = Parts.total(fluids);
+                        if (ml < 1) continue;
+                        steeping.add(it);
+                        const shares = Parts.shares(fluids), room = most - this.soakedTotal(it);
+                        if (!(rate > 0) || this._soakWhy(it, {shares})) continue;
+                        if (room >= 1) {
+                            this.rememberGround(g);
+                            it.soaked = Parts.add(it.soaked, this.takeFluids(x, y, Math.min(room, rate * most)));
+                        }
+                        const left = Parts.total(this.liquidOn(x, y)?.fluids), held = Parts.shares(it.soaked);
+                        if (left < 1 || !Object.keys({...shares, ...held}).some(f => Math.abs((shares[f] ?? 0) - (held[f] ?? 0)) > ALIKE)) continue;
+                        this.rememberGround(g);
+                        const out = Parts.scale(it.soaked, Math.min(rate, left / this.soakedTotal(it))),
+                            into = this.takeFluids(x, y, Parts.total(out));
+                        it.soaked = Parts.add(Parts.subtract(it.soaked, out), into);
+                        this._tidySoaked(it);
+                        this.addToMix(x, y, out);
+                    }
+                }
+            }
+            return steeping;
+        },
+        
         // ---- Drying ----
         /*  What every rag and sponge in maps (the maps in play, if not given: see
             Game.liveMaps; where what's spilled dries too, see Flow.js), wherever it is
             there, is soaked with dries a turn's worth: each fluid its evaporates (mm a
             hundred turns) over its kind's area (m²) for each of its stack, so a liter a
             hundred turns for each millimeter and square meter; but not one that leaves a
-            residue (blood: see Flow.js), which stays. */
-        drySoaked: function(maps = this.liveMaps()) {
+            residue (blood: see Flow.js), which stays; nor those lying in a liquid (steeping:
+            see steepSoaked). */
+        drySoaked: function(maps = this.liveMaps(), steeping = null) {
             for (const top of this.itemTops(maps)) {
                 this.eachItem(top, it => {
-                    const absorbs = it.soaked ? this.absorbsOf(it) : null;
+                    const absorbs = it.soaked && !steeping?.has(it) ? this.absorbsOf(it) : null;
                     if (absorbs) {
                         for (const f of Object.keys(it.soaked)) {
                             const rate = pkg.items.get(f)?.residue ? 0 : pkg.items.get(f)?.evaporates ?? 0;

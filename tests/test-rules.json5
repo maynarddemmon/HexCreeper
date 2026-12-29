@@ -137,6 +137,7 @@
 	"fillCost":"0.5",
 	"pourCost":"0.5",
 	"soakCost":"0.5",
+	"soakRate":0.5,
 	"wringCost":"0.5",
 	"shovelCost":"1",
 	"repairCost":"1",

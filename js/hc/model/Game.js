@@ -862,7 +862,7 @@
             this.gasStep(live);
             if (this.over) return;
             this.tickSchedule(); // (what's due: see Schedule.js)
-            this.drySoaked(live); // (see Absorbents.js)
+            this.drySoaked(live, this.steepSoaked(live)); // (see Absorbents.js)
             if (each(() => this.tickGusts())) return; // (see Gusts.js)
             // (The winds that always blow, then the updrafts: see Winds.js)
             if (each(() => this.tickWinds()) || each(() => this.tickLifts())) return;
