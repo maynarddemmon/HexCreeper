@@ -83,7 +83,7 @@
                 // what it's in, fainter)
                 panel = css('--dlg-bg'), selColor = css('--rag-sel'), upColor = mixOf(selColor, boxBg, UP),
                 ok = css('--rag-ok'), warn = css('--rag-warn'), bad = css('--rag-bad'),
-                font = getComputedStyle(document.body).fontFamily,
+                font = pkg.theme.canvasFont,
                 dpr = globalThis.devicePixelRatio || 1,
                 {w:W, h:H, scale} = size,
                 pw = Math.round(W * scale * dpr), ph = Math.round(H * scale * dpr);
@@ -274,12 +274,12 @@
                 // (Its name in the hexes' labels' color: Maynard, 12-20, was the parts' ink)
                 if (b.tag) {
                     ctx.fillStyle = muted;
-                    ctx.font = `7px ${font}`;
+                    ctx.font = `8px ${font}`;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
                     // (A little wider than its box, if it must be, Maynard, 12-16: "necklace",
                     // not squeezed; its neighbours' are short)
-                    ctx.fillText(b.tag.toUpperCase(), d.x + d.w / 2, d.y + d.h + TAG_H / 2, B + 8);
+                    ctx.fillText(b.tag[0].toUpperCase() + b.tag.slice(1), d.x + d.w / 2, d.y + d.h + TAG_H / 2, B + 8);
                 }
                 ctx.restore();
             };

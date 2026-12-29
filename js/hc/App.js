@@ -45,7 +45,7 @@
             theme:{
                 spacing, padding,
                 colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderText,
-                fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
+                fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamily
             },
             cfg:{
                 DATA_BASE_DIR, HEADER_HEIGHT, GITHUB_URL
@@ -1016,7 +1016,7 @@
             /** @private Its value's text, at x. */
             makeValue: function(textColor, x = HUD_VALUE_X) {
                 return new PlainText(this, {
-                    x, width:this.width - x, fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor, whiteSpace:'nowrap'
+                    x, y:2, width:this.width - x, fontSize:fontSizeMedium, fontFamily, textColor, whiteSpace:'nowrap'
                 });
             },
             
@@ -1034,7 +1034,7 @@
             initNode: function(parent, attrs) {
                 attrs.buttonType = 'underline';
                 attrs.textColor ??= colorAccent;
-                attrs.fontFamily = fontFamilyMono;
+                attrs.fontFamily = fontFamily;
                 attrs.fontSize = fontSizeMedium;
                 attrs.fontWeight = 'normal';
                 attrs.tooltip = i18n('tip-end-turn');
@@ -1078,7 +1078,7 @@
             initNode: function(parent, attrs) {
                 attrs.buttonType = 'underline';
                 attrs.textColor ??= colorAccent;
-                attrs.fontFamily = fontFamilyMono;
+                attrs.fontFamily = fontFamily;
                 attrs.fontSize = fontSizeMedium;
                 attrs.fontWeight = 'normal';
                 attrs.visible = false;
@@ -1328,7 +1328,7 @@
                         }),
                         progress:new PlainText(self, {
                             ...textAttrs, x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X, visible:!!o.progress,
-                            fontSize:fontSizeSmall, fontFamily:fontFamilyMono, textColor:colorText, whiteSpace:'nowrap'
+                            fontSize:fontSizeSmall, fontFamily, textColor:colorText, whiteSpace:'nowrap'
                         })
                     }));
                 }
@@ -1516,7 +1516,7 @@
         buildHdrView: hdrView => {
             hdrView.setTextColor(colorHeaderText);
             
-            new PlainText(hdrView, {text:i18n('game-title'), fontSize:fontSizeVeryLarge, fontWeight:'bold', fontFamily:fontFamilyMono});
+            new PlainText(hdrView, {text:i18n('game-title'), fontSize:fontSizeVeryLarge, fontWeight:'bold', fontFamily});
             
             new PlainText(hdrView, {text:ICON_SEPARATOR});
             

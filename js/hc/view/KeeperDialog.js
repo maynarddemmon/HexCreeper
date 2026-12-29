@@ -11,13 +11,13 @@
             theme:{
                 spacing, padding, rowHeight,
                 colorText, colorTextMuted, colorSuccess,
-                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
+                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamily
             }
         } = pkg,
         
         PANEL_WIDTH = 560,
         WORN_X = 300, // where how worn each thing is goes, across a row
-        LINE = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono};
+        LINE = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily};
     
     /*  Somebody who keeps a place, talked to (Maynard, 12-28: see js/hc/model/Keepers.js): the
         smith or the leatherworker, who mend things for gold: each thing that's worn, your piece's,
@@ -129,7 +129,7 @@
                 x:padding, valign:'middle', text:name, textColor:colorText,
                 ...heading ? {fontSize:size} : {fontSize:fontSizeMedium, width:WORN_X - padding - spacing, whiteSpace:'nowrap', textOverflow:'ellipsis', overflow:'hidden', tooltip:name}
             });
-            if (worn) new Text(row, {x:WORN_X, valign:'middle', text:worn, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono});
+            if (worn) new Text(row, {x:WORN_X, valign:'middle', text:worn, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily});
             let right = PANEL_WIDTH - padding;
             for (const {text, tip, name:of, can, run} of [...buttons].reverse()) {
                 const btn = new Btn(row, {text, tooltip:tip, valign:'middle', fontSize:fontSizeMedium, disabled:!can}, [{doActivated:run}]);

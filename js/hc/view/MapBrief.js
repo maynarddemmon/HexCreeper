@@ -9,7 +9,7 @@
             theme:{
                 padding, cornerRadius, rowHeight,
                 colorText, colorTextMuted, colorError, colorPanel,
-                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
+                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamily
             }
         } = pkg,
         
@@ -42,10 +42,10 @@
                 textAttrs = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal'};
             
             self._description = new Text(container, {...textAttrs, fontSize:fontSizeMedium, textColor:colorText});
-            self._warning = new Text(container, {...textAttrs, text:i18n('brief-abandons'), fontSize:fontSizeSmall, textColor:colorError, fontFamily:fontFamilyMono});
+            self._warning = new Text(container, {...textAttrs, text:i18n('brief-abandons'), fontSize:fontSizeSmall, textColor:colorError, fontFamily});
             
             // Goals and penalties: a name and description for each, made in show. //
-            self._goalsHeader = new Text(container, {...textAttrs, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono});
+            self._goalsHeader = new Text(container, {...textAttrs, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily});
             self._goals = new WideView(container);
             new M.SpacedLayout(self._goals, {axis:'y', spacing:padding/2, collapseParent:true});
             
@@ -54,7 +54,7 @@
             new Text(seedRow, {x:padding, y:padding + 5, text:i18n('brief-seed'), fontSize:fontSizeLarge, textColor:colorText, fontWeight:'bold'});
             const input = self._seedInput = new M.InputText(seedRow, {
                 x:PANEL_WIDTH - padding - SEED_WIDTH, y:padding + 2, width:SEED_WIDTH, height:rowHeight - 4,
-                fontFamily:fontFamilyMono, fontSize:fontSizeMedium, textAlign:'right',
+                fontFamily, fontSize:fontSizeMedium, textAlign:'right',
                 bgColor:colorPanel, textColor:colorText,
                 border:[1, 'solid', colorTextMuted], roundedCorners:cornerRadius/2,
                 allowedChars:'0123456789', maxLength:9
@@ -63,7 +63,7 @@
             input.getIDE().dataset.seed = '';
             input.getIDE().setAttribute('aria-label', i18n('brief-seed'));
             self.attachToDom(input, '_keyDown', 'keydown');
-            new Text(container, {...textAttrs, text:i18n('brief-seed-note'), fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono});
+            new Text(container, {...textAttrs, text:i18n('brief-seed-note'), fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily});
             
             new M.SpacedLayout(container, {axis:'y', inset:padding, spacing:padding, outset:padding, collapseParent:true});
         },

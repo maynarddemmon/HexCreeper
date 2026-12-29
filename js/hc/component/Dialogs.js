@@ -16,7 +16,7 @@
             theme:{
                 spacing, padding, cornerRadius,
                 colorPanel, colorPanelFooter, colorSuccess, colorError,
-                fontSizeMedium, fontSizeLarge, fontFamilyMono
+                fontSizeMedium, fontSizeLarge, fontFamily
             },
             cfg:{
                 DEFAULT_TALL_DIALOG_WIDTH, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT, 
@@ -254,7 +254,7 @@
                 self.callSuper(parent, attrs);
                 
                 self._msgTxt = new PaddedText(self, {
-                    padding, whiteSpace:'pre-wrap', fontSize:fontSizeMedium, fontFamily:fontFamilyMono
+                    padding, whiteSpace:'pre-wrap', fontSize:fontSizeMedium, fontFamily
                 });
             },
             

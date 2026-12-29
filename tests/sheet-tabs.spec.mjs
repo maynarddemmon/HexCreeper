@@ -205,9 +205,9 @@ test('the Character page\'s three columns share the room over 900 equally (Mayna
         while (!v.isA?.(hc.CharacterSheet)) v = v.parent;
         return [v._who.width, v._left.width, v._right.width, v._columns.x, v._right.x, v._skillGrid.width];
     });
-    await expect.poll(widths).toEqual([558, 333, 333, 558, 333, 1209]);
+    await expect.poll(widths).toEqual([533, 323, 368, 533, 323, 1209]);
     await page.setViewportSize({width:1000, height:900});
-    await expect.poll(widths).toEqual([450, 225, 225, 450, 225, 884]);
+    await expect.poll(widths).toEqual([425, 215, 260, 425, 215, 884]);
 });
 
 test('with followers, the name is a drop-down of all your pieces (Maynard, 12-26): one chosen is selected and shown at the same tab', async ({page}) => {

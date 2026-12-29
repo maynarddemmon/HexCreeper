@@ -11,7 +11,7 @@
             theme:{
                 spacing, padding, rowHeight,
                 colorTextMuted,
-                fontSizeSmall, fontSizeLarge, fontFamilyMono
+                fontSizeSmall, fontSizeLarge, fontFamily
             }
         } = pkg,
         
@@ -38,7 +38,7 @@
                 if (gameMap.description) {
                     new Text(self, {
                         x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', text:gameMap.description,
-                        fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono
+                        fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily
                     });
                 }
                 new M.SpacedLayout(self, {axis:'y', spacing:spacing, collapseParent:true});

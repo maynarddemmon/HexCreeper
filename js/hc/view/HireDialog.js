@@ -11,12 +11,12 @@
             theme:{
                 spacing, padding, rowHeight,
                 colorText, colorTextMuted, colorSuccess, colorError,
-                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
+                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamily
             }
         } = pkg,
         
         PANEL_WIDTH = 560,
-        ABOUT = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono},
+        ABOUT = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily},
         
         signed = n => n > 0 ? '+' + n : String(n),
         

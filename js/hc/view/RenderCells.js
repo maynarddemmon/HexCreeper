@@ -625,7 +625,7 @@
                 type = game.fixtureType(t),
                 turnsLeft = game.turnsLeft(t),
                 label = (text, x, y, align, baseline, size) => {
-                    ctx.font = `700 ${Math.round(s * size)}px ui-sans-serif, system-ui, sans-serif`;
+                    ctx.font = `700 ${Math.round(s * size)}px ${pkg.theme.canvasFont}`;
                     ctx.textAlign = align;
                     ctx.textBaseline = baseline;
                     ctx.fillText(text, x, y);

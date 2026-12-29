@@ -969,7 +969,7 @@
                         i18n('mode-attacking'),
                 {x:sx, y:sy, s:ss} = bodyOf(sel, sel.x, sel.y),
                 size = Math.max(12, ss * 0.28);
-            ctx.font = `600 ${size}px ui-sans-serif, system-ui, sans-serif`;
+            ctx.font = `600 ${size}px ${pkg.theme.canvasFont}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             ctx.lineWidth = 3;
@@ -1090,7 +1090,7 @@
             if (f.text) {
                 ctx.globalAlpha = 1 - age;
                 ctx.fillStyle = css(f.color);
-                ctx.font = `600 ${Math.max(12, s * 0.3)}px ui-sans-serif, system-ui, sans-serif`;
+                ctx.font = `600 ${Math.max(12, s * 0.3)}px ${pkg.theme.canvasFont}`;
                 ctx.fillText(f.text, sx + (f.text[0] === '+' ? s * 0.25 : 0), sy - s * 0.45 - age * s * 0.5);
             }
             if (f.vanish) {
@@ -1351,7 +1351,7 @@
     const drawUnaware = (sx, sy, s) => {
         const size = Math.max(11, s * 0.34), x = sx + s * 0.32, y = sy - s * 0.3;
         ctx.save();
-        ctx.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `700 ${size}px ${pkg.theme.canvasFont}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.lineJoin = 'round';
@@ -1401,7 +1401,7 @@
             [wx, wy] = pkg.hex.center(...at), ground = V.pointZ(f.x, f.y),
             size = clamp(cam.size * 0.3, SIGN_TEXT.LEAST, SIGN_TEXT.MOST), high = size * 1.2;
         ctx.save();
-        ctx.font = `700 ${size}px ui-sans-serif, system-ui, sans-serif`;
+        ctx.font = `700 ${size}px ${pkg.theme.canvasFont}`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
@@ -1472,7 +1472,7 @@
                 ctx.beginPath(); ctx.moveTo(12, 0); ctx.lineTo(-8, -8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill();
                 ctx.restore();
                 ctx.save();
-                ctx.font = `600 ${ARROW_DIST_FONT}px ui-sans-serif, system-ui, sans-serif`;
+                ctx.font = `600 ${ARROW_DIST_FONT}px ${pkg.theme.canvasFont}`;
                 ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                 ctx.lineWidth = 3; ctx.strokeStyle = '#000a'; ctx.lineJoin = 'round'; ctx.fillStyle = css(color);
                 const text = String(V.edgeDistance(c, sx, sy)),

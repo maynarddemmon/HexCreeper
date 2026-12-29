@@ -1,14 +1,20 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HexCreeper</title>
-<link rel="preload" href="./fonts/SpaceMono-Regular.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="./fonts/Metamorphous-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+	/* The game's font (Maynard, 12-28: for the fantasy of it). It's wide, so it's drawn a little
+		smaller (size-adjust), taking up about as much as a sans would: sizes are given as for any
+		font. */
 	@font-face {
-		font-family:'SpaceMono';
-		src:url('./fonts/SpaceMono-Regular.ttf') format('truetype');
+		font-family:'Metamorphous';
+		src:url('./fonts/Metamorphous-Regular.woff2') format('woff2');
+		size-adjust:88%;
 	}
 
 	:root {
+		--font:Metamorphous, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; /* (a canvas's: hc.theme.canvasFont) */
+		
 		--bg:#444;
 		--grid:#555;
 		--grid-major:#666;
@@ -142,6 +148,7 @@
 
 	html,body {height:100%;margin:0px;padding:0px;border:0px none;overflow:hidden;}
 	input,textarea,select {box-sizing:border-box;}
+	select {font-family:inherit;}
 	input.mytNativeInput:not([type=button]), textarea.mytNativeInput {margin:0px;padding:1px;border:0px none;}
 	.mytButtonText {font-size:12px;font-weight:bold;}
 	.mytUnselectable {user-select:none;}
@@ -150,7 +157,7 @@
 	body {
 		background:var(--bg);
 		color:var(--ink);
-		font-family:ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+		font-family:var(--font);
 		font-size:13px;
 	}
 
@@ -236,7 +243,7 @@
 	select.hc-sheet-picker option {font-size:14px; color:var(--ink); background-color:var(--dlg-bg);}
 	/* The combat log (see App.js; Maynard, 12-19): scrolled back to see more, each row its turn, a dot, and what
 	   happened, wrapping in its own column; fighting red, XP green, gold yellow */
-	.hc-log {height:100%; overflow-y:auto; overscroll-behavior:contain; border-radius:4px; background:#0007; font:12px/16px SpaceMono, ui-monospace, monospace; color:var(--ink); scrollbar-width:thin;}
+	.hc-log {height:100%; overflow-y:auto; overscroll-behavior:contain; border-radius:4px; background:#0007; font:12px/16px var(--font); color:var(--ink); scrollbar-width:thin;}
 	.hc-log-rows {display:grid; grid-template-columns:auto auto 1fr; column-gap:6px; padding:4px 6px;}
 	.hc-log-rows:empty {padding:0;}
 	.hc-log-none {padding:4px 6px; color:var(--muted);}
@@ -293,7 +300,7 @@
 	.hc-rag-area {position:relative; flex:1; min-height:0; overflow:hidden;}
 	.hc-rag-top {display:flex; align-items:center; gap:8px; min-height:22px;}
 	.hc-rag-label {color:var(--muted);}
-	.hc-rag-mono {font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
+	.hc-rag-mono {font-family:var(--font); font-size:12px;}
 	.hc-rag-load {position:relative; width:180px; height:11px; border-radius:2px; background:var(--grid); overflow:hidden;}
 	.hc-rag-load i {position:absolute; left:0; top:0; bottom:0; background:var(--encumbrance-bar);}
 	.hc-rag-load s {position:absolute; top:0; bottom:0; width:1px; background:var(--bg);}
@@ -336,7 +343,7 @@
 	.hc-rag-lrow .label {overflow:hidden; text-overflow:ellipsis;}
 	.hc-rag-lrow .label.gold {color:var(--core);}
 	.hc-rag-lrow .label.bad {color:var(--dmg);}
-	.hc-rag-lrow .count, .hc-rag-lrow .num, .hc-rag-mono {color:var(--muted); font-family:SpaceMono, ui-monospace, monospace; font-size:12px;}
+	.hc-rag-lrow .count, .hc-rag-lrow .num, .hc-rag-mono {color:var(--muted); font-family:var(--font); font-size:12px;}
 	.hc-rag-lrow > .num {text-align:right;}
 	/* An item's icon, before its name in a list (Maynard, 12-16: see Items.inventoryIcon), in its name's color */
 	.hc-item-icon {display:inline-block; flex:none; width:16px; height:16px; margin-right:6px; vertical-align:-3px; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
@@ -348,7 +355,7 @@
 	.hc-rag-glyph {--c:var(--item); position:relative; flex:none; display:inline-grid; place-items:center; width:28px; height:28px; border-radius:5px; background:var(--c); color:#f4f2ee; font-size:11px; font-weight:600;}
 	.hc-rag-glyph > i {width:65%; height:65%; background-color:currentColor; -webkit-mask:var(--icon) center / contain no-repeat; mask:var(--icon) center / contain no-repeat;}
 	.hc-rag-glyph.light {color:#1b1c20;}
-	.hc-rag-glyph b {position:absolute; right:-4px; bottom:-5px; padding:0 4px; border-radius:7px; background:var(--ink); color:var(--dlg-bg); font:500 9.5px SpaceMono, ui-monospace, monospace;}
+	.hc-rag-glyph b {position:absolute; right:-4px; bottom:-5px; padding:0 4px; border-radius:7px; background:var(--ink); color:var(--dlg-bg); font:500 9.5px var(--font);}
 	/* What's selected, opened under its row (Maynard, 12-19: see RagdollList.js, _card), as far in as its name, framed as the row is lit, so the two are one: its buttons, then what it's like */
 	.hc-rag-card {background:var(--inv-row); box-shadow:inset 1px 0 var(--rag-sel), inset -1px 0 var(--rag-sel), inset 0 -1px var(--rag-sel); cursor:default;}
 	.hc-rag-cardin {display:flex; flex-direction:column; gap:3px; padding:2px 8px 6px;}
@@ -408,7 +415,11 @@ writeScript('js/hc/manifest');
 </script>
 </head><body><div id="appDiv"></div>
 <script>
-JS.require('hc.App', () => {new hc.App(document.getElementById('appDiv'));});
+// (Once its font's in, or 2 s on, so nothing's measured or drawn in another)
+JS.require('hc.App', () => {
+	const start = () => {new hc.App(document.getElementById('appDiv'));};
+	Promise.race([document.fonts.load('14px Metamorphous'), new Promise(done => {setTimeout(done, 2000);})]).then(start, start);
+});
 // Development tools (the combat simulator, hc.simulate; god mode in the console, gm: see
 // js/hc/dev/GodMode.js), with ?dev in the URL
 if (/[?&]dev\b/.test(location.search)) JS.require('hc.simulate', 'hc.godMode');

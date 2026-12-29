@@ -20,7 +20,7 @@ const fill = (page, n) => page.evaluate(n => {
         g.turn = 100 + t;
         g.logCombat({kind:'hit', a:g.whoOf(c), d:it, roll:12, chance:55, dmg:3});
         g.logCombat({kind:'miss', a:it, d:g.whoOf(c), roll:80, chance:45});
-        if (t % 5 === 0) g.logCombat({kind:'xp', a:g.whoOf(c), xp:250, skills:[['short_blades', 150], ['dodge', 100]]});
+        if (t % 5 === 0) g.logCombat({kind:'xp', a:g.whoOf(c), xp:250, skills:[['short_blades', 100], ['dodge', 50], ['throwing', 50], ['light_armor', 50]]});
         if (t % 7 === 0) g.logCombat({kind:'collect', a:g.whoOf(c), what:'3 gold coins', gold:true});
     }
     g.logCombat({kind:'treat', a:g.whoOf(c), d:g.whoOf(c), healed:1});

@@ -11,7 +11,7 @@
             theme:{
                 spacing, padding, layoutSpacing, rowHeight,
                 colorPanel, colorPanelHeader, colorText, colorTextMuted, colorBtn,
-                fontSizeLarge, fontSizeVeryLarge, fontFamilyMono
+                fontSizeLarge, fontSizeVeryLarge, fontFamily
             }
         } = pkg,
         
@@ -111,7 +111,7 @@
             attrs.paddingRight ??= spacing;
             attrs.textColor ??= colorTextMuted;
             attrs.valueTextColor ??= colorBtn;
-            attrs.valueFontFamily ??= fontFamilyMono;
+            attrs.valueFontFamily ??= fontFamily;
             attrs.fontSize ??= fontSizeLarge;
             attrs.y ??= 1;
             

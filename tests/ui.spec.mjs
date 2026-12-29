@@ -30,7 +30,7 @@ test('the header has every button; the turn, in the info panel, is End Turn', as
     await expect(endTurn).toHaveText(T('info-turn-value', 1));
     const [a, b] = [await selected.boundingBox(), await endTurn.boundingBox()];
     expect(b.y).toBeGreaterThan(headerHeight);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(4);
+    expect(Math.abs(a.y - b.y)).toBeLessThan(5);
     expect(b.x).toBeGreaterThan(a.x + 20);
     await endTurn.hover();
     await expect(endTurn).toHaveText(T('btn-end-turn'));

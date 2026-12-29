@@ -11,7 +11,7 @@
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
                 colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel,
-                colorAccent, colorBtn, fontSizeMedium, fontSizeVeryLarge, fontFamilyMono
+                colorAccent, colorBtn, fontSizeMedium, fontSizeVeryLarge, fontFamily
             },
             cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
         } = pkg,
@@ -26,8 +26,9 @@
         // (A tab's key: H, K, T or I, see _keyDownCapture)
         TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory'},
         // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
-        PANEL_WIDTH = PAGE_WIDTH / 2,          // the Character page's left half: who it is, and how
-        COLUMN_WIDTH = PANEL_WIDTH / 2,        // its right half: Stats on the left, Combat on the right
+        STATS_WIDTH = 215,                     // the Character page's right half: Stats on its left
+        COMBAT_WIDTH = 260,                    // and Combat on its right ("10–20 bludgeoning" fits)
+        PANEL_WIDTH = PAGE_WIDTH - STATS_WIDTH - COMBAT_WIDTH, // and its left: who it is, and how
         SELECT_ARROW = 26,                     // a drop-down's arrow, and room round its text
         LABEL_WIDTH = 110,                     // across the sheet
         STEP_SIZE = 24,                        // a + or − button
@@ -55,7 +56,7 @@
             {id:'level', width:58, align:'right'},
             {id:'buy', width:2*BUY_SIZE + spacing + 2*CELL_PAD},
             {id:'value', width:60, align:'center'},
-            {id:'trained', width:72, align:'center'},
+            {id:'trained', width:78, align:'center'},
             {id:'favored', width:76, align:'center'},
             {id:'xp', width:100}
         ],
@@ -70,7 +71,7 @@
             {id:'have', width:60, align:'center'}
         ],
         // (Numbers in the header's color for them: see App.js)
-        NUMBER = {fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorBtn},
+        NUMBER = {fontSize:fontSizeMedium, fontFamily, textColor:colorBtn},
         
         // A skill's abilityExpr, its stats named ("(Strength + Agility) / 2"), or '' for one
         // without any (Luck's 0)
@@ -593,14 +594,14 @@
             new SpacedLayout(who, {axis:'y', inset:padding, spacing:2, outset:padding, collapseParent:true});
             
             // Stats on the left, combat on the right
-            const columns = self._columns = new View(container, {x:PANEL_WIDTH, y:padding, width:2*COLUMN_WIDTH}),
-                column = x => {
-                    const v = new M.View(columns, {x, width:COLUMN_WIDTH});
+            const columns = self._columns = new View(container, {x:PANEL_WIDTH, y:padding, width:STATS_WIDTH + COMBAT_WIDTH}),
+                column = (x, width) => {
+                    const v = new M.View(columns, {x, width});
                     new SpacedLayout(v, {axis:'y', spacing:2, collapseParent:true});
                     return v;
                 },
-                left = self._left = column(0),
-                right = self._right = column(COLUMN_WIDTH);
+                left = self._left = column(0, STATS_WIDTH),
+                right = self._right = column(STATS_WIDTH, COMBAT_WIDTH);
             head(left, 'sheet-stats');
             self._pointsRow = row(left, {labelWidth:LABEL_WIDTH + 2*STEP_SIZE});
             self._statRows = STATS.map(stat => row(left, {stat, labelWidth:LABEL_WIDTH}));
@@ -819,9 +820,10 @@
             self._container.setWidth(pageWidth);
             self._who.setWidth(PANEL_WIDTH + extra);
             self._columns.setX(PANEL_WIDTH + extra);
-            self._columns.setWidth(2*(COLUMN_WIDTH + extra));
-            for (const v of [self._left, self._right]) v.setWidth(COLUMN_WIDTH + extra);
-            self._right.setX(COLUMN_WIDTH + extra);
+            self._columns.setWidth(STATS_WIDTH + COMBAT_WIDTH + 2*extra);
+            self._left.setWidth(STATS_WIDTH + extra);
+            self._right.setX(STATS_WIDTH + extra);
+            self._right.setWidth(COMBAT_WIDTH + extra);
             for (const v of [self._skillsView, self._traitsView]) v.setWidth(pageWidth);
             for (const v of [self._skillGrid, self._traitGrid]) v.setWidth(pageWidth - 2*padding);
             self._ragdoll.fitTo(width, pageHeight);

@@ -61,7 +61,9 @@
             fontSizeLarge:'16px',
             fontSizeVeryLarge:'20px',
             
-            fontFamilyMono:'SpaceMono, ui-monospace, monospace',
+            // The game's font (index.html: --font), and as a canvas takes it
+            fontFamily:'var(--font)',
+            canvasFont:'Metamorphous, ui-sans-serif, system-ui, sans-serif',
             
             colorHeaderText:'var(--header-text)',
             colorPanel:'var(--dlg-bg)',

@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **A new font, Metamorphous** (Maynard, 12-28: for the fantasy theme; after trying Estonia, a script, hard to read), for all of it, the board's numbers and signs too; Space Mono and the system's sans are gone. It's wide, so it's drawn at 88% (`index.html`: `size-adjust`), and sizes are given as before. The doll's labels aren't in capitals now, and the sheet's Combat column is wider.
 - **Skills take more XP, the higher they are** (Maynard, 12-28): each level a quarter more than the last (it was 8%), so what made 24 levels makes 12. The first few come as they did. Enemies' are made by it too. A saved game keeps the rules it began with, so it's for new ones (see [Balance](design/balance.md)).
 - **The leatherworker and the apothecary** (Maynard, 12-28), as the smith is: Odda, at the leather shop, repairs leather for gold; Isaura, at the apothecary's, makes medicine of what you bring her: wormwood tonic, bandages of rags, and a new one, **healing draught** (8 HP, not critical wounds), of crawler stalks, that First Aid can steep too (see [People](design/people.md)).
 - **The smith** (Maynard, 12-28): Hargrim, a level 15 dwarf clan smith, by the blacksmith's counter in the town. Talk to him to have weapons, armor and other metal things repaired for gold, one by one, all that's equipped, or all (see [People](design/people.md)).

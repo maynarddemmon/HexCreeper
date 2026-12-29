@@ -10,7 +10,7 @@
             theme:{
                 spacing, padding, cornerRadius, rowHeight, btnHeight,
                 colorText, colorTextMuted, colorPanel,
-                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamilyMono
+                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamily
             }
         } = pkg,
         
@@ -42,7 +42,7 @@
                 });
                 self._seedText = new PlainText(self, {
                     x:seedX, y:5, width:SEED_WIDTH, textAlign:'right', whiteSpace:'nowrap',
-                    fontSize:fontSizeMedium, fontFamily:fontFamilyMono, textColor:colorText
+                    fontSize:fontSizeMedium, fontFamily, textColor:colorText
                 });
                 self._seedText.getIDE().dataset.seed = '';
                 self._copyBtn = new IconBtn(self, {
@@ -97,7 +97,7 @@
                 
                 const input = self.input = new M.InputText(self, {
                     x:PANEL_WIDTH - INPUT_WIDTH - 2*padding, y:2, width:INPUT_WIDTH, height:rowHeight - 4,
-                    fontFamily:fontFamilyMono, fontSize:fontSizeMedium, textAlign:'right',
+                    fontFamily, fontSize:fontSizeMedium, textAlign:'right',
                     bgColor:colorPanel, textColor:colorText,
                     border:[1, 'solid', colorTextMuted], roundedCorners:cornerRadius/2,
                     allowedChars:'0123456789'
@@ -247,14 +247,14 @@
             new PlainText(container, {
                 x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal',
                 text:i18n('settings-seed-note'),
-                fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono
+                fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily
             });
             new WideView(container, {height:padding/2}); // (apart from the preferences' note)
             
             self._note = new PlainText(container, {
                 x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal',
                 text:i18n('settings-note'),
-                fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono
+                fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily
             });
             
             self._list = new pkg.SettingsList(container);

@@ -2193,7 +2193,7 @@
             ctx.save();
             ctx.fillStyle = css('--bg');
             ctx.fillRect(0, 0, W, H);
-            ctx.font = '14px ui-sans-serif, system-ui, sans-serif';
+            ctx.font = '14px ' + pkg.theme.canvasFont;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = css('--ink');
