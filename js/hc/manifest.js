@@ -17,7 +17,7 @@ JS.Packages(file => {
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.EFFECT_FOCUSING',
         'hc.MODIFIER_WEARINESS','hc.MODIFIER_WASTED','hc.SKILL_LUCK','hc.SKILL_DODGE','hc.SKILL_THROWING','hc.SKILL_UNARMED','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING',
         'hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING','hc.SKILL_CLIMBING','hc.SKILL_SWIMMING','hc.SKILL_WEAPONSMITHING',
-        'hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING','hc.SKILL_HAGGLE','hc.SKILL_INFLUENCE','hc.SKILL_STEALTH',
+        'hc.SKILL_ARMORSMITHING','hc.SKILL_LEATHERWORKING','hc.SKILL_TINKERING','hc.SKILL_HAGGLE','hc.SKILL_INFLUENCE','hc.SKILL_STEALTH',
         'hc.PARENT_DEATHS',
         'hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS',
         'hc.FIXTURE_TYPES','hc.FIXTURE_HEAL','hc.FIXTURE_HARM','hc.FIXTURE_FEATURE',
@@ -193,7 +193,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Durability.js').provides('hc.Durability','hc.durability').requires('hc.check');
     file(MODEL_ROOT + 'Quality.js').provides('hc.Quality','hc.qualities').requires('hc.check');
     file(MODEL_ROOT + 'Repair.js').provides('hc.Repair').requires(
-        'hc.durability','hc.SKILL_WEAPONSMITHING','hc.SKILL_ARMORSMITHING','hc.SKILL_TINKERING'
+        'hc.durability','hc.SKILL_WEAPONSMITHING','hc.SKILL_ARMORSMITHING','hc.SKILL_LEATHERWORKING','hc.SKILL_TINKERING'
     );
     // (Praying, gods and altars: Maynard, 12-20)
     file(MODEL_ROOT + 'Prayer.js').provides('hc.Prayer','hc.gods').requires('hc.Subtypes','hc.Schedule','hc.EFFECT_FOCUSING');

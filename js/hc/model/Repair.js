@@ -2,7 +2,7 @@
     
     A piece of yours repairs something it carries that's worn (anywhere in what it carries,
     equipped or not: playerRepair, for the repairCost rule's action points), with the
-    skill for it (repairSkillOf): Weaponsmithing for a weapon, Armorsmithing for armor or a
+    skill for it (repairSkillOf): Leatherworking for what's of leather (Maynard, 12-28), Weaponsmithing for a weapon, Armorsmithing for armor or a
     shield, Tinkering for a digging tool, and all the rest (Maynard, 12-23: a lantern, a
     flask, a ring, a pack); only if it can use that skill (Maynard, 12-20:
     they can't be used untrained, see skills.json5; untrained, it isn't offered it: see
@@ -18,14 +18,15 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {SKILL_WEAPONSMITHING, SKILL_ARMORSMITHING, SKILL_TINKERING} = pkg;
+        {SKILL_WEAPONSMITHING, SKILL_ARMORSMITHING, SKILL_LEATHERWORKING, SKILL_TINKERING} = pkg,
+        LEATHER = 'leather'; // (a material's id)
     
     pkg.Repair = new JS.Module('Repair', {
         /*  The id of the skill item it is repaired with (see above), or null if it doesn't
             wear. */
         repairSkillOf: function(it) {
             const kind = this.isDurable(it) ? this.itemKind(it) : null;
-            return !kind ? null : kind.tool ? SKILL_TINKERING : kind.role === 'weapon' ? SKILL_WEAPONSMITHING :
+            return !kind ? null : kind.material === LEATHER ? SKILL_LEATHERWORKING : kind.tool ? SKILL_TINKERING : kind.role === 'weapon' ? SKILL_WEAPONSMITHING :
                 kind.category === 'armor' ? SKILL_ARMORSMITHING : SKILL_TINKERING;
         },
         

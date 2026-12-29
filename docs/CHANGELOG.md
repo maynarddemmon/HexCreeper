@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **Making weapons and armor** (Maynard, 12-28) of ingots at a forge, by Weaponsmithing and Armorsmithing: plain on a success, fine on a critical one, masterwork with a Feyrugda (see [Items](design/items.md)).
+- **Leatherworking** (Maynard, 12-28), a new skill, with its kit: boots, belts, armor, bags and sheaths of leather scraps, and mending what's of leather, which was Armorsmithing's. The leather shop sells kits and scraps, and its counter's a place to work.
+- **The battle axe** (Maynard, 12-28): one-handed, 1 to 10, deeper into armor than a long sword. The blacksmith may have one.
+- What can be made of a thing is in a list in its card, if there's more than three (Make…).
 - **Refining** (Maynard, 12-28): ore into ingots at a forge, by Weaponsmithing or Armorsmithing, and cinnabar into quicksilver; steel of iron and charcoal, bronze and brass (see [Items](design/items.md)). Wood fires may leave charcoal. The blacksmith buys ore and ingots, and has some charcoal. New in the data: a craft's `refines`, a material's `burns.leaves`, zinc and charcoal; a shop can buy a subcategory. Nothing's made of ingots yet.
 - **Veins of ore** (Maynard, 12-28): two or three on each cavern level, 10 to 20 hexes long, through the rock and across a tunnel's floor, or a low ridge in a cavern (see [Veins of ore](design/veins.md)). Iron, copper, tin, zinc, lead, silver, gold and cinnabar, in 5 kg chunks, about 25 kg a hex with a pickaxe. Grown Skarumam gnaw at them. Nothing's made of it yet. New in the data: a material's `ore`, a map file's `veins`, and `"ore"` among what a trait's `eats` is `of`. A saved game's maps already made have none.
 - **Bandages work without First Aid** (Maynard, 12-28), a little: no roll, 1 or 2 HP a wound, by a new rule, `untrainedBandaging`, 33 (% of what a bandage heals, rounded up). They couldn't be used at all untrained.

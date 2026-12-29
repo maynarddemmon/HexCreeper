@@ -387,7 +387,7 @@ test('the data: the crafts, Harvesting, Butchering, Camping, Cooking and First A
     const {skills} = readData('skills.json5', {real:true}), {backgrounds} = readData('entities.json5', {real:true}),
         {rules} = readData('rules.json5', {real:true});
     expect(Object.keys(skills).filter(id => !skills[id].useUntrained && !skills[id].innate && !skills[id].npcOnly).sort()).toEqual([
-        'armorsmithing', 'butchering', 'camping', 'cooking', 'first_aid', 'fletching', 'harvesting', 'lockpicking', 'tinkering',
+        'armorsmithing', 'butchering', 'camping', 'cooking', 'first_aid', 'fletching', 'harvesting', 'leatherworking', 'lockpicking', 'tinkering',
         'weaponsmithing'
     ]);
     const kinds = id => (backgrounds[id].items ?? []).map(e => typeof e === 'string' ? e : e.kind);

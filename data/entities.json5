@@ -1306,10 +1306,10 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["harvesting"],
+			"trained":["harvesting","leatherworking"],
 			"favored":["bows","butchering"],
 			"items":[
-				"breeches","leather_boots","short_bow",
+				"breeches","leather_boots","short_bow","leatherworker_kit",
 				{"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]},
 				{"kind":"centipede_jerky", "count":1, "enemy":{"count":1, "chance":10}}
 			]

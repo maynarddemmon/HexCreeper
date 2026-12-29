@@ -150,7 +150,7 @@
                             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
                             crafts:!carried || party || viewOnly ? [] : game.craftsWith(p, it.kind).map(craft => {
                                 const {from, into} = game.craftLabels(craft), problem = game.craftProblem(p, craft.id);
-                                return {id:craft.id, name:into, refines:craft.refines, problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
+                                return {id:craft.id, name:into, refines:craft.refines, needs:game.craftLabels(craft.best ? {...craft, from:Object.fromEntries(Object.entries(craft.from).filter(([k]) => k !== it.kind))} : craft).from, chance:game.checkChance(p, game.craftSkill(p, craft), craft.difficulty), problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
                             }),
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,

@@ -323,6 +323,7 @@
                                 if (!pkg.items.get(id)?.fluid) console.warn('Recipe', r.id, 'takes or makes', id, 'which is no fluid');
                             }
                         }
+                        pkg.addMasterworks(); // (see Crafts.js)
                         for (const r of pkg.crafts.list()) {
                             const unknown = [...Object.keys(r.from).filter(id => !pkg.items.get(id)), ...pkg.Items.unknownIn(r.into),
                                 ...pkg.Items.unknownIn(r.spoiled)];

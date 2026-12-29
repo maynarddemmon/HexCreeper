@@ -601,6 +601,11 @@
             const self = this, opts = self._opts;
             if (action === 'verb') {
                 self._startVerb(data.verb, data.role, data.key);
+            } else if (action === 'make') {
+                // (What it can be made into, shown or not: see RagdollList._actionsOf)
+                const {kind} = self._snap.items.get(+id) ?? {};
+                self._making = self._making === kind ? null : kind;
+                self.refresh();
             } else if (action === 'use') {
                 // (What Use does, at once: Maynard, 12-19, see RagdollControl's uses)
                 self._doing = null;

@@ -127,6 +127,7 @@
         SKILL_SWIMMING:'swimming',              // what a swim is a check of (see Swimming.swimStep)
         SKILL_WEAPONSMITHING:'weaponsmithing',  // what repairing a weapon is (see Repair.js)
         SKILL_ARMORSMITHING:'armorsmithing',    // armor or a shield
+        SKILL_LEATHERWORKING:'leatherworking',  // what's of leather, and making it (see Crafts.js)
         SKILL_TINKERING:'tinkering',            // a digging tool
         SKILL_HAGGLE:'haggle',                  // what buying and selling earn XP for (see Trade.js)
         SKILL_INFLUENCE:'influence',            // talking people into things (see Recruits.js)

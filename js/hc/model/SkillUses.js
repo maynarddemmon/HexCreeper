@@ -116,12 +116,13 @@
         
         /** @private Rolls list (an item list: see Items.parseItemList) with rng, giving
             what comes of it to piece p (what it can't carry falls under it), each times as
-            many as times says (a part of one, by its chance). Returns the labels of what it
-            got. */
-        giveRolled: function(p, list, rng, times = 1) {
+            many as times says (a part of one, by its chance), and of a grade, if given, if it
+            can be (see Quality.js). Returns the labels of what it got. */
+        giveRolled: function(p, list, rng, times = 1, grade = null) {
             const got = {inventory:{items:[]}};
             this.rollItems(got, list, rng);
             if (times !== 1) for (const it of got.inventory.items) if (!this.isDurable(it)) it.count = Math.max(1, Math.floor(it.count * times + rng()));
+            if (grade) for (const it of got.inventory.items) if (it.quality === undefined && this.takesQuality(it)) it.quality = grade;
             const labels = got.inventory.items.map(it => this.itemLabel(it));
             for (const it of got.inventory.items) this.giveItem(p, it);
             return labels;

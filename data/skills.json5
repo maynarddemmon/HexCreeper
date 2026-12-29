@@ -223,15 +223,22 @@
 		// tools (the digging tools); only trained (Maynard, 12-20)
 		"weaponsmithing":{
 			"name":"Weaponsmithing",
-			"description":"Keeping weapons sharp and sound, and mending them.",
+			"description":"Forging weapons, and keeping them sharp and sound. It refines ore, too.",
 			"group":"survival",
 			"abilityExpr":"(str + dex) / 2"
 		},
 		"armorsmithing":{
 			"name":"Armorsmithing",
-			"description":"Keeping armor and shields whole, and mending them.",
+			"description":"Forging armor, and keeping it and shields whole. It refines ore, too.",
 			"group":"survival",
 			"abilityExpr":"(str + dex) / 2"
+		},
+		// (Maynard, 12-28)
+		"leatherworking":{
+			"name":"Leatherworking",
+			"description":"Cutting and stitching leather: armor, boots, belts, bags and sheaths, and mending what wears.",
+			"group":"survival",
+			"abilityExpr":"(dex + int) / 2"
 		},
 		"tinkering":{
 			"name":"Tinkering",

@@ -6,7 +6,8 @@
         {ICON_SEPARATOR:SEP, GridWideRow} = pkg,
         {
             INDENT, ICONS, sortRows, esc, cap, itemIcon, icon, buttonRow, note, mono, card, InvRow
-        } = pkg.ragdollKit;
+        } = pkg.ragdollKit,
+        CRAFTS_SHOWN = 3; // more things than this one can be made into are in a list (see _actionsOf)
     
     /*  The Inventory's list (Maynard, 12-20: split out of Ragdoll.js, which includes it):
         the top row (the load bar and the gold), then all the piece carries and what's on
@@ -419,7 +420,7 @@
         _actionsOf: function(info) {
             const {tips} = this._opts, {id, label, stack, actions:a} = info,
                 one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),
-                out = {take:null, uses:[], drop:null, move:null, gives:[], collect:[]};
+                out = {take:null, uses:[], drop:null, move:null, gives:[], collect:[], crafts:[]};
             if (a.equip != null) {
                 const action = info.holdOnly ? (info.equipped ? 'stow' : 'hold') : info.equipped ? 'unequip' : 'equip';
                 if ((action === 'unequip' || action === 'stow') && a.equip === i18n('inv-why-room') && info.mine) {
@@ -436,8 +437,17 @@
             // (All that's in a corpse, or a sack that isn't yours: Maynard, 12-27)
             if (a.takeAll != null) out.uses.push(one('takeAll', tips.takeAll(label), a.takeAll, {ref:id}));
             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
-            for (const craft of info.crafts) {
-                out.uses.push(one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : 'btn-rag-craft', craft.name)));
+            // (More than a few, one button that opens a list of them under the rest: see _card)
+            const crafts = info.crafts.map(craft => ({
+                ...one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : 'btn-rag-craft', craft.name)),
+                short:cap(craft.name), needs:i18n('rag-craft-needs', craft.needs, craft.chance)
+            }));
+            if (crafts.length > CRAFTS_SHOWN) {
+                const on = this._making === info.kind;
+                out.uses.push({...one('make', i18n('tip-rag-make'), ''), on});
+                out.crafts = on ? crafts : [];
+            } else {
+                out.uses.push(...crafts);
             }
             // (A lamp's: Maynard, 12-26)
             if (a.lamp != null) {
@@ -512,6 +522,8 @@
             return card({'data-card':id}, depth,
                 (acts ? buttonRow([acts.take, ...acts.uses, acts.drop, ...acts.gives, ...acts.collect, acts.move].filter(Boolean)
                     .map(x => this._btn(x.action, id, x.tip, x.problem, x.data, x.text, !!x.on))) : '') +
+                (acts?.crafts.length ? `<div class="hc-rag-makes">${acts.crafts.map(x => `<div>${this._btn(x.action, id, x.tip, x.problem, x.data, x.short)}` +
+                    `<span>${esc(x.needs)}</span></div>`).join('')}</div>` : '') +
                 (info.description ? `<p>${esc(info.description)}</p>` : '') +
                 (facts.some(Boolean) ? `<p class="hc-rag-note">${esc(facts.filter(Boolean).join(' · '))}</p>` : '') +
                 (info.misfit ? `<p class="bad">${esc(info.misfit)}</p>` : ''));

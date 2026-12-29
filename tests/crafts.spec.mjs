@@ -72,7 +72,7 @@ test('a weaponsmith makes kits, a fletcher arrows and bolts; a newly trained one
         const g = hc.app.game, p = g.getPlayerCore(), out = {};
         roll(1);
         for (const k of Object.keys(p.stats)) p.stats[k] = 10;
-        for (const s of ['lockpicking', 'armorsmithing', 'weaponsmithing', 'fletching']) {
+        for (const s of ['lockpicking', 'armorsmithing', 'weaponsmithing', 'leatherworking', 'fletching']) {
             delete p.skills[s];
             g.trainSkill(p, s);
         }
@@ -137,7 +137,7 @@ test('a scrap\'s card has a button for each thing it can be fashioned into, and 
     await page.keyboard.press('i');
     await pick(page, id);
     const btns = invBtn(page, id, 'craft');
-    await expect(btns).toHaveCount(2);
+    await expect(btns).toHaveCount(3); // (and a wooden shield)
     await expect(btns.nth(0)).toHaveText(T('btn-rag-craft', 'lock pick'));
     await expect(btns.nth(1)).toHaveAttribute('title', new RegExp(T('inv-why-short', '1 metal scrap, 1 leather scrap').replace(/1 /g, '(1 )?')));
     await btns.nth(0).click();

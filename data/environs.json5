@@ -924,7 +924,7 @@
 			"coverage":60,
 			"defense":0,
 			"moveCost":0,
-			"workshop":["weaponsmithing", "armorsmithing", "tinkering"],
+			"workshop":["weaponsmithing", "armorsmithing", "leatherworking", "tinkering"],
 			// (Its coals)
 			"glow":{"color":"#ff7a2a", "radius":3, "strength":0.55},
 			"fillColor":"#4a3a34",
@@ -1067,6 +1067,7 @@
 				{"kind":"short_sword", "count":[1, 2]},
 				{"kind":"long_sword"},
 				{"kind":"greatsword", "chance":50},
+				{"kind":"battle_axe", "chance":60},
 				{"kind":"spear", "count":[1, 2]},
 				{"kind":"pike", "chance":50},
 				{"kind":"sledgehammer", "chance":50},
@@ -1082,7 +1083,7 @@
 				// (Fine work, now and then: Maynard, 12-24. Masterwork's only found)
 				{"oneOf":[
 					{"kind":"dagger", "quality":"fine"}, {"kind":"short_sword", "quality":"fine"}, {"kind":"long_sword", "quality":"fine"},
-					{"kind":"greatsword", "quality":"fine"}, {"kind":"spear", "quality":"fine"}
+					{"kind":"greatsword", "quality":"fine"}, {"kind":"battle_axe", "quality":"fine"}, {"kind":"spear", "quality":"fine"}
 				], "chance":60},
 				{"oneOf":[
 					{"kind":"iron_helm", "quality":"fine"}, {"kind":"chain_shirt", "quality":"fine"}, {"kind":"steel_helm", "quality":"fine"}
@@ -1095,6 +1096,7 @@
 				"specials":[{"oneOf":[
 					{"kind":"dagger", "quality":{"fine":60, "masterwork":40}}, {"kind":"short_sword", "quality":{"fine":60, "masterwork":40}},
 					{"kind":"long_sword", "quality":{"fine":60, "masterwork":40}}, {"kind":"greatsword", "quality":{"fine":60, "masterwork":40}},
+					{"kind":"battle_axe", "quality":{"fine":60, "masterwork":40}},
 					{"kind":"spear", "quality":{"fine":60, "masterwork":40}}, {"kind":"steel_helm", "quality":{"fine":60, "masterwork":40}},
 					{"kind":"chain_shirt", "quality":{"fine":60, "masterwork":40}}, {"kind":"breastplate", "quality":{"fine":60, "masterwork":40}}
 				]}]
@@ -1146,6 +1148,9 @@
 				{"kind":"leather_boots", "count":[1, 2]},
 				{"kind":"leather_belt", "count":[2, 4]},
 				{"kind":"boots_of_shock_resistance"},
+				// (For leatherworkers, who can use the bench there: Maynard, 12-28)
+				{"kind":"leatherworker_kit", "count":[1, 2]},
+				{"kind":"leather_scraps", "count":[6, 12]},
 				// (Fine work, now and then: Maynard, 12-24)
 				{"kind":"leather_armor", "quality":"fine", "chance":40}
 			],
@@ -1157,6 +1162,7 @@
 					{"kind":"leather_boots", "quality":{"fine":50, "masterwork":50}}
 				]}]
 			},
+			"workshop":["leatherworking"],
 			"fillColor":"#8a5a3a",
 			"borderColor":"#4a2d1a"
 		},

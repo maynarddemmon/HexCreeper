@@ -27,6 +27,9 @@
 	// button on their cards in the Inventory, for an action. Each has a name, and
 	//   skill:       the skill it takes, trained (skills.json5), or a list, any of which will do
 	//   workshop:    true if it takes one for the skill, next to the piece (a forge)
+	//   kit:         true if a repair kit for the skill will do in place of the workshop (it isn't
+	//                used up)
+	//   masterwork:  true if it can be made masterwork as well, with a Feyrugda
 	//   refines:     true if it's called refining, not fashioning
 	//   from:        what it takes, all used up either way: {"<item>":how many}
 	//   into:        what it makes: a list of items (see items.json5)
@@ -97,6 +100,143 @@
 		"brass_ingot":{
 			"name":"brass", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
 			"from":{"copper_ingot":2, "zinc_ingot":1}, "into":[{"kind":"brass_ingot", "count":3}], "spoiled":["copper_ingot"]
+		},
+		// Forging (Maynard, 12-28): weapons by Weaponsmithing, armor by Armorsmithing, at a forge, out
+		// of about their own weight in ingots (2.5 kg each). A critical success makes a fine one;
+		// "masterwork" ones can be made that good too, with a Feyrugda (see js/hc/model/Crafts.js)
+		"dagger":{
+			"name":"daggers", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"steel_ingot":1}, "into":[{"kind":"dagger", "count":3}], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"dart":{
+			"name":"darts", "skill":"weaponsmithing", "workshop":true, "difficulty":8,
+			"from":{"steel_ingot":1}, "into":[{"kind":"dart", "count":20}], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"short_sword":{
+			"name":"short swords", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"bronze_ingot":1}, "into":[{"kind":"short_sword", "count":2}], "spoiled":[]
+		},
+		"long_sword":{
+			"name":"long sword", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":10,
+			"from":{"steel_ingot":1}, "into":["long_sword"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"battle_axe":{
+			"name":"battle axe", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":10,
+			"from":{"steel_ingot":1, "wood_scraps":1}, "into":["battle_axe"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"greatsword":{
+			"name":"greatsword", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":14,
+			"from":{"steel_ingot":2}, "into":["greatsword"], "spoiled":["steel_ingot"]
+		},
+		"spear":{
+			"name":"spears", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"steel_ingot":1, "wood_scraps":2}, "into":[{"kind":"spear", "count":2}], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"pike":{
+			"name":"pike", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":10,
+			"from":{"steel_ingot":1, "wood_scraps":3}, "into":["pike"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"pickaxe":{
+			"name":"pickaxe", "skill":["weaponsmithing", "tinkering"], "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"iron_ingot":1, "wood_scraps":2}, "into":["pickaxe"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"sledgehammer":{
+			"name":"sledgehammer", "skill":["weaponsmithing", "tinkering"], "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"iron_ingot":2, "wood_scraps":2}, "into":["sledgehammer"], "spoiled":["iron_ingot"]
+		},
+		"shovel":{
+			"name":"shovel", "skill":["weaponsmithing", "tinkering"], "workshop":true, "difficulty":6,
+			"from":{"iron_ingot":1, "wood_scraps":2}, "into":["shovel"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"iron_helm":{
+			"name":"iron helm", "skill":"armorsmithing", "workshop":true, "masterwork":true, "difficulty":8,
+			"from":{"iron_ingot":1}, "into":["iron_helm"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"steel_helm":{
+			"name":"steel helm", "skill":"armorsmithing", "workshop":true, "masterwork":true, "difficulty":14,
+			"from":{"steel_ingot":1}, "into":["steel_helm"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
+		"chain_shirt":{
+			"name":"chain shirt", "skill":"armorsmithing", "workshop":true, "masterwork":true, "difficulty":14,
+			"from":{"steel_ingot":4}, "into":["chain_shirt"], "spoiled":[{"kind":"steel_ingot", "count":2}]
+		},
+		"breastplate":{
+			"name":"breastplate", "skill":"armorsmithing", "workshop":true, "masterwork":true, "difficulty":16,
+			"from":{"steel_ingot":4}, "into":["breastplate"], "spoiled":[{"kind":"steel_ingot", "count":2}]
+		},
+		"plate_armor":{
+			"name":"plate armor", "skill":"armorsmithing", "workshop":true, "masterwork":true, "difficulty":20,
+			"from":{"steel_ingot":7}, "into":["plate_armor"], "spoiled":[{"kind":"steel_ingot", "count":3}]
+		},
+		"wooden_shield":{
+			"name":"wooden shield", "skill":"armorsmithing", "difficulty":8,
+			"from":{"wood_scraps":6, "metal_scraps":1}, "into":["wooden_shield"], "spoiled":[{"kind":"wood_scraps", "count":3}]
+		},
+		// Leather (Maynard, 12-28), with a leatherworker's kit to hand, or at a forge, or the leather
+		// shop's counter
+		"leatherworker_kit":{
+			"name":"leatherworker's kit", "skill":"leatherworking", "difficulty":8,
+			"from":{"leather_scraps":1, "metal_scraps":1}, "into":["leatherworker_kit"], "spoiled":["metal_splinters"]
+		},
+		"leather_belt":{
+			"name":"leather belt", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":4,
+			"from":{"leather_scraps":2}, "into":["leather_belt"], "spoiled":["leather_scraps"]
+		},
+		"belt_pouch":{
+			"name":"belt pouch", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":4,
+			"from":{"leather_scraps":2}, "into":["belt_pouch"], "spoiled":["leather_scraps"]
+		},
+		"sling":{
+			"name":"sling", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":4,
+			"from":{"leather_scraps":1}, "into":["sling"]
+		},
+		"small_scabbard":{
+			"name":"small scabbard", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
+			"from":{"leather_scraps":2}, "into":["small_scabbard"], "spoiled":["leather_scraps"]
+		},
+		"large_scabbard":{
+			"name":"large scabbard", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
+			"from":{"leather_scraps":3}, "into":["large_scabbard"], "spoiled":["leather_scraps"]
+		},
+		"huge_scabbard":{
+			"name":"huge scabbard", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
+			"from":{"leather_scraps":4}, "into":["huge_scabbard"], "spoiled":[{"kind":"leather_scraps", "count":2}]
+		},
+		"leather_gloves":{
+			"name":"leather gloves", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
+			"from":{"leather_scraps":2}, "into":["leather_gloves"], "spoiled":["leather_scraps"]
+		},
+		"quiver":{
+			"name":"quiver", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
+			"from":{"leather_scraps":3}, "into":["quiver"], "spoiled":["leather_scraps"]
+		},
+		"bandolier":{
+			"name":"bandolier", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
+			"from":{"leather_scraps":3}, "into":["bandolier"], "spoiled":["leather_scraps"]
+		},
+		"water_skin":{
+			"name":"water skin", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
+			"from":{"leather_scraps":3}, "into":["water_skin"], "spoiled":["leather_scraps"]
+		},
+		"leather_boots":{
+			"name":"leather boots", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":10,
+			"from":{"leather_scraps":4}, "into":["leather_boots"], "spoiled":[{"kind":"leather_scraps", "count":2}]
+		},
+		"small_backpack":{
+			"name":"small backpack", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
+			"from":{"leather_scraps":4}, "into":["small_backpack"], "spoiled":[{"kind":"leather_scraps", "count":2}]
+		},
+		"crossbow_holster":{
+			"name":"crossbow holster", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
+			"from":{"leather_scraps":4}, "into":["crossbow_holster"], "spoiled":[{"kind":"leather_scraps", "count":2}]
+		},
+		"backpack":{
+			"name":"backpack", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
+			"from":{"leather_scraps":6}, "into":["backpack"], "spoiled":[{"kind":"leather_scraps", "count":3}]
+		},
+		"leather_armor":{
+			"name":"leather armor", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":12,
+			"from":{"leather_scraps":8}, "into":["leather_armor"], "spoiled":[{"kind":"leather_scraps", "count":4}]
 		},
 		"arrow":{
 			"name":"arrows", "skill":"fletching", "difficulty":8,

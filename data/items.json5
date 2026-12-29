@@ -545,6 +545,20 @@
 			"equipsInto":["hold"],
 			"equip":{"damage":{"slashing":[2, 8]}, "penetration":{"PHYSICAL":2}, "cost":0.25, "requires":{"str":{"min":12}}}
 		},
+		// (Maynard, 12-28. It bites deeper into armor than a sword, and not as surely)
+		"battle_axe":{
+			"category":"weapon",
+			"subcategory":"axe",
+			"name":"battle axe",
+			"description":"A broad steel head on an ash haft: it goes through armor that would turn a sword.",
+			"value":30,
+			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
+			"volume":900,
+			"weight":2000,
+			"equipsInto":["hold"],
+			"equip":{"damage":{"slashing":[1, 10]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":13, "hardMin":10}}}
+		},
 		"club":{
 			"category":"weapon",
 			"subcategory":"club",
@@ -2261,13 +2275,24 @@
 		"armorsmith_kit":{
 			"category":"tool",
 			"name":"armorsmith's kit",
-			"description":"Awl, thread, leather and rings: enough to mend one piece of armor or a shield (Repair, Armorsmithing, in the Inventory), as far as good.",
+			"description":"Awl, thread, leather and rings: enough to mend one piece of metal armor or a shield (Repair, Armorsmithing, in the Inventory), as far as good.",
 			"value":8,
 			"material":"leather",
 			"volume":200,
 			"weight":300,
 			"stack":10,
 			"repairKit":"armorsmithing"
+		},
+		"leatherworker_kit":{
+			"category":"tool",
+			"name":"leatherworker's kit",
+			"description":"An awl, a knife, needles and waxed thread: enough to mend one thing of leather that wears (Repair, Leatherworking, in the Inventory), as far as good. With one to hand you can work leather anywhere, and that doesn't use it up.",
+			"value":6,
+			"material":"leather",
+			"volume":200,
+			"weight":250,
+			"stack":10,
+			"repairKit":"leatherworking"
 		},
 		// A light to carry (Maynard, 12-22): on a belt or a strap across the chest, or in a
 		// hand; it burns without oil, so far, and only for looks

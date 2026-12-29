@@ -27,18 +27,18 @@ test.beforeEach(async ({page}) => {
     }, [itemConditions, brokenWeapon]);
 });
 
-test('the data: three skills, three kits, a forge for all three; how hard each condition is to repair up to; who starts with them', () => {
+test('the data: four skills, four kits, a forge for all four; how hard each condition is to repair up to; who starts with them', () => {
     const {items, itemConditions} = readData('items.json5', {real:true}),
         {skills} = readData('skills.json5', {real:true}),
         {fixtures} = readData('environs.json5', {real:true}),
         {backgrounds} = readData('entities.json5', {real:true}),
         kinds = list => (list ?? []).map(e => typeof e === 'string' ? e : e.kind),
         has = (id, skill) => [...backgrounds[id].trained ?? [], ...backgrounds[id].favored ?? []].includes(skill);
-    expect(['weaponsmithing', 'armorsmithing', 'tinkering'].map(id => !!skills[id])).toEqual([true, true, true]);
-    expect(['weaponsmith_kit', 'armorsmith_kit', 'tinker_kit'].map(id => [items[id].repairKit, items[id].stack > 1])).toEqual([
-        ['weaponsmithing', true], ['armorsmithing', true], ['tinkering', true]
+    expect(['weaponsmithing', 'armorsmithing', 'leatherworking', 'tinkering'].map(id => !!skills[id])).toEqual([true, true, true, true]);
+    expect(['weaponsmith_kit', 'armorsmith_kit', 'leatherworker_kit', 'tinker_kit'].map(id => [items[id].repairKit, items[id].stack > 1])).toEqual([
+        ['weaponsmithing', true], ['armorsmithing', true], ['leatherworking', true], ['tinkering', true]
     ]);
-    expect(fixtures.forge.workshop).toEqual(['weaponsmithing', 'armorsmithing', 'tinkering']);
+    expect(fixtures.forge.workshop).toEqual(['weaponsmithing', 'armorsmithing', 'leatherworking', 'tinkering']);
     expect(itemConditions.map(c => c.repair ?? null)).toEqual([
         {difficulty:22, workshop:true}, {difficulty:14}, {difficulty:10}, {difficulty:8}, {difficulty:18, workshop:true}, null
     ]);
