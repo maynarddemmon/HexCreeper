@@ -8,7 +8,9 @@
     if anything), does (what they do, for the status), mends (the ids of the skills whose
     repairs they do: see Repair.repairSkillOf), makes (what they make: [{name, takes (what of,
     in words), with ([item ids]: one or another of them, those first used first), n (how many
-    of those), into (a list of items: see Items.parseItemList)}])}. They stand in the room their fixture's in, as near it as leaves
+    of those), into (a list of items: see Items.parseItemList)}]), crafts (the ids of the skills
+    whose work with leather they do: see below)}. They stand in the room their fixture's in, as
+    near it as leaves
     everybody a way through (see Recruits._spotFor), there from the first turn that ends on its
     map (see settleKeepers: so in a game saved before there were any too), and don't leave
     (piece.keeps, {x, y}: their fixture's place).
@@ -21,7 +23,12 @@
     
     Making: of what a piece of yours next to them carries (anywhere in what it carries), for the
     makePrice rule's gold each (of what's made, and what it's made of, are worth, and Haggle),
-    with what it comes in (a vial). The same: it takes no points, and never goes wrong. */
+    with what it comes in (a vial). The same: it takes no points, and never goes wrong.
+    
+    Crafts (Maynard, 12-28: the leatherworker): what the crafts of their skills make of leather
+    alone, and the leather a hide's tanned into (see Crafts.js, Hides.js), of what the piece
+    carries, for the makePrice rule's gold too: the crafts' own, but with no workshop, kit or
+    skill of the piece's, and never better than plain. What's made is of the hide it's made of. */
 (pkg => {
     'use strict';
     
@@ -49,10 +56,10 @@
         doesn't make sense. */
     pkg.parseKeeper = v => {
         if (v === undefined || v === null) return null;
-        const mends = v.mends ?? [], makes = Array.isArray(v.makes ?? []) ? (v.makes ?? []).map(parseMake) : [null];
+        const mends = v.mends ?? [], crafts = v.crafts ?? [], makes = Array.isArray(v.makes ?? []) ? (v.makes ?? []).map(parseMake) : [null];
         return pkg.isObj(v) && [v.name, v.species, v.background].every(text) && Number.isInteger(v.level) && v.level >= 1 &&
-            [v.says, v.does].every(s => s === undefined || text(s)) && isTexts(mends) && makes.every(Boolean) && mends.length + makes.length > 0 ?
-            {name:v.name, species:v.species, background:v.background, level:v.level, says:v.says ?? '', does:v.does ?? '', mends:[...mends], makes} : undefined;
+            [v.says, v.does].every(s => s === undefined || text(s)) && isTexts(mends) && isTexts(crafts) && makes.every(Boolean) && mends.length + makes.length + crafts.length > 0 ?
+            {name:v.name, species:v.species, background:v.background, level:v.level, says:v.says ?? '', does:v.does ?? '', mends:[...mends], makes, crafts:[...crafts]} : undefined;
     };
     
     pkg.Keepers = new JS.Module('Keepers', {
@@ -152,6 +159,55 @@
                 // (All at once, so they stack)
                 this.giveRolled(p, Array(times).fill(make.into).flat(), () => 0);
                 this.logCombat({kind:'made', a:this.whoOf(p), who:q.name, what:times > 1 ? i18n('keeper-times', times, make.name) : make.name, price});
+            });
+        },
+        
+        // ---- Crafts ----
+        /*  What keeper q can do with the leather piece p carries: {tans, works}, each a list of
+            {kind, hide (an id, or null), count (how many of it p has), crafts}, one for each
+            kind of thing of each hide: raw hides, with what tans them, and leather, with all
+            that's made of it. */
+        leatherWork: function(p, q) {
+            const skills = this.keeperOf(q)?.crafts ?? [],
+                crafts = pkg.crafts.list().filter(c => !c.best && c.skills.some(s => skills.includes(s)) &&
+                    Object.keys(c.from).every(pkg.hides.takes) && c.into.every(e => pkg.hides.takes(e.kind))),
+                of = list => [...new Set(list.flatMap(c => Object.keys(c.from)))].flatMap(kind =>
+                    [null, ...pkg.hides.list().map(h => h.id)].map(hide => ({kind, hide, count:this.countOf(p, kind, hide), crafts:list.filter(c => c.from[kind])}))
+                        .filter(o => o.count > 0));
+            return {tans:of(crafts.filter(c => c.tans)), works:of(crafts.filter(c => !c.tans))};
+        },
+        
+        /*  What having craft done once, with leather of hide (an id, or null), costs piece p, in
+            gold. */
+        orderPrice: function(p, craft, hide) {
+            const worth = (kind, count) => this.itemValue(this.setHide({kind, count}, hide)) ?? 0;
+            return Math.max(1, Math.round(this.rule('makePrice', {
+                value:craft.into.reduce((n, e) => n + worth(e.kind, e.count[1]), 0),
+                worth:Object.entries(craft.from).reduce((n, [kind, count]) => n + worth(kind, count), 0),
+                haggle:this.skillValue(p, SKILL_HAGGLE)
+            })) || 0);
+        },
+        
+        /*  Why piece p can't have keeper q do craft with leather of hide, times over: '' if it
+            can, else as makeProblem. */
+        orderProblem: function(p, q, craft, hide, times = 1) {
+            if (this.over) return 'over';
+            if (!this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q) return 'player';
+            const {tans, works} = this.leatherWork(p, q);
+            return !(times >= 1) || !Object.entries(craft.from).every(([kind, n]) => this.countOf(p, kind, hide) >= times * n) ? 'short' :
+                ![...tans, ...works].some(o => o.hide === hide && o.crafts.includes(craft)) ? 'missing' :
+                this.countOf(p, ITEM_GOLD) < times * this.orderPrice(p, craft, hide) ? 'gold' : '';
+        },
+        
+        /*  Piece p has keeper q do craft with leather of hide, times over, if it can (see above):
+            it's given what's made. Returns whether it did. */
+        playerOrder: function(p, q, craft, hide, times = 1) {
+            return this.doAction(p, !this.orderProblem(p, q, craft, hide, times), false, () => {
+                const price = times * this.orderPrice(p, craft, hide), what = this.craftLabels(craft, hide).into;
+                this.removeKind(p, ITEM_GOLD, price);
+                for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, times * n, p, hide);
+                this.giveRolled(p, Array(times).fill(craft.into).flat(), () => 0, 1, null, hide);
+                this.logCombat({kind:'made', a:this.whoOf(p), who:q.name, what:times > 1 ? i18n('keeper-times', times, what) : what, price});
             });
         }
     });

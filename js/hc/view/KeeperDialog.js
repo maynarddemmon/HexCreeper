@@ -16,6 +16,7 @@
         } = pkg,
         
         PANEL_WIDTH = 560,
+        cap = text => text.replace(/^./, c => c.toUpperCase()),
         WORN_X = 300, // where how worn each thing is goes, across a row
         LINE = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily};
     
@@ -23,7 +24,9 @@
         smith or the leatherworker, who mend things for gold: each thing that's worn, your piece's,
         then those of any of yours near, with what mending it costs, and buttons to have all of
         it done, or all that's equipped; and the apothecary, who makes them: each thing, what it
-        takes and what it costs, once or as many times over as you can. onDone() is called after each thing done, for the board to catch up. */
+        takes and what it costs, once or as many times over as you can; the leatherworker does that
+        with leather too: tans each raw hide you have, and of each leather, makes what it can be
+        made into (a list its Make… opens). onDone() is called after each thing done, for the board to catch up. */
     pkg.KeeperDialog = new JSClass('KeeperDialog', pkg.AckDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
@@ -45,17 +48,20 @@
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows keeper q, talked to by piece p of game's. */
         showKeeper: function(game, p, q) {
-            Object.assign(this, {_game:game, _p:p, _q:q, _said:''});
+            Object.assign(this, {_game:game, _p:p, _q:q, _said:'', _open:null});
             this.show();
             this.setTitle(q.name);
             this._build();
+            this.getContentView().getIDE().scrollTop = 0;
         },
         
         /** @private Everything in it, made again (after each thing done). */
         _build: function() {
-            const {_container:all, _game:game, _p:p, _q:q} = this, {says, mends, makes} = game.keeperOf(q),
+            const {_container:all, _game:game, _p:p, _q:q} = this, {says, mends, makes, crafts} = game.keeperOf(q),
                 line = (text, attrs = {}) => {new Text(all, {...LINE, ...attrs, text});},
                 owners = game.mendable(p, q), items = owners.flatMap(o => o.items), on = items.filter(it => game.isOn(it));
+            // (As far down it as it was)
+            const scroller = this.getContentView().getIDE(), {scrollTop} = scroller;
             for (const view of [...all.getSubviews()]) view.destroy();
             line(pkg.hireText.whoText(q));
             if (says) line(i18n('keeper-says', says), {textColor:colorText, fontSize:fontSizeMedium});
@@ -85,7 +91,58 @@
                 this._row(make.name, '', [this._makeBtn(make, 1), ...most > 1 ? [this._makeBtn(make, most)] : []], fontSizeMedium);
                 line(i18n('make-takes', make.takes, make.with.reduce((n, kind) => n + game.countOf(p, kind), 0)));
             }
+            if (crafts.length) this._buildLeather(line);
             this.setContentHeightToFit(all.height);
+            scroller.scrollTop = scrollTop;
+        },
+        
+        /** @private The leatherworker's part of it (see Keepers.leatherWork); line puts one in. */
+        _buildLeather: function(line) {
+            const {_game:game, _p:p, _q:q} = this, {tans, works} = game.leatherWork(p, q), gold = game.countOf(p, ITEM_GOLD),
+                label = ({kind, hide, count}) => game.itemLabel(game.setHide({kind, count}, hide)),
+                resists = hide => pkg.Damage.describe(pkg.hides.get(hide)?.resistance ?? null);
+            this._row(i18n('leather-heading'), '', []);
+            if (!tans.length && !works.length) line(i18n('leather-none', q.name), {textColor:colorText});
+            for (const o of tans) {
+                for (const craft of o.crafts) {
+                    const most = Math.min(Math.floor(o.count / craft.from[o.kind]), Math.floor(gold / game.orderPrice(p, craft, o.hide)));
+                    this._row(i18n('leather-tan-into', cap(label(o)), craft.into[0].count[1]), '', [
+                        this._orderBtn(craft, o.hide, 1, 'btn-tan'), ...most > 1 ? [this._orderBtn(craft, o.hide, most, 'btn-tan')] : []
+                    ], fontSizeMedium);
+                }
+            }
+            for (const o of works) {
+                const key = o.kind + '|' + o.hide, open = this._open === key, name = label(o), what = resists(o.hide);
+                this._row(cap(name), '', [{
+                    text:i18n(open ? 'btn-leather-hide' : 'btn-leather-make'), name, can:true, tip:i18n('tip-leather-make', q.name, name),
+                    run:() => {
+                        this._open = open ? null : key;
+                        this._build();
+                    }
+                }], fontSizeMedium);
+                if (what) line(i18n('rag-hide-resists', what));
+                if (!open) continue;
+                for (const craft of o.crafts) {
+                    this._row('– ' + cap(game.bareName(craft.into[0].kind)), i18n('rag-craft-these', craft.from[o.kind]), [this._orderBtn(craft, o.hide, 1, 'btn-make')]);
+                }
+            }
+        },
+        
+        /** @private A button that has craft done with leather of hide, times over, for a row (see
+            _btnFor): text, "btn-make" or "btn-tan" (and "-one" or "-times"). */
+        _orderBtn: function(craft, hide, times, text) {
+            const {_game:game, _p:p, _q:q} = this, price = times * game.orderPrice(p, craft, hide), problem = game.orderProblem(p, q, craft, hide, times),
+                one = game.craftLabels(craft, hide).into, what = times > 1 ? i18n('keeper-times', times, one) : one;
+            return {
+                text:times > 1 ? i18n(text + '-times', times, price) : i18n(text + '-one', price), name:one, can:!problem,
+                tip:(problem ? i18n('mend-no-' + problem) + ' ' : '') + i18n('tip-make', q.name, what, price),
+                run:() => {
+                    if (!game.playerOrder(p, q, craft, hide, times)) return;
+                    this._said = i18n('make-done', what, price);
+                    this.onDone?.();
+                    this._build();
+                }
+            };
         },
         
         /** @private A button that has items mended, for a row: {text, tip, name (for a screen

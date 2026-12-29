@@ -199,3 +199,61 @@ test('the apothecary\'s dialog: what each takes, how much of it you have, and Ma
     await page.getByRole('button', {name:/^Make 2 .*bandages$/}).click();
     expect(await page.evaluate(() => [g.countOf(c, 'bandage'), g.countOf(c, 'rag'), g.countOf(c, 'gold_coin')])).toEqual([4, 1, 0]);
 });
+
+test('the leatherworker tans raw hides, and makes leather into things of the hide, for gold, with no kit or skill of yours; dearer for an exotic one, and dearer than what it adds to what it sells for', async ({page}) => {
+    await setUp(page, 'leather_counter');
+    expect(await page.evaluate(() => {
+        const add = (kind, n, hide) => g.addItem(c.inventory.items[0], g.setHide(g.makeItem(kind, n), hide), true), craft = id => hc.crafts.get(id),
+            boots = craft('leather_boots'), tan = craft('medium_leather'), out = [];
+        out.push(g.leatherWork(c, q), g.orderProblem(c, q, boots, null));
+        add('medium_hide', 2, 'skarumam');
+        add('leather_scraps', 3);
+        out.push(g.leatherWork(c, q).tans.map(o => [o.kind, o.hide, o.count, o.crafts.map(k => k.id)]), g.orderProblem(c, q, boots, null), g.orderProblem(c, q, boots, 'skarumam'));
+        const gold = g.countOf(c, 'gold_coin'), price = 2 * g.orderPrice(c, tan, 'skarumam') + g.orderPrice(c, boots, 'skarumam');
+        out.push(g.playerOrder(c, q, tan, 'skarumam', 2), g.countOf(c, 'medium_hide'), g.countOf(c, 'leather_scraps', 'skarumam'),
+            g.playerOrder(c, q, boots, 'skarumam'), g.countOf(c, 'leather_scraps', 'skarumam'), g.countOf(c, 'leather_scraps', null), g.countOf(c, 'leather_boots', 'skarumam'),
+            gold - g.countOf(c, 'gold_coin') === price, c.ap);
+        // (Not a kit, which takes metal; nor anything masterwork)
+        const ids = g.leatherWork(c, q).works[0].crafts.map(k => k.id);
+        out.push(ids.includes('leather_armor'), ids.some(id => /kit|masterwork/.test(id)));
+        const sells = (kind, n, hide) => g.tradePrice(c, g.setHide(g.makeItem(kind, n), hide), n, 'sell');
+        out.push(g.orderPrice(c, boots, 'skarumam') > 5 * g.orderPrice(c, boots, 'ogre'),
+            g.leatherWork(c, q).works[0].crafts.every(k => ['ogre', 'skarumam'].every(h => g.orderPrice(c, k, h) >= sells(k.into[0].kind, 1, h) - sells('leather_scraps', k.from.leather_scraps, h))));
+        g.setGold(0);
+        out.push(g.orderProblem(c, q, boots, 'skarumam'), g.playerOrder(c, q, boots, 'skarumam'));
+        return out;
+    })).toEqual([{tans:[], works:[]}, 'short', [['medium_hide', 'skarumam', 2, ['medium_leather']]], 'short', 'short',
+        true, 0, 8, true, 4, 3, 1, true, 1000, true, false, true, true, 'gold', false]);
+});
+
+test('the smith and the apothecary do none of that', async ({page}) => {
+    await setUp(page);
+    expect(await page.evaluate(() => {
+        g.addItem(c.inventory.items[0], g.makeItem('leather_scraps', 9), true);
+        return [g.leatherWork(c, q), g.orderProblem(c, q, hc.crafts.get('leather_boots'), null)];
+    })).toEqual([{tans:[], works:[]}, 'missing']);
+});
+
+test('the leatherworker\'s dialog: Tan for a raw hide; Make… for a leather opens what it can be made into, and stays open', async ({page}) => {
+    await setUp(page, 'leather_counter');
+    const key = await page.evaluate(() => {
+        const add = (kind, n, hide) => g.addItem(c.inventory.items[0], g.setHide(g.makeItem(kind, n), hide), true);
+        add('large_hide', 1, 'ogre');
+        add('leather_scraps', 8, 'goblin');
+        return ['e', 'd', 'c', 'z', 'a', 'q'][g.neighbors(c.x, c.y).findIndex(([x, y]) => x === q.x && y === q.y)];
+    });
+    const button = name => page.getByRole('button', {name}), has = (kind, hide) => page.evaluate(([k, h]) => g.countOf(c, k, h), [kind, hide]);
+    await page.keyboard.press(key);
+    await button(/^Tan .*ogre skin$/).click();
+    expect(await has('leather_scraps', 'ogre')).toBe(10);
+    const boots = button(/^Make · .*goblin hide boots$/);
+    await expect(boots).toHaveCount(0);
+    await button(/^Make….*goblin hide$/).click();
+    await boots.click();
+    expect(await has('leather_boots', 'goblin')).toBe(1);
+    await boots.click();
+    expect([await has('leather_boots', 'goblin'), await has('leather_scraps', 'goblin')]).toEqual([2, 0]);
+    // (None of it's left, so nor is its list; the ogre's is there to open)
+    await expect(boots).toHaveCount(0);
+    await expect(button(/^Make….*ogre skin$/)).toBeVisible();
+});

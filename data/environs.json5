@@ -1142,7 +1142,7 @@
 		"leather_counter":{
 			"type":"feature",
 			"name":"Leather shop",
-			"description":"A leatherworker's counter, hides hung behind it: armor, gloves, boots and belts. Buy and sell here (in the Inventory, from next to it), or talk to the leatherworker to have things repaired.",
+			"description":"A leatherworker's counter, hides hung behind it: armor, gloves, boots and belts. Buy and sell here (in the Inventory, from next to it), or talk to the leatherworker to have things repaired, or made of hides.",
 			"height":1,
 			"shape":"square", "size":0.9,
 			"composition":"pinewood",
@@ -1175,8 +1175,10 @@
 			"keeper":{
 				"name":"Odda", "species":"human", "background":"hunter", "level":12,
 				"says":"Mud, blood and no oil on it since the day you bought it. Give it here.",
-				"does":"Repairs leather things, for gold.",
-				"mends":["leatherworking"]
+				"does":"Repairs leather things, tans hides, and makes things of them, for gold.",
+				"mends":["leatherworking"],
+				// (Maynard, 12-28)
+				"crafts":["leatherworking"]
 			},
 			"fillColor":"#8a5a3a",
 			"borderColor":"#4a2d1a"
