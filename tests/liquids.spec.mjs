@@ -681,3 +681,19 @@ test('a liquid dragged onto another goes into the flask that holds it (Maynard, 
     await expect.poll(() => of(ids.flask)).toBe(200);
     expect(await of(ids.canteen)).toBe(800);
 });
+
+test('salt water leaves you thirstier, as it says (Maynard, 12-29: it had come to quench a little), whatever there is of it', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), water = g.makeItem('water', 250), salt = g.makeItem('salt_water', 250);
+        return [10, 50, 90].map(level => {
+            g.setNeed(c, 'thirst', g.needBounds(c, 'thirst').max * level / 100);
+            return [g.consumeEffects(c, water).quench, g.consumeEffects(c, salt).quench, g.consumeEffects(c, salt, 20).quench];
+        });
+    });
+    for (const [water, salt, sip] of r) {
+        expect(water).toBeGreaterThan(0);
+        expect(salt).toBeLessThan(0);
+        expect(sip).toBeLessThan(0);
+    }
+});

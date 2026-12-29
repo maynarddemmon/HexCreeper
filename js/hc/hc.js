@@ -217,6 +217,13 @@
             // see RagdollSay.js, the Inventory's sentence: Maynard, 12-19), or waits for Do it.
             ACT_AT_ONCE:true,
             
+            // How low your pieces' hunger and thirst get, % of their max, before they eat and
+            // drink something they carry by themselves (preferences; 0: never; see AutoEat.js).
+            AUTO_EAT:{
+                eat:40,
+                drink:30
+            },
+            
             // Whether the info panel lists the goals of the maps in play the selected piece
             // isn't on (a preference), as well as its own map's.
             OTHER_MAPS_GOALS:false,

@@ -91,7 +91,9 @@ const hashString = str => {
     The board's terrain is drawn only for tests tagged @webgl (those that look at it:
     Maynard, 12-21), or with webgl: it's drawn with WebGL, which is slow without a graphics
     card. For the rest there's none, though the pointer finds the cells as ever. */
-export const startGame = async (page, {skipHelp = true, realData = false, quickStart = true, animate = false, webgl = test.info().tags.includes('@webgl')} = {}) => {
+// (With autoEat, your pieces eat and drink by themselves as they do by default: see
+// AutoEat.js; else never, so nothing's eaten that a test doesn't say)
+export const startGame = async (page, {autoEat = false, skipHelp = true, realData = false, quickStart = true, animate = false, webgl = test.info().tags.includes('@webgl')} = {}) => {
     const problems = {pageErrors:[], warnings:[], errors:[]};
     page.on('pageerror', err => problems.pageErrors.push(err.message));
     page.on('console', msg => {
@@ -170,6 +172,7 @@ export const startGame = async (page, {skipHelp = true, realData = false, quickS
     await page.goto('/index.html');
     await waitForGame(page);
     if (!animate) await noAnimation(page);
+    if (!autoEat) await page.evaluate(() => {Object.assign(hc.cfg.AUTO_EAT, {eat:0, drink:0});});
     return problems;
 };
 

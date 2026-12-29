@@ -2560,7 +2560,8 @@
 			// (Water holds 15% of its volume of it; the rest lies as a crust: Maynard, 12-13)
 			"solubility":0.15, "crust":"salt_crust",
 			"dose":5,
-			"quench":-350
+			// (Enough that salt water, 3.5% of it, takes more than its water gives)
+			"quench":-700
 		},
 		
 		// Containers

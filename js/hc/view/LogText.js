@@ -190,6 +190,9 @@
                 case 'floored': text = i18n('log-floored', a, d); break;
                 case 'slip': text = i18n('log-slip', a, lowerFirst(e.on), e.roll, e.chance); break;
                 case 'collect': text = i18n('log-collect', a, e.what); break;
+                // (By itself: see AutoEat.js)
+                case 'ate':
+                case 'no-meal': text = i18n('log-' + e.kind + '-' + e.how, a, e.what); break;
                 // (A creature generator: see Spawners.js)
                 case 'generator-seen': text = i18n('log-generator-seen', lowerFirst(e.what)); break;
                 case 'generator-broken': text = i18n('log-generator-broken', a, lowerFirst(e.what)); break;

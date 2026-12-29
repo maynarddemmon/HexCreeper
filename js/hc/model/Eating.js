@@ -48,6 +48,11 @@
                     mostOf(kind.heals) > 0 || mostOf(kind.hurts) > 0 || kind.cures?.length > 0);
         },
         
+        /*  Whether a kind (or a liquid: any of its fluids) heals who eats or drinks it. */
+        isHealing: function(kind) {
+            return this.isLiquid(kind) ? Object.keys(kind.parts).some(f => this.isHealing(pkg.items.get(f) ?? {})) : mostOf(kind.heals ?? 0) > 0;
+        },
+        
         /*  What item it is eaten or drunk as (see isConsumable, consumeEffects): a liquid
             itself, anything else its kind. */
         consumedAs: function(it) {return this.isLiquid(it) ? it : this.itemKind(it);},
@@ -176,17 +181,22 @@
             cost, if it can (see consumeProblem). Returns whether it did. */
         playerConsume: function(p, id) {
             // (It spends before it eats or drinks: see below)
-            return this.doAction(p, !this.consumeProblem(p, id), false, () => {
-                const {item, holder} = this.consumeTarget(p, id),
-                    n = Math.min(this.doseOf(item), item.count),
-                    cost = this.consumeCostOf(p, item);
-                this.fx(p.x, p.y, i18n(this.itemKind(item).fluid ? 'fx-drink' : 'fx-eat', this.itemLabel(item, n)),
-                    '--heal', {});
-                const eaten = this.useUp(p, holder, item, n);
-                this.tidyAround(p);
-                this.spend(p, cost);
-                this.consume(p, eaten, n); // (last: it can kill p)
-            });
+            return this.doAction(p, !this.consumeProblem(p, id), false, () => {this.consumeItem(p, id);});
+        },
+        
+        /*  Piece p eats or drinks item id (see playerConsume), which it can: spending for it,
+            and shown. Returns what it had, as it's called. */
+        consumeItem: function(p, id) {
+            const {item, holder} = this.consumeTarget(p, id),
+                n = Math.min(this.doseOf(item), item.count),
+                cost = this.consumeCostOf(p, item),
+                label = this.itemLabel(item, n);
+            this.fx(p.x, p.y, i18n(this.itemKind(item).fluid ? 'fx-drink' : 'fx-eat', label), '--heal', {});
+            const eaten = this.useUp(p, holder, item, n);
+            this.tidyAround(p);
+            this.spend(p, cost);
+            this.consume(p, eaten, n); // (last: it can kill p)
+            return label;
         },
         
         /*  What piece p would drink from the fluid source ref names (see fluidSources): a

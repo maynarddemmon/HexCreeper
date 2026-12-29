@@ -76,7 +76,7 @@
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
-            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.Vitals,
+            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
             pkg.Traits, pkg.TraitPoints, pkg.Dolls
         ],
@@ -803,6 +803,7 @@
             this.followLeaders(); // (see Follow.js)
             this.settleXp();
             this.noticeEnemies();
+            this.autoEat(); // (see AutoEat.js)
             this.autoCollect(); // (see Collect.js)
             this.evaluateObjectives();
             if (this.over) return;
@@ -882,6 +883,7 @@
                 this.tickEffects();
                 this.playersLook(); // (for those lurking: see Stealth.js)
                 this.noticeEnemies();
+                this.autoEat();
                 this.autoCollect();
                 this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.settleKeepers(); // (the smith: see Keepers.js)

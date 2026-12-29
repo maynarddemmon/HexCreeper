@@ -98,7 +98,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | | *Characters:* `Characters.js`, `Traits.js`, `Skills.js`, `SkillUses.js`, `Needs.js` (thirst, hunger, fatigue), `Vitals.js` (HP and wounds), `Effects.js` |
 | | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js` |
 | | *Fighting:* `Combat.js`, `Attacks.js` (reach, throws and shots), `Damage.js`, `Harms.js` |
-| | *Things:* `ItemKinds.js` (what each kind of item has), `Items.js`, `Equipment.js`, `Reach.js` (what's in reach, taking and giving), `Collect.js` (auto-collect), `Trade.js`, `Durability.js`, `Repair.js`, `Decayable.js`, `Cooking.js`, `Recipes.js` |
+| | *Things:* `ItemKinds.js` (what each kind of item has), `Items.js`, `Equipment.js`, `Reach.js` (what's in reach, taking and giving), `Collect.js` (auto-collect), `AutoEat.js`, `Trade.js`, `Durability.js`, `Repair.js`, `Decayable.js`, `Cooking.js`, `Recipes.js` |
 | | *The world:* `Liquids.js`, `Flow.js`, `Gases.js`, `Fires.js`, `Heat.js`, `Winds.js`, `Gusts.js`, `Prayer.js` (gods and altars), `Goals.js` |
 | | *Settings and saves:* `Settings.js` (preferences and map rules), `Attrs.js`, `Saving.js` (the game as data, the save lockout), `Persistence.js` (the save, in localStorage or a file) |
 | `js/hc/model/tile/` | What stands on a cell: `Solids.js`, `FixtureKinds.js` (what each kind of fixture has), `Fixtures.js`, and `Subtypes.js` (the data's `extends`) |

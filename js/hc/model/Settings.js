@@ -80,6 +80,7 @@
         
         PREFS_KEY = STORAGE_KEYS.prefs,
         
+        GROUP_PIECES = 'pieces',
         GROUP_DISPLAY = 'display',
         
         UNITS = ['metric', 'imperial'], // what weights, volumes and depths can be shown in (see hc.cfg.UNITS)
@@ -93,6 +94,8 @@
         /*  Every preference. The SettingsDialog builds its UI from this list, so adding one
             here is enough to make it appear there. */
         PREFERENCES = [
+            pref(GROUP_PIECES, onto(cfg.AUTO_EAT, 'eat', num, 'autoEat', 0, 75)),
+            pref(GROUP_PIECES, onto(cfg.AUTO_EAT, 'drink', num, 'autoDrink', 0, 75)),
             pref(GROUP_DISPLAY, onto(cfg.ANIM, 'on', bool, 'animate')),
             pref(GROUP_DISPLAY, onto(cfg.ANIM, 'speed', num, 'animSpeed', 25, 200)),
             pref(GROUP_DISPLAY, onto(cfg, 'FOLLOW_MARGIN', num, 'followMargin', 5, 45)),
@@ -106,7 +109,7 @@
                 () => UNITS.map(value => ({value, label:i18n('units-' + value)}))))
         ],
         
-        GROUPS = [GROUP_DISPLAY].map(id => ({
+        GROUPS = [GROUP_PIECES, GROUP_DISPLAY].map(id => ({
             id, label:i18n('settings-group-' + id), definitions:PREFERENCES.filter(def => def.group === id)
         })),
         

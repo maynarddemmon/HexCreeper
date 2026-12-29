@@ -168,8 +168,9 @@ test('Settings shows only the preferences, whatever the map', async ({page}) => 
     await expect(page.getByText(T('setting-animate'), {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(T('setting-followMargin'), {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(T('setting-animSpeed'), {exact:true}).filter({visible:true})).toBeVisible();
-    // The number rows (animation speed, follow margin, darkness) and the choice of units
-    await expect(page.locator('[data-setting]').filter({visible:true})).toHaveCount(4);
+    // The number rows (auto-eat, auto-drink, animation speed, follow margin, darkness) and the
+    // choice of units
+    await expect(page.locator('[data-setting]').filter({visible:true})).toHaveCount(6);
     await expect(page.getByText('Fog of war', {exact:true}).filter({visible:true})).toHaveCount(0);
     await expect(button(page, 'Reset to Defaults')).toHaveCount(0);
 });
