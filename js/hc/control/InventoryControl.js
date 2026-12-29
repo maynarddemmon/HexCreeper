@@ -7,19 +7,21 @@
     the Inventory now, the list it took the place of gone; 12-18, a page of the
     character sheet's, its Inventory tab).
     
-    pkg.InventoryControl(deps) makes one, for the App: deps are logName(who, first) (a
-    piece's name, as the log says it), endTurn() (Space, on the page), encumbranceShown(p)
-    (its load bar) and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host,
-    at), what the sheet's Inventory opens with (see Ragdoll's open), and viewOptions(q),
-    the same only to see, for a character being created. */
+    pkg.InventoryControl(deps) makes one, for the App: deps are endTurn() (Space, on the page)
+    and afterTurn() (after an action: GameView.afterTurn). It gives options(p, host, at), what
+    the sheet's Inventory opens with (see Ragdoll's open), and viewOptions(q), the same only to
+    see, for a character being created. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD} = pkg,
+        {
+            view:V, formatAp, formatWeight, formatVolume, ITEM_GOLD,
+            statusText:{encumbranceShown}, logText:{logName}
+        } = pkg,
         {game} = V;
     
-    pkg.InventoryControl = ({logName, endTurn, encumbranceShown, afterTurn}) => {
+    pkg.InventoryControl = ({endTurn, afterTurn}) => {
         const
             /*  What the Inventory shows of your piece p, and does (see Ragdoll's open, opts),
                 in host (the character sheet: {hide(), refresh()}, of its Inventory), and
@@ -46,6 +48,24 @@
                         const key = 'cat-' + c, text = c ? i18n(key) : '';
                         return text === key ? c : text;
                     },
+                    // What p could fashion of item it, which it carries (Maynard, 12-27: see Crafts.js)
+                    craftsOf = it => game.craftsWith(p, it.kind).map(craft => {
+                        const hide = game.craftHide(p, craft, ownHide(it)), {from, into} = game.craftLabels(craft, hide),
+                            problem = game.craftProblem(p, craft.id, hide),
+                            // (On a Feyrugda's card, what else the best takes; on a hide's, so many
+                            // of these, its name being long)
+                            rest = Object.fromEntries(Object.entries(craft.from).filter(([k]) => !(craft.best || hide) || k !== it.kind)),
+                            needs = [
+                                hide && craft.from[it.kind] ? i18n('rag-craft-these', craft.from[it.kind]) : null,
+                                Object.keys(rest).length ? game.craftLabels({...craft, from:rest}, hide).from : null
+                            ].filter(Boolean).join(', ');
+                        return {
+                            id:craft.id, name:into, refines:craft.refines, tans:craft.tans, needs, short:hide ? game.bareName(craft.into[0].kind) : into,
+                            chance:game.checkChance(p, game.craftSkill(p, craft), craft.difficulty),
+                            problem:problem === 'short' ? i18n('inv-why-short', from) :
+                                problem === 'place' ? i18n('inv-why-place', pkg.fixtures.get(craft.workshop)?.name ?? craft.workshop) : why(problem)
+                        };
+                    }),
                     // The rows for what holder holds (and what's in each, as its rows), as
                     // Items.inventoryOrder has them; an action's problem, or null when it isn't
                     // offered.
@@ -149,25 +169,9 @@
                                 game.attachedTo(it).some(x => !game.itemKind(x).innate),
                             expanded:!!it.expanded, equipped:game.isOn(it), holdOnly,
                             autocollect:game.isCollecting(holder, it),
+                            // (Worked out only for the card that's open: see RagdollList._actionsOf)
+                            crafts:() => !carried || party || viewOnly ? [] : craftsOf(it),
                             // (The kinds it goes on auto-collecting with none in it, by name: see Collect.js)
-                            // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
-                            crafts:!carried || party || viewOnly ? [] : game.craftsWith(p, it.kind).map(craft => {
-                                const hide = game.craftHide(p, craft, ownHide(it)), {from, into} = game.craftLabels(craft, hide),
-                                    problem = game.craftProblem(p, craft.id, hide),
-                                    // (On a Feyrugda's card, what else the best takes; on a hide's, so many
-                                    // of these, its name being long)
-                                    rest = Object.fromEntries(Object.entries(craft.from).filter(([k]) => !(craft.best || hide) || k !== it.kind)),
-                                    needs = [
-                                        hide && craft.from[it.kind] ? i18n('rag-craft-these', craft.from[it.kind]) : null,
-                                        Object.keys(rest).length ? game.craftLabels({...craft, from:rest}, hide).from : null
-                                    ].filter(Boolean).join(', ');
-                                return {
-                                    id:craft.id, name:into, refines:craft.refines, tans:craft.tans, needs, short:hide ? game.bareName(craft.into[0].kind) : into,
-                                    chance:game.checkChance(p, game.craftSkill(p, craft), craft.difficulty),
-                                    problem:problem === 'short' ? i18n('inv-why-short', from) :
-                                        problem === 'place' ? i18n('inv-why-place', pkg.fixtures.get(craft.workshop)?.name ?? craft.workshop) : why(problem)
-                                };
-                            }),
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             // (What wears: how worn, for the name's tooltip; see Durability.js)

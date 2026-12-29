@@ -654,17 +654,17 @@
         // Methods /////////////////////////////////////////////////////////////
         /*  Shows, or levels, piece p (see above); or, with opts.create (a character to
             start from, or null for none), creates a character (see _create); at the tab
-            opts.tab names ('character', the default, 'skills' or 'inventory').
-            describe(q) gives the lines for a piece q, as it is or would be:
-            {info:[[label, value, its tooltip, if any], ...], combat:[[label, value], ...]}
-            (eleven and nine), and
-            skills:[{id, name, tip (its description), group (its group's name), level,
+            opts.tab names ('character', the default, 'skills', 'traits' or 'inventory').
+            describe(q, what) gives the lines for a piece q, as it is or would be, for what:
+            'info' ([[label, value, its tooltip, if any], ...], as many as _infoRows), 'combat'
+            ([[label, value], ...], as many as _combatRows),
+            'skills' ([{id, name, tip (its description), group (its group's name), level,
             value, xp (towards the next level, in words), share (how far it is towards the
             next level, from 0 to 1: 1 at the most), trained, favored, innate, usable
             (whether q can use it: see Skills.canUseSkill)}], every skill a character can
-            have, by group (those it can't use go to the bottom); and
-            traits:[{id, name, tip, depth, root, needs, cost, has}], those that can be bought
-            (see TraitRow, TraitPoints.traitTrees; has, whether q has it).
+            have, by group: those it can't use go to the bottom), or
+            'traits' ([{id, name, tip, depth, root, needs, cost, has}], those that can be bought:
+            see TraitRow, TraitPoints.traitTrees; has, whether q has it).
             statMax(stat) is the most a stat can be (its species'), and statCost(adds)
             what putting adds ({stat:n}) in costs, in stat points. preview(adds) is
             p with the points of adds ({stat:n}) put in, and the skill points of plan (see
@@ -693,6 +693,8 @@
             globalThis.addEventListener('resize', self._onResize);
             self._ragdoll.close();
             self._layoutPages();
+            // (No page shows, so none's filled in, till its tab's picked: see refresh)
+            self._tab = null;
             if ('create' in opts) {
                 self._create(opts);
             } else {
@@ -1110,37 +1112,30 @@
             }
         },
         
-        /*  Brings every line up to date with the points put in. */
+        /*  Brings the page showing up to date with the points put in (the others are as they
+            show: see _showPage), and what's left to spend, on the tabs, and whether it can be
+            confirmed. */
         refresh: function() {
             const self = this,
                 opts = self._modeOpts,
-                editing = self._mode !== 'show',
-                plan = self._plan,
-                was = opts.describe(opts.piece({}, {train:[], raise:{}, favor:[]}, [])),
-                now = opts.describe(opts.piece(self._adds, plan, self._traitPlan)),
-                base = opts.base(),
-                // (What its needs do to its stats, and why: see Needs.needsStats)
-                actual = opts.actual?.(), why = opts.actualWhy?.() ?? '',
+                levelling = self._mode === 'level',
                 left = opts.points() - self.getAdded(),
-                fill = (rows, key) => rows.forEach((r, i) =>
-                    r.set(was[key][i][0], was[key][i][1], now[key][i][1], undefined, '', '', now[key][i][2] ?? ''));
-            fill(self._infoRows, 'info');
-            fill(self._combatRows, 'combat');
-            self._fillSkills(was.skills ?? [], now.skills ?? []);
-            self._fillTraits(was.traits ?? []);
-            self._pointsRow.set(i18n('sheet-points'), left);
-            STATS.forEach((stat, i) => {
-                const r = self._statRows[i],
-                    added = self._adds[stat] ?? 0,
-                    [lo, hi] = opts.limits(stat);
-                const add = actual?.[stat] ?? 0;
-                const now = base[stat] + added;
-                r.set(i18n('stat-' + stat), base[stat], now, Math.max(0, Math.round(now + add)), why);
-                r.minusBtn.setDisabled(added <= lo);
-                r.plusBtn.setDisabled(added >= hi || opts.cost({...self._adds, [stat]:added + 1}) > opts.points());
-            });
+                before = opts.piece({}, {train:[], raise:{}, favor:[]}, []),
+                after = opts.piece(self._adds, self._plan, self._traitPlan),
+                // What describe has for what (see show), as the piece is, and as it would be
+                rows = what => {
+                    const was = opts.describe(before, what);
+                    return [was, after === before ? was : opts.describe(after, what)];
+                };
+            if (self._tab === 'character') {
+                self._fillCharacter(rows, left);
+            } else if (self._tab === 'skills') {
+                self._fillSkills(...rows('skills'));
+            } else if (self._tab === 'traits') {
+                self._fillTraits(opts.describe(before, 'traits'));
+            }
             // (Points can be left: Maynard, 12-18, to spend when it likes)
-            let ready = !editing || left >= 0;
+            let ready = self._mode === 'show' || left >= 0;
             if (self._mode === 'create') {
                 // (A skill to train and one to favor, where there's one to pick: see
                 // Characters.characterProblem)
@@ -1151,17 +1146,53 @@
             }
             self._setFooter();
             self.getFooterView().confirmBtn.setDisabled(!ready);
-            self._columns.setHeight(Math.max(self._left.height, self._right.height));
-            self._container.setHeight(Math.max(self._who.height, self._columns.y + self._columns.height + padding));
-            // (Character and Skills pulse while there's anything left to spend: Maynard, 12-18;
-            // 12-20, each for its own, stat points and skill points or a skill to favor,
-            // only till it's shown, see _showPage)
-            const levelling = self._mode === 'level',
-                owed = {character:levelling && left > 0, skills:levelling && self._skillsLeft > 0, traits:levelling && self._traitsLeft > 0};
+            // (Character, Skills and Traits pulse while there's anything left to spend: Maynard,
+            // 12-18; 12-20, each for its own, stat points, skill points or a skill to favor,
+            // and trait points, only till it's shown, see _showPage)
+            const {points, slots} = levelling ? self._skillsLeft() : {},
+                owed = {character:left > 0, skills:points + slots > 0, traits:levelling && self._traitsLeft() > 0};
             for (const t of Object.keys(owed)) {
-                const on = owed[t] && (self._modeOpts.unseen?.(t) ?? true);
+                const on = levelling && owed[t] && (opts.unseen?.(t) ?? true);
                 self._tabs[t][on ? 'addDomClass' : 'removeDomClass']('attention');
             }
+        },
+        
+        /** @private Levelling, what's left to spend, with what's planned: the skill points, and
+            how many skills more it can favor; and the trait points. */
+        _skillsLeft: function() {
+            const {skills} = this._modeOpts, plan = this._plan;
+            return {points:skills.points() - skills.cost(plan), slots:skills.slots() - plan.favor.length};
+        },
+        _traitsLeft: function() {
+            const {traits} = this._modeOpts;
+            return traits.points() - traits.cost(this._traitPlan);
+        },
+        
+        /** @private The Character page: who it is, its combat and its stats, left stat points
+            still to put in. rows(what) is what describe has for what, as it is and as it would
+            be (see refresh). */
+        _fillCharacter: function(rows, left) {
+            const self = this,
+                opts = self._modeOpts,
+                base = opts.base(),
+                // (What its needs do to its stats, and why: see Needs.needsStats)
+                actual = opts.actual?.(), why = opts.actualWhy?.() ?? '';
+            for (const [views, what] of [[self._infoRows, 'info'], [self._combatRows, 'combat']]) {
+                const [was, now] = rows(what);
+                views.forEach((r, i) => r.set(was[i][0], was[i][1], now[i][1], undefined, '', '', now[i][2] ?? ''));
+            }
+            self._pointsRow.set(i18n('sheet-points'), left);
+            STATS.forEach((stat, i) => {
+                const r = self._statRows[i],
+                    added = self._adds[stat] ?? 0,
+                    now = base[stat] + added,
+                    [lo, hi] = opts.limits(stat);
+                r.set(i18n('stat-' + stat), base[stat], now, Math.max(0, Math.round(now + (actual?.[stat] ?? 0))), why);
+                r.minusBtn.setDisabled(added <= lo);
+                r.plusBtn.setDisabled(added >= hi || opts.cost({...self._adds, [stat]:added + 1}) > opts.points());
+            });
+            self._columns.setHeight(Math.max(self._left.height, self._right.height));
+            self._container.setHeight(Math.max(self._who.height, self._columns.y + self._columns.height + padding));
         },
         
         /** @private The skills grid, from was's skills and now's (see show: describe), as
@@ -1227,15 +1258,14 @@
             }
             // What's left to spend: levelling, skill points and skills to favor; creating, the
             // skill to train and the one to favor, while they're still to be picked
-            const available = {
-                    points:levelling ? skills.points() - skills.cost(plan) : 0,
+            const {points, slots} = levelling ? self._skillsLeft() : {points:0, slots:0},
+                available = {
+                    points,
                     trained:creating && canTrain.length && self._train == null ? 1 : 0,
-                    favored:levelling ? skills.slots() - plan.favor.length :
-                        creating && canFavor.length && self._favor == null ? 1 : 0
+                    favored:levelling ? slots : creating && canFavor.length && self._favor == null ? 1 : 0
                 },
                 parts = Object.entries(available).filter(([, n]) => n > 0)
                     .map(([key, n]) => i18n('sheet-available-' + key + (n === 1 ? '-1' : ''), n));
-            self._skillsLeft = levelling ? available.points + available.favored : 0;
             self._skillPointsRow.setVisible(levelling || creating);
             self._skillPointsRow.set(i18n('sheet-available'), parts.join(', ') || i18n('sheet-available-none'));
         },
@@ -1267,7 +1297,7 @@
                 self._traitRows.get(t.id)?.show(t.has, plan.includes(t.id), levelling && !problem,
                     problem ? i18n('sheet-trait-cant-' + problem, t.needs, t.cost) : '');
             }
-            const left = self._traitsLeft = levelling ? buying.points() - buying.cost(plan) : 0;
+            const left = levelling ? self._traitsLeft() : 0;
             self._traitPointsRow.setVisible(levelling);
             self._traitPointsRow.set(i18n('sheet-available'), left > 0 ?
                 i18n('sheet-available-traits' + (left === 1 ? '-1' : ''), left) : i18n('sheet-available-none'));

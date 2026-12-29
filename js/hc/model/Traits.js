@@ -534,22 +534,30 @@
             ].filter(l => l?.length);
         },
         
-        /*  What make makes of piece p's traits, called what: made once, and kept for as long
-            as they come from the same (see traitLists: each list of its own is made anew,
-            not changed), and the data's the same. Asked for all the time, as nearly all of
-            a piece goes by its traits. */
-        keptOf: function(p, what, make) {
-            const from = [p.species, p.owner, p.enemyId, p.backgrounds, p.traits,
-                pkg.traits.byId, pkg.backgrounds.byId, pkg.species.byId, pkg.enemies.byId];
+        /*  What's made of piece p's traits, each by what asks for it, the first time: {ids
+            (see traitIds), template (see Characters.templateOf), boons (see
+            Boons.boonsGiven), with and lends (by field: see traitsWith)}. It's kept for as
+            long as they come from the same (see traitLists: each list of its own is made
+            anew, not changed), and the data's the same. Asked for all the time, as nearly
+            all of a piece goes by its traits: so nothing's made here to look it up. */
+        keptOf: function(p) {
+            const {traits, backgrounds, species, enemies} = pkg;
             let c = kept.get(p);
-            if (!c || from.some((v, i) => v !== c.from[i])) kept.set(p, c = {from, made:{}});
-            return c.made[what] ??= make();
+            if (!c || c.species !== p.species || c.owner !== p.owner || c.enemyId !== p.enemyId || c.backgrounds !== p.backgrounds || c.traits !== p.traits ||
+                c.data[0] !== traits.byId || c.data[1] !== backgrounds.byId || c.data[2] !== species.byId || c.data[3] !== enemies.byId) {
+                kept.set(p, c = {
+                    species:p.species, owner:p.owner, enemyId:p.enemyId, backgrounds:p.backgrounds, traits:p.traits,
+                    data:[traits.byId, backgrounds.byId, species.byId, enemies.byId],
+                    ids:null, template:null, boons:null, with:{}, lends:{}
+                });
+            }
+            return c;
         },
         
         /*  The ids of the traits piece p has (see above), each once, in the order it came
             to have them: those there are. (Kept: not to be changed.) */
         traitIds: function(p) {
-            return this.keptOf(p, 'ids', () => Object.freeze(idsOf(this.traitLists(p).reduce(countTraits, new Map()))));
+            return this.keptOf(p).ids ??= Object.freeze(idsOf(this.traitLists(p).reduce(countTraits, new Map())));
         },
         
         /*  Whether piece p has the trait with this id (see traitIds). */
@@ -617,7 +625,7 @@
             }
         },
         
-        /*  Piece p's body (see Bodies.js) gets what's innate (see Items.js) of what the
+        /*  Piece p's body (see Bodies.js) gets what's innate (see ItemKinds.js) of what the
             trait with this id gives (see above), each marked as its (fromTrait), that it
             goes with, and equipped where there's a slot free for it (see Dolls.js: claws
             in a hand's "hand.*"; nowhere, if there's none). Of every trait it has, without
@@ -671,10 +679,10 @@
             them: its own, and those lent to it by whoever leads it, near enough (see
             Boons.js), each once. */
         traitsWith: function(p, field) {
-            const own = this.keptOf(p, 'with:' + field, () => this.traitIds(p).map(pkg.traitById).filter(t => t[field]));
+            const own = this.keptOf(p).with[field] ??= this.traitIds(p).map(pkg.traitById).filter(t => t[field]);
             let lent = null;
             for (let a = p.parentId ? this.parent(p) : null; a; a = this.parent(a)) {
-                const lends = this.keptOf(a, 'lends:' + field, () => pkg.boonTraits(this.boonsGiven(a)).map(pkg.traitById).filter(t => t?.[field]));
+                const lends = this.keptOf(a).lends[field] ??= pkg.boonTraits(this.boonsGiven(a)).map(pkg.traitById).filter(t => t?.[field]);
                 // (Whether it's near enough last, as it's the most work)
                 if (lends.some(t => !own.includes(t) && !lent?.includes(t)) && this.boonSize(a) > 0 && this.inBoonRange(a, p)) {
                     lent = [...new Set([...lent ?? [], ...lends.filter(t => !own.includes(t))])];

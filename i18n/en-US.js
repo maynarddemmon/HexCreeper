@@ -249,6 +249,7 @@ myt.I18N.setDictionary({
 "nav-arrived":"Arrived.",
 "nav-no-route":"There's no way there that you know of.",
 "nav-explored":"There's nothing more to explore nearby.",
+"nav-round":"Stopped: it's going round and round, and finding nothing new.",
 "nav-blocked":"The way is blocked.",
 "nav-overloaded":"Stopped: it's overloaded (drop something).",
 "nav-lost":"Stopped: the piece is gone.",

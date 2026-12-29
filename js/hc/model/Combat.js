@@ -157,7 +157,9 @@
                 const q = this.pieces.get(id);
                 return this.stepCost(...posOf(id), x, y, this.heightOf(q), this.traitHas(q, 'roughGround'), this.traitHas(q, 'swims')) * this.gripCost(this.gripOf(q), x, y);
             }));
-            return Math.max(MIN_COST, Math.min(this.apMax(p), Math.round(action * mult)));
+            const cost = Math.round(action * mult);
+            // (Its pool's never less than an action: see apMax)
+            return Math.max(MIN_COST, cost > action ? Math.min(this.apMax(p), cost) : cost);
         },
         
         /*  Whether piece p has the points for an action costing cost (an action's if not
@@ -268,8 +270,7 @@
             initiative's points, and if any did, your pieces get theirs, once a turn
             (GameMap.initiativeTurn). */
         noticeEnemies: function() {
-            const sight = this.cellsInSight(),
-                seen = this.piecesOf('enemy').filter(e => !e.noticed && !this.isLurking(e) && (!sight || sight.has(this.key(e.x, e.y))));
+            const seen = this.enemiesSeen().filter(e => !e.noticed);
             for (const e of seen) {
                 e.noticed = true;
                 this.giveAp(e, this.apRule('apInitiative', e));
@@ -348,7 +349,9 @@
                 for (const j of at) gap = Math.max(gap, Math.min(Math.abs(i - j), dirs.length - Math.abs(i - j)));
             }
             const {flankOpposite, flankSplit, flankAdjacent} = this.gameMap.rules,
-                per = this.holdsLine(d, x, y) ? 0 : count && !where.hostileAt && this.distracted(d, where.by) ? flankOpposite : count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
+                per = !count || this.holdsLine(d, x, y) ? 0 :
+                    !where.hostileAt && this.distracted(d, where.by) ? flankOpposite :
+                    count < 2 ? 0 : gap >= 3 ? flankOpposite : gap === 2 ? flankSplit : flankAdjacent;
             return {count, per, adj:per ? -per * count : 0};
         },
         
@@ -496,7 +499,7 @@
         /*  What attacker a's weapon, swung (no throw or shot), multiplies its penetration
             and damage by against what against says ({solid:true, material}, a wall's or a
             floor's, or {fixture:true}; or null: a piece), a digging tool's (see
-            Items.parseItem, tool), and its damage by what a's traits do (see Traits.js,
+            ItemKinds.js, tool), and its damage by what a's traits do (see Traits.js,
             breaks): {penetration, damage}, each 1 if it isn't one. */
         toolBonus: function(a, attack, against) {
             // (Not a broken one: see Durability.js)
@@ -840,22 +843,7 @@
                     if (hit.total > 0) {
                         this.logCombat({kind:'hit', ...entry, dmg:hit.total});
                         lost = this.damage(d, hit.parts, a, this.attackSkill(a, attack), {quiet});
-                        // (Blast, sonic: see Knockback.js; and with traits for them, unarmed,
-                        // any hit a hex, and a critical one knocks it down; and a critical
-                        // shot pins it, through the enemies' turn for one of yours, through
-                        // yours for an enemy's: see Traits.js, shoves, floors, pins)
-                        if (crit && (!attack || attack.kind === 'melee') && this.pieces.has(d.id)) this.sunder(a, d);
-                        const fists = (!attack || attack.kind === 'melee') && this.attackSkill(a, attack) === SKILL_UNARMED;
-                        this.knockBack(d, a, hit.parts, fists && this.traitHas(a, 'shoves') ? [1, 1] : null);
-                        if (crit && attack?.kind === 'ranged' && this.pieces.has(d.id) && this.traitHas(a, 'pins')) {
-                            this.extendEffect(d, EFFECT_PINNED, a.owner === 'player' ? 1 : 2);
-                            this.fx(d.x, d.y, i18n('fx-pinned'), '--miss', {});
-                        }
-                        if (crit && fists && this.pieces.has(d.id) && !this.isProne(d) && this.traitHas(a, 'floors')) {
-                            this.goProne(d);
-                            this.logCombat({kind:'floored', a:this.whoOf(a), d:this.whoOf(d)});
-                            this.fx(d.x, d.y, i18n('fx-floored'), '--miss', {});
-                        }
+                        this._hitAlso(a, d, attack, hit.parts, crit);
                     } else if (!attack?.innate?.splash || hit.rolled > 0) {
                         // (What only splashes does nothing here)
                         this.logCombat({kind:'soak', ...entry});
@@ -867,6 +855,28 @@
                 if (attack && attack.kind !== 'melee') this.spendMissile(a, attack, x, y, broken);
                 return lost;
             });
+        },
+        
+        /** @private What attacker a's hit (with attack: see strike) does to piece d besides its
+            damage, parts by type, that it's just taken: blast and sonic throw it back (see
+            Knockback.js); and with traits for them (see Traits.js), any unarmed hit moves it a hex
+            (shoves), and a critical one, in melee, wears its armor (sunders), unarmed, knocks it
+            down (floors), or shot, pins it (pins), through the enemies' turn for one of yours,
+            through yours for an enemy's. */
+        _hitAlso: function(a, d, attack, parts, crit) {
+            const melee = !attack || attack.kind === 'melee', fists = melee && this.attackSkill(a, attack) === SKILL_UNARMED,
+                there = () => crit && this.pieces.has(d.id);
+            if (melee && there()) this.sunder(a, d);
+            this.knockBack(d, a, parts, fists && this.traitHas(a, 'shoves') ? [1, 1] : null);
+            if (attack?.kind === 'ranged' && there() && this.traitHas(a, 'pins')) {
+                this.extendEffect(d, EFFECT_PINNED, a.owner === 'player' ? 1 : 2);
+                this.fx(d.x, d.y, i18n('fx-pinned'), '--miss', {});
+            }
+            if (fists && there() && !this.isProne(d) && this.traitHas(a, 'floors')) {
+                this.goProne(d);
+                this.logCombat({kind:'floored', a:this.whoOf(a), d:this.whoOf(d)});
+                this.fx(d.x, d.y, i18n('fx-floored'), '--miss', {});
+            }
         },
         
         // ---- Levels ----

@@ -7,9 +7,9 @@
     liquid of it alone; so does making one of a mix the data names (items.json5's
     "liquidMixes": ale, salt water...), in its shares.
     
-    What holds fluids (see Items.js: inventory, "fluids") holds one liquid. Another put in
+    What holds fluids (see ItemKinds.js: inventory, "fluids") holds one liquid. Another put in
     it joins it, the parts added together; and something that dissolves (salt) goes in
-    too, as so much of a fluid (see Items.parseItem: dissolves). Some of a liquid taken out
+    too, as so much of a fluid (see ItemKinds.js: dissolves). Some of a liquid taken out
     (poured into something else, drunk) takes each fluid in its share. A liquid can't have
     two fluids if one of them doesn't mix ("mixes":false: lava), nor go in what doesn't
     withstand its traits (items.json5's "liquidTraits": a trait's id, and when a liquid
@@ -205,7 +205,7 @@
         },
         
         /*  How much of liquid it is drunk at once, in milliliters: its name's dose, or its
-            main fluid's (see Items.parseItem: dose, as many of it as its volume is). */
+            main fluid's (see ItemKinds.js: dose, as many of it as its volume is). */
         liquidDose: function(it) {
             const named = pkg.liquids.nameFor(this.liquidShares(it)), main = pkg.items.get(this.mainFluid(it));
             return named?.dose ?? (main ? main.dose * main.volume : 1);
@@ -220,14 +220,14 @@
         },
         
         /*  The parts a liquid would have with item it in it as well: it's, if it's a
-            liquid, or for something that dissolves (see Items.parseItem), the fluid it
+            liquid, or for something that dissolves (see ItemKinds.js), the fluid it
             becomes, its volume of it. {fluid:ml} */
         _partsWith: function(parts, it) {
             return Parts.add(parts, this.isLiquid(it) ? it.parts : {[this.itemKind(it).dissolves]:this.itemVolume(it)});
         },
         
         /*  Why item it (a liquid, or something that dissolves) can't join liquid there:
-            'unmixable' (one of them has a fluid that doesn't mix: see Items.parseItem,
+            'unmixable' (one of them has a fluid that doesn't mix: see ItemKinds.js,
             mixes), the trait (see above) of the two together that withstands (what holds
             it can withstand: ids) doesn't have, or ''. */
         mixProblem: function(there, it, withstands) {

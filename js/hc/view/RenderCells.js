@@ -85,7 +85,7 @@
         },
         
         /*  The line feature t (its kind's, kind) is drawn along, as an angle (see dirAngle): a
-            door's, along the wall it's in (as its sides: see Fixtures.js, orientable); a rect
+            door's, along the wall it's in (as its sides: see FixtureKinds.js, orientable); a rect
             that faces a way (its kind's orientable, or it's been given a facing: see
             pkg.parsePlacedFixtures), across its facing; one that doesn't, along the walls round it
             (two opposite each other), else toward one, else along the first direction. */
@@ -103,7 +103,7 @@
             return 0;
         },
         
-        /*  A crack's footprints (see Fixtures.js, shape), feature t's (its kind's, kind):
+        /*  A crack's footprints (see FixtureKinds.js, shape), feature t's (its kind's, kind):
             a jagged line through its cell's middle at angle a (see axisOf), as long as a
             rect of its size, zig-zagging like an irregular lightning bolt (CRACK_POINTS
             points along it, each but its ends turned aside, the other way from the last, by
@@ -142,7 +142,7 @@
             return [outline(1), outline(CRACK_GLOW)];
         },
         
-        /*  A puddle's footprint (see Fixtures.js, shape), feature t's (its kind's, kind): the
+        /*  A puddle's footprint (see FixtureKinds.js, shape), feature t's (its kind's, kind): the
             points round a blob about as big as its size, its edge bulging in and out its own
             way, by its cell (world units, from its cell's middle). */
         puddleOf = (t, kind) => {
@@ -157,7 +157,7 @@
             units, from its cell's middle), with how high it stands (meters; how much of its
             height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
             [[points, height, color]]. One but for a crack (its glow, in its edge color, over
-            it: see crackOf) or a door (see Fixtures.js, shape):
+            it: see crackOf) or a door (see FixtureKinds.js, shape):
             shut, a thin box across its cell along the wall it's in, edge to edge; open, swung
             from that line's first end round into the cell's back half; barred, a shorter bar
             behind it, half as high. */
@@ -432,6 +432,12 @@
             plan.draw();
         },
         
+        /*  All that how what lies on a cell's ground (g) is drawn goes by, but the cell (seen
+            how big: see planGround): while it's the same, so is the picture. */
+        groundSign = (g, seen) => [
+            seen < HEAP_MIN_SIZE, SHADOW.on, pkg.sprites.loadedCount(), ...g.inventory.items.flatMap(it => [it.kind, it.count])
+        ],
+        
         /*  The shadows of what lies on a cell's ground (g; plan: see planGround), each kept to
             the cell: [[[x, y]...], ...], world units; none if shadows are off. */
         groundShadows = (g, plan) => !SHADOW.on ? [] :
@@ -646,7 +652,7 @@
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     Object.assign(pkg.renderKit, {
-        footprintsOf, drawTeleporter, drawTile, drawGround, planGround,
+        footprintsOf, drawTeleporter, drawTile, drawGround, groundSign, planGround,
         pyramidLayout, axisOf, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
     });
 })(hc);

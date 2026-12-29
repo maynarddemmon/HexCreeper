@@ -806,7 +806,7 @@
 				// (Maynard, 12-16: found, never sold)
 				{"kind":"gold_ring", "chance":15}
 			],
-			// (And what its map's own chests have: see js/hc/model/tile/Fixtures.js, takesLoot)
+			// (And what its map's own chests have: see js/hc/model/tile/FixtureKinds.js, takesLoot)
 			"takesLoot":true,
 			"fillColor":"#8a5a2b",
 			"borderColor":"#c9a46b"
@@ -1480,7 +1480,7 @@
 			"fillColor":"#120f0c",
 			"borderColor":"#5d6b3b"
 		},
-		// Ramps and bridges (see js/hc/model/tile/Fixtures.js, ramp): a deck a piece stands
+		// Ramps and bridges (see js/hc/model/tile/FixtureKinds.js, ramp): a deck a piece stands
 		// on, over whatever's under it, from its low end (the way it faces) up to its high
 		// end, each one's own heights; a bridge is one with its ends about level. In a row,
 		// a ramp up, a bridge across and a ramp down, they span what can't be crossed. They

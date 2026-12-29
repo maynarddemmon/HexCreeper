@@ -3,7 +3,7 @@
     
     const {theme:{padding}} = pkg,
         {
-            GLYPH_IN, B, TAG_H, HEX_R, LABEL_GAP, DIM, MIN_SCALE, RIGHT_MIN, FRAME_IN, UP, HEX_AT, stillMotion, esc,
+            GLYPH_IN, B, TAG_H, HEX_R, LABEL_GAP, DIM, MIN_SCALE, RIGHT_MIN, FRAME_IN, UP, HEX_AT, stillMotion, esc, cap,
             isLight, mixOf, iconPicture
         } = pkg.ragdollKit;
     
@@ -279,7 +279,7 @@
                     ctx.textBaseline = 'middle';
                     // (A little wider than its box, if it must be, Maynard, 12-16: "necklace",
                     // not squeezed; its neighbours' are short)
-                    ctx.fillText(b.tag[0].toUpperCase() + b.tag.slice(1), d.x + d.w / 2, d.y + d.h + TAG_H / 2, B + 8);
+                    ctx.fillText(cap(b.tag), d.x + d.w / 2, d.y + d.h + TAG_H / 2, B + 8);
                 }
                 ctx.restore();
             };

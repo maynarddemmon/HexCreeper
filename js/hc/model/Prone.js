@@ -8,7 +8,7 @@
         a film of liquid  at least the slipMinDepth rule's mm deep and no more than its
                           slipMaxDepth (deeper, a piece wades): its fluids' slip (see
                           Items.js), each by its share of the film;
-        ice               a loose material with a slip (see Items.js) lying at least its
+        ice               a loose material with a slip (see ItemKinds.js) lying at least its
                           slipDepth deep (ice, 20 mm: the ice surface, not frost), its slip,
                           or with such a film on it too, its wetSlip;
     whichever's the more. Over a ramp's deck (a bridge), only what stands over it (see
@@ -25,7 +25,7 @@
           wades and swims sooner).
         - its attacks lose the proneAttackPenalty rule's accuracy (of its accuracy, as
           reachCrowdingPenalty, which it adds to), but those that can be made prone (a
-          crossbow's: its attack's prone, see Items.js); see Combat.hitChance.
+          crossbow's: its attack's prone, see ItemKinds.js); see Combat.hitChance.
         - it's easier to hit in melee (the proneMeleeDefense rule's, added to its
           defense), and harder with a throw or a shot (proneRangedDefense's).
         - it can't jump (see Movement.jumpCells).
@@ -65,15 +65,16 @@
         },
         
         /*  The chance (%) piece p slips stepping onto (x, y): the slipChance rule's, of its
-            slip (see slipAt) and p's stats, times its grip's (see gripOf), rounded, from 0
-            to 100; 0 if it's prone already, or never slips (see Traits.js, sureFooted). */
-        slipChanceAt: function(p, x, y) {
-            const slip = this.isProne(p) ? 0 : this.slipAt(x, y);
+            slip (see slipAt: slick, if it's known) and p's stats, times its grip's (see
+            gripOf), rounded, from 0 to 100; 0 if it's prone already, or never slips (see
+            Traits.js, sureFooted). */
+        slipChanceAt: function(p, x, y, slick = null) {
+            const slip = this.isProne(p) ? 0 : slick ?? this.slipAt(x, y);
             return slip > 0 && !this.traitHas(p, 'sureFooted') ? clamp(Math.round((this.rule('slipChance', {...this.statVars(p), slip}) || 0) * this.gripOf(p).slip), 0, 100) : 0;
         },
         
         /*  How piece p holds the ground, by what it wears (Maynard, 12-22: crampons; see
-            Items.js, equip: grip), unless it's broken: {slip, moveCost}, each what all it
+            ItemKinds.js, equip: grip), unless it's broken: {slip, moveCost}, each what all it
             wears multiplies its chance to slip, and what a step not onto ice costs it, by
             (1, with none). */
         gripOf: function(p) {
@@ -224,7 +225,7 @@
         /*  What attacker a loses in accuracy attacking from prone with attack (see
             Attacks.attackOption; melee if none): the proneAttackPenalty rule's, of skill (its
             accuracy otherwise); 0 if it isn't prone, or the attack can be made prone (its
-            prone: a crossbow's, see Items.js). */
+            prone: a crossbow's, see ItemKinds.js). */
         proneAttackAdj: function(a, attack, skill) {
             // (An attack of its own, a howl: as well lying down; Maynard, 12-23)
             if (!this.isProne(a) || attack?.kind === 'innate') return 0;

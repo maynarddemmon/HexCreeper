@@ -4,7 +4,7 @@
     70% air"), as what lies on a cell is: each kind's share, in % of the air a piece breathes
     there, the first 2 meters over the ground however high the ceiling is (so a liter of water
     boils to about 85% of a cell of steam); what's left over is air (see airAt). A puffball
-    fungus releases spores when it's hit (see Fixtures.js, spores; Fixtures.damageFixture),
+    fungus releases spores when it's hit (see FixtureKinds.js, spores; Fixtures.damageFixture),
     the harder the more.
     
     Never more than 100%: what's put where there's no room for it (see addGas) is pushed out,
@@ -19,7 +19,7 @@
     thinner than TRACE is gone. So a denser cloud (a harder hit) heals or hurts for longer, and
     spreads further. It isn't stopped by how high the ground is, nor does it rise or sink
     (Maynard, 12-23: "for now keep it simple"); a wall stops it, and what's shut (a door: see
-    Fixtures.js, stopsGas; isAiry).
+    FixtureKinds.js, stopsGas; isAiry).
     
     What's in the air is in the way of sight, of yours and theirs (Maynard, 12-23: "thick
     smoke blocks sight both ways, but not shots"; see airThrough, Sight.canSee), and what's
@@ -108,7 +108,7 @@
     pkg.Gases = new JS.Module('Gases', {
         /*  Whether gas can be over cell (x, y): one that's made (see GameMap.isMade), and
             not a wall (open ground, a column or a hole, whatever stands on it), nor shut (a
-            door: see Fixtures.js, stopsGas). */
+            door: see FixtureKinds.js, stopsGas). */
         isAiry: function(x, y) {
             const m = this.mapAt(x, y);
             if (!m?.isMade(x, y) || m.classOf(this.terrainAt(x, y)) === 'wall') return false;
@@ -250,7 +250,7 @@
             for (const m of live) this.withMap(m, () => this.emitGases());
         },
         
-        /*  What gives off gas in the current map does (a steam vent: see Fixtures.js, emits),
+        /*  What gives off gas in the current map does (a steam vent: see FixtureKinds.js, emits),
             at a turn's end, once what was there has done what it does: so it's seen coming
             before it hurts. What keeps itself so (a fire pit: upTo) is made up to that; with
             only those (kept), as a map's made. */
@@ -302,7 +302,6 @@
                     if (this.over) return;
                 }
             }
-            this.world.airs++;
             // Drifting and fading, from where things stood
             const next = new Map();
             for (const [k, c] of mine) {
@@ -346,6 +345,7 @@
                 if (total(to.parts) > FULL) full.push(to);
             }
             for (const c of full) this._pushOut(c);
+            this.world.airs++; // (last: what's asked of sight till then is as it was)
         },
         
         /** @private What's settling out of cloud c (its fallen: see above) comes down on its
@@ -381,7 +381,6 @@
             (see above): each straight downwind, CARRIED cells or till something's in the way,
             left all along it alike, but for what stays where it was. */
         blowGases: function(from) {
-            this.world.airs++;
             const {gases} = this.world, [dx, dy] = pkg.hex.dirs[(from + 3) % 6], next = new Map(),
                 add = (x, y, parts, share) => {
                     const k = this.key(x, y), d = next.get(k) ?? {x, y, parts:{}};
@@ -410,6 +409,7 @@
                 if (total(to.parts) > FULL) full.push(to);
             }
             for (const c of full) this._pushOut(c);
+            this.world.airs++;
         },
         
         /*  The clouds over map m's cells, as plain data, for a save: [{x, y, parts, fallen}]. */

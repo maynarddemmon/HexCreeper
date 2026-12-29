@@ -47,25 +47,38 @@
         NONE = Object.freeze({enter:0, stay:0, heat:0, ap:0, lethal:false});
     
     pkg.Risks = new JS.Module('Risks', {
-        /*  Whether nothing on cell (x, y), over it or near enough to it could cost any piece
-            anything (see riskAt: so most cells are), so a route needn't weigh it for each. As
-            the board is now: each cell's looked at once, till what's on the board or in the
-            air changes (see World.version, airs). */
-        isHarmless: function(x, y) {
+        /*  What there is on cell (x, y), over it or near enough to it that could cost a piece
+            something (see riskAt), so a route needn't look for each of them for each piece;
+            null for nothing, as at most cells: {liquid (what lies on it: see
+            Swimming.liquidOn; or null), harms (whether that hurts what's in it), slip (how
+            slick it is: see Prone.slipAt), air (whether there's a gas), harm (a harm fixture),
+            cuts (whether its surface does), wind (whether there's one, or an updraft), hot
+            (whether what's on it could be: see Heat.heatOn), charged (whether a fixture that
+            discharges is near enough)}. As the board is now: each cell's looked at once, till
+            what's on the board or in the air changes (see World.version, airs). */
+        hazardsAt: function(x, y) {
             const {world} = this, {version, airs} = world, k = this.key(x, y);
-            let c = this._harmless;
-            if (c?.version !== version || c.airs !== airs) c = this._harmless = {version, airs, cells:new Map()};
+            let c = this._hazards;
+            if (c?.version !== version || c.airs !== airs) c = this._hazards = {version, airs, cells:new Map()};
             let retval = c.cells.get(k);
             if (retval === undefined) {
                 const f = world.fixtures.get(k), {blows, lifts} = f ? this.fixtureType(f) : {}, {cuts, hurts} = this.surfaceAt(x, y) ?? {},
-                    lies = Object.keys(this.terrainAt(x, y)?.mix ?? this.mixAt(x, y) ?? {}).map(id => pkg.items.get(id));
-                retval = !(world.gases.has(k) || f?.type === FIXTURE_HARM || blows || lifts || cuts || hurts ||
-                    lies.some(part => part?.fluid || part?.slip > 0) || this.neighbors(x, y).some(([nx, ny]) => this.givesHeat(nx, ny)) ||
-                    this.dischargesNear(x, y, d => d.range).length);
+                    lies = Object.keys(this.terrainAt(x, y)?.mix ?? this.mixAt(x, y) ?? {}).map(id => pkg.items.get(id))
+                        .some(part => part?.fluid || part?.slip > 0),
+                    air = world.gases.has(k), harm = f?.type === FIXTURE_HARM, wind = !!(blows || lifts),
+                    hot = !!hurts || this.givesHeat(x, y) || this.neighbors(x, y).some(([nx, ny]) => this.givesHeat(nx, ny)),
+                    charged = this.dischargesNear(x, y, d => d.range).length > 0;
+                retval = !(lies || air || harm || wind || cuts || hot || charged) ? null : (harms => ({
+                    liquid:lies ? this.liquidOn(x, y) : null, harms, slip:lies ? this.slipAt(x, y) : 0,
+                    air, harm, cuts:!!cuts, wind, hot:hot || harms, charged
+                }))(lies && this.liquidHarms(x, y));
                 c.cells.set(k, retval);
             }
             return retval;
         },
+        
+        /*  Whether nothing at cell (x, y) could cost any piece anything (see hazardsAt). */
+        isHarmless: function(x, y) {return !this.hazardsAt(x, y);},
         
         /*  What cell (x, y) would cost piece p, on average (see above): {enter (HP, the
             step onto it), stay (HP, ending its turn there), heat (HP, by the heat there,
@@ -74,18 +87,18 @@
             there: a liquid it can't swim in over its head, a current over the brink, or as
             many HP as it has left)}. */
         riskAt: function(p, x, y) {
-            // (What's weighed here, isHarmless looks for too)
-            if (!p || this.isHarmless(x, y)) return NONE;
-            const height = this.heightOf(p),
-                liquid = this.liquidOn(x, y);
+            // (What's weighed here, hazardsAt looks for)
+            const at = p ? this.hazardsAt(x, y) : null;
+            if (!at) return NONE;
+            const {liquid} = at;
             let enter = 0, stay = 0, ap = 0, lethal = false;
             if (liquid) {
-                if (this.liquidHarms(x, y)) {
+                if (at.harms) {
                     const e = this.expectedHarm(p, this.immersionOf(liquid.fluids, this.immersionRolls(p, liquid.mm)));
                     enter += e;
                     stay += e;
                 }
-                if (this.mustSwim(x, y, height)) {
+                if (this.mustSwim(x, y, this.heightOf(p))) {
                     if (this.canSwimIn(x, y)) {
                         const all = Parts.total(liquid.fluids),
                             fails = 1 - this.checkChance(p, SKILL_SWIMMING, this.swimDifficulty(p, x, y)) / 100,
@@ -100,7 +113,7 @@
                 }
                 if (this.currentOn(p, x, y)?.brink) lethal = true;
             }
-            for (const [id, n] of Object.entries(this.gasAt(x, y) ?? {})) {
+            for (const [id, n] of at.air ? Object.entries(this.gasAt(x, y) ?? {}) : []) {
                 const hurts = this.gasHarm(pkg.gases.get(id), n);
                 if (!hurts) continue;
                 const e = this.expectedHarm(p, [hurts]);
@@ -108,23 +121,25 @@
                 // (Stepping into a fire, half: see Fires.burnStep)
                 if (id === 'fire') enter += e / 2;
             }
-            const choking = this.chokingAt(x, y);
+            const choking = at.air ? this.chokingAt(x, y) : null;
             if (choking) stay += this.expectedHarm(p, choking);
-            const harm = this.fixtureAt(x, y, FIXTURE_HARM);
+            const harm = at.harm ? this.fixtureAt(x, y, FIXTURE_HARM) : null;
             if (harm) enter += this.expectedHarm(p, this.fixtureHurts(harm, this.fixtureAmount(harm)), {armor:true});
-            const cuts = this.cutsAt(x, y);
+            const cuts = at.cuts ? this.cutsAt(x, y) : null;
             if (cuts) enter += this.expectedHarm(p, cuts, {armor:true});
-            const near = this.dischargeRisk(p, x, y);
-            enter += near.enter;
-            stay += near.stay;
-            const wind = this.windRisk(p, x, y);
+            if (at.charged) {
+                const near = this.dischargeRisk(p, x, y);
+                enter += near.enter;
+                stay += near.stay;
+            }
+            const wind = at.wind ? this.windRisk(p, x, y) : null;
             if (wind) {
                 stay += wind.hp;
                 lethal ||= wind.lethal;
             }
-            const slip = this.slipChanceAt(p, x, y);
+            const slip = at.slip > 0 ? this.slipChanceAt(p, x, y, at.slip) : 0;
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
-            const hot = this.heatOn(x, y, p),
+            const hot = at.hot ? this.heatOn(x, y, p) : [],
                 heat = hot.length ? this.expectedHarm(p, hot) : 0;
             if (enter + stay + heat >= this.hpOf(p)) lethal = true;
             return enter || stay || heat || ap || lethal ? {enter, stay, heat, ap, lethal} : NONE;

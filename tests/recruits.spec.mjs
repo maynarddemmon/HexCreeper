@@ -166,7 +166,6 @@ test('stepping into one of them talks to them, to hire or persuade; into the boa
     });
     expect(await page.evaluate(() => hc.statusText.statusAt(q.x, q.y))).toContain(T('status-talk'));
     await page.evaluate(() => hc.app.stepInto(core, q.x, q.y));
-    await page.screenshot({path:'/tmp/person.png'});
     await page.getByRole('button', {name:T('btn-hire', price) + ': ' + name}).click();
     await expect(page.getByText(T('hire-hired', name)).filter({visible:true})).toBeVisible();
     await page.keyboard.press('Escape');
@@ -178,9 +177,43 @@ test('stepping into one of them talks to them, to hire or persuade; into the boa
         hc.app.stepInto(core, board.x, board.y);
     });
     await expect(page.getByText(T('hire-away')).filter({visible:true})).toBeVisible();
-    await page.screenshot({path:'/tmp/board.png'});
     const part = sure => page.getByRole('button', {name:T(sure ? 'btn-part-sure' : 'btn-part') + ': ' + name});
     await part(false).click();
     await part(true).click();
     expect(await page.evaluate(() => hc.app.game.followers().length)).toBe(0);
+});
+
+test('a follower\'s name is shown as it was typed, on the board and the character sheet, and what they are past it, however long it is', async ({page}) => {
+    await setUp(page);
+    await page.keyboard.press('Escape');
+    for (const name of ['Lorne <b>&amp;</b> co.', 'Lorne of the <i>Long & Winding</i> Hall, Sworn to the Deep']) {
+        const who = await page.evaluate(name => {
+            const g = hc.app.game, q = g.followers()[0] ?? meet(0)[0];
+            if (!g.followers().length) g.playerHire(core, q);
+            q.name = name;
+            g.selectedId = core.id;
+            const [x, y] = g.neighbors(board.x, board.y).find(([nx, ny]) => g.isOpen(nx, ny) && (!g.pieceAt(nx, ny) || g.pieceAt(nx, ny) === core));
+            g.gameMap.board.delete(g.key(core.x, core.y));
+            Object.assign(core, {x, y});
+            g.gameMap.board.set(g.key(x, y), core.id);
+            hc.app.stepInto(core, board.x, board.y);
+            return hc.hireText.whoText(q);
+        }, name);
+        const part = page.getByRole('button', {name:T('btn-part') + ': ' + name}), [a, b, c] = await Promise.all([
+            page.getByText(name, {exact:true}).filter({visible:true}), page.getByText(who, {exact:true}).filter({visible:true}), part
+        ].map(at => at.boundingBox()));
+        expect(b.x).toBeGreaterThan(a.x + a.width);
+        expect(c.x).toBeGreaterThan(b.x + b.width);
+        await page.keyboard.press('Escape');
+    }
+    // (With only one of yours, the sheet's title is its name)
+    const name = 'Tess <b>& co.';
+    await page.evaluate(name => {
+        const g = hc.app.game;
+        for (const q of g.followers()) g.partWith(q);
+        core.name = name;
+        hc.view.draw();
+    }, name);
+    await page.keyboard.press('h');
+    await expect(page.getByText(name, {exact:true}).filter({visible:true}).first()).toBeVisible();
 });

@@ -181,7 +181,6 @@
             Returns whether it did. */
         gnaw: function(p) {
             const at = [...this.neighbors(p.x, p.y), [p.x, p.y]].map(([x, y]) => this.terrainAt(x, y))
-                    
                     .filter(t => this.oreOf(t)?.ore >= RICH && (this.isWallRecord(t) || this.inReach(p, t.x, t.y))),
                 t = at.find(q => this.isWallRecord(q)) ?? at[0];
             if (!t) return false;

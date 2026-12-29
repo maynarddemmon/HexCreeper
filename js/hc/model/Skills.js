@@ -181,7 +181,7 @@
     /*  The id of the skill an item subcategory is used with, or null for none. */
     pkg.subcategorySkill = sub => bySubcategory.get(sub) ?? null;
     
-    /*  Whether an item kind (see Items.js) should have a skill it's used with: what has an
+    /*  Whether an item kind (see ItemKinds.js) should have a skill it's used with: what has an
         equip, but for what's only worn, and doesn't armor (Maynard, 12-22: a ring of fire's
         resistance takes no skill). So what's held or thrown does, and armor. */
     pkg.needsSkill = kind => {

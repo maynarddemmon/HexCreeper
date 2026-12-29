@@ -10,7 +10,7 @@
         M = myt,
         {I18N:{get:i18n}} = M,
         
-        {ICON_SEPARATOR:SEP, Grid, GridRowView} = pkg,
+        {ICON_SEPARATOR:SEP, Grid, GridRowView, escapeHtml:esc, capitalize:cap} = pkg,
         {ROW_HEIGHT} = Grid,
         
         INDENT = 16, // a list's rows, each level deeper in what holds them
@@ -105,9 +105,6 @@
         
         stillMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)'),
         
-        esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])),
-        cap = text => String(text ?? '').replace(/^./, c => c.toUpperCase()),
-        
         /*  An item's icon (Maynard, 12-16: name, an SVG in ICON_DIR, see
             Items.inventoryIcon), in HTML, in the text's color, before its name in a list
             (title, its type, as its tooltip). */
@@ -189,9 +186,6 @@
             return pic;
         },
         
-        /*  An item's glyph (glyph: {color, icon, count}: see RagdollControl), in HTML: its
-            color, its icon on it (Maynard, 12-16: see Items.inventoryIcon), and how many,
-            if more than one; the thing id's, to drag, if given. */
         // A list's row (d: its dataset, see Ragdoll's _row, _cellRow, _useRow), as a
         // selector, to find it again once it's drawn again
         rowSelector = d => '.hc-rag-lrow' + ['item', 'cell', 'use'].filter(k => d[k] != null)
@@ -201,6 +195,9 @@
         MENU_GROUPS = [['you', ['holder:piece']], ['slot', ['slot:']], ['item', ['item:']], ['holder', ['holder:']],
             ['hex', ['hex:', 'use:', 'cell:']], ['god', ['god:']]],
         
+        /*  An item's glyph (glyph: {color, icon, count}: see RagdollControl), in HTML: its
+            color, its icon on it (Maynard, 12-16: see Items.inventoryIcon), and how many,
+            if more than one. */
         glyphHtml = glyph => `<span class="hc-rag-glyph${isLight(glyph.color) ? ' light' : ''}"` +
             ` style="--c:${esc(glyph.color ?? 'var(--item)')}"><i style="--icon:url('${pkg.ICON_DIR}${esc(glyph.icon)}.svg')"></i>` +
             `${glyph.count ? `<b>${glyph.count}</b>` : ''}</span>`,

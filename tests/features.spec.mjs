@@ -54,7 +54,7 @@ test('a fixture kind has a solid\'s properties, state, and formulas of it that m
                 {state:{open:false}, actions:{x:{when:'shut'}}}, {state:{open:false}, actions:{x:{set:{open:'open +'}}}},
                 {state:{open:false}, actions:{x:{onStep:'yes'}}}, {actions:[]}, {shape:'cone'}, {size:0}, {depth:'thin'},
                 {taper:2}, {orientable:'yes'},
-                // A ramp: true or false, and orientable (see Fixtures.js, ramp).
+                // A ramp: true or false, and orientable (see FixtureKinds.js, ramp).
                 {ramp:'yes'}, {ramp:true},
                 // Describe: a list of texts, each with a when that makes sense.
                 {describe:{text:'x'}}, {describe:[{when:'1'}]}, {describe:[{text:''}]}, {state:{open:false}, describe:[{when:'shut', text:'x'}]}
@@ -290,7 +290,7 @@ test('a damaged feature shows its HP bar; one that isn\'t doesn\'t, a creature g
     expect(colors).toEqual(['255,102,85,255', expect.not.stringMatching(/^255,102,85/), expect.not.stringMatching(/^255,102,85/)]);
 });
 
-// A door at (1, 0) facing 0 (see Fixtures.js: orientable): its front is directions 0 and 1
+// A door at (1, 0) facing 0 (see FixtureKinds.js: orientable): its front is directions 0 and 1
 // round from it, its sides 2 and 5, its back 3 and 4.
 const putDoor = (page, facing = 0) => putFixture(page, 1, 0, 'door', {facing});
 

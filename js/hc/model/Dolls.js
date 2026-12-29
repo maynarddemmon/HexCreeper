@@ -300,8 +300,9 @@
         
         /*  What's on item it (equipped into its slots: in it, with where, at), not what's
             in it (Maynard, 12-15: a tabard on a chain shirt, a belt on breeches, the
-            pockets of breeches). */
-        attachedTo: function(it) {return (it.inventory?.items ?? []).filter(x => x.at);},
+            pockets of breeches). What a corpse wears is on the body it was, not on it: carried,
+            none of it's on who carries it. */
+        attachedTo: function(it) {return it.remainsOf ? [] : (it.inventory?.items ?? []).filter(x => x.at);},
         
         /*  What's on item it, and on that, all the way out: [items]. */
         attachedUnder: function(it) {return this.attachedTo(it).flatMap(x => [x, ...this.attachedUnder(x)]);},

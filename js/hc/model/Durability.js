@@ -1,6 +1,6 @@
 /*  Durability (a module included in Game): what can be equipped that doesn't stack (a
     weapon, armor, a shield, a digging tool: a kind with a durability, see
-    Items.parseItem) wears with use.
+    ItemKinds.js) wears with use.
     
     Each such item has a durability (its durability, saved; 100 if it has none), 100 down
     to 0, and is in a condition (items.json5's itemConditions: the first whose min it's
@@ -114,7 +114,7 @@
     };
     
     pkg.Durability = new JS.Module('Durability', {
-        /*  Whether item it wears (its kind has a durability: see Items.parseItem). */
+        /*  Whether item it wears (its kind has a durability: see ItemKinds.js). */
         isDurable: function(it) {return !!it && !!this.itemKind(it).durability;},
         
         /*  Item it's durability (see above), or null if it doesn't wear. */

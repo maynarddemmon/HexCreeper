@@ -60,6 +60,7 @@
             const img = new Image();
             img.onload = () => {
                 loaded.set(path, img);
+                loads++;
                 pkg.view?.draw?.();
             };
             img.onerror = () => {
@@ -68,6 +69,8 @@
             };
             img.src = SPRITE_DIR + path + SPRITE_EXT;
         };
+    
+    let loads = 0; // (see loadedCount)
     
     const icons = new Map(),    // an icon's name and look (see icon) -> its SVG as drawn (an Image), once it's in; null if it can't be
         iconPics = new Map(), // the icon as it's drawn, and its size -> a canvas, the icon drawn so
@@ -106,6 +109,10 @@
         };
     
     pkg.sprites = {
+        /*  How many pictures and icons there are so far: with more, what was drawn without
+            one may be drawn with it. */
+        loadedCount: () => loads,
+        
         /*  The picture at path (under SPRITE_DIR, with no SPRITE_EXT) made about px device
             pixels across (or as big as it is, if that's smaller), to draw at that size
             (a canvas, or the picture), colored color if given (a greyscale picture: a CSS
@@ -165,6 +172,7 @@
                     const img = new Image();
                     img.onload = () => {
                         icons.set(which, img);
+                        loads++;
                         pkg.view?.draw?.();
                     };
                     img.onerror = () => icons.set(which, null);

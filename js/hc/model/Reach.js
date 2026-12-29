@@ -137,7 +137,7 @@
             return {totals:sum(x => this.inventoryTotals(x)), limits:sum(x => this.inventoryLimits(x))};
         },
         
-        /*  The parts of item it that hold things (see Items.js, parts: pockets), in order:
+        /*  The parts of item it that hold things (see ItemKinds.js, parts: pockets), in order:
             [items]. */
         holdingParts: function(it) {
             return it?.kind === undefined ? [] :

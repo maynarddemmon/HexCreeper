@@ -81,7 +81,7 @@ test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm,
 });
 
 test('a creeper fissure below the cave mouth: creepers crawl out of it once you\'re near, as many as it lets be alive, and keep near it', async ({page}) => {
-    // (By its own spawner, whatever Maynard's tuned it to: see Fixtures.js, spawner)
+    // (By its own spawner, whatever Maynard's tuned it to: see FixtureKinds.js, spawner)
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, core = g.getPlayerCore(),
             mouth = town.bridge.cells[0],

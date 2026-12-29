@@ -65,7 +65,7 @@
         
         // {id:{name, hardness, density, opacity, color, debris, soaks, organic, burns, metal, description}}: soaks,
         // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
-        // dust, plants, fungus or flesh (a shovel digs it faster: see Items.parseItem, tool);
+        // dust, plants, fungus or flesh (a shovel digs it faster: see ItemKinds.js, tool);
         // burns, how it burns, or null; metal, whether it's metal, which wears in a fire (see
         // Fires.js); ore, how much of it is metal, %, if it's an ore (0: it isn't; see Veins.js)
         materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {

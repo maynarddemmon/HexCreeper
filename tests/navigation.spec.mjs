@@ -324,17 +324,50 @@ const seeAround = page => page.evaluate(() => {
 });
 const firstStep = page => page.evaluate(() => hc.app.game.exploreRoute(hc.app.game.getPlayerCore())?.at(-1));
 
-test('exploring goes for a heal tile only while one of its swarm is hurt', async ({page}) => {
+test('exploring goes for a heal tile only if it would heal somebody hurt: itself, or, one that heals round it, one of its swarm near it', async ({page}) => {
     await seeAround(page);
     await putFixture(page, -4, 0, 'heal', {pool:3});
     expect(await firstStep(page)).not.toEqual([-4, 0]);
+    const hurt = by => page.evaluate(by => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        g.setHp(c, g.hpOf(c) - by);
+    }, by);
+    await hurt(1);
+    expect(await firstStep(page)).toEqual([-4, 0]);
+    await hurt(-1);
+    // (One of its swarm: entering the tile heals who enters it, so it'd go to and fro by it
+    // for ever)
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.setGold(100);
         g.playerPlace(1, 0, c);
-        g.setHp(g.pieceAt(1, 0), g.hpOf(g.pieceAt(1, 0)) - 1);          // (not the core: one of its swarm)
+        const q = window.q = g.pieceAt(1, 0);
+        g.setHp(q, g.hpOf(q) - 1);
     });
-    expect(await firstStep(page)).toEqual([-4, 0]);
+    const goes = (x, y, radius) => page.evaluate(([x, y, radius]) => {
+        const g = hc.app.game, {q} = window;
+        g.applyMoves(q, [[q.id, x, y]]);
+        g.fixtureType(g.fixtureAt(-4, 0)).area.radius = radius;
+        return g.exploreRoute(g.getPlayerCore()).at(-1).join() === '-4,0';
+    }, [x, y, radius]);
+    expect([await goes(1, 0, 0), await goes(-4, 1, 0), await goes(1, 0, 1), await goes(-4, 1, 1)]).toEqual([false, false, false, true]);
+});
+
+test('Explore stops when it goes round and round, finding nothing new', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        hc.cfg.ANIM.on = false;
+        hc.cfg.ANIM.speed = 100;
+        window.steps = [];
+        g.exploreRoute = p => {
+            window.steps.push(p.x);
+            return [[p.x ? 0 : 1, 0]];
+        };
+        g.selectedId = c.id;
+    });
+    await page.keyboard.press('o');
+    await expect(status(page, T('nav-round'))).toBeVisible();
+    expect(await page.evaluate(() => window.steps.length)).toBeLessThan(12);
 });
 
 test('exploring goes out of its way for gold it sees, within exploreDetour steps, carrying none or a stack it collects onto, and collects it from next to it; Go to doesn\'t', async ({page}) => {

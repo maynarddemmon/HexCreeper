@@ -68,7 +68,7 @@
             thirstLowStats, thirstHighStats: each a formula for every stat, or
             {stat:formula} for some) and how much more at its min (thirstMinMultiplier). */
         NEED_RULES = NEEDS.flatMap(need => {
-            const Need = need[0].toUpperCase() + need.slice(1);
+            const Need = pkg.capitalize(need);
             return [
                 ...['min', 'lower', 'upper', 'max'].map(k => rexpr(k + Need, STAT_VARS)),
                 ...['TurnTick', 'ApTick', 'LowAPRecovery', 'HighAPRecovery', 'LowHp', 'HighHp']

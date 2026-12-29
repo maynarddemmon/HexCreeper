@@ -154,15 +154,7 @@
             this.setHp(core, Infinity);
             core.ap = this.actionCost(core); // so it can act on the first turn
             this.selectedId = core.id;
-            this.gameMap.tileGenerator.start();
-            this.settleSpills(this.gameMap); // (what it's laid down runs where it will: see Flow.js)
-            this.clearBurnt(this.gameMap); // (and what would have burned has: see Fires.js)
-            this.layVeins(this.gameMap); // (see Veins.js)
-            this.placeNests(this.gameMap); // (see Devourers.js)
-            this.layLitter(this.gameMap); // (see Litter.js)
-            this.emitGases(true); // (fires that are never let go out: see Gases.js)
-            this.revealFixtures();
-            this.gameMap.spawnGenerator.start();
+            this._layOut(this.gameMap);
             this.makeBridged();
             this.noticeEnemies();
             this.evaluateObjectives();
@@ -345,17 +337,23 @@
             this.withMap(m, () => {
                 m.stampFixed(this);
                 m.makeComponents(this);
-                m.tileGenerator.start();
-                this.settleSpills(m);
-                this.clearBurnt(m);
-                this.layVeins(m);
-                this.placeNests(m);
-                this.layLitter(m);
-                this.emitGases(true);
-                this.revealFixtures();
-                m.spawnGenerator.start();
+                this._layOut(m);
             });
             return m;
+        },
+        
+        /** @private Map m, just made, the current one, as it starts: its tiles, its enemies, and
+            what's on it. */
+        _layOut: function(m) {
+            m.tileGenerator.start();
+            this.settleSpills(m);  // (what it's laid down runs where it will: see Flow.js)
+            this.clearBurnt(m);    // (and what would have burned has: see Fires.js)
+            this.layVeins(m);      // (see Veins.js)
+            this.placeNests(m);    // (see Devourers.js)
+            this.layLitter(m);     // (see Litter.js)
+            this.emitGases(true);  // (fires that are never let go out: see Gases.js)
+            this.revealFixtures();
+            m.spawnGenerator.start();
         },
         
         /*  Cell (x, y)'s key (see Grid.js: cellKey). */
@@ -433,19 +431,18 @@
         // Legal actions for a piece: [{x, y, dx, dy, attack, hits}]
         // A step onto an opposing piece is an attack instead: it hits it, and stays where it
         // is. For your pieces, only those it has the action points for (see moveCost),
-        // unless afford is false.
-        legalMoves: function(piece, afford = true) {
+        // unless afford is false. With to ([x, y]), only the one there, if any.
+        legalMoves: function(piece, afford = true, to = null) {
             if (!piece || this.over) return [];
             const mine = piece.owner === 'player' && afford;
             if (mine && !this.canMove(piece)) return [];
             const view = this.boardView(null, false, piece.owner === 'player'),
                 out = [];
             for (const [dx, dy] of PIECE_TYPES[piece.type].steps(piece)) {
+                const [x, y] = this.step(piece.x, piece.y, dx, dy);
+                if (to && (x !== to[0] || y !== to[1])) continue;
                 const r = this.resolveStep(view, piece.id, dx, dy);
-                if (r && !(mine && !this.canAfford(piece, this.moveCost(piece, r)))) {
-                    const [x, y] = this.step(piece.x, piece.y, dx, dy);
-                    out.push({x, y, dx, dy, ...r});
-                }
+                if (r && !(mine && !this.canAfford(piece, this.moveCost(piece, r)))) out.push({x, y, dx, dy, ...r});
             }
             return out;
         },
@@ -462,9 +459,7 @@
             return !!r && !r.attack && (climbing || !this.hardestClimb(r.moves));
         },
         
-        findMove: function(piece, x, y, afford = true) {
-            return this.legalMoves(piece, afford).find(m => m.x === x && m.y === y) || null;
-        },
+        findMove: function(piece, x, y, afford = true) {return this.legalMoves(piece, afford, [x, y])[0] ?? null;},
         
         act: function(piece, x, y) {
             const m = this.findMove(piece, x, y);

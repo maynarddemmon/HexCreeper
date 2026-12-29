@@ -299,6 +299,42 @@ test('Explore heads for a corpse it hasn\'t looked in, while it auto-collects an
     expect(r[2]).not.toEqual([-3, 0]);
 });
 
+test('with an enemy in sight that was there when it set out, Explore goes on past what it\'d collect, and corpses it hasn\'t looked in, not to and fro by them', async ({page}) => {
+    await setUp(page);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), goal = () => g.exploreRoute(c)?.at(-1).join();
+        hc.cfg.VISION.fog = true;
+        g.gameMap.seenCells = new Set(hc.hex.disk(0, 0, 5).map(q => g.key(q.x, q.y)));
+        g.cellsInSight = () => g.gameMap.seenCells;
+        const corpse = corpseAt(-4, 0), out = [goal()], e = g.addPiece('core', 'enemy', 5, 0);
+        out.push(goal() === '-3,0', g.detoursFor(c).size);
+        g.removePiece(e);
+        out.push(goal());
+        corpse.searched = true;
+        ground(-4, 0, 'gold_coin', 3);
+        out.push(goal());
+        g.addPiece('core', 'enemy', 5, 0);
+        out.push(g.detoursFor(c).size);
+        return out;
+    })).toEqual(['-3,0', false, 0, '-3,0', '-3,0', 0]);
+    // (Next to it, it doesn't stop for it either)
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        delete g.cellsInSight;
+        hc.cfg.ANIM.on = false;
+        g.gameMap.enemyAI.takeTurn = () => {};
+        for (const e of g.piecesOf('enemy')) g.setUnaware([e], 'post');
+        ground(1, 0, 'gold_coin', 3);
+        g.selectedId = c.id;
+        g.gameMap.rules.noticeChance = '0';
+        window.been = new Set();
+        const {applyMoves} = g;
+        g.applyMoves = function(...a) {const r = applyMoves.apply(this, a); window.been.add(c.x + ',' + c.y); return r;};
+    });
+    await page.keyboard.press('o');
+    await expect.poll(() => page.evaluate(() => window.been.size), {timeout:15000}).toBeGreaterThan(4);
+});
+
 test('the Inventory\'s Auto-collect toggles it, lit while on', async ({page}) => {
     await setUp(page);
     const id = await page.evaluate(() => {

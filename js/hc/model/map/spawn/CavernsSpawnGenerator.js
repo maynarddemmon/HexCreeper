@@ -150,8 +150,9 @@
                 cells = [...region.cells].map(cellOf),
                 fromP = ([x, y]) => hexDist(p, {x, y}),
                 fromAll = ([x, y]) => Math.min(...players.map(q => hexDist(q, {x, y}))),
-                hidden = cells.filter(([x, y]) => !mc.inSight(x, y)),
-                seen = cells.filter(([x, y]) => mc.inSight(x, y));
+                sighted = mc.sighted(),
+                hidden = cells.filter(([x, y]) => !sighted(x, y)),
+                seen = cells.filter(([x, y]) => sighted(x, y));
             return [
                 ...hidden.sort((c1, c2) => fromP(c2) - fromP(c1)),
                 ...seen.sort((c1, c2) => fromAll(c2) - fromAll(c1))

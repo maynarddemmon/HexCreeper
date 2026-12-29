@@ -1573,7 +1573,7 @@
 	// backgrounds'),
 	// or {"pick":[[when, item], ...]}, the first item whose when (a formula of the piece's
 	// stats: "str >= 14", or "*" for always) holds (a reaver's greatsword, long sword or
-	// short sword: see js/hc/model/Items.js, parseItemList); its best weapon is equipped,
+	// short sword: see js/hc/model/ItemKinds.js, parseItemList); its best weapon is equipped,
 	// the one it can use that does the most damage (see js/hc/model/Equipment.js),
 	// "trained" and "favored", skills it trains and favors as well as its backgrounds',
 	// "skills", {id:n}, levels it has in skills (trained) on top, and "morale" (Maynard,

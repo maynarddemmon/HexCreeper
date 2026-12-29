@@ -363,11 +363,11 @@
             backgrounds', its profile's, its own: Maynard, 12-14) worked into its height
             and stats (see templateFor, Traits.js). */
         templateOf: function(p) {
-            return this.keptOf(p, 'template', () => templateFor(p.species, [
+            return this.keptOf(p).template ??= templateFor(p.species, [
                 ...(p.backgrounds ?? []).map(b => [b.id]),
                 p.owner === 'enemy' ? pkg.enemies.get(p.enemyId ?? DEFAULT_ENEMTY)?.traits : null,
                 p.traits
-            ]));
+            ]);
         },
         
         /*  Whether the species and background with these ids fit: each is there, and

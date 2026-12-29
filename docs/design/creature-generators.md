@@ -1,7 +1,7 @@
 # Creature generators
 (Maynard, 12-11, after Gauntlet's generators: fixed things that keep making the enemies you fight, till you destroy them.) A **creature generator** is a fixture whose kind has a **`spawner`** (`data/environs.json5`; `model/tile/Fixtures.js`: `parseSpawner`). Each turn of its map it's a **`LocalizedSpawnGenerator`** (`model/map/spawn/LocalizedSpawnGenerator.js`, a `SpawnGenerator` made for the fixture, working in its map's own cells as the map's generators do), and what it spawns is **leashed** to it (`model/Spawners.js`, a module in Game; `SquadAI.js`).
 - **Its spawner** (each optional but `spawns`, with its default):
-  - `spawns`: an enemy or group id (see [Named enemies](named-enemies.md)), or `{"id":weight}` to pick one from each time. One that isn't known is warned of once the data's in (`Maps.js`).
+  - `spawns`: an enemy or group id (see [Named enemies](named-enemies.md)), or `{"id":weight}` to pick one from each time. One that isn't known is warned of once the data's in (`DataCheck.js`).
   - `spawnRate` (4): the turns between spawns, or a formula (as an expr attr's: see [Settings](settings.md)) of `spawnCount` (how many it's made), `activeCount` (how many of them are alive) and `level` (your highest piece's level), so one can back off as more of what it's made are about; at least 1.
   - `maxSpawned` (0: no limit): the most it ever makes. `maxActive` (3; 0, no limit): the most of them alive at once, on any map; at that it waits (its countdown doesn't go down) till one's dead. A corpse is an item, so the dead don't count.
   - `spawnDistance` (`[0, 1]`): how far from it they come up (0, on it, if it can be stood on: one in the way can't, so they come up next to it).

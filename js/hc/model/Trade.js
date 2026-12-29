@@ -1,13 +1,13 @@
 /*  Trade: buying and selling at a shop (a module included in Game).
     
-    A shop is a fixture (a store's counter: see Fixtures.js, shop), its stock what's in
+    A shop is a fixture (a store's counter: see FixtureKinds.js, shop), its stock what's in
     it. A piece of yours on its cell or next to it (one it can trade with: see
     shopsInReach) buys what's in it, for the takeCost rule's action points, and sells it
     what it carries that the shop buys (of a category in its buys), for the transferCost
     rule's (see playerBuy, playerSell). Nothing else gets at a shop's stock: it's a holder
     that's never open (see Reach.reachHolders).
     
-    What a thing is worth (see itemValue) is its kind's value (see Items.js) times how many
+    What a thing is worth (see itemValue) is its kind's value (see ItemKinds.js) times how many
     there are and its condition's value (see Durability.js), more if it's well made (see
     Quality.js), with what's in it; a liquid's
     is its fluids', by the liter. Without a value, it can't be bought or sold. Buying costs

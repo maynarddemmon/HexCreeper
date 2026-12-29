@@ -282,3 +282,37 @@ test('every map has the game\'s rules (its first map\'s): another\'s file\'s own
         saved:[77, [true, true]], loaded:[77, 77], old:[55, 55]
     });
 });
+
+test('what\'s on each map is kept by itself, so a turn takes no longer for the maps you\'ve been to: as it is put there, taken away, moved to another, and loaded', async ({page}) => {
+    await twoMaps(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, b = g.mapFor('b'), a = g.gameMap, {world} = g, [ox, oy] = b.origin,
+            // (Each store's things on each map, as World.of has them, against all there are)
+            fits = game => ['fixtures', 'ground'].every(id => game.world.maps.every(m => {
+                const all = [...game.world[id].values()].filter(v => game.mapAt(v.x, v.y) === m), its = [...m.own(game.world[id])];
+                return all.length === its.length && all.every((v, i) => v === its[i]);
+            })),
+            count = () => [a, b].map(m => ['fixtures', 'ground'].map(id => [...m.own(world[id])].length)),
+            lay = (x, y) => g.addItem(g.groundAt(x, y, true), g.makeItem('dart', 3), true),
+            out = [fits(g)];
+        const was = count(), since = () => count().map((q, i) => q.map((n, j) => n - was[i][j]));
+        for (const [m, x, y] of [[a, 4, 4], [a, 5, 4], [b, ox + 4, oy + 4]]) {
+            m.terrain.delete(g.key(x, y));
+            m.fixtures.set(g.key(x, y), g.makeFixture(x, y, 'chest'));
+            lay(x, y + 1);
+        }
+        out.push(since(), fits(g));
+        world.fixtures.delete(g.key(5, 4));
+        world.fixtures.delete(g.key(5, 4));
+        const dart = g.groundAt(4, 5).inventory.items[0];
+        g.takeOut(g.groundAt(4, 5), dart, 3);
+        g.tidyGround(4, 5);
+        lay(ox + 6, oy + 6);
+        out.push(since(), fits(g));
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        out.push(fits(copy), copy.world.maps.map(m => ['fixtures', 'ground'].map(id => [...m.own(copy.world[id])].length)).join() === count().join());
+        return out;
+    });
+    expect(r).toEqual([true, [[2, 2], [1, 1]], true, [[1, 1], [1, 2]], true, true, true]);
+});

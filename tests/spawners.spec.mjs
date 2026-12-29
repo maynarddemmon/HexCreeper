@@ -5,7 +5,7 @@ import {startGame, clearBoard} from './helpers.mjs';
     LocalizedSpawnGenerator.js): a fixture whose kind has a spawner makes enemies near it
     while one of your pieces is near, and what it makes stays near it. */
 
-// (A spawner's defaults (see Fixtures.js: spawner), parsed)
+// (A spawner's defaults (see FixtureKinds.js: spawner), parsed)
 const DEFAULTS = {
     spawns:{creeper:1}, spawnRate:4, maxSpawned:0, free:false, crumbles:false, inTurn:null, maxActive:3, spawnDistance:{min:0, max:1},
     wanderRange:{min:3, max:6}, aggroRange:{min:8, max:12}, protectGenerator:50, activeRange:15,

@@ -50,7 +50,7 @@
         },
         
         /*  A repair kit for the skill with this id piece p carries (anywhere in what it
-            carries: see Items.parseItem, repairKit), or null. */
+            carries: see ItemKinds.js, repairKit), or null. */
         repairKitOf: function(p, skill) {
             const find = holder => {
                 for (const it of holder?.inventory?.items ?? []) {

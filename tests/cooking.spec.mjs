@@ -189,10 +189,8 @@ test('in the Inventory: Cook… with its odds; the pot over it on the board; res
         p.vitals.fatigue.setValue(40000);
         p.ap = g.apMax(p);
     });
-    await page.screenshot({path:'/tmp/cook1.png'});
     await page.keyboard.press('Shift+R');
     await expect(page.getByText(T('nav-cooked')).first()).toBeVisible({timeout:20000});
-    await page.screenshot({path:'/tmp/cook2.png'});
     const state = () => page.evaluate(() => [hc.app.game.turn, there().filter(([k]) => /meat/.test(k))]);
     const was = await state();
     expect(was[1].map(([, n, s]) => [n, s]).reduce((m, [n, s]) => m + (s === 'ready' ? n : 0), 0)).toBe(3);

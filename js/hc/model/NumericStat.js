@@ -134,12 +134,6 @@
         /*  Whether it's at (or below) its min. */
         isEmpty: function() {return this.value <= this.min;},
         
-        /*  How full it is, of its effective max, from 0 to 1. */
-        fraction: function() {
-            const max = this.effectiveMax;
-            return max > 0 ? mathMax(0, mathMin(1, this.value / max)) : 0;
-        },
-        
         /*  Where its value is: 'min' (at its min), 'low' (at or below its lower), 'high'
             (above its upper) or 'mid'. */
         level: function() {

@@ -35,7 +35,7 @@
     
     Lockpicking ('pick-lock', with Use): a piece of yours trained in Lockpicking, carrying a
     lock pick (ITEM_LOCK_PICK), picks the lock of a locked fixture you know of next to it
-    (a door or a chest: see Fixtures.js, lock), for an action: a check against its
+    (a door or a chest: see FixtureKinds.js, lock), for an action: a check against its
     lockDifficulty; on a success it's unlocked. A failure can be tried again, so only a
     success earns XP. Success or not, the pick may break: the lockPickBreak rule's % (of
     skill, its level).
@@ -147,7 +147,7 @@
         bindShare: function(p) {return this.canUseSkill(p, SKILL_FIRST_AID) ? null : (this.gameMap.rules.untrainedBandaging ?? 0) / 100;},
         
         /*  The kinds of item piece p carries (anywhere in what it carries) that First Aid
-            treats with (see Items.js, treat): their ids; none if it can't (see canBind), so
+            treats with (see ItemKinds.js, treat): their ids; none if it can't (see canBind), so
             it's offered nothing to treat with. */
         treatKinds: function(p) {
             if (!this.canBind(p)) return [];
@@ -155,7 +155,7 @@
         },
         
         /*  The range the kind of item with id kind heals a wound of damage type type by
-            (see Items.js, treat), or null if it doesn't treat it. */
+            (see ItemKinds.js, treat), or null if it doesn't treat it. */
         treatRange: (kind, type) => {
             const range = pkg.Damage.valueOf(pkg.items.get(kind)?.treat?.heal, type, null);
             return range?.[1] > 0 ? range : null;

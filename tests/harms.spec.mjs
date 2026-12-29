@@ -34,7 +34,7 @@ test('every harm takes the same amounts: points, [min, max], "crit" and a save (
         [false, false, false, false, false], [false, false, false, false, false]]);
 });
 
-test('a harm rolled: as dice (or between its ends), times times, times scale; "crit" its own part; a save shrugged; immunity, resistance (the critical part first), minHarm', async ({page}) => {
+test('a harm rolled: as dice (or between its ends), times times, times scale; "crit" its own part; a save shrugged; immunity, resistance (the critical part first; less than none, more, not critical), minHarm', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), human = hc.species.get('human'), out = {};
         g.rollRange = (min, max) => max;
@@ -47,6 +47,9 @@ test('a harm rolled: as dice (or between its ends), times times, times scale; "c
         human.resistance = {fire:2};
         human.immunities = {acid:100};
         out.guarded = [g.harmParts(c, {fire:[1, 3, 'crit'], acid:5}).parts, g.harmParts(c, {fire:[0, 1, 'crit'], poison:4}).parts];
+        // Less than none (a Skagolir's to fire) does more, none of that critical
+        human.resistance = {fire:-3};
+        out.worse = [g.harmParts(c, {fire:5}).parts, g.harmParts(c, {fire:[1, 3, 'crit']}).parts];
         human.resistance = human.immunities = null;
         // A save: 31 makes "25 + con" (con 10), 51 doesn't
         c.stats.con = 10;
@@ -61,6 +64,7 @@ test('a harm rolled: as dice (or between its ends), times times, times scale; "c
     expect(r.sources).toEqual({parts:[{type:'fire', crit:6, dmg:2.5}], total:8.5, slight:false, shrugged:[]});
     expect(r.between).toBe(1);
     expect(r.guarded).toEqual([[{type:'fire', crit:1, dmg:0}], [{type:'poison', crit:0, dmg:4}]]);
+    expect(r.worse).toEqual([[{type:'fire', crit:0, dmg:8}], [{type:'fire', crit:3, dmg:3}]]);
     expect(r.saved).toEqual({parts:[{type:'poison', crit:0, dmg:1}], total:1, slight:false, shrugged:['disease']});
     expect(r.failed).toBe(5);
     expect(r.slight).toEqual({parts:[], total:0, slight:true, shrugged:[]});

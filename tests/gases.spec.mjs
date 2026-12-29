@@ -2,7 +2,7 @@
     Gases.js): never over 100%, what there's no room for pushed out; what settles out of it;
     shut doors; gusts; and the undead, who don't breathe. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, T} from './helpers.mjs';
 
 /* global all, wall, near */ // (the page's: see beforeEach)
 
@@ -305,6 +305,10 @@ test('smoke sets what breathes coughing, a turn past it; under 40% air it chokes
         out.choked = [...hp(), g.combatLog.at(-1).kind, hc.logText.logEntry(g.combatLog.at(-1)), g.woundsOf?.(c)?.at(-1)?.type ?? c.wounds.at(-1).type];
         fill('steam', 100);
         out.none = [g.airAt(c.x, c.y), g.chokingAt(c.x, c.y).suffocation, g.chokingAt(2, 3)];
+        // (What a fire takes up is air too, and the status counts it)
+        fill('smoke', 70);
+        g.addGas(c.x, c.y, 'fire', 20);
+        out.said = hc.statusText.statusAt(c.x, c.y).split('\n').at(-1);
         return out;
     });
     expect(r.harm).toBe(false);
@@ -313,6 +317,7 @@ test('smoke sets what breathes coughing, a turn past it; under 40% air it chokes
     expect(r.air).toEqual([20, {suffocation:0.5}, true, 0.5, 0]);
     expect(r.choked).toEqual([49.5, 50, 'choke', expect.stringMatching(/can't breathe: 0.5 damage/), 'suffocation']);
     expect(r.none).toEqual([0, 1, null]);
+    expect(r.said).toBe(T('status-choking', 30, 0.25));
 });
 
 test('creepers are undead: neither ichor, drowning nor poison hurts them; gases must make sense', async ({page}) => {

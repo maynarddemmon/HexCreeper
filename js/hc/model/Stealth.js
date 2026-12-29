@@ -61,8 +61,12 @@
         /*  Whether piece p's an enemy you don't know is there (see above). */
         isLurking: function(p) {return p?.owner === 'enemy' && p.lurking === true;},
         
-        /*  Whether you see enemy e: it's in sight, and not lurking. */
+        /*  Whether you see enemy e: it's in sight, and not lurking; and every enemy you do. */
         seesEnemyAt: function(e) {return !this.isLurking(e) && this.inSight(e.x, e.y);},
+        enemiesSeen: function() {
+            const sight = this.cellsInSight();
+            return this.piecesOf('enemy').filter(e => !this.isLurking(e) && (!sight || sight.has(this.key(e.x, e.y))));
+        },
         
         /*  The piece at (x, y) as far as piece p of yours (any, if not given) knows: none if
             it's lurking. For an enemy p, whichever's there. */

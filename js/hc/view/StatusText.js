@@ -12,7 +12,8 @@
         {game} = V,
         
         {
-            formatDepth, formatHeight, formatVolume, formatRange, signed, TERRAIN_STEPS_PER_METER
+            formatDepth, formatHeight, formatVolume, formatRange, signed, TERRAIN_STEPS_PER_METER,
+            theme:{colorText, colorSuccess, colorError}
         } = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
@@ -30,6 +31,22 @@
         // Piece p's encumbrance in a word, if it does something ("Burdened", "Overloaded"),
         // or ''
         encumbranceWord = p => game.encumbranceDoes(p) ? i18n('encumbrance-' + game.encumbranceLevel(p)) : '',
+        
+        /*  Piece p's encumbrance (see Items.js), for a bar: {value, max (the weight it
+            carries, and the most it can), text (as a %), marks (at lowerEncumbrance and
+            upperEncumbrance), textColor (green while it does it good, red while it does it
+            harm)}, or null if it isn't yours. */
+        encumbranceShown = p => {
+            const e = game.encumbrance(p);
+            if (e === null) return null;
+            const level = game.encumbranceLevel(p), {lowerEncumbrance, upperEncumbrance} = game.gameMap.rules;
+            return {
+                value:game.inventoryTotals(p).weight, max:game.inventoryLimits(p).weight,
+                text:i18n('encumbrance-value', Math.round(100 * e)),
+                marks:[lowerEncumbrance / 100, upperEncumbrance / 100],
+                textColor:level === 'low' ? colorSuccess : level === 'high' || level === 'over' ? colorError : colorText
+            };
+        },
         
         // Piece p's status effects (see Effects.js), but hidden ones, as "Exhausted (2 more
         // turns)" (one that lasts, just its name: "Prone"), or ''
@@ -69,7 +86,7 @@
             return crit >= 1 ? i18n('status-chance-crit', chance, crit) : i18n('status-chance', chance);
         },
         
-        /*  What fixture f holds (see Fixtures.js, holds), in words: "Holds 0.64 L of holy
+        /*  What fixture f holds (see FixtureKinds.js, holds), in words: "Holds 0.64 L of holy
             water", or that it's dry. */
         heldText = f => {
             const ml = game.heldMl(f);
@@ -99,9 +116,9 @@
                     Object.values(gas.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0)) / 100) : '',
                 gas.gives ? pkg.effects.get(gas.gives.effect)?.name.toLowerCase() : ''
             ].filter(Boolean).join(', ');
-            const name = gas.name.charAt(0).toUpperCase() + gas.name.slice(1), share = n < 1 ? '<1' : Math.round(n);
+            const name = pkg.capitalize(gas.name), share = n < 1 ? '<1' : Math.round(n);
             return does ? i18n('status-gas', name, share, does) : i18n('status-gas-only', name, share);
-        }), game.chokingAt(x, y) ? i18n('status-choking', Math.round(game.airAt(x, y)), Math.round(100 * game.chokingAt(x, y).suffocation) / 100) : ''),
+        }), game.chokingAt(x, y) ? i18n('status-choking', Math.round(game.breathableAt(x, y)), Math.round(100 * game.chokingAt(x, y).suffocation) / 100) : ''),
         
         /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor (see Heat.js), where
             a piece could stand: what each does a turn, before any resistance, a line each; ''
@@ -223,7 +240,7 @@
                         left > 0 && i18n('status-altar-open', left),
                         fixture.state?.sanctified && !game.hasWay(fixture) && i18n('status-altar-no-way'));
                 }
-                // What it holds, if it holds a liquid (a font: see Fixtures.js, holds)
+                // What it holds, if it holds a liquid (a font: see FixtureKinds.js, holds)
                 if (fixture && game.fixtureType(fixture).holds) status = statusLines(status, heldText(fixture));
                 // What's been offered on it (an altar's blood: see Fixtures.offerAt)
                 if (fixture?.offered) status = statusLines(status, offeredText(fixture));
@@ -305,5 +322,5 @@
             return status;
         };
     
-    pkg.statusText = {statusText, statusAt, chanceText, formatEffects, encumbranceWord};
+    pkg.statusText = {statusText, statusAt, chanceText, formatEffects, encumbranceWord, encumbranceShown};
 })(hc);

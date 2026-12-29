@@ -328,3 +328,43 @@ test('a piece\'s vision radius is remembered till its level, stats, needs or the
     });
     expect(r).toEqual([14, 6, 5]);
 });
+
+test('what your pieces see is worked out again only for those it may have changed for, and is as it is worked out afresh', async ({page}) => {
+    await startGame(page);
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), kid = g.addFollower(c, 0, 2, {species:'human', backgrounds:['reaver']}), {terrain} = g.gameMap,
+            set = (x, y, t) => terrain.set(g.key(x, y), t), out = {looked:[], same:[]};
+        // (How many of them it's worked out for, each time something's done; and whether a game
+        // loaded from this one, which has nothing kept, sees the same)
+        const {seenFrom} = g;
+        let n = 0;
+        g.seenFrom = function(...args) {
+            n++;
+            return seenFrom.apply(this, args);
+        };
+        const look = (did, does) => {
+            n = 0;
+            does();
+            const sight = g.cellsInSight(), copy = new hc.Game();
+            g.cellsInSight();
+            out.looked.push([did, n]);
+            copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+            const afresh = copy.cellsInSight();
+            out.same.push(sight.size === afresh.size && [...afresh].every(k => sight.has(k)) && sight.size > 50);
+        };
+        look('a wall', () => {
+            for (let y = -6; y <= 6; y++) if (y) set(3, y, g.makeWall(3, y));
+        });
+        look('one moved', () => g.applyMoves(kid, [[kid.id, 1, 2]]));
+        look('blood spilled', () => g.addToMix(4, 0, {blood:200}));
+        look('walled up', () => set(3, 0, g.makeWall(3, 0)));
+        look('a wall gone', () => set(3, 2, g.makeTerrain(3, 2, {top:2})));
+        look('smoke', () => g.addGas(2, 1, 'smoke', 90));
+        look('one asleep', () => c.effects.push({id:'sleeping', turns:5}));
+        return {...out, fog:hc.cfg.VISION.fog};
+    });
+    expect(r.fog).toBe(true);
+    expect(r.same).toEqual(r.same.map(() => true));
+    expect(r.looked).toEqual([['a wall', 2], ['one moved', 1], ['blood spilled', 0], ['walled up', 2], ['a wall gone', 2], ['smoke', 2], ['one asleep', 0]]);
+});

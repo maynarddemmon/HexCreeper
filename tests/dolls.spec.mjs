@@ -388,6 +388,29 @@ test('jewelry (Maynard, 12-16): a ring on each hand\'s ring slot, a third in pla
     });
 });
 
+test('a corpse picked up: what it wears isn\'t on who carries it, nor in the way of what they\'d wear', async ({page}) => {
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'player', c.x + 1, c.y), out = {};
+        Object.assign(g.gameMap.rules, {carryWeight:'1000000', carryVolume:'1000000'});
+        c.ap = 1000;
+        e.inventory.items = [];
+        for (const kind of ['leather_armor', 'long_sword', 'breeches']) g.addItem(e, g.makeItem(kind), true);
+        g.equipAll(e);
+        const has = g.equipment(e).map(it => it.kind);
+        g.removePiece(e);
+        g.leaveRemains(e);
+        const corpse = g.groundAt(e.x, e.y).inventory.items.find(it => it.remainsOf);
+        out.wears = has.length > 1 && corpse.inventory.items.filter(it => it.at).length === has.length;
+        c.inventory.items = [];
+        out.took = [g.takeProblem(c, corpse.id), g.playerTake(c, corpse.id), g.wornItems(c).map(it => it.kind), g.freeHands(c).length];
+        const sword = g.makeItem('long_sword');
+        g.addItem(c, sword, true);
+        g.equipAll(c);
+        out.held = [g.equippedIn(c, 'weapon') === sword, g.slotUse(c).get(sword.at[0]) === sword];
+        return out;
+    })).toEqual({wears:true, took:['', true, ['corpse'], 1], held:[true, true]});
+});
+
 test('what\'s in a sack held in the hand it goes in is taken out before the sack\'s dropped: one of it, not two', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), all = holder => (holder?.inventory?.items ?? []).flatMap(it => [it, ...all(it)]),

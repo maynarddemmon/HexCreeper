@@ -60,13 +60,15 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc','hc.check');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg','hc.parseBurnable');
-    file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures','hc.fixtures','hc.fixtureOptions','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
-        'hc.parseDischarge','hc.parseKeeper','hc.parseBlows','hc.parseLifts','hc.signs','hc.Parts','hc.Subtypes','hc.hexDist','hc.attrs','hc.solids','hc.Items','hc.Decayable'
+    file(TILE_ROOT + 'FixtureKinds.js').provides('hc.fixtures','hc.fixtureOptions','hc.glowLevel','hc.parsePlacedFixtures','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
+        'hc.parseDischarge','hc.parseKeeper','hc.parseBlows','hc.parseLifts','hc.signs','hc.Subtypes','hc.solids','hc.itemKinds','hc.Decayable'
     );
+    file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures').requires('hc.fixtures','hc.Parts','hc.Decayable','hc.Schedule');
     
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.litter','hc.parseVeins','hc.recipes','hc.crafts','hc.hides','hc.traits','hc.warnTraits','hc.checkTraitLoops','hc.checkTraitLiquids','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.ITEM_GOLD','hc.FIXTURE_TYPES','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI','hc.boonTraits','hc.traitsRequired');
+    file(MAP_ROOT + 'DataCheck.js').provides('hc.checkData').requires('hc.FIXTURE_TYPES','hc.ITEM_GOLD','hc.warnTraits','hc.warnSkills','hc.boonTraits','hc.traitsRequired');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.checkData','hc.litter','hc.parseVeins','hc.recipes','hc.crafts','hc.hides','hc.traits','hc.checkTraitLoops','hc.checkTraitLiquids','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators
@@ -149,8 +151,9 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Schedule.js').provides('hc.Schedule').requires('hc');
     file(MODEL_ROOT + 'Decayable.js').provides('hc.Decayable').requires('hc.Subtypes','hc.Schedule');
     file(MODEL_ROOT + 'Dolls.js').provides('hc.Dolls','hc.dolls','hc.Slots').requires('hc.Subtypes');
-    file(MODEL_ROOT + 'Items.js').provides('hc.Items','hc.items').requires(
-        'hc.qualities','hc.Subtypes','hc.solids','hc.STATS','hc.ITEM_GOLD','hc.MAX_INCREMENT','hc.Decayable','hc.Slots','hc.attrs','hc.STAT_VARS',
+    file(MODEL_ROOT + 'Items.js').provides('hc.Items').requires('hc.itemKinds','hc.STATS','hc.ITEM_GOLD','hc.Decayable','hc.attrs');
+    file(MODEL_ROOT + 'ItemKinds.js').provides('hc.items','hc.itemKinds','hc.groundIconCount','hc.GROUND_ICONS').requires(
+        'hc.qualities','hc.Subtypes','hc.solids','hc.STATS','hc.MAX_INCREMENT','hc.Decayable','hc.Slots','hc.attrs','hc.STAT_VARS',
         'hc.parseBurns','hc.parseBurnable','hc.parseLights','hc.parseLit','hc.parseInfects','hc.parseCooks'
     );
     file(MODEL_ROOT + 'Equipment.js').provides('hc.Equipment').requires('hc.Items','hc.Slots','hc.ITEM_GOLD');
@@ -225,10 +228,13 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'RenderKit.js').provides('hc.renderKit').requires('hc.view');
     file(VIEW_ROOT + 'RenderCells.js').provides('hc.renderCells').requires('hc.renderKit');
     file(VIEW_ROOT + 'RenderTerrain.js').provides('hc.renderTerrain').requires('hc.renderCells');
-    file(VIEW_ROOT + 'RenderGL.js').provides('hc.glBoard').requires('hc.renderTerrain');
+    file(VIEW_ROOT + 'RenderShaders.js').provides('hc.renderShaders').requires('hc.renderTerrain');
+    file(VIEW_ROOT + 'RenderGL.js').provides('hc.glBoard').requires('hc.renderShaders');
     file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.renderTerrain', 'hc.glBoard');
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
-    file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids');
+    file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids','hc.theme');
+    file(VIEW_ROOT + 'InfoPanel.js').provides('hc.InfoPanel').requires('hc.view','hc.Btn','hc.statusText','hc.logText');
+    file(VIEW_ROOT + 'SheetRows.js').provides('hc.describePiece').requires('hc.view','hc.statusText','hc.logText');
     file(VIEW_ROOT + 'BoardModes.js').provides('hc.boardModes').requires('hc.view');
     file(VIEW_ROOT + 'LogText.js').provides('hc.logText').requires('hc.VAR_XP','hc.VAR_LEVEL','hc.boonSized');
     file(VIEW_ROOT + 'SettingsDialog.js').provides('hc.SettingsDialog','hc.SettingsList').requires(
@@ -237,8 +243,9 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'MapsDialog.js').provides('hc.MapsDialog').requires(
         'hc.AckDialog','hc.maps','hc.UnderlineBtn','hc.WideView'
     );
-    file(VIEW_ROOT + 'KeeperDialog.js').provides('hc.KeeperDialog').requires('hc.AckDialog','hc.Btn','hc.WideView','hc.HireDialog');
-    file(VIEW_ROOT + 'HireDialog.js').provides('hc.HireDialog').requires('hc.AckDialog','hc.Btn','hc.WideView','hc.logText');
+    file(VIEW_ROOT + 'TalkDialog.js').provides('hc.TalkDialog').requires('hc.AckDialog','hc.Btn','hc.WideView');
+    file(VIEW_ROOT + 'KeeperDialog.js').provides('hc.KeeperDialog').requires('hc.TalkDialog','hc.WideView','hc.HireDialog');
+    file(VIEW_ROOT + 'HireDialog.js').provides('hc.HireDialog').requires('hc.TalkDialog','hc.WideView','hc.logText');
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of
     // the list it was; 12-18, a page of the character sheet's)
@@ -262,7 +269,7 @@ JS.Packages(file => {
     file(CONTROL_ROOT + 'AutoPilot.js').provides('hc.AutoPilot').requires('hc.view');
     file(CONTROL_ROOT + 'RagdollControl.js').provides('hc.ragdollOptions').requires('hc.view','hc.Slots');
     file(CONTROL_ROOT + 'InventoryControl.js').provides('hc.InventoryControl').requires(
-        'hc.view','hc.ragdollOptions','hc.ITEM_GOLD'
+        'hc.view','hc.ragdollOptions','hc.ITEM_GOLD','hc.statusText','hc.logText'
     );
     
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).
@@ -271,6 +278,6 @@ JS.Packages(file => {
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.HireDialog','hc.KeeperDialog','hc.MapBrief','hc.CharacterSheet','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.HireDialog','hc.KeeperDialog','hc.MapBrief','hc.CharacterSheet','hc.describePiece','hc.InfoPanel','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
     );
 });

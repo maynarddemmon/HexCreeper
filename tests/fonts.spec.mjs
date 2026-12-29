@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, putFixture, cellOnPage} from './helpers.mjs';
 
-// Fonts and basins of holy water (see Fixtures.js: holds; Flasks.fluidAt), and the fixtures a
+// Fonts and basins of holy water (see FixtureKinds.js: holds; Flasks.fluidAt), and the fixtures a
 // map's file puts at places (GameMap.placeWaiting).
 
 test.beforeEach(async ({page}) => {
@@ -133,6 +133,22 @@ test('a map\'s file puts fixtures at its places once they\'re picked: on open gr
         return out;
     });
     expect(r).toEqual([1, 'font', true, 10, null]);
+});
+
+test('a fixture a map\'s file put at a place, broken since, stays so once the game\'s loaded; one that\'s there is as it was', async ({page}) => {
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', m => {
+        hc.app.startMap(m, 1, null);
+        const g = hc.app.game, at = name => {
+                const {x, y} = g.gameMap.placeOf(name);
+                return g.gameMap.fixtures.get(g.key(x, y));
+            },
+            was = [at('font')?.subtype, at('temple/altar')?.subtype];
+        g.removeFixture(at('font'));
+        at('temple/altar').hp = 7;
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        done([was, at('font') ?? null, at('temple/altar').hp]);
+    })));
+    expect(r).toEqual([['font', 'altar'], null, 7]);
 });
 
 test('the Caverns have a font at a place of their own, the Lower Caverns a basin', async ({page}) => {

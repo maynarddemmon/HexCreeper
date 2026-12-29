@@ -14,7 +14,7 @@
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
         prayMenu = null, // the choice of a god to pray to (see Pray), while it's open
-        partyMenu = null, // the choice of which of your pieces to select (see PartyBtn), while it's open
+        partyMenu = null, // the choice of which of your pieces to select (see InfoPanel.js, PartyBtn), while it's open
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -40,20 +40,17 @@
         
         {
             view:V,
-            Btn, IconBtn, ToggleIconBtn, WideView, Spacer, maps,
+            IconBtn, ToggleIconBtn, WideView, Spacer, maps, InfoPanel, InfoPanel:{pieceName},
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
-                colorAccent, colorText, colorTextMuted, colorError, colorSuccess, colorHeaderText,
-                fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamily
+                colorTextMuted, colorHeaderText, fontSizeMedium, fontSizeVeryLarge, fontFamily
             },
             cfg:{
                 DATA_BASE_DIR, HEADER_HEIGHT, GITHUB_URL
             },
-            ICON_SEPARATOR, ICON_CANCEL, ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT, STORAGE_KEYS,
-            formatAp, formatXp, formatWeight, formatDepth, formatRange, clamp,
-            NEEDS, VITAL_UNIT, AP_UNIT,
-            statusText:{statusText, formatEffects, encumbranceWord}, logText:{logEntry, logKind, logName}
+            ICON_SEPARATOR, ICON_CANCEL, STORAGE_KEYS, formatAp, formatWeight, formatDepth,
+            statusText:{statusText, encumbranceWord}, logText:{logEntry, logKind, logName}
         } = pkg,
         
         {game, draw} = V,
@@ -108,168 +105,16 @@
             }
         },
         
-        /*  The key for a keydown: the code for numpad keys, the lowercase character for
-            others, or the key's name (e.g. "Enter"). */
-        
         // Shows or hides the combat log (the combatLog preference, so it's kept).
         toggleLog = (on = !pkg.cfg.COMBAT_LOG) => {pkg.settings.set('combatLog', on);},
         
-        // A damage range, [min, max], as "1–6", or "3" if there's only the one
-        // Sets view's text (or its color), if it's changed: setting it costs a layout, and
-        // the info panel's are set each frame (see InfoPanel.update).
-        setText = (view, text) => {
-            if (view._textSet !== text) {
-                view._textSet = text;
-                view.setText(text);
-            }
-        },
-        setTextColor = (view, color) => {
-            if (view._colorSet !== color) {
-                view._colorSet = color;
-                view.setTextColor(color);
-            }
-        },
-        
-        /*  Piece p's encumbrance (see Items.js), for a bar: {value, max (the weight it
-            carries, and the most it can), text (as a %), marks (at lowerEncumbrance and
-            upperEncumbrance), textColor (green while it does it good, red while it does it
-            harm)}, or null if it isn't yours. */
-        encumbranceShown = p => {
-            const e = game.encumbrance(p);
-            if (e === null) return null;
-            const level = game.encumbranceLevel(p), {lowerEncumbrance, upperEncumbrance} = game.gameMap.rules;
-            return {
-                value:game.inventoryTotals(p).weight, max:game.inventoryLimits(p).weight,
-                text:i18n('encumbrance-value', Math.round(100 * e)),
-                marks:[lowerEncumbrance / 100, upperEncumbrance / 100],
-                textColor:level === 'low' ? colorSuccess : level === 'high' || level === 'over' ? colorError : colorText
-            };
-        },
-        
-        /*  Wound w, to show (see RagdollControl's woundText: Maynard, 12-19, shared with the
-            Inventory's Treat). */
-        woundText = w => pkg.woundText(w),
-        
-        /*  Piece p's need, for the character sheet: "62/100", and what it's like, if it isn't
-            in the middle ("62/100 · Parched"); or a dash, without needs. */
-        formatNeed = (p, need) => {
-            const v = game.needValue(p, need);
-            let retval = '—';
-            if (v != null) {
-                const level = game.needLevel(p, need),
-                    text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(game.needBounds(p, need).max / VITAL_UNIT);
-                retval = level === 'mid' ? text : i18n('sheet-need-level', text, i18n('need-' + need + '-' + level));
-            }
-            return retval;
-        },
-        
         // ---- The combat log (its lines, in words: see LogText.js) ----
         // (Text as HTML: a name you gave it can have anything in it)
-        escapeHtml = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])),
         
         LOG_LINES = 8,          // the combat log's height, at most, in lines (scrolled back for more)
         LOG_LINE_HEIGHT = 16,   // a line of it (see index.html's .hc-log)
         LOG_WIDTH = 360,
         THROW_MENU_WIDTH = 200, // the menu of what to throw's (room for "(packed)")
-        
-        /*  The lines of the character sheet for piece q (see CharacterSheet.show). */
-        // The names of the backgrounds with these ids, in a list ('' for none)
-        backgroundNames = ids => ids.map(id => pkg.backgrounds.get(id)?.name ?? id).join(', '),
-        
-        // The boons piece q has, by who they're from ([] for none: see Boons.js)
-        boonsHadText = q => {
-            const by = new Map();
-            for (const {key, n, from} of game.boonsHad(q)) by.set(from, [...by.get(from) ?? [], [key, n]]);
-            return [...by].map(([from, boons]) => i18n('sheet-boons-had-from', logName(game.whoOf(from), true), pkg.boonText(boons)));
-        },
-        
-        // The rows for piece q's skills in its character sheet: every skill a character can
-        // have (not npcOnly), by group, in the data's order within each (see
-        // CharacterSheet.show: describe).
-        skillRows = q => {
-            const groups = pkg.skillGroups(),
-                order = new Map(groups.map((g, i) => [g.id, i]));
-            return pkg.skills.list().filter(s => !s.npcOnly)
-                .sort((s, t) => (order.get(s.group) ?? order.size) - (order.get(t.group) ?? order.size))
-                .map(s => {
-                    const progress = game.skillProgress(q, s.id);
-                    return {
-                        id:s.id, name:s.name, tip:s.description, group:groups.find(g => g.id === s.group)?.name ?? '',
-                        level:game.skillLevel(q, s.id), value:Math.floor(game.skillValue(q, s.id)),
-                        ability:game.skillAbility(q, s.id), abilityExpr:s.abilityExpr,
-                        xp:progress ? i18n('sheet-skill-xp', formatXp(progress.xp), formatXp(progress.need)) :
-                            i18n('sheet-skill-max'),
-                        share:progress ? progress.xp / progress.need : 1,
-                        parts:game.skillLevelParts(q, s.id),
-                        trained:game.isTrained(q, s.id), favored:game.isFavored(q, s.id), innate:!!s.innate,
-                        usable:game.canUseSkill(q, s.id)
-                    };
-                });
-        },
-        
-        // The rows for the traits piece q could buy, or has, in its character sheet, as trees
-        // (see CharacterSheet.show: describe; TraitPoints.js)
-        traitName = id => pkg.traitById(id)?.name ?? id,
-        traitRows = q => game.traitTrees().map(({id, depth, root}) => {
-            const t = pkg.traits.get(id);
-            return {
-                id, name:t.name, tip:t.description, depth, root, cost:t.cost, has:game.hasTrait(q, id),
-                needs:t.requires.map(entry => entry.split('|').map(traitName).join(i18n('sheet-trait-or'))).join(', ')
-            };
-        }),
-        
-        // Piece q's traits that have no type (not its backgrounds: see Traits.js)
-        plainTraits = q => game.traitsOf(q).filter(t => !t.type),
-        
-        describePiece = q => ({
-            info:[
-                // (Maynard, 12-18: its name the sheet's title, its species here)
-                [i18n('sheet-species'), pkg.species.get(q.species)?.name ?? ''],
-                [i18n('sheet-level'), q.level],
-                [i18n('sheet-xp'), formatXp(q.xp) + '/' + formatXp(game.xpRule('xpToLevel', q))],
-                [i18n('sheet-effects'), formatEffects(q) || i18n('sheet-effects-none')],
-                // (Its wounds, newest first: see Vitals.js, Wounds)
-                [i18n('sheet-wounds'), [...q.wounds ?? []].reverse().map(woundText).join(', ') || i18n('sheet-wounds-none')],
-                ...NEEDS.map(need => [i18n('sheet-' + need), formatNeed(q, need)]),
-                // (No Equipped line: Maynard, 12-18, the Inventory shows that)
-                [i18n('sheet-encumbrance'), (() => {
-                    const shown = encumbranceShown(q), word = encumbranceWord(q),
-                        text = shown &&
-                            i18n('sheet-encumbrance-value', shown.text, formatWeight(shown.value), formatWeight(shown.max));
-                    return !shown ? '—' : word ? i18n('sheet-need-level', text, word) : text;
-                })()],
-                [i18n('sheet-backgrounds'), backgroundNames(game.backgroundIds(q)) || i18n('sheet-backgrounds-none')],
-                // (What it does for those it leads, and those that lead it for it: Maynard,
-                // 12-25, see Boons.js)
-                [i18n('sheet-boons-given'), pkg.boonText(game.boonsGiven(q), game.boonSize(q)) || i18n('sheet-backgrounds-none'),
-                    i18n('sheet-boons-given-tip')],
-                [i18n('sheet-boons-range'), i18n('sheet-boons-range-value', game.boonRange(q), q.rank), i18n('sheet-boons-range-tip')],
-                [i18n('sheet-boons-had'), boonsHadText(q).join('; ') || i18n('sheet-backgrounds-none'),
-                    [...boonsHadText(q), i18n('sheet-boons-had-tip')].join('\n')],
-                // (Its traits, what each is in its tooltip: see Traits.js; Maynard, 12-14. Not
-                // its backgrounds, which are traits of their own type, above)
-                [i18n('sheet-traits'), plainTraits(q).map(t => t.name).join(', ') || i18n('sheet-traits-none'),
-                    plainTraits(q).map(t => i18n('sheet-trait-tip', t.name, t.description)).join('\n')]
-            ],
-            combat:[
-                [i18n('sheet-hp'), game.hpShown(q) + '/' + game.maxHpShown(q)],
-                [i18n('sheet-ap'), formatAp(q.ap) + '/' + formatAp(game.apMax(q))],
-                [i18n('sheet-recovery'), i18n('sheet-recovery-value', formatAp(game.apRecovery(q)))],
-                [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
-                // (The tallest thing it can jump over: Maynard, 12-22)
-                [i18n('sheet-jump'), i18n('sheet-jump-value', game.jumpHeightOf(q).toFixed(2))],
-                [i18n('sheet-accuracy'), game.accuracyOf(q)],
-                [i18n('sheet-defense'), game.defenseOf(q)],
-                // (By damage type: see Damage.js)
-                [i18n('sheet-damage'), game.damageParts(q).map(d => i18n('sheet-damage-type', formatRange([d.min, d.max]),
-                    pkg.Damage.namesOf(d.type).name)).join(' + ') || '0'],
-                [i18n('sheet-penetration'), pkg.Damage.describe(game.penetrationOf(q)) || '0'],
-                [i18n('sheet-armor'), pkg.Damage.describe(game.armorOf(q)) || '0'],
-                [i18n('sheet-resistance'), pkg.Damage.describe(game.resistanceOf(q)) || '0']
-            ],
-            skills:skillRows(q),
-            traits:traitRows(q)
-        }),
         
         /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
             Character, Skills, Traits and Inventory, a tab each), at tab ('character', 'skills',
@@ -313,7 +158,7 @@
                 statMax:stat => game.statRange(p, stat)[1],
                 // (What a point up costs climbs: Maynard, 12-18, see Combat.statPointCost)
                 statCost:adds => game.statAddsCost(p, adds),
-                describe:describePiece,
+                describe:pkg.describePiece,
                 // (What its needs and its load do to its stats: see Needs.statVars)
                 needsStats:q => {
                     const needs = game.hasNeeds(q) ? game.needsStats(q) : null,
@@ -395,7 +240,7 @@
                     q.ap = game.apMax(q);
                     return q;
                 }),
-                describe:q => inRules(() => describePiece(q)),
+                describe:(q, what) => inRules(() => pkg.describePiece(q, what)),
                 // (What its backgrounds give it, only to see: Maynard, 12-18, its Inventory)
                 inventory:q => {
                     const opts = inventory.viewOptions(q);
@@ -419,7 +264,8 @@
         startNav = (kind, target) => autoPilot.start(kind, target),
         stopNav = note => autoPilot.stop(note),
         
-        // (A letter as typed, with Shift or not, whatever Caps Lock says: r and R are different keys.)
+        // The key for a keydown: the code for the numpad's, the letter as typed, with Shift or
+        // not, whatever Caps Lock says (r and R are different keys), or the key's name ("Enter")
         keyOf = e => e.code.startsWith('Numpad') ? e.code :
             e.key.length === 1 ? (e.shiftKey ? e.key.toUpperCase() : e.key.toLowerCase()) : e.key,
         
@@ -928,24 +774,29 @@
             cancelModes();
         },
         
-        // What your piece q is called in the info panel: your core by its name; another by its
-        // own, if it has one, or as linked or not
-        hudName = q => q.id === game.playerCoreId || q.name ? logName(game.whoOf(q), true) :
-            i18n(q.parentId ? 'info-linked' : 'info-detached'),
+        PARTY_WIDTH = 220,
         
         /*  The menu of your pieces to select from, in Tab's order, under the name in the info
-            panel (Maynard, 12-26: see PartyBtn), each with its HP; the one selected, off. */
+            panel (Maynard, 12-26: see InfoPanel.js, PartyBtn), each with its HP; the one selected,
+            off; and opening it, or closing it. */
         makePartyMenu = () => new pkg.PieceMenu(appView, {
             // (Over the bars: they don't show through)
             width:PARTY_WIDTH, bgColor:'var(--bg)',
             items:game.allPiecesOf('player').map(q => ({
-                label:() => i18n('info-party-piece', hudName(q), game.hpShown(q), game.maxHpShown(q)),
-                tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', hudName(q)),
+                label:() => i18n('info-party-piece', pieceName(q), game.hpShown(q), game.maxHpShown(q)),
+                tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', pieceName(q)),
                 enabled:() => game.pieces.has(q.id) && q.id !== game.selectedId,
                 run:() => selectPiece(q)
             })),
             onPick:() => {V.mode = null;}
         }),
+        toggleParty = () => {
+            const open = V.mode?.id === 'partyChoice';
+            stopNav('');
+            cancelModes();
+            if (!open) V.mode = {id:'partyChoice'};
+            draw();
+        },
         
         // The Center button: following the selected piece (see follow), or not.
         toggleFollow = () => {
@@ -957,392 +808,8 @@
             }
         },
         
-        INFO_WIDTH = 300,
-        
         // How wide the status gets before a long line wraps, in px
-        STATUS_WIDTH = 520,
-        
-        // Each objective's mark, by its kind and status (see objectiveLine)
-        OBJECTIVE_MARKS = {
-            goal:{met:ICON_CHECKED, unmet:ICON_OPEN, failed:ICON_UNCHECKED},
-            penalty:{avoided:ICON_OPEN, incurred:ICON_ALERT, failed:ICON_UNCHECKED}
-        },
-        
-        /*  A goal or penalty as a line of the info panel, with its state: [text, color].
-            Good is a goal met or a penalty avoided; bad and locked can't be put right. Good
-            and locked, it's green; bad and locked, red (Maynard, 12-12); bad, a penalty's
-            red too. */
-        objectiveLine = (o, state) => {
-            const good = pkg.goals.isGood(o, state),
-                status = o.kind === 'goal' ? (good ? 'met' : state.locked ? 'failed' : 'unmet') : (good ? 'avoided' : state.locked ? 'failed' : 'incurred');
-            let text = o.kind === 'goal' ? o.name : i18n('objective-penalty', o.name);
-            if (!o.required) text = i18n('objective-optional', text);
-            return [
-                OBJECTIVE_MARKS[o.kind][status] + ' ' + text,
-                good ? state.locked ? colorSuccess : colorText : state.locked || o.kind === 'penalty' ? colorError : colorTextMuted
-            ];
-        },
-        
-        HUD_LABEL_WIDTH = 64,  // a line's label, right aligned
-        HUD_GAP = 6,           // between its label and what's after it, and a bar and its value
-        HUD_BAR_WIDTH = 120,
-        HUD_BAR_HEIGHT = 6,
-        HUD_VALUE_X = HUD_LABEL_WIDTH + HUD_GAP, // where a line's value starts (a bar, on a bar's line)
-        HUD_TURN_GAP = 4, // between the selected piece and the turn (see TurnBtn)
-        HUD_BTN_PAD = 6,  // the room a button leaves at each side of its text
-        PARTY_WIDTH = 220, // the menu of your pieces (see makePartyMenu)
-        
-        /*  A line of the info panel: its label, right aligned (so the labels line up at
-            their right), and after it its value, left aligned (so the values line up at
-            their left), in valueColor. */
-        HudLine = new JSClass('HudLine', View, {
-            initNode: function(parent, attrs) {
-                const self = this,
-                    {label, valueColor = colorText} = attrs;
-                delete attrs.label;
-                delete attrs.valueColor;
-                attrs.width = INFO_WIDTH;
-                attrs.height = 16;
-                
-                self.callSuper(parent, attrs);
-                
-                new PlainText(self, {
-                    y:2, width:HUD_LABEL_WIDTH, text:label, textAlign:'right',
-                    fontSize:fontSizeMedium, textColor:colorTextMuted, whiteSpace:'nowrap'
-                });
-                self._value = self.makeValue(valueColor);
-            },
-            
-            /** @private Its value's text, at x. */
-            makeValue: function(textColor, x = HUD_VALUE_X) {
-                return new PlainText(this, {
-                    x, y:2, width:this.width - x, fontSize:fontSizeMedium, fontFamily, textColor, whiteSpace:'nowrap'
-                });
-            },
-            
-            // (Only if it's changed: setting the text costs a layout, and it's asked each
-            // frame: see InfoPanel.update)
-            update: function(text) {setText(this._value, text);}
-        }),
-        
-        /*  The turn, in the info panel, which ends it (Maynard, 12-13: it was End Turn in
-            the header): "turn 12", or "End Turn" while it's under the pointer, pressed or
-            focused (by Tab: a click lets the focus go, so it doesn't stay so till something
-            else is clicked); Enter, or a click, ends the turn (as Space does anywhere).
-            Named End Turn for screen readers (and tests). Not once the game's over. */
-        TurnBtn = new JSClass('TurnBtn', Btn, {
-            initNode: function(parent, attrs) {
-                attrs.buttonType = 'underline';
-                attrs.textColor ??= colorAccent;
-                attrs.fontFamily = fontFamily;
-                attrs.fontSize = fontSizeMedium;
-                attrs.fontWeight = 'normal';
-                attrs.tooltip = i18n('tip-end-turn');
-                this.callSuper(parent, attrs);
-                this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
-                this.getIDE().setAttribute('aria-label', i18n('btn-end-turn'));
-            },
-            
-            /*  The turn it shows, n. */
-            setTurn: function(n) {
-                if (this._turn !== n) {
-                    this._turn = n;
-                    this.showLabel();
-                }
-            },
-            
-            /*  "End Turn" while it's under the pointer, pressed or focused; else the turn. */
-            showLabel: function() {
-                const ending = !this.disabled && (this.focused || this.mouseOver || this.mouseDown);
-                this.setTextAndFit(ending ? i18n('btn-end-turn') : i18n('info-turn-value', this._turn ?? ''));
-            },
-            
-            /** @overrides (Its label goes with its state: see showLabel) */
-            updateUI: function() {
-                this.callSuper();
-                if (this.inited) this.showLabel();
-            },
-            
-            doActivated: function() {
-                const clicked = this.mouseOver;
-                endTurn();
-                if (clicked) this.getIDE().blur();
-            }
-        }),
-        
-        /*  The selected piece's name in the info panel, once you have more than one (Maynard,
-            12-26: "an explicit mechanism is needed" to go from one of your party to another,
-            besides Tab): a click opens the menu of them under it (the partyChoice mode: see
-            makePartyMenu), or closes it. */
-        PartyBtn = new JSClass('PartyBtn', Btn, {
-            initNode: function(parent, attrs) {
-                attrs.buttonType = 'underline';
-                attrs.textColor ??= colorAccent;
-                attrs.fontFamily = fontFamily;
-                attrs.fontSize = fontSizeMedium;
-                attrs.fontWeight = 'normal';
-                attrs.visible = false;
-                attrs.tooltip = i18n('tip-party');
-                this.callSuper(parent, attrs);
-                this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
-                this.getIDE().setAttribute('aria-haspopup', 'menu');
-            },
-            
-            /*  The name it shows (fitted again once the fonts are in). */
-            setName: function(name) {
-                const key = name + '|' + document.fonts?.status;
-                if (this._shown !== key) {
-                    this._shown = key;
-                    this.setText(i18n('info-party', name));
-                    this.sizeViewToDom();
-                }
-            },
-            
-            doActivated: function() {
-                const open = V.mode?.id === 'partyChoice';
-                stopNav('');
-                cancelModes();
-                if (!open) V.mode = {id:'partyChoice'};
-                draw();
-                if (this.mouseOver) this.getIDE().blur();
-            }
-        }),
-        
-        /*  A line of the info panel for one of the selected piece's numbers: its label, a
-            bar (in color: a CSS variable) filled as far as it is from 0 to its max, and its
-            value ("12/15"). The bar can have marks: a dash at each whole point (AP), or
-            where a need's lower and upper are. */
-        HudBar = new JSClass('HudBar', HudLine, {
-            initNode: function(parent, attrs) {
-                const self = this,
-                    {color} = attrs;
-                delete attrs.color;
-                
-                self.callSuper(parent, attrs);
-                
-                self._track = new View(self, {
-                    x:HUD_VALUE_X, y:3 + (self.height - HUD_BAR_HEIGHT) / 2, width:HUD_BAR_WIDTH, height:HUD_BAR_HEIGHT,
-                    bgColor:'var(--grid)', roundedCorners:2
-                });
-                // (What its max is short of its base max, in a dimmer shade of its color, and
-                // what it's over it, in a brighter one: see show)
-                self._lost = new View(self._track, {
-                    height:HUD_BAR_HEIGHT, roundedCorners:2,
-                    bgColor:`color-mix(in srgb, var(${color}) 35%, var(--grid))`
-                });
-                self._extra = new View(self._track, {
-                    height:HUD_BAR_HEIGHT, roundedCorners:2,
-                    bgColor:`color-mix(in srgb, color-mix(in srgb, var(${color}) 55%, white) 35%, var(--grid))`
-                });
-                // (Past whole, in a lighter color: see show)
-                self._partial = new View(self._track, {
-                    height:HUD_BAR_HEIGHT, bgColor:`var(${color}-partial, transparent)`, roundedCorners:2
-                });
-                self._fill = new View(self._track, {height:HUD_BAR_HEIGHT, bgColor:`var(${color})`, roundedCorners:2});
-                self._bright = new View(self._track, {
-                    height:HUD_BAR_HEIGHT, bgColor:`color-mix(in srgb, var(${color}) 55%, white)`, roundedCorners:2
-                });
-                self._marks = [];
-            },
-            
-            makeValue: function(textColor) {return this.callSuper(textColor, HUD_VALUE_X + HUD_BAR_WIDTH + HUD_GAP);},
-            
-            /*  Shows value of max (as text: shown, in textColor, if given), with marks at the
-                fractions marks (of the bar's width: of max, or of baseMax if that's more).
-                Given whole, the bar's color goes only to that, and from there to value in its
-                lighter color (its color's CSS variable with "-partial": AP's part of a
-                point). Given baseMax (a vital's: see NumericStat.js) other than max (its
-                effective max), the bar is as long as the more of them: what max is short of
-                baseMax shows in a dimmer shade of its color, and what it's over it in a
-                brighter one (filled as far as value goes, and fainter past that). */
-            show: function(value, max, text, marks = [], {whole = value, textColor = colorText, baseMax = max} = {}) {
-                const self = this,
-                    // (Nothing to do if it's as it was: it's asked each frame, see InfoPanel)
-                    shown = [value, max, text, whole, textColor, baseMax, ...marks].join('|');
-                if (!self.visible) self.setVisible(true);
-                if (shown === self._shown) return;
-                self._shown = shown;
-                const track = self._track,
-                    scale = Math.max(max, baseMax),
-                    pos = v => track.width * clamp(scale > 0 ? v / scale : 0, 0, 1),
-                    // (A part narrower than the bar is tall is no taller than it's wide, in
-                    // the middle, so its rounded corners still make it round: a dot, not a
-                    // sliver.)
-                    span = (view, from, to) => {
-                        const width = Math.max(0, pos(to) - pos(from)),
-                            height = Math.min(width, HUD_BAR_HEIGHT);
-                        view.setX(pos(from));
-                        view.setWidth(width);
-                        view.setHeight(height);
-                        view.setY((HUD_BAR_HEIGHT - height) / 2);
-                    };
-                span(self._lost, max, Math.max(max, baseMax));
-                span(self._extra, baseMax, Math.max(max, baseMax));
-                span(self._bright, baseMax, Math.max(baseMax, value));
-                span(self._partial, 0, value);
-                span(self._fill, 0, Math.min(whole, value, baseMax));
-                self._value.setText(text);
-                self._value.setTextColor(textColor);
-                while (self._marks.length < marks.length) {
-                    self._marks.push(new View(track, {width:1, height:HUD_BAR_HEIGHT, bgColor:'var(--bg)'}));
-                }
-                self._marks.forEach((m, i) => {
-                    m.setVisible(i < marks.length);
-                    if (i < marks.length) m.setX(Math.round(track.width * marks[i]) - 0.5);
-                });
-            }
-        }),
-        
-        /*  The selected piece (its name and level, and the turn; then bars for its AP, HP,
-            thirst, hunger, fatigue, load and XP), the map (its seed is in Settings), and the map's goals
-            and penalties with how each stands. */
-        InfoPanel = new JSClass('InfoPanel', View, {
-            initNode: function(parent, attrs) {
-                const self = this;
-                attrs.width ??= INFO_WIDTH;
-                self.callSuper(parent, attrs);
-                
-                self.getIDS().pointerEvents = 'none'; // Let clicks go through to the map.
-                
-                self.selected = new HudLine(self, {valueColor:colorAccent});
-                self.partyBtn = new PartyBtn(self.selected, {x:HUD_VALUE_X - HUD_BTN_PAD, y:-2});
-                self.turnBtn = new TurnBtn(self.selected, {x:HUD_VALUE_X, y:-2});
-                
-                new View(self, {height:padding/2});
-                
-                // (Colors as the bars by the pieces: see index.html.)
-                self.bars = Object.fromEntries([
-                    ['ap', '--ap-bar'], ['hp', '--hp-bar'], ...NEEDS.map(n => [n, `--${n}-bar`]),
-                    ['encumbrance', '--encumbrance-bar'], ['xp', '--xp-bar']
-                ].map(([key, color]) => [key, new HudBar(self, {label:i18n('info-bar-' + key), color})]));
-                
-                new View(self, {height:padding/2});
-                
-                self.mapInfo = new HudLine(self);
-                
-                new View(self, {height:padding/2});
-                
-                self.goalRows = [];
-                
-                new M.SpacedLayout(self, {axis:'y', inset:padding/2, spacing, outset:padding/2, collapseParent:true});
-            },
-            
-            update: function() {
-                const self = this,
-                    sel = game.getSelected(),
-                    party = sel?.owner === 'player' && game.allPiecesOf('player').length > 1,
-                    bars = self.bars;
-                self.partyBtn.setVisible(party);
-                // (And the wind, when it's rising: see Gusts.js)
-                const {name:mapName, def:mapDef, origin} = game.gameMap,
-                    wind = game.windRising(...origin);
-                self.mapInfo.update(!mapDef ? i18n('info-none') : wind === null ? mapName :
-                    i18n('info-map-wind', mapName, i18n('way-' + pkg.bridges.DIR_NAMES[wind])));
-                // (Each bar not shown now hidden: see HudBar.show)
-                const showing = new Set(),
-                    show = (bar, ...args) => {
-                        showing.add(bar);
-                        bar.show(...args);
-                    };
-                if (sel) {
-                    // (With more than one piece of yours, its name's the button to choose
-                    // another: see PartyBtn)
-                    const name = hudName(sel);
-                    if (party) self.partyBtn.setName(name);
-                    self.selected.update(party ? i18n('info-selected-rest', sel.level) : i18n('info-selected-value', name, sel.level));
-                    // AP, with a dash at each whole point
-                    const pool = game.apMax(sel),
-                        dashes = [];
-                    for (let k = AP_UNIT; k < pool; k += AP_UNIT) dashes.push(k / pool);
-                    show(bars.ap,
-                        sel.ap, pool, formatAp(sel.ap) + '/' + formatAp(pool), dashes, {whole:Math.floor(sel.ap / AP_UNIT) * AP_UNIT}
-                    );
-                    const hp = sel.vitals.hp;
-                    show(bars.hp, hp.value, hp.effectiveMax, game.hpShown(sel) + '/' + game.maxHpShown(sel), [], {
-                        baseMax:hp.baseMax
-                    });
-                    // Each need, with marks at its lower and upper (see Needs.js)
-                    for (const n of NEEDS) {
-                        const v = game.needValue(sel, n);
-                        if (v != null) {
-                            const {lower, upper, max, baseMax} = game.needBounds(sel, n),
-                                scale = Math.max(max, baseMax);
-                            // Its value green while it does the piece good, red while it does it harm
-                            const effect = ['APRecovery', 'Hp', 'Stats'].reduce((t, what) => t + game.needEffect(sel, n, what), 0),
-                                text = Math.floor(v / VITAL_UNIT) + '/' + Math.floor(max / VITAL_UNIT);
-                            show(bars[n], v, max, text, [lower / scale, upper / scale], {
-                                textColor:effect > 0 ? colorSuccess : effect < 0 ? colorError : colorText, baseMax
-                            });
-                        }
-                    }
-                    // What it carries, of the most it can (see Items.js: encumbrance)
-                    const load = encumbranceShown(sel);
-                    if (load) {
-                        show(bars.encumbrance, load.value, load.max, load.text, load.marks, {textColor:load.textColor});
-                    }
-                    const toLevel = game.xpRule('xpToLevel', sel);
-                    show(bars.xp, sel.xp, toLevel, formatXp(sel.xp) + '/' + formatXp(toLevel));
-                } else {
-                    self.selected.update('');
-                }
-                // The turn, after the rest (see TurnBtn), as far along as its text goes (worked
-                // out only when it changes, or once the fonts are in)
-                const value = self.selected._value, turnBtn = self.turnBtn;
-                value.setX(party ? self.partyBtn.x + self.partyBtn.width : HUD_VALUE_X);
-                const after = value.text + '|' + value.x + '|' + document.fonts?.status;
-                turnBtn.setTurn(game.turn);
-                turnBtn.setDisabled(game.over);
-                if (self._turnAfter !== after) {
-                    self._turnAfter = after;
-                    const range = document.createRange();
-                    range.selectNodeContents(value.getIDE());
-                    turnBtn.setX(value.x + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
-                }
-                for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
-                
-                // For each of the map's objectives (the selected piece's map's) that's shown
-                // (see Goals.showObjectives), its name and state, then in small text its
-                // description and progress; then, if the preference says
-                // (hc.cfg.OTHER_MAPS_GOALS), those of the other maps in play, each after its
-                // map's name, muted (see Game.Maps in play). Made again when the maps change,
-                // or which are shown.
-                const maps = [game.gameMap,
-                        ...pkg.cfg.OTHER_MAPS_GOALS ? [...game.maps.values()].filter(m => m !== game.gameMap) : []],
-                    entries = maps.flatMap(m => (m.def?.objectives ?? [])
-                        .map((o, i) => ({m, o, state:m.objectives[i]}))).filter(e => e.state.shown),
-                    list = entries.map(e => e.o),
-                    rowsKey = entries.map(e => e.m.id + '.' + e.o.id).join(';');
-                if (self._rowsFor !== rowsKey) {
-                    self._rowsFor = rowsKey;
-                    for (const r of self.goalRows) {
-                        r.name.destroy();
-                        r.description.destroy();
-                        r.progress.destroy();
-                    }
-                    const textAttrs = {x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X};
-                    self.goalRows = list.map(o => ({
-                        name:new PlainText(self, {...textAttrs, fontSize:fontSizeMedium, whiteSpace:'nowrap'}),
-                        description:new PlainText(self, {
-                            ...textAttrs, x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X, text:o.description, visible:!!o.description,
-                            fontSize:fontSizeSmall, textColor:colorTextMuted, whiteSpace:'normal'
-                        }),
-                        progress:new PlainText(self, {
-                            ...textAttrs, x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X, visible:!!o.progress,
-                            fontSize:fontSizeSmall, fontFamily, textColor:colorText, whiteSpace:'nowrap'
-                        })
-                    }));
-                }
-                entries.forEach(({m, o, state}, i) => {
-                    const [text, color] = objectiveLine(o, state),
-                        here = m === game.gameMap,
-                        row = self.goalRows[i];
-                    setText(row.name, here ? text : i18n('info-goal-elsewhere', m.name ?? '', text));
-                    setTextColor(row.name, here ? color : colorTextMuted);
-                    setText(row.progress, state.progress);
-                    setTextColor(row.progress, here ? colorText : colorTextMuted);
-                });
-            }
-        });
+        STATUS_WIDTH = 520;
     
     /*  What gets stored into hc.app. This is myt root view with a header bar across the 
         top and the game below it. Handles the keyboard, the dialogs and setting changes. */
@@ -1368,7 +835,7 @@
             appView.buildHdrView(new WideView(appView, {height:HEADER_HEIGHT, pointerEvents:'none'}));
             
             const hudY = HEADER_HEIGHT + padding;
-            infoPanel = new InfoPanel(appView, {x:padding, y:hudY});
+            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:toggleParty});
             
             // The combat log, over the board's bottom left: a row an entry, newest at the
             // bottom, its turn, a dot, and what happened, wrapping in its own column, colored
@@ -1410,7 +877,7 @@
                         const kind = logKind(e);
                         drawn.push(e);
                         return `<div class="hc-log-row${kind ? ' ' + kind : ''}"><span class="turn">${e.turn}</span>` +
-                            `<span class="sep">·</span><span class="text">${escapeHtml(logEntry(e))}</span></div>`;
+                            `<span class="sep">·</span><span class="text">${pkg.escapeHtml(logEntry(e))}</span></div>`;
                     }).join('');
                     rows.insertAdjacentHTML('beforeend', html);
                     // (Its rows' padding, 4 px top and bottom: see index.html's .hc-log-rows)
@@ -1437,9 +904,7 @@
             logShowBtn.addDomClass('hc-log-show');
             pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
-            inventory = pkg.InventoryControl({
-                logName, endTurn, encumbranceShown, afterTurn:() => gameView.afterTurn()
-            });
+            inventory = pkg.InventoryControl({endTurn, afterTurn:() => gameView.afterTurn()});
             
             // (A line each for what it is, what it's like, and so on, a long one wrapped:
             // see statusLines; each line right aligned, as the status is, in the HUD's
@@ -1520,7 +985,7 @@
             
             new PlainText(hdrView, {text:ICON_SEPARATOR});
             
-            // (End Turn is the turn, in the info panel: see TurnBtn)
+            // (End Turn is the turn, in the info panel: see InfoPanel.js, TurnBtn)
             // (On while the camera's following the selected piece: see update)
             centerBtn = new ToggleIconBtn(hdrView, {
                 icon:'locate-fixed', label:i18n('lbl-center'), tooltip:i18n('tip-center')
@@ -1640,7 +1105,7 @@
                 prayMenu.setVisible(true);
             }
             // Which of your pieces to select, under the name in the info panel (the partyChoice
-            // mode: see PartyBtn)
+            // mode: see InfoPanel.js, PartyBtn)
             const partyChoice = V.mode?.id === 'partyChoice';
             if (partyMenu && !partyChoice) {
                 partyMenu.destroy();
@@ -1649,13 +1114,12 @@
             if (partyChoice && !partyMenu) partyMenu = makePartyMenu();
             if (partyMenu) {
                 partyMenu.refresh();
-                partyMenu.setX(infoPanel.x + HUD_VALUE_X);
+                partyMenu.setX(infoPanel.x + InfoPanel.VALUE_X);
                 partyMenu.setY(infoPanel.y + infoPanel.selected.y + infoPanel.partyBtn.y + infoPanel.partyBtn.height);
                 partyMenu.setVisible(true);
             }
             // Throwing what's run out (the last of it gone): attack mode ends
             if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;
-            
             
             infoPanel.update();
             logTxt.update();
@@ -1939,7 +1403,7 @@
                 if (V.mode) return;
                 if (k === 'Enter') {
                     // Opens the selected piece's menu, its first item focused; but on the
-                    // turn, focused, it's End Turn's (see TurnBtn)
+                    // turn, focused, it's End Turn's (see InfoPanel.js, TurnBtn)
                     if (game.getSelected() && e.target !== infoPanel?.turnBtn.getIDE()) {
                         handled();
                         V.menuOpen = true;

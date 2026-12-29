@@ -321,3 +321,30 @@ test('a flask with part of a milliliter in it (a font\'s last, or poured from an
         return [ok('water', 0.4), ok('water', 0), ok('water', -1), ok('dart', 2), ok('dart', 1.5)];
     })).toEqual([true, false, false, true, false]);
 });
+
+test('when the last save was is read from it once, not each turn: a big one takes longer to read than a turn does', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, m = new hc.PersistenceManager(g), key = hc.STORAGE_KEYS.save, {getItem} = Storage.prototype, out = [m.getLastSavedDate()];
+        let reads = 0;
+        Storage.prototype.getItem = function(k) {
+            if (k === key) reads++;
+            return getItem.call(this, k);
+        };
+        m.save();
+        const at = () => JSON.parse(getItem.call(localStorage, key) ?? 'null')?.savedAt ?? null;
+        out.push(m.getLastSavedDate()?.toISOString() === at(), new hc.PersistenceManager(g).getLastSavedDate()?.toISOString() === at());
+        // (The app's own: each turn, as it's drawn, its Save button says when)
+        hc.app.update();
+        reads = 0;
+        for (let i = 0; i < 5; i++) {
+            g.playerWait();
+            hc.app.update();
+        }
+        out.push(reads);
+        m.clear();
+        out.push(m.getLastSavedDate());
+        return out;
+    });
+    expect(r).toEqual([null, true, true, 0, null]);
+});

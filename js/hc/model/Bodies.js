@@ -5,7 +5,7 @@
     12-15: an innate container, in its doll's "body_fluid" slot if it has one) holding its
     blood (a liquid of blood, or ichor, so many milliliters for its size), and what its
     traits give that's innate (see Traits.bodyItems). What it drinks that's absorbed (alcohol: see
-    Items.parseItem) goes into its blood. Its blood alcohol (the bloodAlcohol rule, of the
+    ItemKinds.js) goes into its blood. Its blood alcohol (the bloodAlcohol rule, of the
     alcohol and the blood there) says how drunk it is: it has the drink effect (see
     Effects.js: bloodAlcohol) with the highest blood alcohol it's reached (tipsy, drunk,
     smashed, passed out, alcohol poisoning). One that sleeps puts it to sleep (stopping

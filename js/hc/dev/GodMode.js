@@ -28,8 +28,7 @@
                               on foot from where your pieces are on it (or its start), walls
                               and holes in the way (doors, barricades and climbs aren't): its
                               bridges, teleporters and places, as a table (each at its cell of
-                              the map's own), and returned. Makes
-                              the cells it needs (see revealMap), without showing them. */
+                              the map's own), and returned. */
 (pkg => {
     'use strict';
     
@@ -53,31 +52,16 @@
             return mine.length ? mine : [m.mapCells.at(0, 0)];
         },
         
-        // Makes map m's cells (in the caves, every block over its whole network; elsewhere
-        // as they're read) and returns the keys of those to look at.
+        // The keys of map m's cells to look at: in the caves, all that's made (their whole
+        // network, and the temples out in the rock: see CavernsTileGenerator.makeAll);
+        // elsewhere, those near (made as they're read).
         cellsOf = m => {
             const g = game(),
                 T = m.tileGenerator,
                 [ox, oy] = m.origin,
                 keys = new Set();
             if (T.network) {
-                let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-                for (const site of T.network.sites.keys()) {
-                    for (const k of T.cavern(...pkg.hex.cellOf(site))) {
-                        const [x, y] = pkg.hex.cellOf(k);
-                        [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
-                    }
-                }
-                // (Past the caverns, for the tunnels and bridges round them)
-                const pad = 16,
-                    blocks = new Set();
-                for (let x = x0 - pad; x <= x1 + pad; x++) {
-                    for (let y = y0 - pad; y <= y1 + pad; y++) blocks.add(T.blocks.of(x, y).join());
-                }
-                g.withMap(m, () => {
-                    for (const b of blocks) T.makeBlock(...pkg.hex.cellOf(b));
-                });
-                for (const b of blocks) {
+                for (const b of T.madeBlocks) {
                     for (const {x, y} of T.blocks.cells(...pkg.hex.cellOf(b))) keys.add(g.key(x + ox, y + oy));
                 }
             } else {

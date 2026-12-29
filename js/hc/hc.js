@@ -2,21 +2,7 @@
     'use strict';
     
     const M = myt,
-        
-        DOM_PARSER = new DOMParser(), // Used by stripMarkup
-        
-        // Localization
-        {get:i18n} = (locale => {
-            const I18N = M.I18N,
-                getResource = I18N.getResource;
-            I18N.setLocale(locale);
-            
-            for (const funcName of ['getOrdinal','concatenate']) {
-                I18N[funcName] = getResource(funcName);
-            }
-            
-            return I18N;
-        })(LOCALE_KEY),
+        {I18N} = M,
         
         VAR_LEVEL = 'level',
         VAR_XP = 'xp',
@@ -40,6 +26,10 @@
         // as text: "<0.01" for less than that
         roughly = n => n > 0 && n < 0.005 ? '<0.01' :
             String(n >= 100 ? Math.round(n) : Number(Number(n.toPrecision(3)).toFixed(2)));
+    
+    // The language, and what it has as functions, to call by name
+    I18N.setLocale(LOCALE_KEY);
+    for (const name of ['getOrdinal', 'concatenate']) I18N[name] = I18N.getResource(name);
     
     pkg.hc = {
         app:null, // Holds the App instance.
@@ -91,7 +81,6 @@
         ITEM_GOLD:'gold_coin', // gold: found on the ground and on the fallen, and what things and followers cost
         ITEM_BANDAGE:'bandage', // what First Aid uses (see SkillUses.js)
         ITEM_LOCK_PICK:'lock_pick', // what Lockpicking uses
-        // Where a piece can equip things (an item kind's equip.slot: see Items.js)
         MAX_INCREMENT:6, // the most a weapon's range increment can be, in hexes (see Attacks.js)
         
         // What your pieces need (see Needs.js)
@@ -403,8 +392,6 @@
             return '<span style="' + css + '">' + txt + '</span>';
         },
         
-        stripMarkup: str => str ? DOM_PARSER.parseFromString(str, 'text/html').body.textContent || '' : '',
-        
         /*  A seeded pseudo-random number generator (mulberry32): a function returning numbers
             in [0, 1), the same sequence for the same 32-bit seed. */
         makeRng: seed => {
@@ -486,6 +473,10 @@
         pickFits: (list, id) => list.length ? list.includes(id) : id == null,
         
         // Formatting
+        // Text with its first letter a capital
+        capitalize: text => String(text ?? '').replace(/^./, c => c.toUpperCase()),
+        // Text to put in HTML, as it is
+        escapeHtml: text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c])),
         formatAp: ap => String(ap / AP_UNIT),
         // A range of whole numbers: "2–4", or "3" if it's one
         formatRange: ([min, max]) => min === max ? String(min) : min + '–' + max,

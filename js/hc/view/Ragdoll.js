@@ -250,7 +250,7 @@
                 hex          the hex to select at first (its dir: see RagdollControl's
                     hexesOf), if not the piece's own (Maynard, 12-16: a chest stepped into)
                 load()       what the piece carries, for the load bar at the top
-                    (see App.encumbranceShown), or null for none
+                    (see StatusText.encumbranceShown), or null for none
                 gold()       the gold the piece carries and all your pieces do, {held,
                     total}, at the top right
                 describe()   what there is to show: {doll, hexes, items, holders, sources,

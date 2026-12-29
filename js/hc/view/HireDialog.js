@@ -4,21 +4,21 @@
     const JSClass = JS.Class,
         
         M = myt,
-        {I18N:{get:i18n}, Text} = M,
+        {I18N:{get:i18n}, PlainText} = M,
         
         {
-            WideView, Btn, ICON_CANCEL, STATS, ITEM_GOLD,
+            WideView, STATS, ITEM_GOLD, signed,
             theme:{
                 spacing, padding, rowHeight,
-                colorText, colorTextMuted, colorSuccess, colorError,
-                fontSizeSmall, fontSizeMedium, fontSizeLarge, fontFamily
+                colorText, colorSuccess, colorError,
+                fontSizeMedium, fontSizeLarge
             }
         } = pkg,
         
-        PANEL_WIDTH = 560,
-        ABOUT = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily},
-        
-        signed = n => n > 0 ? '+' + n : String(n),
+        // Where what somebody is goes, across their row (further, past a longer name), and the
+        // most of it their name takes
+        WHO_X = padding + 90,
+        NAME_MOST = 220,
         
         // An attitude (see Recruits.js) in a word
         moodOf = n => i18n('hire-mood-' + (n <= -10 ? 'spurned' : n <= -5 ? 'hostile' : n < 0 ? 'cool' : n === 0 ? 'neutral' :
@@ -42,28 +42,8 @@
         - showPerson: one of them, talked to: what they are, what they think of the piece
           talking and why, and buttons to Hire or Persuade them;
         - showBoard: the tavern's board: who's in town and who's away, then your followers,
-          each with Part ways (pressed twice).
-        onDone() is called after each thing done, for the board to catch up. */
-    pkg.HireDialog = new JSClass('HireDialog', pkg.AckDialog, {
-        // Life Cycle //////////////////////////////////////////////////////////
-        initNode: function(parent, attrs) {
-            const self = this;
-            self.onDone = attrs.onDone;
-            delete attrs.onDone;
-            attrs.sizingStrategy = 'fit';
-            attrs.tallWidth = PANEL_WIDTH;
-            attrs.cancelable = true;
-            
-            self.callSuper(parent, attrs);
-            
-            self.setTitle(i18n('dlg-hire-title'));
-            self.getFooterView().ackBtn.setText(ICON_CANCEL + ' ' + i18n('btn-close'));
-            self._container = new WideView(self.getContentView());
-            new M.SpacedLayout(self._container, {axis:'y', inset:padding, spacing:padding, outset:padding, collapseParent:true});
-        },
-        
-        
-        // Methods /////////////////////////////////////////////////////////////
+          each with Part ways (pressed twice). */
+    pkg.HireDialog = new JSClass('HireDialog', pkg.TalkDialog, {
         /*  Shows person q, talked to by piece p of game's. */
         showPerson: function(game, p, q) {
             Object.assign(this, {_game:game, _p:p, _f:null, _q:q});
@@ -88,14 +68,14 @@
         _build: function() {
             const {_container:all, _game:game, _p:p, _f:f, _q:q} = this,
                 most = game.followersMost(), core = game.getPlayerCore(), gold = game.countOf(p, ITEM_GOLD),
-                heading = text => {new Text(all, {...ABOUT, textColor:colorText, fontSize:fontSizeLarge, text});};
-            for (const view of [...all.getSubviews()]) view.destroy();
+                heading = text => this._line(text, {textColor:colorText, fontSize:fontSizeLarge});
+            this._clear();
             // (The first level at which there can be one)
             let from = core?.level ?? 1;
             while (most < 1 && from < 100 && !(game.rule('followersMost', {...game.statVars(core), level:from}) >= 1)) from++;
-            new Text(all, {...ABOUT, textColor:colorText, text:i18n(most < 1 ? 'hire-count-none' : most === 1 ? 'hire-count-one' : 'hire-count',
-                game.followers().length, most, core?.level ?? 1, gold, from)});
-            if (this._said) new Text(all, {...ABOUT, textColor:this._good ? colorSuccess : colorError, text:this._said});
+            this._line(i18n(most < 1 ? 'hire-count-none' : most === 1 ? 'hire-count-one' : 'hire-count',
+                game.followers().length, most, core?.level ?? 1, gold, from), {textColor:colorText});
+            if (this._said) this._line(this._said, {textColor:this._good ? colorSuccess : colorError});
             if (q) {
                 const who = game.forHireOf(q);
                 if (who) this._person(q, who.n); else this._row(q.name, q, [], []);
@@ -103,7 +83,7 @@
                 heading(i18n('hire-here'));
                 for (const n of game.folkAt(f)) this._listed(n);
                 heading(i18n('hire-away'));
-                new Text(all, {...ABOUT, text:game.folkAway(f).map(n => n.name).join(', ') || i18n('hire-away-none')});
+                this._line(game.folkAway(f).map(n => n.name).join(', ') || i18n('hire-away-none'));
                 const mine = game.followers();
                 if (mine.length) {
                     heading(i18n('hire-followers'));
@@ -117,25 +97,26 @@
             you. */
         _listed: function(n) {
             const {_game:game, _p:p} = this;
-            new Text(this._container, {...ABOUT, text:i18n('hire-listed', n.name,
-                whoText({...n, backgrounds:n.backgrounds.map(id => ({id, picked:true}))}), pkg.hireText.moodText(game.attitudeOf(p, n).attitude))});
+            this._line(i18n('hire-listed', n.name, whoText({...n, backgrounds:n.backgrounds.map(id => ({id, picked:true}))}),
+                pkg.hireText.moodText(game.attitudeOf(p, n).attitude)));
         },
         
-        /** @private A person: name, what they are (q), more lines, and buttons ([{text, tip,
-            can, run}]). */
+        /** @private A person: name, what they are (q), more lines, and buttons (see
+            TalkDialog._buttons). */
         _row: function(name, q, lines, buttons) {
             const row = new WideView(this._container), top = new WideView(row, {height:rowHeight});
-            new Text(top, {x:padding, valign:'middle', text:name, fontSize:fontSizeLarge, fontWeight:'bold', textColor:colorText});
-            new Text(top, {x:padding + 90, valign:'middle', text:whoText(q), fontSize:fontSizeMedium, textColor:colorText});
-            let right = PANEL_WIDTH - padding;
-            for (const {text, tip, can, run} of [...buttons].reverse()) {
-                const btn = new Btn(top, {text, tooltip:tip, valign:'middle', fontSize:fontSizeMedium, disabled:!can}, [{doActivated:run}]);
-                btn.getIDE().setAttribute('aria-label', text + ': ' + name);
-                right -= btn.width;
-                btn.setX(right);
-                right -= spacing;
+            const title = new PlainText(top, {x:padding, valign:'middle', text:name, fontSize:fontSizeLarge, fontWeight:'bold', textColor:colorText});
+            // (A follower's can be anything you like)
+            if (title.width > NAME_MOST) {
+                title.setWidth(NAME_MOST);
+                title.enableEllipsis();
+                title.setTooltip(name);
             }
-            for (const text of [...lines, ...linesOf(this._game, q)]) new Text(row, {...ABOUT, text});
+            new PlainText(top, {
+                x:Math.max(WHO_X, title.x + title.width + padding), valign:'middle', text:whoText(q), fontSize:fontSizeMedium, textColor:colorText
+            });
+            this._buttons(top, name, buttons);
+            for (const text of [...lines, ...linesOf(this._game, q)]) this._line(text, {}, row);
             new M.SpacedLayout(row, {axis:'y', spacing:spacing / 2, collapseParent:true});
         },
         

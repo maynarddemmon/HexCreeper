@@ -75,7 +75,7 @@
             try {
                 for (let any = true; any && !this.over;) {
                     any = false;
-                    const near = p => Math.min(...this.foesOf().map(e => this.cellDist(p, e)));
+                    const foes = this.foesOf(), near = p => Math.min(...foes.map(e => this.cellDist(p, e)));
                     for (const p of fighters.filter(q => this.pieces.has(q.id)).sort((a, b) => near(a) - near(b))) {
                         while (!this.over && this.pieces.has(p.id) && left.get(p) > 0) {
                             // (Each one's actions play one after another: see Animation.js)
@@ -98,7 +98,7 @@
         
         /*  The enemies in your sight that have noticed your pieces: it doesn't start a fight
             with those that haven't (see Stealth.js). @private */
-        foesOf: function() {return this.piecesOf('enemy').filter(e => this.seesEnemyAt(e) && !this.isUnaware(e));},
+        foesOf: function() {return this.enemiesSeen().filter(e => !this.isUnaware(e));},
         
         /*  Piece p does the next thing it would (see above), if it has the points. Returns
             whether it did. @private */
@@ -107,19 +107,19 @@
             if (!foes.length || !this.canAct(p) || this.isDown(p)) return false;
             if (this.isProne(p) && this.canToggleProne(p)) return this.playerToggleProne(p);
             if (this.hpOf(p) < BACK_OFF * this.baseMaxHpOf(p) && this.backOff(p, foes)) return true;
-            const a = this.bestAttack(p);
+            const a = this.bestAttack(p, foes);
             return a ? this.playerAttack(p, a.x, a.y, a.throwing) : this.closeIn(p, foes);
         },
         
-        /*  The attack piece p would do the most with now: {x, y, throwing (an item, or
-            null)}, or null if it can do no harm to any enemy. It throws only weapons, not
-            the one in its hand, nor what splashes. @private */
-        bestAttack: function(p) {
+        /*  The attack piece p would do the most with now, at an enemy (one of foes, if given):
+            {x, y, throwing (an item, or null)}, or null if it can do no harm to any. It
+            throws only weapons, not the one in its hand, nor what splashes. @private */
+        bestAttack: function(p, foes = null) {
             const spare = this.throwables(p).filter(it => !it.equipped && this.itemKind(it).category === 'weapon');
             let best = null;
             for (const throwing of [null, ...spare]) {
                 for (const {x, y, target, attack} of this.attackTargets(p, throwing)) {
-                    if (target?.owner !== 'enemy') continue;
+                    if (target?.owner !== 'enemy' || foes && !foes.includes(target)) continue;
                     const [min, max] = this.damageAgainst(p, target, attack), hp = this.hpOf(target),
                         harm = Math.min(hp, (min + max) / 2),
                         // (A critical may do some when nothing else would)
@@ -138,7 +138,7 @@
         
         /*  The step, [dx, dy], from piece p to cell to, next to it. @private */
         stepTo: function(p, [x, y]) {
-            const m = this.legalMoves(p).find(q => q.x === x && q.y === y);
+            const m = this.findMove(p, x, y);
             return m ? [m.dx, m.dy] : [0, 0];
         },
         

@@ -159,9 +159,9 @@ test('squads by their own risks: creepers (immune to necrotic) go through ichor;
     expect(r.plain).toEqual([true, false]);
 });
 
-test('a cell where nothing could cost any piece anything is told at a glance (isHarmless): never one that has a risk', async ({page}) => {
+test('what there is at a cell that could cost a piece something is looked for once (hazardsAt): the risks are as they are looking for each of them, none where it\'s harmless', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), {isHarmless} = g,
+        const g = hc.app.game, c = g.getPlayerCore(),
             // (Cells with each thing a risk could come of, a column of them each, bare ones between)
             put = (x, y, fields) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {still:true, ...fields})),
             kinds = hc.items.list().filter(k => k.fluid || k.loose).map(k => k.id), fixtures = hc.fixtures.list().filter(f => !f.inventory).map(f => f.id),
@@ -177,16 +177,19 @@ test('a cell where nothing could cost any piece anything is told at a glance (is
         }
         for (const s of solids) put(...at(n++), {solid:s});
         const who = [c, ...['creeper', 'goblin', 'ogre'].map((id, i) => g.addPiece('core', 'enemy', 70 + i, 0, null, id))];
-        const out = {harmless:0, risky:0, wrong:[]};
+        const out = {harmless:0, risky:0, wrong:[]}, risksAt = (x, y) => who.filter(p => p.x !== x || p.y !== y).map(p => g.riskAt(p, x, y));
         for (let x = -50; x <= 50; x++) {
-            for (let y = -44; y <= 30; y++) all.push([x, y, isHarmless.call(g, x, y)]);
+            for (let y = -44; y <= 30; y++) all.push([x, y, g.isHarmless(x, y), risksAt(x, y)]);
         }
-        g.isHarmless = () => false; // (each worked out the long way)
-        for (const [x, y, harmless] of all) {
-            const risks = who.filter(p => p.x !== x || p.y !== y).map(p => g.riskAt(p, x, y)), any = risks.some(r => r.enter || r.stay || r.heat || r.ap || r.lethal);
+        // (Each worked out the long way)
+        g.hazardsAt = (x, y) => ({
+            liquid:g.liquidOn(x, y), harms:g.liquidHarms(x, y), slip:g.slipAt(x, y), air:true, harm:true, cuts:true, wind:true, hot:true, charged:true
+        });
+        for (const [x, y, harmless, was] of all) {
+            const risks = risksAt(x, y), any = risks.some(r => r.enter || r.stay || r.heat || r.ap || r.lethal);
             if (any) out.risky++;
             if (harmless) out.harmless++;
-            if (harmless && any) out.wrong.push([x, y, g.surfaceAt(x, y)?.id, g.fixtureAt(x, y)?.subtype]);
+            if (harmless && any || JSON.stringify(risks) !== JSON.stringify(was)) out.wrong.push([x, y, g.surfaceAt(x, y)?.id, g.fixtureAt(x, y)?.subtype, risks, was]);
         }
         return {...out, cells:all.length};
     });

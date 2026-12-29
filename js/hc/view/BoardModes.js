@@ -107,7 +107,7 @@
         useChoice:{menu:true},
         throwChoice:{menu:true},
         prayChoice:{menu:true}, // (which god to pray to: see App.js, Pray)
-        partyChoice:{menu:true}, // (which of your pieces to select: see App.js, PartyBtn)
+        partyChoice:{menu:true}, // (which of your pieces to select: see App.js, makePartyMenu)
         
         // Dig: the ground on the selected piece's cell or next to it (see Digging.js). Over
         // a cell it can dig, how likely it is to hit, what it does, and how much is left of

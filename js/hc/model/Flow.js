@@ -98,7 +98,7 @@
         
         /*  The liquid in mix ({part:mL}): its parts but the loose materials, {parts (those
             parts, {part:mL}), ml (all of them), film, full (mm) and flow (its fluids', by
-            their shares: see Items.js, FLUID_FLOW; full, its spill's, UNDRAWN_FULL for one
+            their shares: see ItemKinds.js, FLUID_FLOW; full, its spill's, UNDRAWN_FULL for one
             with none)}; or null if no fluid's there (what was dissolved, dried, stays put). */
         liquidOf = mix => {
             const parts = {};
@@ -321,7 +321,7 @@
                 }
             }
             for (const m of live) {
-                for (const f of [...m.own(m.fixtures)]) {
+                for (const f of this.fixturesToTick(m).works) {
                     const kind = this.fixtureType(f), k = this.key(f.x, f.y);
                     if (w.quietAt.has(k)) continue;
                     if (kind.spring) {
@@ -391,7 +391,7 @@
             stop), so a pool that's next to lower ground (a pit, another pool's basin) has run
             into it, and a stream down its bed, before you get there. */
         settleSpills: function(m) {
-            const turns = [...m.own(m.fixtures)].some(f => this.fixtureType(f).spring) ? SPRING_SETTLE_TURNS : SETTLE_TURNS;
+            const turns = this.fixturesToTick(m).works.some(f => this.fixtureType(f).spring) ? SPRING_SETTLE_TURNS : SETTLE_TURNS;
             this._making = true; // (what boils goes nowhere: see Liquids.boilAway)
             for (let i = 0; i < turns; i++) {
                 this.waterworksStep([m]);

@@ -1,5 +1,5 @@
 /*  Absorbents (a module included in Game): rags and sponges (a kind with absorbs: see
-    Items.parseItem), soaking up liquid and wringing it out.
+    ItemKinds.js), soaking up liquid and wringing it out.
     
     An absorbent holds what it's soaked with (soaked, saved: {fluid:mL}, for its whole
     stack), each of a stack up to its kind's absorbs.ml. It weighs that much more (see
@@ -41,7 +41,7 @@
     
     pkg.Absorbents = new JS.Module('Absorbents', {
         // ---- What it's soaked with ----
-        /*  Item it's kind's absorbs (see Items.parseItem): {ml, keeps, area}, or null if it
+        /*  Item it's kind's absorbs (see ItemKinds.js): {ml, keeps, area}, or null if it
             doesn't soak anything up. */
         absorbsOf: function(it) {return it ? this.itemKind(it).absorbs ?? null : null;},
         

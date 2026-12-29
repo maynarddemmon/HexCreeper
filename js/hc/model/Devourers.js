@@ -45,8 +45,8 @@
     const {I18N:{get:i18n}} = myt,
         {ITEM_GOLD} = pkg,
         NEST_FAR = 20,  // how many steps from where a map's come into its nest is, at least (see placeNests)
-        NEST_APART = 30, // how many hexes apart its nests are, if there's room
         ANYWHERE = 400, // ...and at most
+        NEST_APART = 30, // how many hexes apart its nests are, if there's room
         BAIT = 500,     // how much of what it eats on a cell (grams) draws it off one of your pieces
         SATED = 150,    // for how many turns, having left something, it's not after a vein (see Veins.gnaws)
         METAL = 'metal', ORE = 'ore'; // (Among what it eats: anything that's a metal; or an ore)
@@ -113,7 +113,7 @@
             more, within n of it, on its map: [{x, y}]. */
         eatenNear: function(p, n, least = 0) {
             const m = this.mapOf(p), eats = this.eatsOf(p);
-            return [...this.world.ground.values()].filter(g => this.cellDist(p, g) <= n && this.mapAt(g.x, g.y) === m &&
+            return [...m.own(m.ground)].filter(g => this.cellDist(p, g) <= n &&
                 (w => w > 0 && w >= least)(this.eatenWeight(eats, g))).map(({x, y}) => ({x, y}));
         },
         

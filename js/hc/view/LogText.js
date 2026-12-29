@@ -4,7 +4,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {formatXp, formatHeight, VAR_XP, VAR_LEVEL} = pkg,
+        {formatXp, formatHeight, capitalize, VAR_XP, VAR_LEVEL} = pkg,
         
         /*  The name of who (see Combat.whoOf) in the log: an enemy's, or your core or piece;
             one out of your sight, "something unseen" (Maynard, 12-19: see
@@ -15,14 +15,13 @@
             const name = who.hidden ? i18n('log-unseen') : who.owner === 'enemy'
                 ? pkg.enemies.get(who.enemyId ?? 'creeper')?.name ?? who.enemyId ?? '?'
                 : i18n(who.core ? 'log-your-core' : 'log-your-piece');
-            return first ? name.charAt(0).toUpperCase() + name.slice(1) : name;
+            return first ? capitalize(name) : name;
         },
         
         // A skill's name, by its id (the id, if there's none: data since changed).
         skillName = id => pkg.skills.get(id)?.name ?? id,
         
         // (A name in the middle of a line: "Creeper fissure" as "creeper fissure")
-        upperFirst = s => String(s ?? '').charAt(0).toUpperCase() + String(s ?? '').slice(1),
         lowerFirst = s => String(s ?? '').charAt(0).toLowerCase() + String(s ?? '').slice(1),
         
         // What an entry is about, by its kind, for its color (Maynard, 12-19: fighting red,
@@ -154,7 +153,7 @@
                 case 'wasting': text = i18n('log-wasting', a, e.what, e.left, e.need); break;
                 // (On the fire: see Cooking.js)
                 case 'cook': text = i18n('log-cook', a, e.what); break;
-                case 'cooked': text = i18n('log-cooked', upperFirst(e.what), e.got.join(', ')); break;
+                case 'cooked': text = i18n('log-cooked', capitalize(e.what), e.got.join(', ')); break;
                 case 'steep': text = i18n('log-steep', a, e.what, e.into); break;
                 case 'boiled-dry': text = i18n('log-boiled-dry', e.what); break;
                 case 'cook-over': text = i18n('log-cook-over', e.what); break;
@@ -177,7 +176,7 @@
                 case 'left-ore': text = i18n('log-left-ore', a, e.what); break;
                 case 'ate-metal': case 'ate-loose': text = i18n('log-ate-loose', a, e.what); break; // ('ate-metal': in older saves)
                 case 'laid-egg': text = i18n('log-laid-egg', a, e.what); break;
-                case 'hatched': text = i18n('log-hatched', upperFirst(e.what), e.into); break;
+                case 'hatched': text = i18n('log-hatched', capitalize(e.what), e.into); break;
                 case 'corroded': text = i18n('log-corroded', a, d, e.what, e.n); break;
                 case 'ate-carried': text = i18n('log-ate-carried', a, d, e.what); break;
                 case 'grew': text = i18n('log-grew', a, e.into); break;

@@ -159,7 +159,7 @@
             }
         },
         
-        /*  What item it is, equipped (its kind's role: see Items.js): 'weapon' (held, and
+        /*  What item it is, equipped (its kind's role: see ItemKinds.js): 'weapon' (held, and
             it attacks, or digs), 'offhand' (held: a shield), else the part it goes on
             ('chest', 'head'); undefined if it can't be equipped. */
         slotOf: function(it) {return this.itemKind(it).role ?? undefined;},

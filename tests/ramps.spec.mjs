@@ -1,7 +1,7 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard} from './helpers.mjs';
 
-/*  Ramps and bridges (see js/hc/model/tile/Fixtures.js, ramp): a deck a piece stands on,
+/*  Ramps and bridges (see js/hc/model/tile/FixtureKinds.js, ramp): a deck a piece stands on,
     over whatever's under it, from its low end (its facing's way) up to its high end;
     stepped onto or off across its low end at its low height, its high end at its high, a
     side halfway; level along a row of them; gone, with whatever of its row is left without

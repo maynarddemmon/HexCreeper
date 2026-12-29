@@ -176,7 +176,7 @@ test('what the caverns spawn hasn\'t noticed you, and does as its weights say; s
     expect(await page.evaluate(() => {
         const how = {post:0, roam:0, settle:0}, was = g.gameMap.spawnGenerator, out = [];
         const sp = new hc.CavernsSpawnGenerator(g, {}), region = {kind:'cavern', id:'x', cells:new Set(), size:10};
-        sp.mapCells = {map:{tileGenerator:{makeRegion() {}}}, nearPlayers:() => [], inSight:() => false};
+        sp.mapCells = {map:{tileGenerator:{makeRegion() {}}}, nearPlayers:() => [], sighted:() => () => false};
         sp.spawnGroup = () => [{owner:'enemy'}];
         const made = [], set = g.setUnaware;
         g.setUnaware = (ps, h) => {
@@ -218,6 +218,21 @@ test('pointing at it says so, with the chance; a follower told to fight leaves i
     expect(at.out).toEqual([true, false]);
     await page.mouse.move(...await cellOnPage(page, ...at.cell));
     await expect(page.getByText(T('status-unaware-chance', 37))).toBeVisible();
+});
+
+test('a follower fighting one that\'s after you leaves be another next to it that isn\'t yet, however easy to kill', async ({page}) => {
+    await alone(page);
+    expect(await page.evaluate(() => {
+        const f = g.addPiece('core', 'player', c.x + 1, c.y, c.id), [after] = band([[2, 0]], null), [other] = band([[2, -1]], 'post');
+        g.fixMaxHp(after, 1000);
+        g.fixMaxHp(other, 1);
+        g.setOrder(f, 'fight');
+        f.ap = 500;
+        const best = p => (({x, y}) => g.pieceAt(x, y).id)(g.bestAttack(f, ...p ? [p] : []));
+        const out = [best() === other.id, best([after]) === after.id];
+        g.fightAlone();
+        return [...out, g.isUnaware(other), g.hpOf(other), after.struckOn === g.turn];
+    })).toEqual([true, true, true, 1, true]);
 });
 
 // ---- Enemies that hide (Maynard, 12-28) ----

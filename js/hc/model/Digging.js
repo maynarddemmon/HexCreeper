@@ -18,7 +18,7 @@
     Flow.settleAround), and a row of ramps that rested on it (a bridge's bank dug away) falls
     if it no longer rests on both ends (see Fixtures.rampSupported).
 
-    A shovel (a weapon with a tool's shovel: see Items.parseItem, tool), equipped, Shovels
+    A shovel (a weapon with a tool's shovel: see ItemKinds.js, tool), equipped, Shovels
     (playerShovel, the shovelCost rule's points): what lies loose on one cell in p's reach
     (its own, or one next to it: not what's in a fixture) onto another, as much as its
     shovel lifts at once (in the order it lies there, splitting a stack; what's heavier than
@@ -204,7 +204,7 @@
         },
         
         // ---- Shoveling ----
-        /*  What piece p's shovel lifts at once, in grams (see Items.parseItem, tool): its
+        /*  What piece p's shovel lifts at once, in grams (see ItemKinds.js, tool): its
             weapon's, or 0 if it has none equipped. */
         shovelOf: function(p) {
             const it = p ? this.equippedIn(p, 'weapon') : null;

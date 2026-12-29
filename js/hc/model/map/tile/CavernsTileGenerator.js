@@ -75,7 +75,7 @@
     Winds (with a maxSize; windLanes, updraftRows): lanes of steady wind, and updrafts over
     chasms (see CavernsWinds.js).
     
-    Bridges over streams and chasms (a fixture kind that's a ramp: see Fixtures.js, ramp;
+    Bridges over streams and chasms (a fixture kind that's a ramp: see FixtureKinds.js, ramp;
     not the level bridges at places), with a maxSize, once the whole map's made (see
     layBridges): bridgeCount of them, each a row of bridgeSpan cells at the most, straight
     across a stream's water or a hole, from open ground on one side to open ground on the
@@ -476,6 +476,7 @@
             this.siteReach = max(2, ceil((max(radius, DEAD_END_REACH) + JUNCTION_JITTER * this.spacing + 2 * BLOCK_RADIUS) / (0.866 * this.spacing)));
             this.blocks = pkg.makeChunks(BLOCK_RADIUS);
             this.madeBlocks = new Set(); // keys of the blocks whose cells have been made
+            this.madeCells = new Set();  // and the keys of their cells asked of so far (see isMade)
             this.basins = new Map();         // "x,y" -> its patch's pool's level (see basinTop)
             this.surfacePatches = new Map(); // "x,y" -> the patch the seed starts there, or null (see surfacePatchAt)
             this.placesFound = new Map(); // place name -> {x, y, site} (and from and dir, a bridge's: see findPlaces)
@@ -528,7 +529,7 @@
             if (n) {
                 this.addSite(0, 0, null);
                 this.grow(this.attrs.maxSize, this.game.rngFor('cave-grow', 'start'));
-                this.placeLeftBridges();
+                this.placeLeft();
             } else {
                 this.findPlaces(0, 0);
             }
@@ -582,7 +583,7 @@
             it, with no fixture or piece on it), across it rather than along it where it can
             (the gap running further another way through its middle), from a bank (open ground that isn't a gap,
             with no fixture on it) to a bank, each cell's deck from the height of the bank
-            behind it toward the one ahead (see Fixtures.js, ramp: the row's ends at its
+            behind it toward the one ahead (see FixtureKinds.js, ramp: the row's ends at its
             banks' heights, so it rests on both, and its middle between, a ramp's facing its
             lower end), no lower than the water under it, and no steeper than BRIDGE_STEEP
             steps a cell; where walking round on dry ground (banks) is furthest, at least
@@ -814,7 +815,7 @@
                 } else if (fits && this.bridgePlaces?.[name]) {
                     // (Not a junction: it needs a cavern; its own, not one another's been put in
                     // since the network grew, or their rock can overlap, Maynard, 12-22; if
-                    // there's none by the end, see placeLeftBridges)
+                    // there's none by the end, see placeLeft)
                     if (this.cavern(i, j).size && (start || !this.hasBridge(i, j))) this.pendingBridges.set(name, [i, j]);
                 } else if (fits && this.network && this.hasDeadlyStream()) {
                     if (this.cavern(i, j).size) this.lateSpots.set(name, [i, j]);
@@ -827,15 +828,30 @@
         // Whether a bridge's place is to be put in site (i, j)'s cavern (see findPlaces).
         hasBridge: function(i, j) {return [...this.pendingBridges.values()].some(([a, b]) => a === i && b === j);},
         
-        // With a network, now it's grown: the bridges' places that no cavern came up for (their
-        // when true too late, or all those after it had one already) get the last cavern
-        // added without one, not the start's; or if each has, the last (Maynard, 12-22).
-        placeLeftBridges: function() {
+        // With a network, now it's grown: the places that no cavern came up for (their when
+        // true too late, or all those after it had a bridge already) go to one all the same,
+        // the last added first, not the start's: a bridge's, to one without one (or if each
+        // has one, to the last: Maynard, 12-22); a layout's, to any it fits in (see
+        // placePending); a spot's, to any with a spot for it.
+        placeLeft: function() {
             const caverns = this.network.order.map(cellOf)
-                .filter(([i, j]) => (i || j) && this.cavern(i, j).size).reverse();
-            for (const name of Object.keys(this.bridgePlaces ?? {})) {
-                if (this.places?.[name]?.cavern !== 'next' || this.placesFound.has(name) || this.pendingBridges.has(name) || !caverns.length) continue;
+                    .filter(([i, j]) => (i || j) && this.cavern(i, j).size).reverse(),
+                left = name => this.places?.[name]?.cavern === 'next' && ![
+                    this.placesFound, this.pendingBridges, this.pendingLayouts, this.lateSpots
+                ].some(found => found.has(name));
+            if (!caverns.length) return;
+            for (const name of Object.keys(this.bridgePlaces ?? {}).filter(left)) {
                 this.pendingBridges.set(name, caverns.find(([i, j]) => !this.hasBridge(i, j)) ?? caverns[0]);
+            }
+            for (const name of Object.keys(this.places ?? {}).filter(left)) {
+                const {layout, surfaces} = this.places[name];
+                if (layout) {
+                    this.pendingLayouts.set(name, caverns);
+                } else if (this.hasDeadlyStream()) {
+                    this.lateSpots.set(name, caverns[0]);
+                } else {
+                    for (const [i, j] of caverns) if (left(name)) this.found(name, i, j, this.placeIn(i, j, surfaces));
+                }
             }
         },
         
@@ -908,7 +924,7 @@
         // BRIDGE_RAMP, so it can't turn back into that rock; and if what it opens (not that
         // rock or the row) doesn't join its first rows to the cavern, a plain winding one
         // (see CavernsKit.approach) is laid too (Maynard, 12-11: it dead-ended in about half
-        // of games). Its row's a cell longer than its opening is wide if it's longer (its
+        // of games); and should that not join them either, the shortest way that does. Its row's a cell longer than its opening is wide if it's longer (its
         // twin's whole: see Bridges.js), with rock in front of both its ends then. {x, y, from
         // ([x, y], its first cell), dir (the way the row runs)}, or null for a junction.
         placeBridge: function(i, j, name, {length, longer = false, face, dir}) {
@@ -916,7 +932,6 @@
             if (!cavern.size) return null;
             const B = pkg.bridges,
                 s = this.site(i, j),
-                cells = this.mapCells,
                 d = B.DIR_NAMES.indexOf(dir),
                 start = ([x, y]) => hexDist({x, y}, {x:0, y:0}) <= 1,
                 // (How many cells wide its opening is)
@@ -1016,24 +1031,27 @@
             const tangle = this.places?.[name]?.tangle ?? this.attrs.tangle / 200,
                 tunnelRng = this.game.rngFor('cave-bridge-tunnel', name),
                 [mx, my] = best.mouth,
-                // (Whether what's open of way joins its first rows to the cavern)
-                joined = () => {
-                    const open = k => way.has(k) && !rock.has(k) && !row.has(k) && !this.bridgeRows.has(k),
-                        seen = new Set(best.tunnel),
-                        queue = [...best.tunnel];
-                    for (let n = 0; n < queue.length; n++) {
-                        const [x, y] = cellOf(queue[n]);
+                // (The shortest way from its first rows to the cavern, over the cells open(k)
+                // says, but for its own rock and any bridge's row: the keys of those on it, or
+                // null if there's none)
+                wayOver = open => {
+                    const from = new Map([...best.tunnel].map(k => [k, null])); // (each one reached, and the one before it)
+                    for (const at of from.keys()) {
+                        const [x, y] = cellOf(at);
                         for (const [dx, dy] of hex.dirs) {
-                            const q = (x + dx) + ',' + (y + dy);
-                            if (cavern.has(q)) return true;
-                            if (!seen.has(q) && open(q)) {
-                                seen.add(q);
-                                queue.push(q);
+                            const q = (x + dx) + ',' + (y + dy), there = cavern.has(q);
+                            if (from.has(q) || rock.has(q) || row.has(q) || this.bridgeRows.has(q) || !(there || open(q))) continue;
+                            from.set(q, at);
+                            if (there) {
+                                const out = [];
+                                for (let k = q; k !== null; k = from.get(k)) out.push(k);
+                                return out;
                             }
                         }
                     }
-                    return false;
-                };
+                    return null;
+                },
+                joined = () => !!wayOver(k => way.has(k));
             if (tangle > 1) {
                 for (let t = 0; t <= BRIDGE_LEAD; t += MAX_STEP / 2) sweep(mx + nx * t, my + ny * t, reach, way);
                 for (const [x, y] of meander(tunnelRng, mx + nx * BRIDGE_LEAD, my + ny * BRIDGE_LEAD, s.wx, s.wy,
@@ -1046,35 +1064,42 @@
                     sweep(x, y, reach, way);
                 }
             }
+            // (That can wind back into its own rock too, and dead-end: then the shortest way round)
+            if (!joined()) for (const k of wayOver(() => true) ?? []) way.add(k);
+            // (Through another bridge's rock too, so its way in isn't cut off)
+            this.sealRound(rock, onPath, way, k => row.has(k) || rock.has(k));
+            for (const k of row) this.bridgeRows.add(k);
+            const [first] = out.cells;
+            return {x:first.x, y:first.y, from:[first.x, first.y], dir};
+        },
+        
+        /*  Round what's been put out in the rock (a bridge: see placeBridge; a layout: see
+            CavernsLayouts.layoutApart), the cells of rock (their keys) are kept rock, those made
+            already and open, with nothing on them, turned to it; but never one on a tunnel's
+            path (onPath(k)), so the network stays joined. And way, the way in to it, is kept
+            open, those made already opened, as high as open ground's made there; but what
+            leave(k) says to leave. The start and what's next to it stay as they are. */
+        sealRound: function(rock, onPath, way, leave) {
+            const cells = this.mapCells, start = (x, y) => hexDist({x, y}, {x:0, y:0}) <= 1;
             for (const k of rock) {
                 const [x, y] = cellOf(k);
-                // (Never a tunnel's path, so the network stays joined: one made already
-                // would be cut, see makeBlock, which keeps the rest open)
-                if (start([x, y]) || this.forced.has(k) || onPath(k)) continue;
+                if (start(x, y) || this.forced.has(k) || onPath(k)) continue;
                 this.sealed.add(k);
-                // (Made already, and open with nothing on it: rock now)
-                if (this.isMade(x, y) && cells.isOpen(x, y) && !cells.hasFixture(x, y) && !cells.hasGround(x, y) &&
-                    !cells.pieceAt(x, y)) {
+                if (this.isMade(x, y) && cells.isOpen(x, y) && !cells.hasFixture(x, y) && !cells.hasGround(x, y) && !cells.pieceAt(x, y)) {
                     cells.setWall(x, y, this.attrs.rockSolid);
                 }
             }
             for (const k of way) {
                 const [x, y] = cellOf(k);
-                // (Through another bridge's rock too, so its way in isn't cut off: open
-                // there, not rock)
-                if (start([x, y]) || row.has(k) || rock.has(k)) continue;
+                if (start(x, y) || leave(k)) continue;
                 this.sealed.delete(k);
                 this.forced.add(k);
-                // (Made already: opened now, as high as open ground's made there)
                 if (cells.isWall(x, y)) {
                     cells.clearTerrain(x, y);
                     const top = this.reliefAt(x, y);
                     if (top) cells.setTop(x, y, top);
                 }
             }
-            for (const k of row) this.bridgeRows.add(k);
-            const [first] = out.cells;
-            return {x:first.x, y:first.y, from:[first.x, first.y], dir};
         },
         
         // The cell of site (i, j)'s cavern nearest its center whose surface (as the seed
@@ -1149,6 +1174,7 @@
                 throw new Error('Malformed tile generator state');
             }
             this.madeBlocks = new Set(state.madeBlocks);
+            this.madeCells.clear();
             for (const [name, x, y, site, dir] of Array.isArray(state.places) ? state.places : []) {
                 if (typeof name === 'string' && Number.isInteger(x) && Number.isInteger(y) &&
                     typeof site === 'string') {
@@ -1180,8 +1206,17 @@
             }
         },
         
-        // Whether its map's cell (x, y) has been made: its block's cells.
-        isMade: function(x, y) {return this.madeBlocks.has(this.blocks.of(x, y).join(','));},
+        // Whether its map's cell (x, y) has been made: its block's cells. (Those that have are
+        // remembered, as they stay so: running water asks it of the same cells every turn.)
+        isMade: function(x, y) {
+            const k = pkg.cellKey(x, y);
+            let retval = this.madeCells.has(k);
+            if (!retval && this.madeBlocks.has(this.blocks.of(x, y).join(','))) {
+                retval = true;
+                this.madeCells.add(k);
+            }
+            return retval;
+        },
         
         // Makes the blocks within reach of your pieces: every cell they could see, through
         // level bridges too (from where each would be over there: see Sight.lookouts), in

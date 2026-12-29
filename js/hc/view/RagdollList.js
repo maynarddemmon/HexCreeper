@@ -14,7 +14,7 @@
         the hex that's selected, as a grid's rows (see hc.Grid), what's selected opened in
         its row as its card, with its buttons. */
     pkg.RagdollList = new JS.Module('RagdollList', {
-        /** @private The top row: the load bar (see App.encumbranceShown), and the gold, "held
+        /** @private The top row: the load bar (see StatusText.encumbranceShown), and the gold, "held
             / total" (see Items.goldHeld). */
         _renderTop: function() {
             const {load, gold} = this._opts, l = load?.(), g = gold?.();
@@ -438,7 +438,7 @@
             if (a.takeAll != null) out.uses.push(one('takeAll', tips.takeAll(label), a.takeAll, {ref:id}));
             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
             // (More than a few, one button that opens a list of them under the rest: see _card)
-            const crafts = info.crafts.map(craft => ({
+            const crafts = info.crafts().map(craft => ({
                 ...one('craft', tips.craft(craft.id, id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : craft.tans ? 'btn-rag-tan' : 'btn-rag-craft', craft.name)),
                 short:cap(craft.short), needs:i18n('rag-craft-needs', craft.needs, craft.chance)
             }));

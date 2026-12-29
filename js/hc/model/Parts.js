@@ -1,6 +1,6 @@
 /*  Parts: so much of each of some things, {id:n}: a liquid's fluids, in mL (see
     Liquids.js); what lies on a cell, its mix (see Terrain.js); what a fixture holds (see
-    Fixtures.js, holds); what an absorbent is soaked with (see Absorbents.js). Their sums,
+    FixtureKinds.js, holds); what an absorbent is soaked with (see Absorbents.js). Their sums,
     shares and splits, worked out one way everywhere (pkg.Parts: helpers, not a module of
     Game), each part in the order the parts have them, so what comes of them is always the
     same, to the last digit.

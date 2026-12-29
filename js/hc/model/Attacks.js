@@ -1,7 +1,7 @@
 /*  Attacks past the cells next to a piece (a module included in Game): reach, throws and
     shots, for your pieces and the enemies' (see Enemy attacks, below).
     
-    A weapon's attacks (its kind's equip.attacks: see Items.js) are melee, thrown and
+    A weapon's attacks (its kind's equip.attacks: see ItemKinds.js) are melee, thrown and
     ranged, each if it has it; one without any is melee at range 1, as a piece without a
     weapon is (with its own damage).
         melee   reach: range [min, max] hexes (a spear's [2, 3]); inside min, its close
@@ -70,7 +70,7 @@
         
         /*  What piece p has to throw: what it carries itself (not in something it
             carries), and what's in what it wears that keeps things to hand (Maynard,
-            12-15: a bandolier's flasks; see Items.js, quick), that can be thrown (see
+            12-15: a bandolier's flasks; see ItemKinds.js, quick), that can be thrown (see
             Equipment.isThrowable; its weapon too, a spear), and, for your piece, that its
             stats aren't past the hard limits of (see Equipment.statMisfit). */
         throwables: function(p) {
@@ -687,7 +687,7 @@
             return [...out.values()];
         },
         
-        /*  How hard what's thrown finds what it lands on at (x, y) (see Items.js: shatters):
+        /*  How hard what's thrown finds what it lands on at (x, y) (see ItemKinds.js: shatters):
             the hardest of the ground there (its floor's material: see Digging.floorSolidAt),
             a fixture on it, a piece on it (its species' material, and what it wears that
             isn't a weapon: its armor), and struck, the wall or fixture it hit ({t, solid}:
@@ -706,7 +706,7 @@
         },
         
         /*  The % chance item it, thrown, breaks landing on what's hardness hard (see
-            hardnessAt): its kind's shatters formula (see Items.js), 0 to 100; 0 for one
+            hardnessAt): its kind's shatters formula (see ItemKinds.js), 0 to 100; 0 for one
             that doesn't say. */
         shatterChance: function(it, hardness) {
             const kind = this.itemKind(it);

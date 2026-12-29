@@ -57,44 +57,55 @@
     /*  A Map (key -> what's there) whose fixed keys (the maps' bridges' and teleporters'
         cells: see World.fixedCells) keep what they must have, whatever else would set or
         delete it there: allows(k, v), whether v can go on fixed key k (nothing, if not
-        given); keep(k), whether what's on fixed key k can't be taken away. changed(), if
-        given, is called whenever what's on a cell changes (see World.version). */
+        given); keep(k), whether what's on fixed key k can't be taken away. changed(was, now),
+        if given, is called whenever what's on a cell changes, with what was there and what
+        is, if it's one put there (see World.version). slotOf(v), if given, is which map's slot
+        v is in: then what's in each is kept by itself too (slots: slot -> key -> v), for
+        going through one map's without all the rest's (see World.of). */
     class Fixed extends Map {
-        constructor(fixed, allows = () => false, keep = () => false, changed = null) {
+        constructor(fixed, {allows = () => false, keep = () => false, changed = null, slotOf = null} = {}) {
             super();
-            this.fixed = fixed;
-            this.allows = allows;
-            this.keep = keep;
-            this.changed = changed;
+            Object.assign(this, {fixed, allows, keep, changed, slotOf, slots:slotOf ? [] : null});
+        }
+        
+        _put(k, v) {
+            if (this.slots) (this.slots[this.slotOf(v)] ??= new Map()).set(k, v);
+            return super.set(k, v);
         }
         
         set(k, v) {
             if (this.fixed.has(k) && !this.allows(k, v)) return this;
-            this.changed?.();
-            return super.set(k, v);
+            this.changed?.(this.get(k), v);
+            return this._put(k, v);
         }
         
         delete(k) {
-            if (this.fixed.has(k) && this.keep(k)) return false;
-            const done = super.delete(k);
-            if (done) this.changed?.();
-            return done;
+            if (!this.has(k) || this.fixed.has(k) && this.keep(k)) return false;
+            if (this.slots) this.slots[this.slotOf(this.get(k))]?.delete(k);
+            super.delete(k);
+            this.changed?.();
+            return true;
         }
         
         clear() {
             super.clear();
+            if (this.slots) this.slots.length = 0;
             this.changed?.();
         }
         
         /*  Puts entries ([key, value]) in, as they are: what was saved (see Saving). */
         load(entries) {
-            for (const [k, v] of entries) super.set(k, v);
+            for (const [k, v] of entries) this._put(k, v);
             this.changed?.();
         }
     }
     
     // The last world version given (see World.version): every world's are its own.
     let versions = 0;
+    
+    // Whether sight goes by a cell just the same with terrain record b (or none: plain ground)
+    // on it as with a: it's as high, and of the same solid (see Sight.sightTop, seeThrough).
+    const looksSame = (a, b) => a?.top === b?.top && a?.solid === b?.solid;
     
     /*  The world: every map in play, side by side (map in slot n has its cell (0, 0) at (n
         * MAP_SPACING, 0)), and what's on every cell, by its key (a number: see Grid.js,
@@ -136,7 +147,8 @@
             gases       key -> {x, y, parts:{gas id:%}, fallen}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
-                        (key -> {bridge, k})}, as a map's (see Bridges.index)
+                        (key -> {bridge, k})}, as a map's (see Bridges.index); and bySlot
+                        (slot -> its map's, [bridge])
             nearBridges the keys of the cells in their rows, or no more than two from one (see
                         Terrain.nearBridge)
             teleporters every map's placed teleporters: key -> teleporter
@@ -144,34 +156,43 @@
             probes      profile id -> a piece like one of it would be (see Risks.probeOf)
             fixturesVersion  a number that goes up whenever a fixture's put or taken away
                         (see Fixtures.fixturesToTick)
-            version     a number that changes whenever what may change what's seen does
-                        (its terrain or fixtures, set or deleted: see Fixed; a fixture's state,
-                        a bridge joined: see changed), never the same as another world's:
-                        for what's worked out from them to know when to work it out again
-                        (see Sight.cellsInSight) */
+            version     a number that changes whenever what's on a cell does (its terrain or
+                        fixtures, set or deleted: see Fixed; a fixture's state, a bridge
+                        joined: see changed), never the same as another world's: for what's
+                        worked out from them to know when to work it out again (see
+                        Risks.hazardsAt)
+            looks       likewise, but only when what's seen may change with it: not when
+                        only what lies on a cell does, as running water and spilled blood do
+                        all the time (see Sight.cellsInSight) */
     pkg.World = class {
         constructor() {
-            const bridgeAt = new Map(),
-                changed = () => this.changed();
-            this.version = ++versions;
+            const bridgeAt = new Map(), slotOf = v => this.slotAt(v.x);
+            this.version = this.looks = ++versions;
             this.maps = [];
             this.fixedCells = new Set();
-            this.bridges = {byId:new Map(), at:bridgeAt};
+            this.bridges = {byId:new Map(), at:bridgeAt, bySlot:[]};
             this.nearBridges = new Set();
             this.teleporters = new Map();
             // (A bridge's cell is only ever a wall of the level_bridge solid, which stays; a
             // teleporter's, open ground: see GameMap.classOf)
             const classOf = t => t ? this.mapAt(t.x, t.y)?.classOf(t) : null;
-            this.terrain = new Fixed(this.fixedCells,
-                (k, t) => bridgeAt.has(k) ? t?.solid === pkg.bridges.BRIDGE_SOLID && classOf(t) === 'wall' :
+            // (Not by slot too: there's far more of it than of the rest, and it's hardly ever
+            // gone through)
+            this.terrain = new Fixed(this.fixedCells, {
+                allows:(k, t) => bridgeAt.has(k) ? t?.solid === pkg.bridges.BRIDGE_SOLID && classOf(t) === 'wall' :
                     classOf(t) === 'ground',
-                k => bridgeAt.has(k), changed);
-            this.fixturesVersion = 0;
-            this.fixtures = new Fixed(this.fixedCells, undefined, undefined, () => {
-                this.fixturesVersion++;
-                changed();
+                keep:k => bridgeAt.has(k),
+                changed:(was, now) => this.changed(!now || !looksSame(was, now))
             });
-            this.ground = new Fixed(this.fixedCells);
+            this.fixturesVersion = 0;
+            this.fixtures = new Fixed(this.fixedCells, {
+                changed:() => {
+                    this.fixturesVersion++;
+                    this.changed();
+                },
+                slotOf
+            });
+            this.ground = new Fixed(this.fixedCells, {slotOf});
             this.board = new Map();
             this.seenCells = new Set();
             this.settling = new Set();
@@ -186,8 +207,12 @@
             this.airs = 0; // (goes up each time what's in the air changes: see Sight.cellsInSight)
         }
         
-        /*  What may change what's seen has changed (see version): a fixture's state, say. */
-        changed() {this.version = ++versions;}
+        /*  What's on a cell has changed (see version): a fixture's state, say; and what's seen
+            may have with it (see looks), unless looks is false. */
+        changed(looks = true) {
+            this.version = ++versions;
+            if (looks) this.looks = versions;
+        }
         
         /*  The slot of the maps cell (x, y) is among (see above). */
         slotAt(x) {return Math.round(x / pkg.cfg.MAP_SPACING);}
@@ -201,14 +226,20 @@
             return m && Math.abs(x - slot * MAP_SPACING) <= WORLD_LIMIT && Math.abs(y) <= WORLD_LIMIT ? m : null;
         }
         
-        /*  What of store (one of the above: things with an x and a y) is in map m. */
+        /*  What of store (one of the above: things with an x and a y) is in map m, in the
+            order it was put there. */
         * of(store, m) {
-            for (const v of store.values()) if (this.maps[this.slotAt(v.x)] === m) yield v;
+            if (store.slots) {
+                yield* store.slots[m.slot]?.values() ?? [];
+            } else {
+                for (const v of store.values()) if (this.slotAt(v.x) === m.slot) yield v;
+            }
         }
         
         /*  Map m's bridge b is placed (see Bridges.index, place): it's the world's. */
         addBridge(m, b) {
             this.bridges.byId.set(b.uid, b);
+            (this.bridges.bySlot[m.slot] ??= []).push(b);
             b.cells.forEach((c, k) => {
                 const key = pkg.cellKey(c.x, c.y);
                 this.bridges.at.set(key, {bridge:b, k});
@@ -372,7 +403,9 @@
                 this.fixtures.delete(k);
                 this.ground.delete(k);
             }
-            // Fixtures at places (see above)
+            // Fixtures at places (see above). Not as a map's loaded: it has those it was left
+            // with, and one that's been broken since stays so
+            if (game.world !== this.world) return;
             for (const pf of this.placedFixtures) {
                 const c = name === null || pf.place === name ? this.placeOf(pf.place) : null;
                 if (!c) continue;

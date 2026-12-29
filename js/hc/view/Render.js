@@ -21,7 +21,7 @@
             AP_UNIT, VITAL_UNIT, hexDist, clamp, TERRAIN_STEPS_PER_METER:STEPS
         } = pkg,
         
-        {FOG_DIM, iconPath, turning} = pkg.renderKit,
+        {FOG_DIM, hullOf, iconPath, turning} = pkg.renderKit,
         
         FX_MS = 650,                 // how long an effect plays, unless it says (its dur)
         STAT_POINTS_ICON = 'circle-arrow-up', // over a piece of yours with stat points to spend
@@ -296,7 +296,7 @@
         },
         
         // The HP bar's color for what critical wounds have taken off a piece's max HP, as the
-        // info panel's (see App.js, HudBar: 35% of the bar's color over its track's)
+        // info panel's (see InfoPanel.js, HudBar: 35% of the bar's color over its track's)
         hpLostColor = () => {
             const track = cssRgb('--grid'), color = cssRgb('--hp-bar');
             return `rgb(${track.map((v, i) => Math.round(v + (color[i] - v) * 0.35)).join()})`;
@@ -1270,19 +1270,7 @@
         const corners = pkg.hex.corners(x, y),
             pts = corners.map(([wx, wy]) => worldToScreen(wx, wy, base));
         if (z !== base) pts.push(...corners.map(([wx, wy]) => worldToScreen(wx, wy, z)));
-        // (Its hull: the lower and upper chains of the points, left to right)
-        pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-        const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]),
-            chain = list => {
-                const out = [];
-                for (const p of list) {
-                    while (out.length > 1 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
-                    out.push(p);
-                }
-                return out.slice(0, -1);
-            },
-            hull = [...chain(pts), ...chain([...pts].reverse())];
-        hull.forEach(([sx, sy], i) => {
+        hullOf(pts).forEach(([sx, sy], i) => {
             if (i) {
                 ctx.lineTo(sx, sy);
             } else {

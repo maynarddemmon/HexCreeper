@@ -27,6 +27,7 @@
         {view:V} = pkg,
         {game, draw} = V,
         GENERATOR = 'generator:', // (see enemiesInSight)
+        ROUNDS = 4,  // how many times Explore comes to the same cell, with nothing new, before it stops
         LAG = 3,     // how far (hexes) one that's coming along falls behind its leader before that waits for it
         MOST_WAIT = 4; // ...and for how many turns running, at most
     
@@ -124,6 +125,16 @@
             waitsFor = p => (nav.waited ?? 0) < MOST_WAIT && !game.enemyInSight() &&
                 game.piecesOf('player').some(q => q !== p && game.isBehind(q) && game.cellDist(q, game.guideOf(q)) > LAG && game.followStep(q)),
             
+            /*  Whether piece p, exploring, having done did (see navStep), is going round and
+                round: for the ROUNDS-th time on the same cell, with nothing new come upon since
+                it first was. */
+            goesRound = (p, did) => {
+                const {size} = game.gameMap.seenCells, k = game.key(p.x, p.y);
+                if (nav.known !== size || did !== 'step') Object.assign(nav, {known:size, been:new Map()});
+                nav.been.set(k, (nav.been.get(k) ?? 0) + 1);
+                return nav.been.get(k) >= ROUNDS;
+            },
+            
             /*  The piece going, or one that comes along with it, that's lying prone (slipped,
                 say: see Prone.js) and can stand up now (the points, the room), the piece going
                 first; or null. */
@@ -152,9 +163,10 @@
                     } else {
                         stop = 'rest-done';
                     }
-                } else if (nav.kind === 'explore' && game.nextCollect(p)) {
+                } else if (nav.kind === 'explore' && !game.enemyInSight() && game.nextCollect(p)) {
                     // Something on or next to its cell it auto-collects, exploring: it takes
                     // it (see Collect.js), with the points, else the turn ends to wait for them.
+                    // (Not with an enemy in sight, one that was when it set out: it goes on)
                     if (!game.canAfford(p, game.takeCost(p))) {
                         endTurn();
                     } else if (game.playerCollect(p)) {
@@ -224,7 +236,7 @@
                         stop = 'nav-arrived';
                     }
                 }
-                stop ||= navStopReason();
+                stop ||= navStopReason() || (nav.kind === 'explore' && did && goesRound(p, did) ? 'nav-round' : '');
                 // (It can't move at all: it's overloaded. See Items.isOverloaded.)
                 if (stop === 'nav-blocked' && game.isOverloaded(p)) stop = 'nav-overloaded';
                 // (An enemy in view doesn't get your pieces up: you end the turns yourself, then.)

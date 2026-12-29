@@ -14,7 +14,7 @@
     
     pkg.Flasks = new JS.Module('Flasks', {
         /*  The liquid at (x, y): what a fixture you know of there holds (a font: see
-            Fixtures.js, holds), any of it; else the fluids of what lies there (see
+            FixtureKinds.js, holds), any of it; else the fluids of what lies there (see
             Terrain.mixAt: a stream's water, a pool's, or a lava pool's lava, a hole's), not
             its loose materials, if they're deep enough for use: 'fill' (SOURCE_DEPTH), 'drink'
             (DRINK_DEPTH; but mud, or what else soaks up what's on it, SOURCE_DEPTH), or

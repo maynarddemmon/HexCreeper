@@ -121,10 +121,10 @@
         /*  Spawns the enemies of each layout that has any (see above), the first time one of
             your pieces sees one of its cells (each layout once: woken). */
         wakeLayouts: function() {
-            const mc = this.mapCells;
+            const mc = this.mapCells, sighted = mc.sighted();
             for (const [name, cells] of this.layoutCells) {
                 if (this.woken.has(name) || !cells.some(([, , e]) => e.enemy) ||
-                    !cells.some(([x, y]) => this.isMade(x, y) && mc.inSight(x, y))) continue;
+                    !cells.some(([x, y]) => sighted(x, y) && this.isMade(x, y))) continue;
                 this.woken.add(name);
                 const open = cells.filter(([, , e]) => !e.wall && !e.hole);
                 for (const [x, y, e] of cells) {
@@ -171,7 +171,6 @@
             const spec = this.places[name],
                 cavern = this.cavern(i, j),
                 s = this.site(i, j),
-                cells = this.mapCells,
                 [least, most] = spec.depth ?? LAYOUT_DEPTH,
                 depth0 = least + floor(rng() * (most - least + 1)),
                 centers = [...cavern].map(k => hex.center(...cellOf(k))),
@@ -316,27 +315,7 @@
                 }
             }
             if (!chosen) return null;
-            for (const k of chosen.rock) {
-                const [x, y] = cellOf(k);
-                // (Never a tunnel's path, so the network stays joined: see placeBridge)
-                if (nearStart(x, y) || this.forced.has(k) || onPath(k)) continue;
-                this.sealed.add(k);
-                if (this.isMade(x, y) && cells.isOpen(x, y) && !cells.hasFixture(x, y) && !cells.hasGround(x, y) &&
-                    !cells.pieceAt(x, y)) {
-                    cells.setWall(x, y, this.attrs.rockSolid);
-                }
-            }
-            for (const k of chosen.way) {
-                const [x, y] = cellOf(k);
-                if (nearStart(x, y) || chosen.inside.has(k) || chosen.rock.has(k)) continue;
-                this.sealed.delete(k);
-                this.forced.add(k);
-                if (cells.isWall(x, y)) {
-                    cells.clearTerrain(x, y);
-                    const top = this.reliefAt(x, y);
-                    if (top) cells.setTop(x, y, top);
-                }
-            }
+            this.sealRound(chosen.rock, onPath, chosen.way, k => chosen.inside.has(k) || chosen.rock.has(k)); // (see CavernsTileGenerator)
             return {x:chosen.mid.x, y:chosen.mid.y, turn:chosen.shape.turn, mirror:chosen.shape.mirror};
         },
         

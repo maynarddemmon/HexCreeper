@@ -55,7 +55,7 @@
     pkg.Swimming = new JS.Module('Swimming', {
         /*  The fluids lying on (x, y) (not its loose materials: see Terrain.mixAt), {fluids
             ({fluid:mL}), mm (how deep they are together)}, or null if there are none. Over a
-            ramp's deck (see Fixtures.js, ramp), only what stands over it, so much of each
+            ramp's deck (see FixtureKinds.js, ramp), only what stands over it, so much of each
             (none, under a bridge: a piece on it is out of it). */
         liquidOn: function(x, y) {
             const fluids = {},
@@ -105,7 +105,7 @@
         },
         
         /*  Whether the liquid on (x, y) can be swum in: most of it fluids that can be (see
-            Items.js, swimmable). */
+            ItemKinds.js, swimmable). */
         canSwimIn: function(x, y) {
             const liquid = this.liquidOn(x, y);
             if (!liquid) return true;

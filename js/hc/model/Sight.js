@@ -38,7 +38,9 @@
         // board you'd found can be seen at the end (and Render shows every enemy). Cells in
         // sight are added to seenCells, so what's on them stays shown after. Worked out
         // again only when something it depends on changes: piece positions, which of your
-        // pieces are awake, how far each sees, or the terrain and fixtures (World.version).
+        // pieces are awake, how far each sees, or the terrain and fixtures (World.looks); and
+        // then only for the pieces it's changed for (see seenFrom). Loops that look at many
+        // cells ask it once, not inSight of each.
         cellsInSight: function() {
             if (!VISION.fog) return null;
             if (this.over) return this.gameMap.seenCells;
@@ -48,38 +50,23 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say, and how high its eyes are)
-                sightKey = [this.world.version, this.world.airs, ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) +
-                    ':' + this.eyeHeightOf(p))].join(';');
+                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeHeightOf(p)),
+                {looks, airs} = this.world,
+                sightKey = [looks, airs, ...sigs].join(';');
             if (sightKey !== this._sightKey) {
-                const sight = new Set(),
-                    // How much sight gets through each cell and how high its ground is
-                    // ({through, ground}: see lookOf), worked out once.
-                    cells = new Map(),
-                    {key:numKey} = keysNear(players[0]?.x ?? 0, players[0]?.y ?? 0),
-                    cell = (x, y) => {
-                        const nk = numKey(x, y);
-                        let v = cells.get(nk);
-                        if (v === undefined) {
-                            v = {through:this.seeThrough(x, y), ground:this.sightTop(x, y), air:this.airThrough(x, y)};
-                            cells.set(nk, v);
-                        }
-                        return v;
-                    },
-                    // (Where the air's what hides it, with any in it)
-                    murky = this.world.gases.size > 0, clouded = new Set();
-                for (const p of players) {
-                    const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell};
-                    // (Straight, and through bridges: see Terrain.cellsNear)
-                    for (const c of this.cellsNear(p, look.vision)) {
-                        const k = this.key(c.x, c.y);
-                        if (sight.has(k)) continue;
-                        if (this.canSee(p, c, c.way, look)) {
-                            sight.add(k);
-                        } else if (murky && !clouded.has(k) && this.canSee(p, c, c.way, {...look, clear:true})) {
-                            clouded.add(k);
-                        }
-                    }
+                // (What each of them sees, and how each cell looks, kept while nothing that
+                // may change them does: most often only one has moved. Those on maps not near
+                // the current one too, for when it's theirs again)
+                if (this._seers?.looks !== looks || this._seers.airs !== airs) {
+                    this._seers = {looks, airs, cell:this.cellLooks(players[0]), by:new Map()};
                 }
+                const {cell, by} = this._seers, sight = new Set(), clouded = new Set();
+                players.forEach((p, i) => {
+                    if (by.get(p.id)?.sig !== sigs[i]) by.set(p.id, {sig:sigs[i], ...this.seenFrom(p, cell)});
+                    const {cells, hidden} = by.get(p.id);
+                    for (const k of cells) sight.add(k);
+                    for (const k of hidden) clouded.add(k);
+                });
                 for (const k of sight) clouded.delete(k);
                 this._clouded = clouded;
                 for (const k of sight) this.gameMap.seenCells.add(k);
@@ -93,6 +80,22 @@
                 this._sightKey = sightKey;
             }
             return this._sight;
+        },
+        
+        /** @private What piece p sees, cell(x, y) how each cell looks (see lookOf): {cells (the
+            keys of those in its sight, straight, and through bridges: see Terrain.cellsNear),
+            hidden (of those that would be but for what's in the air)}. */
+        seenFrom: function(p, cell) {
+            const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell},
+                murky = this.world.gases.size > 0, cells = [], hidden = [];
+            for (const c of this.cellsNear(p, look.vision)) {
+                if (this.canSee(p, c, c.way, look)) {
+                    cells.push(this.key(c.x, c.y));
+                } else if (murky && this.canSee(p, c, c.way, {...look, clear:true})) {
+                    hidden.push(this.key(c.x, c.y));
+                }
+            }
+            return {cells, hidden};
         },
         
         /*  Your pieces with a trait for it (see Traits.js, stoneSense; not asleep) come to know
@@ -126,7 +129,7 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.world.version, this.world.airs,
+                key = [this.world.looks, this.world.airs,
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), from:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
@@ -173,7 +176,7 @@
                 out.push({x:p.x, y:p.y, piece:p});
                 if (!bridges.byId.size) continue;
                 const r = this.visionOf(p);
-                for (const b of bridges.byId.values()) {
+                for (const b of pkg.bridges.near(bridges, p)) {
                     if (b.twin && b.cells.some(c => hexDist(p, c) <= r)) {
                         out.push({x:p.x + b.move[0], y:p.y + b.move[1], piece:p});
                     }
@@ -252,9 +255,27 @@
             sightTop), air (see Gases.airThrough)}), clear (true to see through what's in the
             air, not given else)}. */
         lookOf: function(a) {
-            return {
-                vision:this.visionOf(a), eye:this.eyeOf(a),
-                cell:(x, y) => ({through:this.seeThrough(x, y), ground:this.sightTop(x, y), air:this.airThrough(x, y)})
+            return {vision:this.visionOf(a), eye:this.eyeOf(a), cell:(x, y) => this.cellLook(x, y)};
+        },
+        
+        /** @private How cell (x, y) looks (see lookOf); and a cell(x, y) that remembers it for
+            each it's asked of, for as long as it's used (while World.looks and airs are as
+            they were), near cell at ({x, y}, if given). */
+        cellLook: function(x, y) {
+            return {through:this.seeThrough(x, y), ground:this.sightTop(x, y), air:this.airThrough(x, y)};
+        },
+        cellLooks: function(at) {
+            const cells = new Map(), {key} = keysNear(at?.x ?? 0, at?.y ?? 0);
+            return (x, y) => {
+                const k = key(x, y);
+                let v = cells.get(k);
+                if (v === undefined) {
+                    v = this.cellLook(x, y);
+                    // (An updraft's goes by whether it blows, and anything's on it: see sightTop)
+                    const f = this.world.fixtures.get(this.key(x, y));
+                    if (!(f && this.fixtureType(f).lifts)) cells.set(k, v);
+                }
+                return v;
             };
         },
         
@@ -262,7 +283,7 @@
             map's base: open ground's top; none (-Infinity) on a wall or a hole, which a line
             passes as its opacity lets it (see seeThrough). */
         sightTop: function(x, y) {
-            // (A ramp's deck: see Fixtures.js, ramp)
+            // (A ramp's deck: see FixtureKinds.js, ramp)
             const ramp = this.rampAt(x, y), lift = ramp ? null : this.liftAt(x, y);
             if (ramp) return this.rampTop(ramp) / STEPS;
             if (lift && this.pieceAt(x, y)) return this.liftTop(lift) / STEPS; // (what's on an updraft: see Winds.js)
@@ -297,7 +318,7 @@
         // The line of fire from piece a to cell b (a shot, a throw, or a reach past the
         // cells next to it: see Attacks.js): null if it's blocked, else {pieces, cover},
         // the pieces in the way and the cover of the fixtures in the way (see
-        // Fixtures.js: cover). A cell blocks it if it's a wall, nothing can be seen
+        // FixtureKinds.js: cover). A cell blocks it if it's a wall, nothing can be seen
         // through it (a shut door), or its ground is above the line from a's eyes to the
         // middle of what's on b (see aimTop); along an edge the better of the cells on
         // either side counts (one not blocking, then one with less in the way). The end
@@ -341,7 +362,8 @@
             return (wall ? 1 - (this.solidOf(wall)?.opacity ?? 100) / 100 : 1) * (f ? 1 - this.fixtureOpacity(f) / 100 : 1);
         },
         
-        // Whether cell (x, y) is in your sight (everything is, without fog).
+        // Whether cell (x, y) is in your sight (everything is, without fog). (For many, ask
+        // cellsInSight once.)
         inSight: function(x, y) {
             const sight = this.cellsInSight();
             return !sight || sight.has(this.key(x, y));

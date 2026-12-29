@@ -18,8 +18,8 @@
     Explore goes out of its way (see detoursFor), up to the exploreDetour
     rule's steps (8), for what it would pick up (on the ground, more of what it
     auto-collects, gold always, or a corpse it hasn't looked in: see Collect.js, which picks
-    it up once it's next to it) and, while any of its swarm is hurt, a heal tile; Go to
-    doesn't (it's in haste). */
+    it up once it's next to it) and for a heal tile, if it's hurt; Go to doesn't (it's in
+    haste). */
 (pkg => {
     'use strict';
     
@@ -174,23 +174,27 @@
         /*  The cells piece p, exploring, would go out of its way to, if they're near enough
             (their keys): on or next to ground you've seen with something it would collect
             (see _collectOn; next to it, only one it would be in reach of from there: see
-            Terrain.reachOf), or, while any of its swarm (its whole tree) is hurt, a heal
-            tile you know of with something left in it. */
+            Terrain.reachOf), but with an enemy in sight, when nothing's collected (see
+            Collect.canCollect: it'd go to and fro by it for ever); or a heal tile you know of,
+            with something left in it, that would heal somebody hurt: p itself, or, if it
+            heals round it too, one of its swarm (its whole tree) near it. */
         detoursFor: function(p) {
             const reach = this.gameMap.rules.exploreDetour ?? 0,
                 goals = new Set();
             if (reach > 0) {
                 let top = p;
                 while (this.parent(top)) top = this.parent(top);
-                const hurt = this.group(top).some(q => this.isHurt(q)),
+                const hurt = this.group(top).filter(q => this.isHurt(q)),
+                    // (Who goes onto it, and one that heals round it, those near it)
+                    heals = f => hurt.some(q => q === p || this.cellDist(q, f) <= (this.fixtureType(f).area.radius || -1)),
                     near = c => Math.max(Math.abs(c.x - p.x), Math.abs(c.y - p.y)) <= reach + 1;
-                for (const f of hurt ? this.gameMap.fixtures.values() : []) {
+                for (const f of hurt.length ? this.gameMap.fixtures.values() : []) {
                     if (f.type === FIXTURE_HEAL && near(f) && this.fixtureAt(f.x, f.y) === f &&
-                        (f.pool == null || f.pool > 0)) {
+                        (f.pool == null || f.pool > 0) && heals(f)) {
                         goals.add(this.key(f.x, f.y));
                     }
                 }
-                const stacks = this.collectingStacks(p);
+                const stacks = this.enemyInSight() ? [] : this.collectingStacks(p);
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
                         for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) {

@@ -139,13 +139,20 @@ test('coins and debris on the ground stand up in the scene; icons lie flat on it
                 return scene.lines;
             };
         V.stopPan();
-        const none = lay(['dagger', 1]);
+        const none = lay(['dagger', 1]),
+            // (What its tile was last drawn from: a new list each time it's drawn)
+            drawn = () => hc.glBoard.tiles.at.get('lies' + hc.cellKey(c.x + 1, c.y)).same;
         out.coins = lay(['gold_coin', 20]) - none;
+        const was = drawn(), {builds} = scene;
+        out.again = lay(['gold_coin', 20]) - none;
+        out.kept = drawn() === was && scene.builds > builds;
         out.rock = lay(['rock', 1]) - none;
+        out.anew = drawn() !== was;
         return out;
     });
-    // (Six points a line: a cylinder of 24 sides has 3 a side; a pyramid has 6)
-    expect(r).toEqual({coins:24 * 3 * 6, rock:6 * 6});
+    // (Six points a line: a cylinder of 24 sides has 3 a side; a pyramid has 6. The scene made
+    // again with the same there, its tile's not drawn again)
+    expect(r).toEqual({coins:24 * 3 * 6, again:24 * 3 * 6, kept:true, rock:6 * 6, anew:true});
 });
 
 test('without its context the board waits for it, then draws again; if drawing goes wrong, it says so, once, and goes on when it can', async ({page}) => {

@@ -42,9 +42,12 @@
         // One of what a keeper makes, as the data has it (see above), made usable, or null
         parseMake = v => {
             const into = pkg.isObj(v) ? pkg.Items.parseItemList(v.into) : null, n = v?.n ?? 1;
-            return into?.length && into.every(e => e.kind) && text(v.name) && text(v.takes) && isTexts(v.with) && v.with.length && Number.isInteger(n) && n >= 1 ?
-                {name:v.name, takes:v.takes, with:[...v.with], n, into} : null;
+            return into?.length && into.every(e => e.kind) && text(v.name) && text(v.takes) && isTexts(v.with) && v.with.length &&
+                Number.isInteger(n) && n >= 1 ? {name:v.name, takes:v.takes, with:[...v.with], n, into} : null;
         },
+        
+        // What's made, times over, in words
+        timesOf = (times, what) => times > 1 ? i18n('keeper-times', times, what) : what,
         
         // What a list of items (see Items.parseItemList) is worth, as new, the most of each
         worthOf = list => list.reduce((sum, {kind, count, contents}) => {
@@ -56,10 +59,12 @@
         doesn't make sense. */
     pkg.parseKeeper = v => {
         if (v === undefined || v === null) return null;
-        const mends = v.mends ?? [], crafts = v.crafts ?? [], makes = Array.isArray(v.makes ?? []) ? (v.makes ?? []).map(parseMake) : [null];
-        return pkg.isObj(v) && [v.name, v.species, v.background].every(text) && Number.isInteger(v.level) && v.level >= 1 &&
-            [v.says, v.does].every(s => s === undefined || text(s)) && isTexts(mends) && isTexts(crafts) && makes.every(Boolean) && mends.length + makes.length + crafts.length > 0 ?
-            {name:v.name, species:v.species, background:v.background, level:v.level, says:v.says ?? '', does:v.does ?? '', mends:[...mends], makes, crafts:[...crafts]} : undefined;
+        const {name, species, background, level, says, does} = v, mends = v.mends ?? [], crafts = v.crafts ?? [],
+            makes = Array.isArray(v.makes ?? []) ? (v.makes ?? []).map(parseMake) : [null];
+        return pkg.isObj(v) && [name, species, background].every(text) && Number.isInteger(level) && level >= 1 &&
+            [says, does].every(s => s === undefined || text(s)) && isTexts(mends) && isTexts(crafts) && makes.every(Boolean) &&
+            mends.length + makes.length + crafts.length > 0 ?
+            {name, species, background, level, says:says ?? '', does:does ?? '', mends:[...mends], makes, crafts:[...crafts]} : undefined;
     };
     
     pkg.Keepers = new JS.Module('Keepers', {
@@ -84,6 +89,31 @@
             return f ? this.fixtureType(f).keeper : null;
         },
         
+        // ---- What they do for gold ----
+        /** @private Why piece p can't have keeper q do anything: 'over', 'player' (not yours, or
+            not next to them), or ''. */
+        _keeperWhy: function(p, q) {
+            return this.over ? 'over' : !this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q ? 'player' : '';
+        },
+        
+        /** @private What a keeper asks piece p for something, in gold: the rule with this id's, of
+            vars and what p's Haggle comes to; at least 1. */
+        _keeperPrice: function(p, rule, vars) {
+            return Math.max(1, Math.round(this.rule(rule, {...vars, haggle:this.skillValue(p, SKILL_HAGGLE)})) || 0);
+        },
+        
+        /** @private Piece p has keeper q do job(), if there's no problem (why not, or ''): {price,
+            what (what's done or made, in words), does() (does it)}; paid for first, and logged,
+            as kind. Returns whether it was done. */
+        _commission: function(p, q, problem, kind, job) {
+            return this.doAction(p, !problem, false, () => {
+                const {price, what, does} = job();
+                this.removeKind(p, ITEM_GOLD, price);
+                does();
+                this.logCombat({kind, a:this.whoOf(p), who:q.name, what, price});
+            });
+        },
+        
         // ---- Mending ----
         /*  What keeper q could mend for piece p of yours: [{p (whose it is: p first), items (what
             it has that's worn, equipped first, then the most worn first)}], those with any. */
@@ -101,31 +131,29 @@
         mendPrice: function(p, it) {
             const own = {...it, inventory:undefined}, // (not what's in it)
                 [value, worth] = [{...own, durability:undefined}, own].map(i => this.itemValue(i) ?? 0);
-            return Math.max(1, Math.round(this.rule('mendPrice', {
-                value, worth, durability:this.durabilityOf(it), haggle:this.skillValue(p, SKILL_HAGGLE)
-            })) || 0);
+            return this._keeperPrice(p, 'mendPrice', {value, worth, durability:this.durabilityOf(it)});
         },
+        
+        /*  What mending items costs piece p, all of them. */
+        mendCost: function(p, items) {return items.reduce((n, it) => n + this.mendPrice(p, it), 0);},
         
         /*  Why piece p can't have keeper q mend items (some of mendable's, all of them or
             none): '' if it can, else 'over', 'player' (not yours, or not next to them), 'missing'
             (nothing, or something that isn't there to mend) or 'gold'. */
         mendProblem: function(p, q, items) {
-            if (this.over) return 'over';
-            if (!this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q) return 'player';
-            const all = new Set(this.mendable(p, q).flatMap(o => o.items));
-            return !items.length || !items.every(it => all.has(it)) ? 'missing' :
-                this.countOf(p, ITEM_GOLD) < items.reduce((n, it) => n + this.mendPrice(p, it), 0) ? 'gold' : '';
+            const why = this._keeperWhy(p, q), all = why ? null : new Set(this.mendable(p, q).flatMap(o => o.items));
+            return why || (!items.length || !items.every(it => all.has(it)) ? 'missing' :
+                this.countOf(p, ITEM_GOLD) < this.mendCost(p, items) ? 'gold' : '');
         },
         
         /*  Piece p has keeper q mend items, if it can (see above). Returns whether it did. */
         playerMend: function(p, q, items) {
-            return this.doAction(p, !this.mendProblem(p, q, items), false, () => {
-                const price = items.reduce((n, it) => n + this.mendPrice(p, it), 0),
-                    names = items.map(it => this.itemName({...it, durability:undefined}));
-                this.removeKind(p, ITEM_GOLD, price);
-                for (const it of items) this.setDurability(it, pkg.durability.WHOLE);
-                this.logCombat({kind:'mend', a:this.whoOf(p), who:q.name, what:names.join(', '), price});
-            });
+            return this._commission(p, q, this.mendProblem(p, q, items), 'mend', () => ({
+                price:this.mendCost(p, items), what:items.map(it => this.itemName({...it, durability:undefined})).join(', '),
+                does:() => {
+                    for (const it of items) this.setDurability(it, pkg.durability.WHOLE);
+                }
+            }));
         },
         
         // ---- Making ----
@@ -134,32 +162,30 @@
         
         /*  What having make made once costs piece p, in gold. */
         makePrice: function(p, make) {
-            return Math.max(1, Math.round(this.rule('makePrice', {
-                value:worthOf(make.into), worth:(pkg.items.get(make.with[0])?.value ?? 0) * make.n, haggle:this.skillValue(p, SKILL_HAGGLE)
-            })) || 0);
+            return this._keeperPrice(p, 'makePrice', {value:worthOf(make.into), worth:(pkg.items.get(make.with[0])?.value ?? 0) * make.n});
         },
         
         /*  Why piece p can't have keeper q make make, times over: '' if it can, else 'over',
             'player' (not yours, or not next to them), 'missing' (they don't make it), 'short'
             (it hasn't what it takes) or 'gold'. */
         makeProblem: function(p, q, make, times = 1) {
-            return this.over ? 'over' : !this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q ? 'player' :
-                !this.keeperOf(q).makes.includes(make) ? 'missing' : !(times >= 1) || this.makeCount(p, make) < times ? 'short' :
-                this.countOf(p, ITEM_GOLD) < times * this.makePrice(p, make) ? 'gold' : '';
+            return this._keeperWhy(p, q) || (!this.keeperOf(q).makes.includes(make) ? 'missing' :
+                !(times >= 1) || this.makeCount(p, make) < times ? 'short' :
+                this.countOf(p, ITEM_GOLD) < times * this.makePrice(p, make) ? 'gold' : '');
         },
         
         /*  Piece p has keeper q make make, times over, if it can (see above): it's given to p
             (what it can't carry falls under it). Returns whether it did. */
         playerMake: function(p, q, make, times = 1) {
-            return this.doAction(p, !this.makeProblem(p, q, make, times), false, () => {
-                const price = times * this.makePrice(p, make);
-                this.removeKind(p, ITEM_GOLD, price);
-                let left = times * make.n;
-                for (const kind of make.with) left -= this.removeKind(p, kind, left);
-                // (All at once, so they stack)
-                this.giveRolled(p, Array(times).fill(make.into).flat(), () => 0);
-                this.logCombat({kind:'made', a:this.whoOf(p), who:q.name, what:times > 1 ? i18n('keeper-times', times, make.name) : make.name, price});
-            });
+            return this._commission(p, q, this.makeProblem(p, q, make, times), 'made', () => ({
+                price:times * this.makePrice(p, make), what:timesOf(times, make.name),
+                does:() => {
+                    let left = times * make.n;
+                    for (const kind of make.with) left -= this.removeKind(p, kind, left);
+                    // (All at once, so they stack)
+                    this.giveRolled(p, Array(times).fill(make.into).flat(), () => 0);
+                }
+            }));
         },
         
         // ---- Crafts ----
@@ -181,18 +207,17 @@
             gold. */
         orderPrice: function(p, craft, hide) {
             const worth = (kind, count) => this.itemValue(this.setHide({kind, count}, hide)) ?? 0;
-            return Math.max(1, Math.round(this.rule('makePrice', {
+            return this._keeperPrice(p, 'makePrice', {
                 value:craft.into.reduce((n, e) => n + worth(e.kind, e.count[1]), 0),
-                worth:Object.entries(craft.from).reduce((n, [kind, count]) => n + worth(kind, count), 0),
-                haggle:this.skillValue(p, SKILL_HAGGLE)
-            })) || 0);
+                worth:Object.entries(craft.from).reduce((n, [kind, count]) => n + worth(kind, count), 0)
+            });
         },
         
         /*  Why piece p can't have keeper q do craft with leather of hide, times over: '' if it
             can, else as makeProblem. */
         orderProblem: function(p, q, craft, hide, times = 1) {
-            if (this.over) return 'over';
-            if (!this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q) return 'player';
+            const why = this._keeperWhy(p, q);
+            if (why) return why;
             const {tans, works} = this.leatherWork(p, q);
             return !(times >= 1) || !Object.entries(craft.from).every(([kind, n]) => this.countOf(p, kind, hide) >= times * n) ? 'short' :
                 ![...tans, ...works].some(o => o.hide === hide && o.crafts.includes(craft)) ? 'missing' :
@@ -202,13 +227,13 @@
         /*  Piece p has keeper q do craft with leather of hide, times over, if it can (see above):
             it's given what's made. Returns whether it did. */
         playerOrder: function(p, q, craft, hide, times = 1) {
-            return this.doAction(p, !this.orderProblem(p, q, craft, hide, times), false, () => {
-                const price = times * this.orderPrice(p, craft, hide), what = this.craftLabels(craft, hide).into;
-                this.removeKind(p, ITEM_GOLD, price);
-                for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, times * n, p, hide);
-                this.giveRolled(p, Array(times).fill(craft.into).flat(), () => 0, 1, null, hide);
-                this.logCombat({kind:'made', a:this.whoOf(p), who:q.name, what:times > 1 ? i18n('keeper-times', times, what) : what, price});
-            });
+            return this._commission(p, q, this.orderProblem(p, q, craft, hide, times), 'made', () => ({
+                price:times * this.orderPrice(p, craft, hide), what:timesOf(times, this.craftLabels(craft, hide).into),
+                does:() => {
+                    for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, times * n, p, hide);
+                    this.giveRolled(p, Array(times).fill(craft.into).flat(), () => 0, 1, null, hide);
+                }
+            }));
         }
     });
 })(hc);

@@ -1,5 +1,5 @@
 /*  Creature generators' spawning (Maynard, 12-11, after Gauntlet's generators): a
-    fixture whose kind has a spawner (see Fixtures.js: spawner) makes enemies near it while
+    fixture whose kind has a spawner (see FixtureKinds.js: spawner) makes enemies near it while
     one of your pieces is near, till it's broken. Each map has one of these
     for all of its own (GameMap.localizedSpawnGenerator), working in its cells as its spawn
     generator does (see MapComponent.js), that gives each its turn (tick: see

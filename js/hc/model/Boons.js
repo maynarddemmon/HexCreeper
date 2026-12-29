@@ -59,13 +59,14 @@
         /*  The boons piece p's traits give those it leads, before its boon size: a Map (see
             parseBoon), the best of each. */
         boonsGiven: function(p) {
-            return this.keptOf(p, 'boons', () => {
-                const boons = new Map();
+            const kept = this.keptOf(p); // (see Traits.js)
+            if (!kept.boons) {
+                kept.boons = new Map();
                 for (const id of this.traitIds(p)) {
-                    for (const [k, n] of pkg.traitById(id)?.boon ?? []) if (!(boons.get(k) >= n)) boons.set(k, n);
+                    for (const [k, n] of pkg.traitById(id)?.boon ?? []) if (!(kept.boons.get(k) >= n)) kept.boons.set(k, n);
                 }
-                return boons;
-            });
+            }
+            return kept.boons;
         },
         
         /*  Piece p's boon size, and how far its boons reach (hexes): the boonSize and

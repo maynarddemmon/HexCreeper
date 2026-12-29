@@ -188,6 +188,39 @@ for (const [from, others] of [['caverns_2', ['caverns_1', 'caverns_3', 'ice_cave
     });
 }
 
+test('games where a bridge\'s way in wound back into its own rock, shut in, and where no cavern came up for a temple: each has a way on foot to every bridge, and its temple (Maynard, 12-29)', async ({page}) => {
+    await startGame(page);
+    const r = await page.evaluate(games => new Promise(done => {
+        const out = [];
+        const next = () => {
+            const [id, seed] = games[out.length] ?? [];
+            if (!id) {
+                done(out);
+                return;
+            }
+            hc.maps.loadMap(id, m => {
+                hc.app.startMap(m, seed, null);
+                const g = hc.app.game, map = g.gameMap, c = g.getPlayerCore(), reached = new Set([g.key(c.x, c.y)]), todo = [[c.x, c.y]];
+                while (todo.length) {
+                    for (const [x, y] of g.neighbors(...todo.pop())) {
+                        const k = g.key(x, y);
+                        if (reached.has(k) || g.mapAt(x, y) !== map || !map.tileGenerator.isMade(x - map.origin[0], y - map.origin[1]) || g.isWall(x, y) || g.isHole(x, y)) continue;
+                        reached.add(k);
+                        todo.push([x, y]);
+                    }
+                }
+                out.push([
+                    [...map.bridges.byId.values()].filter(b => !b.cells.some(q => g.neighbors(q.x, q.y).some(([x, y]) => reached.has(g.key(x, y))))).map(b => b.id),
+                    map.placeOf('temple/altar') !== null
+                ]);
+                next();
+            });
+        };
+        next();
+    }), [['ice_caverns_2', 1048], ['ice_caverns_1', 1007]]);
+    expect(r).toEqual([[[], true], [[], true]]);
+});
+
 test('reavers have the swords they\'re meant to: goblins short ones, hobgoblins long, orcs great', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await page.evaluate(() => {

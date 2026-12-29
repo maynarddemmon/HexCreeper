@@ -2,6 +2,22 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-29
+
+- Big files split, with nothing playing differently: the info panel, and what the character sheet says of a piece, are out of `App.js` (`InfoPanel.js`, `SheetRows.js`), and the checks that all the data names is there out of `Maps.js` (`DataCheck.js`), a table, a line for each. What kinds of item and fixture there are, and what each can have, is out of `Items.js` and `Fixtures.js` (`ItemKinds.js`, `FixtureKinds.js`), and the board's shaders out of `RenderGL.js` (`RenderShaders.js`).
+- Tidying, with nothing playing differently: talking to someone for hire and to a keeper are one kind of dialog (`TalkDialog.js`), all a keeper does for gold goes one way (`Keepers._commission`), a map is laid out in one place, the first and the rest (`Game._layOut`), and the rock round a bridge or a layout put out in it is kept in one (`CavernsTileGenerator.sealRound`).
+- **Quicker turns** (Maynard, 12-29): in the caverns, a turn takes about half to two thirds of the time it did, a crowded one three quarters, and with many maps visited, half. What could hurt on each cell, what each of your pieces sees and what each creature's traits come to are worked out again only when what they go by changes; what wanders, or goes for food or metal, looks only as far as it has to; and nothing in a turn goes through every map you've been to for one map's. The whole save was read again each turn too, for the Save button's tooltip: now once. The character sheet and the Inventory open in about two thirds of the time, and the board, put together again each turn and as you point at things, takes three quarters of what it did. Everything plays as it did (see [Fog of war](design/fog-of-war.md), [Enemy pathing](design/enemy-pathing.md), [Maps](design/maps.md)).
+- **A second pass over the code** (Maynard, 12-29): what's changed since the first (12-26) read again closely, the rest looked through, and thousands of turns played by scripts. Fixed:
+  - A chest a cavern hides its hoard in, broken open, was back whole when the game was loaded, hoard and all; and so was an altar, or a font, a map's file puts somewhere.
+  - Explore, set going with an enemy in sight that hadn't noticed you, went to and fro by a corpse it hadn't looked in for ever, or stopped next to what it would collect. With an enemy in sight, it leaves both. Nor does it go for a heal tile for somebody it wouldn't heal; and going round and round, for whatever reason, it stops and says so.
+  - A follower fighting by itself went for an enemy that hadn't noticed you, and so its band, if that was easier to kill.
+  - What a corpse wore counted as worn by who picked it up: in the way of what they'd equip, and drawn on them in the Inventory.
+  - Fire's 3 more damage to a Skagolir or an Ixskagol was a critical wound, each time, so it came off its max HP too; now it's an ordinary one.
+  - Pointed at, a smoky fire was said to leave less air than there is to breathe: what the fire takes up counts.
+  - On the tavern's board, what a follower is ran into a longer name than the town's are; and there and in the character sheet's title, a name with `<` or `&` in it wasn't as it was typed.
+  - About one cavern level in seven hundred was made wrong (1,400 made, to look; none of 1,900 since): a bridge's way in could wind back into the rock round it, so whoever came down it was shut in; and a map could be without its temple, and so its goal. Those made already stay as they are.
+  - God mode's `gm.revealMap` and `gm.checkReach` left out temples far out in the rock.
+
 ## 2026-12-28
 
 - **Odda makes things of hides** (Maynard, 12-28): the leatherworker tans raw hides, and makes boots, gloves, armor and the rest of leather, for gold (see [People](design/people.md)).

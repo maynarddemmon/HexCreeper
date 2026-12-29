@@ -31,11 +31,10 @@
 (pkg => {
     'use strict';
     
-    const {Subtypes, check} = pkg,
+    const {Subtypes, check, isObj} = pkg,
         FINE = 'fine', BEST = 'masterwork', BEST_OF = 'feyrugda', // (grades' ids, and an item's)
         BEST_HARDER = 6,
-        isId = v => typeof v === 'string' && !!v,
-        isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+        isId = v => typeof v === 'string' && !!v;
     
     pkg.crafts = new Subtypes('craft', (r, id, at = check.problems()) => {
         const skills = Array.isArray(r.skill) ? r.skill : [r.skill],
@@ -52,7 +51,10 @@
             ['into', !!into?.length, 'should be ' + pkg.Items.parseItemList.says],
             ['spoiled', !!spoiled, 'should be ' + pkg.Items.parseItemList.says],
             ['difficulty', Number.isFinite(r.difficulty), 'should be a number']
-        ]) ? {skills:[...skills], workshop:r.workshop ?? false, kit:!!r.kit, masterwork:!!r.masterwork, best:false, refines:!!r.refines, tans:!!r.tans, from:{...r.from}, into, spoiled, difficulty:r.difficulty} : null;
+        ]) ? {
+            skills:[...skills], workshop:r.workshop ?? false, kit:!!r.kit, masterwork:!!r.masterwork, best:false, refines:!!r.refines, tans:!!r.tans,
+            from:{...r.from}, into, spoiled, difficulty:r.difficulty
+        } : null;
     });
     
     /*  The crafts that make something BEST, beside those that can (see above), once they're
@@ -91,12 +93,10 @@
         },
         
         /*  Why piece p can't try craft id, with what's of hide (see craftHide): '' if it can,
-            else 'over', 'player', 'missing' (no
-            such craft), 'untrained', 'short' (it doesn't carry all it takes), 'place' (it takes a
-            kind of fixture, and there's none next to it), 'forge' (it takes a
-            workshop, and there's none next to it), 'kit' (that, or a
-            kit), 'vessel' (it makes a fluid, and there's not
-            the room for it) or 'ap'. */
+            else 'over', 'player', 'missing' (no such craft), 'untrained', 'short' (it doesn't
+            carry all it takes), 'place' (it takes a kind of fixture, and there's none next to it),
+            'forge' (it takes a workshop, likewise), 'kit' (that, or a kit), 'vessel' (it makes a
+            fluid, and there's not the room for it) or 'ap'. */
         craftProblem: function(p, id, hide) {
             const craft = pkg.crafts.get(id), of = craft && p ? this.craftHide(p, craft, hide) : null;
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !craft ? 'missing' :
@@ -141,10 +141,10 @@
             };
         },
         
-        /*  Piece p tries craft id, with what's of hide (see craftHide), if it can (see craftProblem), for an action: what it takes
-            is used up either way (but failing, with a trait for it: see Traits.js, thrifty).
-            On a critical success, what can be well made is (see above). Logged, and shown.
-            Returns whether it tried. */
+        /*  Piece p tries craft id, with what's of hide (see craftHide), if it can (see
+            craftProblem), for an action: what it takes is used up either way (but failing, with a
+            trait for it: see Traits.js, thrifty). On a critical success, what can be well made is
+            (see above). Logged, and shown. Returns whether it tried. */
         playerCraft: function(p, id, hide) {
             return this.doAction(p, !this.craftProblem(p, id, hide), null, () => {
                 const craft = pkg.crafts.get(id), of = this.craftHide(p, craft, hide), {from, into:what} = this.craftLabels(craft, of),

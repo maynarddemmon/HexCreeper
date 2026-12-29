@@ -27,11 +27,12 @@
             pretty: record => prettyFormatJSON(record)
         },
         
-        /*  A save record of the game as it is now, written out in a format. */
-        writeRecord = (game, format) => FORMATS[format]({
+        /*  A save record of the game as it is now, written out in a format, saved at savedAt
+            (an ISO string: now, if not given). */
+        writeRecord = (game, format, savedAt = new Date().toISOString()) => FORMATS[format]({
             version:SAVE_FORMAT_VERSION,
             format,
-            savedAt:new Date().toISOString(),
+            savedAt,
             data:game.exportToObj()
         }),
         
@@ -61,14 +62,16 @@
         initialize: function(game, storageKey=DEFAULT_STORAGE_KEY) {
             this.game = game;
             this.storageKey = storageKey;
+            this._savedAt = undefined; // when the last save was, once it's been read (null: there's none)
         },
         
         
         // Accessors ///////////////////////////////////////////////////////////
-        /*  The Date of the last save, or null if there is no save. */
+        /*  The Date of the last save, or null if there is no save. (Read from the save only
+            once: it's asked for each turn, and reading a big one takes longer than the turn.) */
         getLastSavedDate: function() {
-            const savedAt = readStorage(this.storageKey)?.savedAt;
-            return savedAt ? new Date(savedAt) : null;
+            if (this._savedAt === undefined) this._savedAt = readStorage(this.storageKey)?.savedAt ?? null;
+            return this._savedAt ? new Date(this._savedAt) : null;
         },
         
         hasSave: function() {return readStorage(this.storageKey) != null;},
@@ -79,9 +82,10 @@
             Game.markSaved), whether the game could be saved now or not (see Game.canSave:
             that's the caller's to check). */
         save: function() {
-            const was = this.game.markSaved();
+            const was = this.game.markSaved(), at = new Date().toISOString();
             try {
-                localStorage.setItem(this.storageKey, writeRecord(this.game, 'compact'));
+                localStorage.setItem(this.storageKey, writeRecord(this.game, 'compact', at));
+                this._savedAt = at;
                 return true;
             } catch (err) {
                 console.error('Save failed', err);
@@ -137,6 +141,7 @@
         },
         
         clear: function() {
+            this._savedAt = undefined;
             try {
                 localStorage.removeItem(this.storageKey);
             } catch (err) {

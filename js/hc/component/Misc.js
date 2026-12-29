@@ -4,7 +4,7 @@
     const {Class:JSClass} = JS,
         
         M = myt,
-        {View, Text, ResizeLayout, SizeToParent} = M,
+        {View, PlainText, ResizeLayout, SizeToParent} = M,
         
         {
             clamp,
@@ -77,7 +77,7 @@
             const headerView = this._headerView = new WideView(this, {
                 ignorePlacement:true, height:headerHeight, bgColor:colorPanelHeader
             });
-            (this._titleView = new Text(headerView, {
+            (this._titleView = new PlainText(headerView, {
                 valign:'middle',
                 text:title, tooltip:title, textColor:colorText, fontSize:fontSizeVeryLarge, layoutHint:1
             })).enableEllipsis();
@@ -95,7 +95,7 @@
         setTitle: function(v, tooltip) {
             const titleView = this.getTitleView();
             titleView.setText(v);
-            titleView.setTooltip(tooltip ?? pkg.stripMarkup(v));
+            titleView.setTooltip(tooltip ?? v);
         },
         
         getHeaderView: function() {return this._headerView;},

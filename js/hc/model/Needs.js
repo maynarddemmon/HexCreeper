@@ -11,7 +11,7 @@
     Each goes down (its ticks are added: they're below 0) at the end of every turn
     (thirstTurnTick: housekeeping, before action points come back) and for every action
     point a piece spends (thirstApTick, times the points: see Combat.spend). Drinking
-    raises thirst and eating hunger (an item's quench and satiates: see Items.js), and
+    raises thirst and eating hunger (an item's quench and satiates: see ItemKinds.js), and
     resting and sleeping fatigue (see Rest and Sleep, below).
     
     What drinking and eating add to thirst and hunger counts for more the emptier they are
@@ -80,14 +80,11 @@
             NumericStat, AbsoluteMaxModifier,
             STATS, NEEDS, VITAL_UNIT, AP_UNIT,
             EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, EFFECT_RESTLESS, EFFECT_WAKEFUL,
-            EFFECT_FOCUSING, EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, approach, DAMAGE_BLUDGEONING
+            EFFECT_FOCUSING, EFFECT_RALLYING, EFFECT_RALLIED, MODIFIER_WEARINESS, approach, capitalize, DAMAGE_BLUDGEONING
         } = pkg,
         
         /*  Weariness (see above): one to a stat, more of it merged in. */
         Weariness = new JS.Class('Weariness', AbsoluteMaxModifier, {isUnique:() => true}),
-        
-        // A need's name as it is in its rules' names: "Thirst"
-        cap = need => need[0].toUpperCase() + need.slice(1),
         
         NOTHING = Object.freeze(Object.fromEntries(STATS.map(s => [s, 0]))), // what a need in the middle does to stats
         
@@ -111,7 +108,7 @@
         /*  Need's bounds for piece p by its rules, in hundredths: {min, lower, upper, max},
             in that order (each at least the one before; see Vitals.vitalBounds). */
         needRuleBounds: function(p, need) {
-            const at = id => Math.round(VITAL_UNIT * this.needRule(id + cap(need), p)),
+            const at = id => Math.round(VITAL_UNIT * this.needRule(id + capitalize(need), p)),
                 min = at('min'),
                 lower = Math.max(min, at('lower')),
                 upper = Math.max(lower, at('upper'));

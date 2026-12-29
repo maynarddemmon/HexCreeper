@@ -392,18 +392,19 @@
             with lethal, only where it could well die (see Risks.riskAt). With known, as your
             pieces know it: with nobody where an enemy's lurking (see Stealth.js). */
         boardView: function(avoid = null, lethal = false, known = false) {
-            const // (Your pieces that are overloaded, or sleeping: see Items.isOverloaded, and
-                // Needs.js, Sleep)
-                overloaded = new Set(this.piecesOf('player').filter(p => this.isOverloaded(p) || this.isSleeping(p))
-                    .map(p => p.id)),
-                harmTo = avoid ? this.harmTo() : null,
+            const harmTo = avoid ? this.harmTo() : null,
                 hurts = (x, y) => harmTo(avoid, x, y, lethal);
             return {
                 posOf: id => {
                     const p = this.pieces.get(id);
                     return [p.x, p.y];
                 },
-                pinned: id => overloaded.has(id) || this.isPinned(this.pieces.get(id)),
+                // (One of yours that's overloaded, or sleeping, too: see Items.isOverloaded,
+                // and Needs.js, Sleep)
+                pinned: id => {
+                    const p = this.pieces.get(id);
+                    return this.isPinned(p) || p?.owner === 'player' && (this.isSleeping(p) || this.isOverloaded(p));
+                },
                 occupant: known ? (x, y) => this.knownAt(x, y)?.id : (x, y) => this.gameMap.board.get(this.key(x, y)),
                 open: avoid ? (x, y) => this.isOpen(x, y) && !hurts(x, y) : (x, y) => this.isOpen(x, y),
                 target: (id, x, y) => {

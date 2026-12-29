@@ -1,7 +1,7 @@
 (pkg => {
     'use strict';
     
-    const {cfg:{DATA_BASE_DIR}, isObj, ITEM_GOLD, FIXTURE_TYPES} = pkg,
+    const {cfg:{DATA_BASE_DIR}, isObj} = pkg,
         
         MAPS_DIR = DATA_BASE_DIR + 'gamemap/',
         LAYOUTS_DIR = DATA_BASE_DIR + 'layouts/',
@@ -193,378 +193,57 @@
                             return ok;
                         });
                         
+                        // What's wrong with what's being defined (problems: a list), said
+                        const say = (what, problems) => {
+                            for (const problem of problems) console.warn(what + ':', problem);
+                        };
                         // Rules
                         pkg.settings.setDefaultRules(data.rules);
-                        
                         // Damage types and their categories (before anything that does or stops damage)
                         pkg.damageTypes.define(data.damageTypes);
-                        for (const problem of pkg.Damage.defineCategories(data.damageCategories)) {
-                            console.warn('Damage:', problem);
-                        }
-                        
+                        say('Damage', pkg.Damage.defineCategories(data.damageCategories));
                         // Environs
                         pkg.solids.define(data.materials, data.solids);
                         pkg.surfaces.define(data.surfaces);
                         pkg.defineShadow(data.shadow);
                         pkg.gases.define(data.gases);
                         pkg.fixtures.define(data.fixtures);
-                        for (const f of pkg.fixtures.list()) {
-                            if (f.spores && !pkg.gases.get(f.spores.gas)) {
-                                console.warn('Fixture', f.id, 'releases gas', f.spores.gas, 'which there is none of');
-                            }
-                            if (f.emits && !pkg.gases.get(f.emits.gas)) {
-                                console.warn('Fixture', f.id, 'gives off gas', f.emits.gas, 'which there is none of');
-                            }
-                            if (f.destroyInto && !pkg.fixtures.get(f.destroyInto)) {
-                                console.warn('Fixture', f.id, 'leaves fixture', f.destroyInto, 'which there is none of');
-                            }
-                            if (f.decay?.into && !pkg.fixtures.get(f.decay.into)) {
-                                console.warn('Fixture', f.id, 'decays into', f.decay.into, 'which there is none of');
-                            }
-                        }
                         pkg.effects.define(data.effects);
                         // Gods (see Prayer.js: Maynard, 12-20)
                         pkg.gods.define(data.gods);
                         pkg.recipes.define(data.recipes);
                         pkg.crafts.define(data.crafts);
-                        
-                        // Items (after the materials they're made of; their categories first,
-                        // what they give their kinds)
-                        for (const problem of pkg.Items.defineCategories(data.itemCategories ?? [])) {
-                            console.warn('itemCategories:', problem);
-                        }
+                        // Items (after the materials they're made of; their categories first, what
+                        // they give their kinds): what wears (see Durability.js), how well what's worn
+                        // and wielded is made (see Quality.js), what leather's the hide of (see Hides.js)
+                        say('itemCategories', pkg.Items.defineCategories(data.itemCategories ?? []));
                         pkg.items.define(data.items);
-                        for (const it of pkg.items.list()) {
-                            if (it.boils && !pkg.gases.get(it.boils.gas)) {
-                                console.warn('Item', it.id, 'boils to gas', it.boils.gas, 'which there is none of');
-                            }
-                            if (it.sears && !pkg.items.get(it.sears.into)?.loose) {
-                                console.warn('Item', it.id, 'cools to', it.sears.into, 'which isn\'t a loose material');
-                            }
-                            if (it.blows && !pkg.gases.get(it.blows.gas)) {
-                                console.warn('Item', it.id, 'blows as gas', it.blows.gas, 'which there is none of');
-                            }
-                        }
-                        for (const g of pkg.gases.list()) {
-                            if (g.leaves && !pkg.items.get(g.leaves.kind)?.fluid) {
-                                console.warn('Gas', g.id, 'leaves', g.leaves.kind, 'which isn\'t a loose material or a fluid');
-                            }
-                        }
-                        // (What wears: see Durability.js)
-                        for (const problem of pkg.durability.define(data)) console.warn('Durability:', problem);
-                        // (How well what's worn and wielded is made: see Quality.js)
-                        for (const problem of pkg.qualities.define(data.itemQualities)) console.warn('Quality:', problem);
-                        // (What leather's the hide of: see Hides.js)
-                        for (const problem of pkg.hides.define(data.hides)) console.warn('Hides:', problem);
-                        // Liquids (see Liquids.js: after the items, their fluids)
-                        for (const problem of pkg.liquids.define(data)) console.warn('Liquids:', problem);
-                        for (const f of pkg.fixtures.list()) {
-                            for (const fluid of Object.keys(f.discharge?.pours ?? {})) {
-                                if (!pkg.items.get(fluid)?.fluid) console.warn('Fixture', f.id, 'pours', fluid, 'which is no fluid');
-                            }
-                            if (f.holds && !pkg.items.get(f.holds.fluid)?.fluid) {
-                                console.warn('Fixture', f.id, 'holds', f.holds.fluid, 'which is no fluid');
-                            }
-                            for (const id of f.offerings ?? []) {
-                                if (!pkg.items.get(id)?.fluid) console.warn('Fixture', f.id, 'takes offerings of', id, 'which is no fluid');
-                            }
-                        }
-                        for (const it of pkg.items.list()) {
-                            if (it.dissolves && !pkg.items.get(it.dissolves)) {
-                                console.warn('Item', it.id, 'dissolves as', it.dissolves, 'which there is none of');
-                            }
-                        }
-                        // What decays where (see Decayable.js: insideOf): each item category or
-                        // kind, fixture type or kind named, there is.
-                        const placeKnown = ({sort, id}) => id === null ||
-                                (sort === 'item' ? pkg.Items.categories().includes(id) || !!pkg.items.get(id) :
-                                    FIXTURE_TYPES.includes(id) || !!pkg.fixtures.get(id)),
-                            warnPlaces = (what, k) => {
-                                for (const p of [...k.decay?.insideOf ?? [], ...k.decay?.notInsideOf ?? []]) {
-                                    if (!placeKnown(p)) {
-                                        const place = p.sort + '.' + p.id;
-                                        console.warn(what, k.id, 'decays (or not) inside', place, 'which there is none of');
-                                    }
-                                }
-                            };
-                        for (const f of pkg.fixtures.list()) warnPlaces('Fixture', f);
-                        for (const it of pkg.items.list()) {
-                            warnPlaces('Item', it);
-                            if (it.decay?.into && !pkg.items.get(it.decay.into)) {
-                                console.warn('Item', it.id, 'decays into', it.decay.into, 'which there is none of');
-                            }
-                            // (What it gives, or cures: see Ailments.js)
-                            for (const id of [it.infects?.effect, ...it.cures].filter(Boolean)) {
-                                if (!pkg.effects.get(id)) console.warn('Item', it.id, 'gives or cures', id, 'which there is no effect of');
-                            }
-                            // (Cooked, and burnt: see Cooking.js)
-                            if (it.tatters && !pkg.items.get(it.tatters.into)) {
-                                console.error('Item ' + it.id + ' is left in tatters as no item', it.tatters.into);
-                            }
-                            for (const id of it.cooks ? [it.cooks.into, it.cooks.burnt] : []) {
-                                if (!pkg.items.get(id)) console.warn('Item', it.id, 'cooks into', id, 'which there is none of');
-                            }
-                            // (A torch, lit and put out: see Lighting.js)
-                            if (it.lights && !pkg.items.get(it.lights.into)?.lit) {
-                                console.warn('Item', it.id, 'lights into', it.lights.into, 'which isn\'t something lit');
-                            }
-                            if (it.lit && !pkg.items.get(it.lit.out)?.lights) {
-                                console.warn('Item', it.id, 'goes out into', it.lit.out, 'which isn\'t something to light');
-                            }
-                            if (it.category && !pkg.Items.categories().includes(it.category)) {
-                                console.warn('Item', it.id, 'has category', it.category, 'not in itemCategories');
-                            } else if (it.subcategory && pkg.Items.subcategoryCategory(it.subcategory) !== it.category) {
-                                console.warn('Item', it.id, 'has subcategory', it.subcategory, 'not one of its category\'s,',
-                                    it.category, '(see itemCategories)');
-                            }
-                        }
-                        // (What a recipe takes and makes: see Recipes.js)
-                        for (const r of pkg.recipes.list()) {
-                            for (const id of r.with) if (!pkg.items.get(id)) console.warn('Recipe', r.id, 'takes', id, 'which there is none of');
-                            for (const id of [r.in, r.into, r.spoiled]) {
-                                if (!pkg.items.get(id)?.fluid) console.warn('Recipe', r.id, 'takes or makes', id, 'which is no fluid');
-                            }
-                        }
+                        say('Durability', pkg.durability.define(data));
+                        say('Quality', pkg.qualities.define(data.itemQualities));
+                        say('Hides', pkg.hides.define(data.hides));
+                        // Liquids (see Liquids.js: after the items, their fluids), and surface mixes
+                        // (see Solids.js: after the liquids, their parts)
+                        say('Liquids', pkg.liquids.define(data));
                         pkg.addMasterworks(); // (see Crafts.js)
-                        for (const r of pkg.crafts.list()) {
-                            const unknown = [...Object.keys(r.from).filter(id => !pkg.items.get(id)), ...pkg.Items.unknownIn(r.into),
-                                ...pkg.Items.unknownIn(r.spoiled)];
-                            if (unknown.length) console.warn('Craft', r.id, 'takes or makes', unknown.join(', '), 'which there is none of');
-                            if (typeof r.workshop === 'string' && !pkg.fixtures.get(r.workshop)) {
-                                console.warn('Craft', r.id, 'takes fixture', r.workshop, 'which there is none of');
-                            }
-                        }
-                        for (const e of pkg.effects.list()) {
-                            for (const id of [e.wakesAt, e.rousableAt].filter(Boolean)) {
-                                if ((pkg.effects.get(id)?.bloodAlcohol ?? null) === null) {
-                                    console.warn('Effect', e.id, 'wakes at', id, 'which is no drink effect');
-                                }
-                            }
-                        }
-                        if (!pkg.items.get(ITEM_GOLD)) {
-                            console.warn('There is no gold: no item', ITEM_GOLD);
-                        }
-                        if (!pkg.items.get(pkg.ITEM_BANDAGE)) {
-                            console.warn('There are no bandages (for First Aid): no item', pkg.ITEM_BANDAGE);
-                        }
-                        if (!pkg.items.get(pkg.ITEM_LOCK_PICK)) {
-                            console.warn('There are no lock picks (for Lockpicking): no item', pkg.ITEM_LOCK_PICK);
-                        }
-                        for (const m of pkg.solids.getMaterials()) {
-                            for (const {kind} of m.debris) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Material', m.id, 'leaves debris', kind, 'which there is none of');
-                                }
-                            }
-                        }
-                        for (const f of pkg.fixtures.list()) {
-                            for (const {kind} of pkg.Items.listEntries(f.breaksInto ?? [])) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Fixture', f.id, 'breaks into item', kind, 'which there is none of');
-                                }
-                            }
-                            for (const {kind} of pkg.Items.listEntries(f.harvest?.items ?? [])) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Fixture', f.id, 'is harvested for item', kind, 'which there is none of');
-                                }
-                            }
-                        }
-                        // Surface mixes (see Solids.js: after the liquids, their parts), and what
-                        // leaves one or is made holding one
-                        for (const problem of pkg.defineSurfaceMixes(data)) console.warn('Surfaces:', problem);
-                        for (const [what, list, key] of [['Solid', pkg.solids.list(), 'leaves'],
-                            ['Fixture', pkg.fixtures.list(), 'leaves'], ['Surface', pkg.surfaces.list(), 'mix']]) {
-                            for (const s of list) {
-                                if (s[key] && !pkg.surfaceMix(s[key])) {
-                                    console.warn(what, s.id, key === 'mix' ? 'holds' : 'leaves', 'surface mix', s[key],
-                                        'which there is none of');
-                                }
-                            }
-                        }
-                        
+                        say('Surfaces', pkg.defineSurfaceMixes(data));
                         // Skills (after the items they're used with)
                         pkg.defineSkills(data.skills, data.skillGroups);
-                        pkg.warnSkills(Object.keys(data.rules?.untrainedPenalties ?? {}),
-                            'The untrainedPenalties rule');
-                        for (const r of [...pkg.recipes.list(), ...pkg.crafts.list()]) {
-                            for (const id of r.skills ?? [r.skill]) {
-                                if (!pkg.skills.get(id)) console.warn(pkg.crafts.get(r.id) === r ? 'Craft' : 'Recipe', r.id, 'takes the skill', id, 'which there is none of');
-                            }
-                        }
-                        for (const s of pkg.skills.list()) {
-                            for (const sub of s.subcategories) {
-                                if (!pkg.Items.subcategoryCategory(sub)) {
-                                    console.warn('Skill', s.id, 'has subcategory', sub, 'which no item category has');
-                                }
-                            }
-                        }
-                        if (pkg.durability.brokenWeapon() &&
-                            !pkg.Items.subcategoryCategory(pkg.durability.brokenWeapon().subcategory)) {
-                            console.warn('A broken weapon has subcategory', pkg.durability.brokenWeapon().subcategory,
-                                'which no item category has');
-                        }
-                        for (const it of pkg.items.list()) {
-                            if (pkg.needsSkill(it) && !pkg.subcategorySkill(it.subcategory)) {
-                                console.warn('Item', it.id, 'can be equipped, and has subcategory', it.subcategory,
-                                    'which no skill has');
-                            }
-                        }
-                        
-                        // (What lies about, by the items there are: see Litter.js)
+                        // What lies about, by the items there are (see Litter.js)
                         pkg.litter.define(data.litter);
-                        // Entities (their traits first: see Traits.js)
+                        // Entities (their traits first: see Traits.js; and their bodies' parts: see
+                        // Dolls.js)
                         pkg.traits.define(data.traits);
-                        for (const tr of pkg.traits.list()) {
-                            for (const field of ['resistance', 'armor', 'immunities']) {
-                                const bad = pkg.Damage.badKeys(tr[field]);
-                                if (bad.length) console.warn('Trait', tr.id, 'has', field, 'for', bad.join(', '), 'which are no damage types');
-                            }
-                        }
                         pkg.species.define(data.species);
-                        // (Their bodies' parts: see Dolls.js)
                         pkg.dolls.define(data.dolls);
-                        for (const problem of pkg.Slots.dollProblems()) console.warn(problem);
-                        // (An item's parts: innate, each with a slot of it to go in: Maynard, 12-15)
-                        for (const k of pkg.items.list()) {
-                            for (const {kind} of pkg.Items.listEntries(k.parts ?? [])) {
-                                if (!pkg.items.get(kind)?.innate) console.warn('Item', k.id, 'has part', kind, 'which isn\'t innate');
-                            }
-                        }
-                        for (const s of pkg.species.list()) {
-                            if (s.doll !== pkg.Slots.NO_DOLL && !pkg.dolls.get(s.doll)) {
-                                console.warn('Species', s.id, 'has doll', s.doll, 'which there is none of');
-                            }
-                        }
                         pkg.backgrounds.define(data.backgrounds);
                         // (Backgrounds are traits too, one set of ids: none giving itself)
                         pkg.checkTraitLoops();
                         pkg.checkTraitLiquids();
-                        for (const s of pkg.species.list()) pkg.warnTraits(s.traits, 'Species ' + s.id);
-                        for (const t of [...pkg.traits.list(), ...pkg.backgrounds.list()]) {
-                            const whose = (t.type === 'background' ? 'Background ' : 'Trait ') + t.id;
-                            pkg.warnTraits(t.traits, whose);
-                            pkg.warnTraits(pkg.boonTraits(t.boon), whose + '\'s boon');
-                            pkg.warnTraits(pkg.traitsRequired(t), whose + '\'s requires');
-                        }
-                        for (const sp of pkg.species.list()) {
-                            for (const {kind} of pkg.Items.listEntries(sp.body ?? [])) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Species', sp.id, 'has in its body', kind, 'which there is none of');
-                                }
-                            }
-                        }
-                        for (const s of pkg.species.list()) {
-                            for (const b of s.backgrounds ?? []) {
-                                if (!pkg.backgrounds.get(b)) console.warn('Species', s.id, 'allows background', b, 'which there is none of');
-                            }
-                            pkg.warnSkills([...s.trained, ...s.favored, ...s.attackSkill ? [s.attackSkill] : []], 'Species ' + s.id, s.playable);
-                            const {DEFAULT_CORPSE, NO_CORPSE} = pkg.Items,
-                                corpse = s.corpse ?? DEFAULT_CORPSE;
-                            if (corpse !== NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
-                                console.warn('Species', s.id, 'leaves corpse', corpse, 'which there is none of that holds things');
-                            }
-                            if (s.hide && !pkg.hides.get(s.hide)) console.warn('Species', s.id, 'has hide', s.hide, 'which there is none of');
-                            for (const {kind} of pkg.Items.listEntries(s.butchered?.items ?? [])) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Species', s.id, 'is butchered for item', kind, 'which there is none of');
-                                }
-                            }
-                        }
-                        for (const b of pkg.backgrounds.list()) {
-                            for (const s of b.species ?? []) {
-                                if (!pkg.species.get(s)) console.warn('Background', b.id, 'allows species', s, 'which there is none of');
-                            }
-                        }
                         pkg.character = (data.character !== undefined && pkg.parseCharacter(data.character, 'The data')) ||
                             pkg.parseCharacter({}, '');
-                        pkg.warnBackgrounds(pkg.character.backgrounds, 'The character block');
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
-                        // (Who's always by one: see Keepers.js)
-                        for (const f of pkg.fixtures.list().filter(k => k.keeper)) {
-                            const {species, background, mends, makes, crafts} = f.keeper;
-                            if (!pkg.species.get(species)) console.warn('Fixture', f.id, 'is kept by species', species, 'which there is none of');
-                            if (!pkg.backgrounds.get(background)) console.warn('Fixture', f.id, 'is kept by background', background, 'which there is none of');
-                            for (const s of [...mends, ...crafts]) if (!pkg.skills.get(s)) console.warn('Fixture', f.id, 'has skill', s, 'to mend or make with, which there is none of');
-                            for (const id of makes.flatMap(m => [...m.with.filter(k => !pkg.items.get(k)), ...pkg.Items.unknownIn(m.into)])) {
-                                console.warn('Fixture', f.id, 'has things made of or into', id, 'which there is none of');
-                            }
-                        }
-                        // (What creature generators spawn: see Fixtures.js, spawner)
-                        for (const f of pkg.fixtures.list()) {
-                            for (const id of Object.keys(f.spawner?.spawns ?? {})) {
-                                if (!pkg.enemyTrees(id)) console.warn('Fixture', f.id, 'spawns', id, 'which is no enemy or group');
-                            }
-                        }
-                        // (What's by damage type, keyed by what there is: see Damage.js)
-                        const damageKeys = (what, id, maps, types = []) => {
-                            for (const [name, map] of Object.entries(maps)) {
-                                for (const k of pkg.Damage.badKeys(map, types.includes(name))) {
-                                    console.warn(what, id, 'has', name, 'for', k, 'which is no damage type or category');
-                                }
-                            }
-                        };
-                        for (const it of pkg.items.list()) {
-                            damageKeys('Item', it.id, {
-                                damage:it.equip?.damage, armor:it.equip?.armor, penetration:it.equip?.penetration, resistance:it.equip?.resistance,
-                                ammo:it.ammo?.damage, ammoPenetration:it.ammo?.penetration, heals:it.heals, hurts:it.hurts,
-                                treat:it.treat?.heal
-                            }, ['damage', 'ammo', 'hurts']);
-                        }
-                        for (const sp of pkg.species.list()) {
-                            damageKeys('Species', sp.id, {damage:sp.damage, resistance:sp.resistance, immunities:sp.immunities},
-                                ['damage']);
-                        }
-                        for (const e of pkg.enemies.list()) {
-                            damageKeys('Enemy', e.id, {
-                                damage:e.damage, armor:e.armor, penetration:e.penetration, resistance:e.resistance,
-                                immunities:e.immunities
-                            }, ['damage']);
-                        }
-                        for (const g of pkg.gases.list()) {
-                            if (g.gives && !pkg.effects.get(g.gives.effect)) {
-                                console.warn('Gas', g.id, 'gives effect', g.gives.effect, 'which there is none of');
-                            }
-                        }
-                        for (const g of pkg.gases.list()) damageKeys('Gas', g.id, {heals:g.heals, hurts:g.hurts}, ['hurts']);
-                        for (const e of pkg.effects.list()) damageKeys('Effect', e.id, {hurts:e.hurts}, ['hurts']);
-                        for (const f of pkg.fixtures.list()) damageKeys('Fixture', f.id, {damage:f.damage}, ['damage']);
-                        for (const it of pkg.items.list()) {
-                            for (const e of pkg.Items.CONSUME_EFFECTS) {
-                                for (const s of Object.keys(it[e])) {
-                                    if (s !== '*' && !pkg.species.get(s) && !pkg.traitById(s)) {
-                                        console.warn('Item', it.id, 'has', e, 'for species', s, 'which there is none of (nor a trait)');
-                                    }
-                                }
-                            }
-                        }
-                        for (const b of pkg.backgrounds.list()) {
-                            for (const {kind} of pkg.Items.listEntries(b.items)) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Background', b.id, 'gives item', kind, 'which there is none of');
-                                }
-                            }
-                            pkg.warnSkills([...b.trained, ...b.favored], 'Background ' + b.id, b.playable);
-                        }
-                        for (const t of pkg.traits.list()) {
-                            pkg.warnSkills([...t.trained, ...t.favored, ...t.attrs.attackSkill ? [t.attrs.attackSkill] : []],
-                                'Trait ' + t.id);
-                            const corpse = t.attrs.corpse;
-                            if (corpse && corpse !== pkg.Items.NO_CORPSE && !pkg.items.get(corpse)?.inventory) {
-                                console.warn('Trait', t.id, 'leaves corpse', corpse, 'which there is none of that holds things');
-                            }
-                            if (pkg.Damage.badKeys(t.attrs.damage ?? null, true).length) {
-                                console.warn('Trait', t.id, 'has damage of', pkg.Damage.badKeys(t.attrs.damage, true).join(', '),
-                                    'which are no damage types');
-                            }
-                        }
-                        for (const e of pkg.enemies.list()) {
-                            for (const {kind} of pkg.Items.listEntries(e.items)) {
-                                if (!pkg.items.get(kind)) {
-                                    console.warn('Enemy', e.id, 'carries item', kind, 'which there is none of');
-                                }
-                            }
-                            pkg.warnSkills([...e.trained, ...e.favored, ...Object.keys(e.skills)], 'Enemy ' + e.id);
-                        }
+                        
+                        pkg.checkData(data); // (whether all that they name is there: see DataCheck.js)
                     }
                     callback(index);
                 });

@@ -148,11 +148,11 @@
             return game.hurtsAt(game.probeOf(profileId), ...this.at(x, y), true);
         }
         
-        /*  Whether its cell (x, y) is in your pieces' sight (always, with fog of war off: see
-            Sight.cellsInSight). */
-        inSight(x, y) {
+        /*  (x, y) => whether its cell (x, y) is in your pieces' sight now (always, with fog of
+            war off: see Sight.cellsInSight). */
+        sighted() {
             const sight = this.game.cellsInSight();
-            return !sight || sight.has(this.key(x, y));
+            return (x, y) => !sight || sight.has(this.key(x, y));
         }
         
         // ---- Your pieces ----

@@ -90,6 +90,7 @@
         ROAM_NEAR = 6, ROAM_FAR = 16, ROAM_REST = 0.25, SETTLE_CLEAR = 10,
         ROAM_KEEP = 6, // turns a way worked out is kept, though things have changed (see roam)
         ROAM_STUCK = 3, // turns running it can get no nearer before it goes somewhere else instead
+        ROAM_ASIDE = 10, // steps past where it is its way there is known, if it's pushed aside
         // One that eats metal goes far afield (Maynard, 12-28: the larvae kept by their
         // stalagmite, each short way off as likely to lead back as on)
         EATER_NEAR = 25, EATER_FAR = 70, EATER_REST = 0.05, EATER_KEEP = 25,
@@ -515,7 +516,9 @@
                 cells = g.gnawedFrom(p, smells);
                 if (!cells.length) return false;
             }
-            const field = g.distanceField(cells, 3 * smells, false, [], this.hazardCost([p]), this.jumpOf([p]));
+            // (As far as it is: with what being where it is could cost it, as marchPiece counts it)
+            const cost = this.hazardCost([p]),
+                field = g.distanceField(cells, 3 * smells, false, [], cost, this.jumpOf([p]), {cells:[p], over:cost(p.x, p.y) / 10});
             while (field.get(g.key(p.x, p.y)) > 0 && g.canAfford(p) && g.pieces.has(p.id) && this.marchPiece(p, field, cells)) did = true;
             return did;
         },
@@ -543,7 +546,7 @@
                 map = g.mapOf(lead), cost = this.hazardCost(squad), jump = this.jumpOf(squad),
                 // (Only over what's been made: see TileGenerator.isMade)
                 risk = (x, y) => g.mapAt(x, y) === map && map.isMade(x, y) ? cost(x, y) : Infinity,
-                fieldFrom = (c, far) => g.distanceField([c], far, false, [], risk, jump);
+                fieldFrom = (c, far, to = null) => g.distanceField([c], far, false, [], risk, jump, to);
             if (lead.roam && g.cellDist(lead, lead.roam) <= 1) {
                 delete lead.roam;
                 if (how === 'settle' && !g.piecesOf('enemy').some(e => !squad.includes(e) && g.cellDist(e, lead) <= SETTLE_CLEAR)) {
@@ -561,7 +564,7 @@
                 if (!cells.length) return false;
                 const [x, y] = cells[Math.floor(rng() * cells.length)];
                 lead.roam = {x, y};
-                ways.set(lead.id, {to:[x, y, squad.length].join(), far:all.find(([k]) => k === g.key(x, y))[1] + 10});
+                ways.set(lead.id, {to:[x, y, squad.length].join(), far:all.find(([k]) => k === g.key(x, y))[1] + ROAM_ASIDE});
             }
             // (The way there, kept while nothing on the maps changes, or for so many turns while
             // it's getting on with it: it's slow to work out, and each step's looked at as it's
@@ -574,7 +577,8 @@
                 far = was?.to === to && was.far || 2 * farthest,
                 keep = !!was?.field && (was.sig === sig || was.to === to && g.turn - was.turn < keeps && was.here !== here),
                 still = was?.field && was.to === to && was.here === here ? was.still + 1 : 0,
-                field = still >= ROAM_STUCK ? null : keep ? was.field : fieldFrom(goal, far);
+                // (Out to them all, and some, for those that are pushed aside)
+                field = still >= ROAM_STUCK ? null : keep ? was.field : fieldFrom(goal, far, {cells:squad, over:ROAM_ASIDE});
             for (const id of ways.keys()) if (!g.pieces.has(id)) ways.delete(id);
             ways.set(lead.id, {sig:keep ? was.sig : sig, to, far, here, still, turn:keep ? was.turn : g.turn, field});
             if (field?.get(g.key(lead.x, lead.y)) === undefined) {
@@ -654,8 +658,8 @@
         scavenging: function(squad) {
             const g = this.game;
             return squad.some(p => p.missiles?.length && !g.enemyKits(p).some(k => k.src !== null) &&
-                [...g.gameMap.ground.values()].some(c => g.cellDist(p, c) <= this.attrs.scavenge &&
-                    c.inventory.items.some(it => p.missiles.includes(it.kind))));
+                [...g.gameMap.ground.values()].some(c => c.inventory.items.some(it => p.missiles.includes(it.kind)) &&
+                    g.cellDist(p, c) <= this.attrs.scavenge));
         },
         
         /*  Far from the player: each piece of root's squad comes on toward targets (your

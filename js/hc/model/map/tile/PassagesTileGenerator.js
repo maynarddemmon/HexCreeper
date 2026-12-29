@@ -82,7 +82,7 @@
                 num('brokenBridges', 3, 0, 20),
                 num('jumpsMin', 4, 0, 50),
                 table('bridgeTable', {wooden_bridge:2, stone_bridge:1}, fixtureOptions(FIXTURE_FEATURE)),
-                // (What's left of a broken one: with overhang, see Fixtures.js, ramp)
+                // (What's left of a broken one: with overhang, see FixtureKinds.js, ramp)
                 table('brokenBridgeTable', {wooden_bridge:1}, fixtureOptions(FIXTURE_FEATURE)),
                 
                 num('crystalFrequency', 30, 0, 200),
@@ -316,7 +316,7 @@
         },
         
         /** @private Its bridges, whole and broken, as plan has them (see
-            PassagesPlan.planChasms): each deck a ramp (see Fixtures.js, ramp), a whole one's
+            PassagesPlan.planChasms): each deck a ramp (see FixtureKinds.js, ramp), a whole one's
             from the height of one bank to the other's, a broken one's sagging from its bank. */
         layDecks: function(plan) {
             const a = this.attrs,

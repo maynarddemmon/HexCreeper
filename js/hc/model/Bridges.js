@@ -208,6 +208,10 @@
             return out && routeOneWay(b.twin, t, a) ? out : null;
         },
         
+        // The bridges of the world's (bridges: see World.bridges) on cell a's map: only they
+        // can be gone, or seen, through from there
+        near = (bridges, a) => bridges.bySlot[Math.round(a.x / pkg.cfg.MAP_SPACING)] ?? [],
+        
         // How far it would be from cell a to cell t through bridge b, if there's a way (see route)
         distVia = (b, a, t) => hexDist({x:a.x + b.move[0], y:a.y + b.move[1]}, t),
         
@@ -256,6 +260,7 @@
         
         shape,
         offset,
+        near,
         route,
         acrossOf,
         alongOf,
@@ -320,7 +325,7 @@
             joined bridge's face (see route) if that's nearer. */
         bestRoute: (bridges, a, b) => {
             let best = {dist:hexDist(a, b), to:b, bridge:null};
-            for (const x of bridges.byId.values()) {
+            for (const x of near(bridges, a)) {
                 if (x.twin && distVia(x, a, b) < best.dist) best = route(x, a, b) ?? best;
             }
             return best;
@@ -344,8 +349,8 @@
             to aren't. */
         cellsVia: (bridges, a, r) => {
             const out = [];
-            for (const b of bridges.byId.values()) {
-                // (Not one out of reach: one in another map, say, whose row's line runs by)
+            for (const b of near(bridges, a)) {
+                // (Not one out of reach)
                 if (!b.twin || acrossOf(b, a.x, a.y) < 1 || acrossOf(b, a.x, a.y) > r ||
                     hexDist(a, b.cells[0]) > r + b.cells.length) continue;
                 for (const v of pkg.hex.disk(a.x, a.y, r)) {
@@ -406,7 +411,7 @@
             the same either way, and a link's in range only if there's a line along it.) */
         dist: (bridges, a, b) => {
             let d = hexDist(a, b);
-            for (const x of bridges.byId.values()) {
+            for (const x of near(bridges, a)) {
                 if (x.twin && distVia(x, a, b) < d && route(x, a, b)) d = distVia(x, a, b);
             }
             return d;

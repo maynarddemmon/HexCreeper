@@ -115,7 +115,7 @@
             level bridge in front of a, with the line from a to it through the face, the cell
             on the twin's side that a sees there: {x, y, way} (way: see wayTo). */
         seenAs: function(a, x, y) {
-            for (const b of this.world.bridges.byId.values()) {
+            for (const b of pkg.bridges.near(this.world.bridges, a)) {
                 const way = b.twin ? pkg.bridges.route(b, a, {x:x + b.move[0], y:y + b.move[1]}) : null;
                 if (way && way.to.x === x && way.to.y === y) return {x:x + b.move[0], y:y + b.move[1], way};
             }
@@ -232,7 +232,7 @@
             const m = this.mapAt(x, y);
             if (!m) return null;
             const t = this.terrainAt(x, y),
-                // (A ramp's deck, over ground or a hole: see Fixtures.js, ramp)
+                // (A ramp's deck, over ground or a hole: see FixtureKinds.js, ramp)
                 ramp = this.rampAt(x, y),
                 // (An updraft, over a hole: see Winds.js)
                 lift = !ramp && t && m.classOf(t) === 'hole' ? this.liftAt(x, y) : null;
@@ -287,7 +287,7 @@
             going costs no more than plain (see Traits.js, roughGround): but its wading; and with
             swims, one that swims as easily as it walks, not that either (see Traits.js). */
         moveCostAt: function(x, y, height, sure = false, swims = false) {
-            // (On a ramp, its deck's, not what's under it: see Fixtures.js, ramp)
+            // (On a ramp, its deck's, not what's under it: see FixtureKinds.js, ramp)
             const cost = (this.rampAt(x, y) || this.liftAt(x, y) ? 1 : this.surfaceAt(x, y)?.moveCost ?? 1) * this.fixtureMoveCost(x, y);
             return (sure ? Math.min(1, cost) : cost) * (swims && this.canSwimIn(x, y) ? 1 : this.wadeFactor(x, y, height));
         },
@@ -663,7 +663,7 @@
             chance of one more), on the ground. That's its cell, or while a wall still stands
             there (standing), the cell next to it nearest the attacker that's no wall (none:
             nothing falls). Swung (no attack: a throw or shot), a digging tool knocks off more
-            or less of its first (its large piece) and the rest (see Items.parseItem, tool). */
+            or less of its first (its large piece) and the rest (see ItemKinds.js, tool). */
         dropDebris: function(material, thing, dmg, attacker, standing, attack = null) {
             if (!material?.debris.length) return;
             let {x, y} = thing;
@@ -754,9 +754,11 @@
         // ground that can't be climbed (see climbableAt), as much as a step up as any of
         // breakers takes without climbing (or the fallback species'). A safe map's cells
         // (see GameMap: safe) are kept out of it, a source there and all: enemies don't go
-        // in, or after what's there. Worked out in tenths, so it can go by whole numbers,
+        // in, or after what's there. With to ({cells ([{x, y}]), over}), only till it's known how
+        // far each of those is, and over more (what's further is left out): all that's needed
+        // for pieces there to go by it. Worked out in tenths, so it can go by whole numbers,
         // and given in actions.
-        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0) {
+        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0, to = null) {
             const anySafe = this.world.maps.some(m => m?.safe),
                 kept = (x, y) => anySafe && !!this.world.mapAt(x, y)?.safe;
             if (anySafe) sources = sources.filter(p => !kept(p.x, p.y));
@@ -862,7 +864,9 @@
                 dist.set(numKey(p.x, p.y), 0);
                 (buckets[0] ??= []).push(p.x, p.y);
             }
-            for (let d = 0; d < buckets.length; d++) {
+            const ends = to?.cells.map(c => numKey(c.x, c.y));
+            let d = 0;
+            for (; d < buckets.length && !ends?.every(k => d > dist.get(k) + TENTHS * to.over); d++) {
                 const cells = buckets[d] ?? [];
                 for (let i = 0; i < cells.length; i += 2) {
                     const x = cells[i],
@@ -914,13 +918,13 @@
                     }
                 }
             }
-            // As a map from the cells' usual keys.
+            // As a map from the cells' usual keys (as far as it went).
             const retval = new Map();
-            for (let d = 0; d < buckets.length; d++) {
-                const cells = buckets[d] ?? [];
-                for (let i = 0; i < cells.length; i += 2) {
-                    const k = this.key(cells[i], cells[i + 1]);
-                    if (!retval.has(k)) retval.set(k, d / TENTHS);
+            for (let i = 0; i < d; i++) {
+                const cells = buckets[i] ?? [];
+                for (let j = 0; j < cells.length; j += 2) {
+                    const k = this.key(cells[j], cells[j + 1]);
+                    if (!retval.has(k)) retval.set(k, i / TENTHS);
                 }
             }
             return retval;

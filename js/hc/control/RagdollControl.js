@@ -12,7 +12,7 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {view:V, Slots} = pkg,
+        {view:V, Slots, capitalize:cap} = pkg,
         {game} = V,
         {VERBS, cellKey, useKey} = pkg.verbs,
         
@@ -74,7 +74,7 @@
         abbr = name => {
             const words = String(name).split(/[\s'-]+/).filter(Boolean);
             return words.length > 1 ? (words[0][0] + words[1][0]).toUpperCase() :
-                (words[0] ?? '?').slice(0, 2).replace(/^./, c => c.toUpperCase());
+                cap((words[0] ?? '?').slice(0, 2));
         };
     
     /*  Wound w (see Vitals.js, Wounds), to show: "cut, 4.5 HP", "critical cut, 6 HP",
@@ -103,7 +103,7 @@
             const item = pkg.items.get(treat.kind)?.name ?? treat.kind,
                 {chance, crit, fumble} = game.treatOdds(p, wound), [min, max] = game.treatHeal(p, treat.kind, wound.type);
             const untrained = game.bindShare(p) !== null;
-            label = i18n('btn-treat', item.charAt(0).toUpperCase() + item.slice(1), pkg.woundText(wound));
+            label = i18n('btn-treat', cap(item), pkg.woundText(wound));
             tip = untrained ? i18n('tip-bind', who(), pkg.woundText(wound), item, min, max) : i18n('tip-treat', who(), pkg.woundText(wound), item, chance, min, max, Math.floor(crit), Math.floor(fumble));
         } else if (name === 'pick-pocket') {
             [label, tip] = [i18n('btn-pick-pocket'), i18n(game.isUnaware(game.pieceAt(x, y)) ? 'tip-pick-pocket' : 'tip-pick-pocket-flank', who(), game.pickPocketChance(p, game.pieceAt(x, y)))];
@@ -621,7 +621,7 @@
                         text:name => i18n(plan?.hold ? 'rag-to-hold' : 'rag-to-equip', name, where)
                     },
                     notes:(plan?.off ?? []).map(x => {
-                        const over = game.moveOverFor(p, x, avoid), name = game.itemLabel(x).replace(/^./, c => c.toUpperCase());
+                        const over = game.moveOverFor(p, x, avoid), name = cap(game.itemLabel(x));
                         return over ? i18n('rag-off-over', name, game.slotLabel({kind:x.kind, at:over.map(s => s.ref)})) :
                             game.stowCount(p, x, {hands:true, avoid}) >= x.count ? i18n('rag-off-away', name) :
                             i18n('rag-off-drop', name);

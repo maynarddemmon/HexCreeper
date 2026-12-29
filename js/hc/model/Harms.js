@@ -77,11 +77,11 @@
             for (const [type, {crit, dmg}] of sum) {
                 const g = guard(type);
                 if (g.immunity > 0 && rollD100(() => this.combatRoll()) <= g.immunity) continue;
-                // (What stops it comes off the critical part first)
-                let stop = g.resistance + (armor ? g.armor : 0);
-                const c = Math.max(0, crit - stop);
-                stop = Math.max(0, stop - crit);
-                const d = Math.max(0, dmg - stop);
+                // (What stops it comes off the critical part first; what makes it worse, less than
+                // none, is no more critical)
+                const stop = g.resistance + (armor ? g.armor : 0),
+                    c = Math.max(0, crit - Math.max(0, stop)),
+                    d = Math.max(0, dmg - (stop > 0 ? Math.max(0, stop - crit) : stop));
                 if (c > 0 || d > 0) parts.push({type, crit:c, dmg:d});
             }
             const total = parts.reduce((n, d) => n + d.crit + d.dmg, 0);

@@ -39,7 +39,7 @@
         
         SCROUNGED = [35, 65], // how worn what's found among scraps is (see scrounge)
         
-        // The kinds of item that come to scraps of kind on a corpse (see Items.js, tatters)
+        // The kinds of item that come to scraps of kind on a corpse (see ItemKinds.js, tatters)
         scrapKinds = kind => pkg.items.list().filter(k => k.tatters?.into === kind);
     
     pkg.Collect = new JS.Module('Collect', {
@@ -235,7 +235,7 @@
         /*  Whether there's an enemy in your sight, or a creature generator (see
             Spawners.generatorsInSight). */
         enemyInSight: function() {
-            return this.piecesOf('enemy').some(e => this.seesEnemyAt(e)) || this.generatorsInSight().length > 0;
+            return this.enemiesSeen().length > 0 || this.generatorsInSight().length > 0;
         },
         
         /*  Piece p collects what it would next (see nextCollect), for a take's points, if

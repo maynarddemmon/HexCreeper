@@ -1,5 +1,5 @@
 {
-	// Items: what can be carried, dropped, and put in things (see js/hc/model/Items.js).
+	// Items: what can be carried, dropped, and put in things (see js/hc/model/ItemKinds.js, Items.js).
 	// Included by init.json5.
 	
 	// Each has a "name" and a "description", and
@@ -284,7 +284,7 @@
 	//              times as 1 + log2 of how many there are all told (rounded down, at most
 	//              10), the biggest first. What has none is drawn as a little diamond in
 	//              the top left, together with whatever else has none (see
-	//              js/hc/model/Items.js: groundIcon).
+	//              js/hc/model/ItemKinds.js: groundIcon).
 	//   decay:     {"byCountdown":n or [min, max], "into":"<item>", "contentsPreserved":true}:
 	//              n turns after it's made (rolled), it becomes into (as many of it, if it
 	//              stacks, else one), or without into it's gone; what's in it goes into what
@@ -310,7 +310,7 @@
 	// each its id, or {"id", "subcategories", ...}: whatever else it has, every kind in it
 	// has under its own, as though it extended it (all but extends, category and
 	// subcategory), and its subcategories, each an id or {"id", ...} in turn, what's in it
-	// over its category's (see js/hc/model/Items.js: defineCategories)
+	// over its category's (see js/hc/model/ItemKinds.js: defineCategories)
 	// (Each with its icon in an inventory, and its subcategories theirs: Maynard, 12-16,
 	// see inventoryIcon, above)
 	"itemCategories":[
@@ -2290,7 +2290,7 @@
 		},
 		
 		// Digging tools (see js/hc/model/Digging.js): weapons too, each better at something
-		// ("tool": see js/hc/model/Items.js). A pickaxe breaks walls and floors (twice its
+		// ("tool": see js/hc/model/ItemKinds.js). A pickaxe breaks walls and floors (twice its
 		// penetration against them, half as much again against fixtures), into large pieces;
 		// a sledgehammer fixtures (twice against them, half as much again against walls and
 		// floors), into small ones; a shovel digs earth (twice its damage against what's

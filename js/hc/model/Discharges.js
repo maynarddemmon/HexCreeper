@@ -39,7 +39,7 @@
     
     /*  A kind's discharge (see above), with the defaults: null without one, undefined if it
         doesn't make sense (a fluid that isn't known is warned of once the data's in: see
-        Maps.js). */
+        DataCheck.js). */
     pkg.parseDischarge = v => {
         if (v === undefined) return null;
         if (!isObj(v)) return undefined;
