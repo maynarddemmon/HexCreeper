@@ -160,6 +160,8 @@
     - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire
       (Maynard, 12-26: see Recruits.js): how many there are in all, here or away, how many
       turns each stays here and stays away, [min, max] each, and the names they're given.
+    - keeper: {"name", "species", "background", "level", "says", "mends"}: somebody's always by it,
+      to talk to, who mends things for gold (Maynard, 12-28: see Keepers.js).
     - holds: {"fluid", "capacity", "refill"}: it holds a liquid (a font, a basin): made
       full, capacity mL of fluid (a fluid's item id), it fills back up refill mL a turn
       (default 0: see tickFixtures). What's in it (its liquid, {fluid:mL}, saved) is a
@@ -526,6 +528,7 @@
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
                     shop:parseShop(e.shop),
                     forHire:parseForHire(e.forHire),
+                    keeper:pkg.parseKeeper(e.keeper),
                     ramp:e.ramp ?? false,
                     overhang:e.overhang ?? false,
                     deckLines:e.deckLines ?? 4, bands:e.bands ?? 0,
@@ -614,6 +617,7 @@
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
                     ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories), specials (a list of items, if given)}'],
                     ['forHire', own.forHire !== undefined, 'should be {people, here, away ([min, max] turns, at least 1), names}'],
+                    ['keeper', own.keeper !== undefined, 'should be {name, species, background, level (at least 1), says (if given), mends (a list of skill ids)}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
                     ['ramp', typeof own.ramp === 'boolean', 'should be true or false'],
                     ['ramp', !own.ramp || own.orientable, 'should be on something orientable'],
@@ -1419,13 +1423,14 @@
             back up, and what goes after a countdown: see holds, duration), emitters (what
             gives off gas: see emits), burnable (what can burn: see Fires.js), spawners (the
             creature generators), discharges (what strikes at what comes near: see
-            Discharges.js), boards (who's for hire: see Recruits.js)}, found again only when
+            Discharges.js), boards (who's for hire: see Recruits.js), keepers (what somebody's
+            always by: see Keepers.js)}, found again only when
             its fixtures have changed (see World.fixturesVersion: Maynard, 12-13, so a turn
             needn't look at every one, the town's trees and all). */
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -1434,8 +1439,9 @@
                     if (kind.spawner) spawners.push(f);
                     if (kind.discharge) discharges.push(f);
                     if (kind.forHire) boards.push(f);
+                    if (kind.keeper) keepers.push(f);
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers};
             }
             return m._toTick;
         },

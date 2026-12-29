@@ -114,8 +114,8 @@
         
         /** @private Where n, of board f, stands, of the room's cells, spots: [x, y], or null if
             there's nowhere. Not by a door, and leaving a way to the board, to each door, and
-            to everybody there. */
-        _spotFor: function(f, n, spots) {
+            to everybody there. The nearest by far (what a cell's is, if given), else any. */
+        _spotFor: function(f, n, spots, far = () => 0) {
             const {fixtures} = this.gameMap,
                 keyOf = ([x, y]) => this.key(x, y),
                 near = ([x, y]) => this.neighbors(x, y).map(keyOf),
@@ -130,7 +130,7 @@
                     for (const k of seen) for (const to of near(left.get(k))) if (left.has(to)) seen.add(to);
                     return seen.size === left.size && [[f.x, f.y], c, ...taken].every(q => near(q).some(k => left.has(k)));
                 };
-            return [...free.values()].filter(c => !atDoor(c)).map(c => [rng(), c]).sort(([a], [b]) => a - b)
+            return [...free.values()].filter(c => !atDoor(c)).map(c => [rng(), c]).sort(([a, c], [b, d]) => far(c) - far(d) || a - b)
                 .map(([, c]) => c).find(fits) ?? null;
         },
         

@@ -135,6 +135,7 @@
                 // the selected piece
                 const who = sel?.owner === 'player' && game.forHireOf(at), {whoText, moodText} = pkg.hireText;
                 status = statusLines(at.name, whoText(at), who && i18n('hire-attitude', moodText(game.attitudeOf(sel, who.n).attitude)),
+                    game.keeperOf(at) && i18n('status-keeper'),
                     i18n('status-talk'));
             } else if (enemy && (!game.cellsInSight() || game.cellsInSight().has(game.key(x, y)))) {
                 // With one of your pieces selected, then how it and the enemy

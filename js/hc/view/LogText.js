@@ -96,6 +96,7 @@
                 case 'pray': text = i18n('log-pray', a, e.god); break;
                 // (Followers: see Recruits.js)
                 case 'hire': text = i18n(e.price ? 'log-hire' : 'log-hire-free', a, e.who, e.price); break;
+                case 'mend': text = i18n('log-mend', a, e.who, e.what, e.price); break; // (the smith: see Keepers.js)
                 case 'persuade': text = i18n(e.success ? 'log-persuade' : 'log-persuade-fail', a, e.who, e.roll, e.chance); break;
                 case 'part': text = i18n('log-part', a); break;
                 case 'altar-open': text = i18n('log-altar-open', e.altar); break;

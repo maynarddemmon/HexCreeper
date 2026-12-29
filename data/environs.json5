@@ -1053,7 +1053,7 @@
 		"blacksmith_counter":{
 			"type":"feature",
 			"name":"Blacksmith",
-			"description":"A blacksmith's counter, scarred and black with soot: blades, spears, helms and mail. Buy and sell here (in the Inventory, from next to it).",
+			"description":"A blacksmith's counter, scarred and black with soot: blades, spears, helms and mail. Buy and sell here (in the Inventory, from next to it), or talk to the smith to have things repaired.",
 			"height":1,
 			"shape":"square", "size":0.9,
 			"composition":"oakwood",
@@ -1100,6 +1100,13 @@
 					{"kind":"spear", "quality":{"fine":60, "masterwork":40}}, {"kind":"steel_helm", "quality":{"fine":60, "masterwork":40}},
 					{"kind":"chain_shirt", "quality":{"fine":60, "masterwork":40}}, {"kind":"breastplate", "quality":{"fine":60, "masterwork":40}}
 				]}]
+			},
+			// The smith (Maynard, 12-28: see js/hc/model/Keepers.js), who mends all that's
+			// Weaponsmithing's, Armorsmithing's or Tinkering's to mend: not leather
+			"keeper":{
+				"name":"Hargrim", "species":"dwarf", "background":"clan_smith", "level":15,
+				"says":"Put it on the anvil, then. Let's see what you've done to it.",
+				"mends":["weaponsmithing", "armorsmithing", "tinkering"]
 			},
 			"fillColor":"#5b5f66",
 			"borderColor":"#2c2f35"

@@ -25,6 +25,7 @@
         characterSheet,
         mapsDialog,
         hireDialog,
+        keeperDialog,
         mapBrief,
         
         upDownSide = 0, // which side W and X go first, 0: left (Q, Z), 1: right (E, C); see stepUpDown
@@ -828,10 +829,17 @@
             // Recruits.js)
             const person = game.personAt(p, x, y), board = game.boardAt(p, x, y);
             if (person || board) {
-                hireDialog ??= new pkg.HireDialog(appView, {onDone:() => {
+                const onDone = () => {
                     gameView.afterTurn();
                     draw();
-                }});
+                };
+                if (game.keeperOf(person)) {
+                    // (The smith: Maynard, 12-28, see Keepers.js)
+                    keeperDialog ??= new pkg.KeeperDialog(appView, {onDone});
+                    openWhenClear(() => {keeperDialog.showKeeper(game, p, person);});
+                    return true;
+                }
+                hireDialog ??= new pkg.HireDialog(appView, {onDone});
                 openWhenClear(() => {
                     if (person) hireDialog.showPerson(game, p, person); else hireDialog.showBoard(game, p, board);
                 });

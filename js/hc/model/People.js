@@ -1,6 +1,6 @@
 /*  People (Maynard, 12-26; a module included in Game): pieces that are neither yours nor
-    enemies (their owner's PERSON), standing about, to talk to: for now, the adventurers for
-    hire in the town's tavern (see Recruits.js).
+    enemies (their owner's PERSON), standing about, to talk to: the adventurers for hire in the
+    town's tavern (see Recruits.js), and who keeps a shop there (see Keepers.js).
     
     Nobody fights them, and nothing happens to them, for now: they aren't among a map's
     mapPieces, which is what hazards, winds, needs, effects and the like go by, nor harmed in

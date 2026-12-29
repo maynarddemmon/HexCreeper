@@ -248,6 +248,12 @@
 		"persuadeFailure":3,
 		"persuadeCooldown":100,
 		
+		// What the town's smith asks to make something perfect again (Maynard, 12-28: see
+		// js/hc/model/Keepers.js), in gold: of its value as new, what it's worth as it is, its
+		// durability (0 to 100) and Haggle. More than it adds to what it sells for, so mending
+		// things to sell makes nothing.
+		"mendPrice":"Math.max(value * (100 - durability) / 100 * 0.6, (value - worth) * 0.7) * (1 - Math.min(100, Math.max(0, haggle)) / 400)",
+		
 		
 		// Hit Points //////////////////////////////////////////////////////////////////////////////
 		

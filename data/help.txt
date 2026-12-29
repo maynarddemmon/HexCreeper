@@ -58,7 +58,7 @@ Step onto an enemy to attack it. If it dies (or a wall breaks), you step into it
 - Lying down (Shift+L): prone, you're harder to shoot and easier to hit up close, you attack worse (but for a crossbow), and you crawl, getting back half your points. Standing up costs an action. A step onto a slick film (oil, slime, blood, water) or ice can slip and knock you down; agility helps, and so do crampons.
 - Unarmed: a fist over a piece means it has no weapon in hand. Equip one in the Inventory.
 - Wounds: every loss of HP is a wound (a cut, a crush, a burn...). The character sheet lists them. Food, sleep and rallying heal ordinary wounds; only First Aid and holy water close critical ones.
-- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Other things (lanterns, flasks, rings) are no use once they're poor or worse, until they're repaired. Repair, in the Inventory, mends it a step at a time (trained in Weaponsmithing, Armorsmithing or Tinkering), with a repair kit, or better at a forge. Some weapons and armor are better made: fine (+1 to damage, or to what it stops) or masterwork (+2). Pick one in the Inventory to see its damage or armor.
+- Durability: weapons, armor, shields and tools wear, from perfect through good, fair, poor and battered to broken, and their name says which. Worn gear hits and protects less; a broken weapon is only good as a club. Other things (lanterns, flasks, rings) are no use once they're poor or worse, until they're repaired. Repair, in the Inventory, mends it a step at a time (trained in Weaponsmithing, Armorsmithing or Tinkering), with a repair kit, or better at a forge; or the smith in the town does it for gold. Some weapons and armor are better made: fine (+1 to damage, or to what it stops) or masterwork (+2). Pick one in the Inventory to see its damage or armor.
 - Killing an enemy earns XP, and killing several with one move or attack earns more.
 
 <span style="font-size:16px;">ENEMIES</span>
@@ -83,6 +83,7 @@ From level 4 your character can have followers, one for each 4 levels. They're c
 <span style="font-size:16px;">THE TOWN</span>
 A new game starts here by default, and the caves' altars can bring you back (see The Map).
 - The general store sells and buys a bit of everything. The apothecary, in the building north-east of it, has medicine: tonics, holy water, bandages. The blacksmith, across the bridge, by the forge, has metal weapons and armor. The leather shop, north-west of the forge, has leather armor, gloves, boots and belts; the tannery, south of it, buys hides and leather, and is where you tan a hide.
+- The smith, Hargrim, stands by the blacksmith's counter: step into him to talk, and he'll repair weapons, armor and other metal things, yours and your followers' with you, for gold. He makes them perfect, even broken ones, and never fails. He doesn't do leather.
 - To buy, drag what you want onto your list, or straight onto a box to wear it. Sell is on your things, opened. Haggle improves your prices.
 - The tavern, west of the square, is where followers are hired.
 - A fire always burns in the middle of the square, to cook on.

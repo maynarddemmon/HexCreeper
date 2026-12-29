@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-28
 
+- **The smith** (Maynard, 12-28): Hargrim, a level 15 dwarf clan smith, by the blacksmith's counter in the town. Talk to him to have weapons, armor and other metal things repaired for gold, one by one, all that's equipped, or all (see [People](design/people.md)).
 - **Refining's more forgiving** (Maynard, 12-28): gone wrong, ore's left to try again (it was lost), steel loses only a lump of charcoal, bronze and brass an ingot of copper.
 - **Lanterns and torches burn longer** (Maynard, 12-28): a full lantern over 3,000 turns (0.15 mL of oil a turn, not 1), a torch 400 (it was 300).
 - **Hides** (Maynard, 12-28): butchering gives one at times; the new tannery in the town, south of the leather shop, makes leather of it, and Leatherworking goblin hide boots, ogre skin gloves and the rest. Armor of the fire, ice, storm and howling kinds' hides resists 1 of theirs, of a Skarumam's 2 acid, of a Skagolir's 2 poison (see [Items](design/items.md)). Both can be butchered now.
