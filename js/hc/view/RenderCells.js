@@ -60,6 +60,8 @@
         HEAP_MAX = 12,
         HEAP_SPOTS = [0, 1, 4, 6, 3, 2, 5],
         HEAP_MIN_SIZE = 28,
+        // How much of what's at the bottom of deep water shows through it (see sunkIcons)
+        SUNK_ALPHA = 0.35,
         
         // How thick what lies on a cell is outlined, of a cell (at least ITEM_LINE_MIN px):
         // thin, all of it, so it's told from a fixture at a glance (Maynard, 12-13)
@@ -318,7 +320,8 @@
                 [wx, wy] = pkg.hex.center(g.x, g.y),
                 shadows = [],
                 [cx, cy] = cellCenter(g.x, g.y),
-                {icons, flat, plain} = game.groundIcons(g.inventory.items),
+                apart = game.lyingApart(g.x, g.y, g.inventory.items),
+                {icons, flat, plain} = game.groundIcons(apart?.over ?? g.inventory.items),
                 rng = pkg.makeRng((Math.imul(g.x, 73856093) ^ Math.imul(g.y, 19349663)) >>> 0),
                 rows = new Map(),   // position -> {next (how far along the next goes), draws:[() => {...}]}
                 flats = [],         // [() => {...}] (the pictures of coins and debris)
@@ -372,14 +375,22 @@
                     if (mine) row.draws.push(() => drawSprite(mine, x, y));
                 }
             }
-            // (The heap: each icon there, the fewest first, so what there's most of is on top)
+            // (The heap: each icon there, the fewest first, so what there's most of is on top;
+            // and that at the bottom of deep water, whatever's there: see sunkIcons)
             const small = seen < HEAP_MIN_SIZE,
+                strew = marks => marks.slice(-HEAP_MAX).map(icon => ({
+                    icon, dx:(rng() - 0.5) * HEAP_SPREAD, dy:(rng() - 0.5) * HEAP_SPREAD, turn:(rng() - 0.5) * HEAP_TURN
+                })),
                 spot = groundSpot(HEAP_SPOTS.find(at => !icons.some(i => (i.position ?? 0) === at)) ?? 0),
-                heap = small ? [] : [...flat].reverse().flatMap(f => Array(f.marks).fill(f.icon)).slice(-HEAP_MAX)
-                    .map(icon => ({
-                        icon, dx:(rng() - 0.5) * HEAP_SPREAD, dy:(rng() - 0.5) * HEAP_SPREAD, turn:(rng() - 0.5) * HEAP_TURN
-                    }));
+                heap = small ? [] : strew([...flat].reverse().flatMap(f => Array(f.marks).fill(f.icon))),
+                sunk = small ? [] : strew(sunkIcons(apart?.under ?? []));
             const under = () => {
+                    if (sunk.length) {
+                        ctx.save();
+                        ctx.globalAlpha *= SUNK_ALPHA;
+                        drawHeap(g.x, g.y, groundSpot(0), sunk);
+                        ctx.restore();
+                    }
                     if (heap.length) drawHeap(g.x, g.y, spot, heap);
                 },
                 draw = () => {
@@ -388,10 +399,16 @@
                         for (let i = draws.length - 1; i >= 0; i--) draws[i]();
                     }
                     for (const d of flats) d();
-                    if (plain || (small && flat.length)) drawDiamond(cx, cy, s);
+                    if (plain || (small && (flat.length || apart?.under.length))) drawDiamond(cx, cy, s);
                 };
             return {shadows, under, draw, stands};
         },
+        
+        /*  What lies at the bottom of deep water (items: see Swimming.lyingApart) is drawn as
+            (Maynard, 12-29): each by its inventory icon, whatever it's drawn as elsewhere,
+            as many as groundIconCount of how many there are: [icon (its name)]. */
+        sunkIcons = items => items.filter(it => !game.itemKind(it).fluid && !game.itemKind(it).innate)
+            .flatMap(it => Array(pkg.groundIconCount(it.count)).fill(game.inventoryIcon(it))),
         
         /*  The diamond on a cell's ground, drawn s px across, its middle at (cx, cy), for
             what lies there that has no groundIcon (see drawGround), in its top left. */
@@ -435,7 +452,8 @@
         /*  All that how what lies on a cell's ground (g) is drawn goes by, but the cell (seen
             how big: see planGround): while it's the same, so is the picture. */
         groundSign = (g, seen) => [
-            seen < HEAP_MIN_SIZE, SHADOW.on, pkg.sprites.loadedCount(), ...g.inventory.items.flatMap(it => [it.kind, it.count])
+            seen < HEAP_MIN_SIZE, SHADOW.on, pkg.sprites.loadedCount(), ...g.inventory.items.flatMap(it => [it.kind, it.count]),
+            ...(game.lyingApart(g.x, g.y, g.inventory.items)?.under ?? []).map(it => it.id)
         ],
         
         /*  The shadows of what lies on a cell's ground (g; plan: see planGround), each kept to

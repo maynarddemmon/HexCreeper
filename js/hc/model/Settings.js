@@ -307,9 +307,15 @@
             // its most the piece carries, load), and a step's cost (see Swimming.swimStep)
             rexpr('swimDifficulty', ['depth', 'load']),
             rexpr('swimCost', WADE_VARS),
+            // Diving for what's sunk (see Swimming.dive): the check's difficulty, of how far
+            // below where it floats the bottom is (down, m), and load
+            rexpr('diveDifficulty', ['down', 'load']),
             // What a Strong Swimmer's attack from the water loses, of its accuracy, skill (see
             // Swimming.swimHinders)
             rexpr('swimAttackPenalty', ['skill']),
+            // How deep a current has to be (m) for what floats on it to drift (see
+            // Swimming.drift)
+            rnum('driftDepth', 0, 10, 0.05),
             // A current: how fast it runs, cells a turn (of rate, how fast the flow moves the
             // liquid: what runs through a cell over how deep it is: see Swimming.currentSpeed);
             // the chance a turn it pushes a piece a cell (no more than how fast it runs: of the

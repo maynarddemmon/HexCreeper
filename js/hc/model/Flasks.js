@@ -56,9 +56,10 @@
         
         /*  Whether piece p's hands reach what lies on the ground at (x, y) to drink it, fill a
             flask from it or soak it up: any of it, bottom to surface (Maynard, 12-29: a deep
-            pool by a bank was out of reach, its bottom being; see Terrain.reachOf). */
-        reachesLiquid: function(p, x, y) {
-            return this.inReach(p, x, y, (this.liquidOn(x, y)?.mm ?? 0) / 1000);
+            pool by a bank was out of reach, its bottom being; see Terrain.reachOf), from where
+            it is, or from cell at. */
+        reachesLiquid: function(p, x, y, at = p) {
+            return this.reachOf(p, x, y, (this.liquidOn(x, y)?.mm ?? 0) / 1000, at) === 'hand';
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see

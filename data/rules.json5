@@ -472,11 +472,21 @@
 		// be swum (tar, lava...), no check: it takes the drowning damage.
 		"swimDifficulty":"-5 + 30 * load",
 		"swimCost":"1.5",
+		// Taking what's sunk where a piece swims, if the bottom's further down than its hands
+		// reach (interactDown), is a dive (Maynard, 12-29): a Swimming check against
+		// diveDifficulty, of down (how far below where it floats the bottom is, in meters)
+		// and load (as above), 5 harder a meter; failing it, it comes up without it, and
+		// takes the drowning damage. See js/hc/model/Swimming.js: diveDepth.
+		"diveDifficulty":"-5 + 30 * load + 5 * down",
 		// Swimming, a piece can only attack another that is, and only in melee (Maynard,
 		// 12-29); a Strong Swimmer can attack what isn't, and throw and shoot, less this
 		// accuracy, of skill, its accuracy: a quarter of it, at least 1 (as
 		// reachCrowdingPenalty). See js/hc/model/Swimming.js: swimHinders.
 		"swimAttackPenalty":"Math.min(-1, -Math.ceil(Math.abs(skill * 0.25)))",
+		// What floats on a current drifts with it (Maynard, 12-29: see
+		// js/hc/model/Swimming.js, drift), a cell a turn at the chance of how fast it runs
+		// (currentSpeed), if it's at least driftDepth meters deep.
+		"driftDepth":0.05,
 		// Currents (see js/hc/model/Swimming.js, currentStep): how fast a current runs, cells a
 		// turn, is currentSpeed, of rate, how fast the flow moves its liquid (what runs
 		// through a cell over how deep it is: the flow moves deep water slowly, a seventh of

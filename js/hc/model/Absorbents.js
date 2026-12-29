@@ -103,8 +103,8 @@
         _flasksInReach: function(p, liquid = false) {
             const out = [];
             for (const top of this.reachHolders(p)) {
-                if (top.open && !top.down && !top.ref.startsWith('party:')) {
-                    this.eachItem(top.holder, it => {
+                if (!top.ref.startsWith('party:')) {
+                    this.eachItem(this.inTop(top), it => {
                         if (this.itemKind(it).inventory?.fluids && (!liquid || this.liquidIn(it))) out.push(it);
                     });
                 }

@@ -38,11 +38,16 @@
             Terrain.reachOf; a piece there by how tall it is, feet to head), but one too far
             down's, with down: only somewhere to put things (nothing in it can be got at),
             its ground too with nothing on it, if it's open (kept once something's put
-            there: see _move). */
+            there: see _move); but what floats there, in reach, can be got at (afloat, those
+            items: see Swimming.lyingInReach, inTop); as on the ground under one swimming far
+            over it (deep: what's sunk there it can only take, see Swimming.diveItem). */
         reachHolders: function(p, {empty = false} = {}) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
-                {ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}}}
+                {
+                    ref:'ground', open:true, dir:-1, holder:this.groundAt(p.x, p.y) ?? {x:p.x, y:p.y, inventory:{items:[]}},
+                    ...this.diveDepth(p) ? {deep:true, afloat:this.lyingInReach(p, p.x, p.y)} : {}
+                }
             ];
             // (The cells next to it, each with where it is, as a holder's dir and down, or
             // null where p's hands don't reach: see Terrain.reachOf)
@@ -65,7 +70,8 @@
                 const bare = !g?.inventory.items.length && !at?.down;
                 if (at && (g?.inventory.items.length || ((at.down || empty) && this.isOpen(x, y)))) {
                     const holder = g ?? {x, y, inventory:{items:[]}};
-                    out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at, ...bare ? {empty:true} : {}});
+                    const afloat = at.down ? this.lyingInReach(p, x, y, holder.inventory.items) : [];
+                    out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at, ...bare ? {empty:true} : {}, ...afloat.length ? {afloat} : {}});
                 }
             }
             // Your pieces next to it (each by how tall it is, feet to head)
@@ -79,6 +85,12 @@
             return out;
         },
         
+        /*  What top (one of a piece's reachHolders) holds that the piece can get at, as a
+            holder: top's; below it, with only what floats there in it (see reachHolders);
+            nothing, if it isn't open. */
+        inTop: ({holder, open, down, deep, afloat = []}) => open && !down && !deep ? holder :
+            {...holder, inventory:{...holder.inventory, items:open ? afloat : []}},
+        
         /*  Whether what top (one of a piece's reachHolders) holds is yours: carried by it, or by
             another of your pieces next to it. */
         isYours: top => top.ref === 'piece' || top.ref.startsWith('party:'),
@@ -89,9 +101,9 @@
         reachItem: function(p, id) {
             let retval = null;
             for (const top of this.reachHolders(p)) {
-                const found = top.open && !top.down ? this.findItem(top.holder, id) : null;
+                const from = this.inTop(top), found = this.findItem(from, id);
                 if (found) {
-                    retval = {...found, top};
+                    retval = {item:found.item, holder:found.holder === from ? top.holder : found.holder, top};
                     break;
                 }
             }
@@ -110,7 +122,7 @@
             } else {
                 // (The empty ground next to it too: somewhere to put things)
                 const top = this.reachHolders(p, {empty:true}).find(t => t.ref === ref);
-                retval = top?.open && !(taking && top.down) ? top.holder : null;
+                retval = top?.open && !(taking && (top.down || top.deep)) ? top.holder : null;
             }
             return retval;
         },
@@ -144,6 +156,12 @@
                 this.attachedTo(it).filter(x => this.itemKind(x).innate && this.itemKind(x).inventory);
         },
         
+        /** @private Item id, that piece p could move into the holder ref names, as
+            reachItem's: to itself, one it would dive for too (see Swimming.diveItem). */
+        _toMove: function(p, id, ref) {
+            return this.reachItem(p, id) ?? (ref === 'piece' ? this.diveItem(p, id) : null);
+        },
+        
         /*  Why piece p can't move item id (as much of it as fits: at least one) into the
             holder ref names (see reachHolder), for cost action points: '' if it can, else
             'over', 'player' (not yours), 'missing' (p can't get at it), 'worn' (it's
@@ -154,7 +172,7 @@
             would carry it past the most it can: see carrierRoom). With worn, what p wears
             itself can go (it comes off: see takeOffProblem), not only what's in a hand. */
         moveProblem: function(p, id, ref, cost, worn = false) {
-            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+            const found = p?.owner === 'player' ? this._toMove(p, id, ref) : null,
                 to = found ? this.partFor(this.reachHolder(p, ref), found.item) : null;
             let retval;
             if (this.over) {
@@ -214,7 +232,7 @@
             are, and how many of them fit there (see fitCount and carrierRoom); or null if
             it can't get at it. */
         moveCount: function(p, id, ref) {
-            const found = p?.owner === 'player' ? this.reachItem(p, id) : null,
+            const found = p?.owner === 'player' ? this._toMove(p, id, ref) : null,
                 to = !found ? null : this.partFor(ref === 'ground' ? this.reachHolder(p, 'ground') : this.reachHolder(p, ref), found.item);
             return found && to ? {
                 count:found.item.count,
@@ -239,7 +257,7 @@
             more than count, if given: moveProblem has said it can; what it costs is spent by
             its caller). Returns what it moved, in words (see itemLabel). */
         _move: function(p, id, ref, count = Infinity) {
-            const found = this.reachItem(p, id), {item} = found, carried = !!this._carrierOf(p, ref),
+            const found = this._toMove(p, id, ref), {item} = found, carried = !!this._carrierOf(p, ref),
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
                 to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), item),
@@ -278,7 +296,11 @@
         dropProblem: function(p, id) {return this.moveProblem(p, id, 'ground', this.dropCost(p));},
         transferProblem: function(p, id, ref) {return this.moveProblem(p, id, ref, this.transferCost(p));},
         playerTake: function(p, id, count) {
-            return this._playerMove(p, id, 'piece', this.takeCost(p), 'fx-take', count);
+            // (Diving for it, it may come up without it: see Swimming.dive)
+            const dives = this.diveItem(p, id), cost = this.takeCost(p);
+            return dives ? this.doAction(p, !this.takeProblem(p, id), () => cost, () => {
+                if (this.dive(p, dives.item)) this.fx(p.x, p.y, i18n('fx-take', this._move(p, id, 'piece', count)), '--place-ink', {});
+            }) : this._playerMove(p, id, 'piece', cost, 'fx-take', count);
         },
         playerDrop: function(p, id, count) {
             return this._playerMove(p, id, 'ground', this.dropCost(p), 'fx-drop', count);

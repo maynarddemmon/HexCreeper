@@ -198,3 +198,61 @@ test('at the brink (running into a hole), the current pushes at any depth, at th
     });
     expect(r).toEqual({before:null, none:null, brink:[true, 1], gone:true, log:['swept-in', 'destroyed']});
 });
+
+test('what floats drifts with the current a cell a turn, at the chance of how fast it runs; what\'s sunk stays; not in a film; into a hole, lost', async ({page}) => {
+    const r = await inWater(page, {}, (g, e, at) => {
+        const put = kind => {
+                const it = g.makeItem(kind);
+                g.addItem(g.groundAt(...at(2), true), it, true);
+                return it;
+            },
+            staff = put('quarterstaff'), dagger = put('dagger'), out = {},
+            where = it => (w => w && w.top.x - at(0)[0])(g.whereItem(it));
+        g.removePiece(e);
+        g.combatRoll = () => 0;
+        g.drift();
+        out.one = [where(staff), where(dagger)];
+        g.combatRoll = () => 0.999;
+        g.gameMap.rules.currentSpeed = '0.5';
+        g.drift();
+        out.slow = where(staff);
+        g.combatRoll = () => 0;
+        // (A film: 1 cm)
+        const [x, y] = at(3), was = g.terrainAt(x, y);
+        g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {mix:{water:10000}}));
+        g.drift();
+        out.film = where(staff);
+        g.gameMap.terrain.set(g.key(x, y), was);
+        // Up onto a bank higher than the water, no
+        g.gameMap.terrain.set(g.key(...at(4)), g.makeTerrain(...at(4), {top:20}));
+        g.gameMap.terrain.set(g.key(...at(4, -1)), g.makeTerrain(...at(4, -1), {top:20}));
+        g.gameMap.terrain.set(g.key(...at(3, 1)), g.makeTerrain(...at(3, 1), {top:20}));
+        g.drift();
+        out.bank = where(staff);
+        // (And over the brink)
+        g.gameMap.terrain.set(g.key(...at(4)), g.makeHole(...at(4), 'chasm', g.gameMap));
+        out.hole = g.isHole(...at(4));
+        g.drift();
+        out.lost = [g.whereItem(staff), g.inSight(...at(3)), g.combatLog.at(-1)?.kind ?? null, !!g.whereItem(dagger)];
+        return out;
+    });
+    expect(r).toEqual({one:[3, 2], slow:3, film:3, bank:3, hole:true, lost:[null, true, 'drift-in', true]});
+});
+
+test('what drifts goes under a bridge, to its far side', async ({page}) => {
+    const r = await inWater(page, {}, (g, e, at) => {
+        const it = g.makeItem('quarterstaff');
+        g.removePiece(e);
+        g.addItem(g.groundAt(...at(2), true), it, true);
+        for (const x of [3, 4]) {
+            const f = g.makeFixture(...at(x), 'wooden_bridge', () => 0, 'feature');
+            Object.assign(f, {revealedAt:g.turn, low:20, high:20});
+            g.gameMap.fixtures.set(g.key(...at(x)), f);
+        }
+        g.combatRoll = () => 0;
+        const ramp = !!g.rampAt(...at(3));
+        g.drift();
+        return [ramp, g.whereItem(it).top.x - at(0)[0]];
+    });
+    expect(r).toEqual([true, 5]);
+});

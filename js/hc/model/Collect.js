@@ -185,19 +185,20 @@
         },
         
         /*  What's on the ground on (x, y), loose or in what's there (a corpse, or a pouch
-            in one), that isn't equipped, and with containers, what's in an open container
-            there (see Reach.fixtureOpen; not a shop's): [{item, holder}]. */
-        _groundItems: function(x, y, containers = false) {
+            in one), that isn't equipped, in piece p's reach (see Swimming.lyingInReach), and
+            with containers, what's in an open container there (see Reach.fixtureOpen; not a
+            shop's), if that is: [{item, holder}]. */
+        _groundItems: function(p, x, y, containers = false) {
             const out = [],
-                look = holder => {
-                    for (const it of holder.inventory?.items ?? []) {
+                look = (holder, items = holder.inventory?.items ?? []) => {
+                    for (const it of items) {
                         if (!it.equipped) out.push({item:it, holder});
                         if (it.inventory) look(it);
                     }
                 },
                 g = this.groundAt(x, y),
-                f = containers ? this.fixtureAt(x, y) : null;
-            if (g) look(g);
+                f = containers && this.inReach(p, x, y) ? this.fixtureAt(x, y) : null;
+            if (g) look(g, this.lyingInReach(p, x, y));
             if (f?.inventory && !this.fixtureType(f).shop && this.fixtureOpen(f)) look(f);
             return out;
         },
@@ -208,9 +209,8 @@
         nextCollect: function(p) {
             const stacks = p?.owner === 'player' ? this.collectingStacks(p) : [];
             if (!stacks.length) return null;
-            // (Only in reach: see Terrain.cellsAround)
-            for (const {x, y} of this.cellsAround(p, 'hand')) {
-                for (const from of this._groundItems(x, y, true)) {
+            for (const {x, y} of this.cellsAround(p)) {
+                for (const from of this._groundItems(p, x, y, true)) {
                     if (from.item.left) continue;
                     // (Each flagged stack it could go onto, in turn, till one has room for some:
                     // one may be full, or in something full, a quiver, say)
@@ -276,8 +276,8 @@
         /*  Marks the corpses on piece p's cell or next to it (in reach: see
             Terrain.reachOf) searched (see above). */
         searchAround: function(p) {
-            for (const {x, y} of this.cellsAround(p, 'hand')) {
-                for (const {item} of this._groundItems(x, y)) {
+            for (const {x, y} of this.cellsAround(p)) {
+                for (const {item} of this._groundItems(p, x, y)) {
                     if (item.remainsOf && item.inventory) item.searched = true;
                 }
             }
@@ -315,8 +315,8 @@
             scrounge). */
         scroungeAround: function(p) {
             if (!(this.traitSum(p, 'scrounges') > 0)) return;
-            for (const {x, y} of this.cellsAround(p, 'hand')) {
-                for (const {item} of this._groundItems(x, y)) if (item.remainsOf && item.inventory) this.scrounge(p, item);
+            for (const {x, y} of this.cellsAround(p)) {
+                for (const {item} of this._groundItems(p, x, y)) if (item.remainsOf && item.inventory) this.scrounge(p, item);
             }
         },
         

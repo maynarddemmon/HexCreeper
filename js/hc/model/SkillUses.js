@@ -331,13 +331,12 @@
         
         // ---- Butchering ----
         /*  The corpses piece p (yours) could butcher on the ground at (x, y), its cell or one
-            next to it (in reach: see Terrain.reachOf): items with remainsOf.species, not
+            next to it (in reach: see Swimming.lyingInReach): items with remainsOf.species, not
             butchered, whose species has a butchered table, if p can use Butchering (Maynard,
             12-20: it's trained) and has the points. */
         butcherables: function(p, x, y) {
-            if (!this.canAct(p) || !this.canUseSkill(p, SKILL_BUTCHERING) || !this.inReach(p, x, y)) return [];
-            return (this.groundAt(x, y)?.inventory.items ?? [])
-                .filter(it => !it.butchered && pkg.species.get(it.remainsOf?.species)?.butchered);
+            if (!this.canAct(p) || !this.canUseSkill(p, SKILL_BUTCHERING)) return [];
+            return this.lyingInReach(p, x, y).filter(it => !it.butchered && pkg.species.get(it.remainsOf?.species)?.butchered);
         },
         
         /*  Piece p of yours butchers the corpse with this item id at (x, y) (see

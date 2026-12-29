@@ -81,8 +81,8 @@
             // (What can be eaten, wherever it can get at it, as Eat's always been: not a
             // shop's stock, not your other pieces')
             for (const top of this.reachHolders(p)) {
-                if (!top.open || top.down || top.shop || top.ref.startsWith('party:')) continue;
-                this.eachItem(top.holder, item => {
+                if (top.shop || top.ref.startsWith('party:')) continue;
+                this.eachItem(this.inTop(top), item => {
                     if (!this.isLiquid(item) && !this.itemKind(item).inventory?.fluids && this.isConsumable(this.itemKind(item))) {
                         out.push({key:ITEM + item.id, kind:'food', item});
                     }

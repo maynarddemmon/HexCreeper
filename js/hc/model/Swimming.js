@@ -45,6 +45,8 @@
         
         {I18N:{get:i18n}} = myt,
         
+        UNDER_BRIDGE = 6,      // how many cells of a bridge what drifts goes under (see _driftTo)
+        UNDER = 0.3,           // how deep (m) a liquid is for what sinks in it to be under it (see lyingApart)
         WADE_HEIGHT = 1.7,     // the height (m) a route's wading is costed for, with no piece (a human's)
         BODY_WEIGHT = 70,      // how much a piece WADE_HEIGHT tall weighs (kg), itself (see weightOf)
         // (The way to each cell round one, a unit long, world units, as hex.dirs; and its
@@ -52,7 +54,14 @@
         WAYS = pkg.hex.dirs.map(([dx, dy]) => {
             const [ux, uy] = pkg.hex.center(dx, dy);
             return {dx, dy, angle:Math.atan2(uy, ux)};
-        });
+        }),
+        // How far way is off the way (vx, vy) points (world), radians; and the two of WAYS
+        // either side of that, the nearer first
+        offWay = (way, vx, vy) => {
+            const off = way.angle - Math.atan2(vy, vx);
+            return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+        },
+        waysAlong = (vx, vy) => [...WAYS].sort((a, b) => offWay(a, vx, vy) - offWay(b, vx, vy)).slice(0, 2);
     
     pkg.Swimming = new JS.Module('Swimming', {
         /*  The fluids lying on (x, y) (not its loose materials: see Terrain.mixAt), {fluids
@@ -159,31 +168,37 @@
             afloat (false too if it isn't in over its head: nothing's done). */
         swimStep: function(p, tread = false) {
             if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
-            const liquid = this.liquidOn(p.x, p.y),
-                all = Parts.total(liquid.fluids),
-                name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}}),
-                swims = this.canSwimIn(p.x, p.y),
+            const swims = this.canSwimIn(p.x, p.y),
                 check = swims ? this.skillCheck(p, SKILL_SWIMMING, this.swimDifficulty(p), 'success') : null;
             if (swims && !tread) p.swam = true;
             if (check?.success) {
                 this.logCombat({kind:'swim', a:this.whoOf(p), tread, roll:check.roll, chance:check.chance});
                 return true;
             }
+            this._goUnder(p, 'swim', check);
+            return false;
+        },
+        
+        /** @private Piece p has failed check (swimming, or diving: kind), or without one, is in
+            over its head where there's no swimming: it takes the drowning damage, each fluid's
+            for its share (a harm: see Harms.js), unless it holds its breath (see swimStep).
+            Logged, with what more says. */
+        _goUnder: function(p, kind, check, more = {}) {
+            const {fluids} = this.liquidOn(p.x, p.y),
+                all = Parts.total(fluids),
+                entry = {a:this.whoOf(p), liquid:this.liquidName({kind:LIQUID, count:all, parts:{...fluids}}),
+                    ...check ? {roll:check.roll, chance:check.chance} : {}, ...more};
             if (check && !p.breathSpent && this.traitHas(p, 'holdsBreath')) {
                 p.breathSpent = true;
-                this.logCombat({kind:'swim-held', a:this.whoOf(p), liquid:name, roll:check.roll, chance:check.chance});
+                this.logCombat({kind:kind + '-held', ...entry});
                 this.fx(p.x, p.y, '0', '--miss', {});
-                return false;
+                return;
             }
-            // (Each fluid's drowning, for its share: a harm, see Harms.js)
-            const harm = this.harmParts(p, Object.entries(liquid.fluids)
-                    .map(([f, ml]) => ({hurts:pkg.items.get(f)?.drowning ?? {}, scale:ml / all}))),
-                hp = Math.round(harm.total * 100) / 100;
-            this.logCombat(check ? {kind:'swim-fail', a:this.whoOf(p), liquid:name, hp, roll:check.roll, chance:check.chance} :
-                {kind:'sink', a:this.whoOf(p), liquid:name, hp});
+            const harm = this.harmParts(p, Object.entries(fluids)
+                .map(([f, ml]) => ({hurts:pkg.items.get(f)?.drowning ?? {}, scale:ml / all})));
+            this.logCombat({kind:check ? kind + '-fail' : 'sink', ...entry, hp:Math.round(harm.total * 100) / 100});
             if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
             this.dealHarm(p, harm);
-            return false;
         },
         
         /*  How far a step from (ax, ay) onto (bx, by) climbs, in meters, up (above 0) or down
@@ -213,6 +228,78 @@
                 density += ml * (pkg.solids.getMaterial(pkg.items.get(f)?.material)?.density || 1);
             }
             return all ? density / all : 1;
+        },
+        
+        /*  Whether item it floats in liquid (see liquidOn; Maynard, 12-29): what it's made of is
+            less dense than that. As dense or denser, it sinks, as what's made of nothing in
+            particular does. (What's in it goes with it.) */
+        floatsIn: function(it, liquid) {
+            const density = pkg.solids.getMaterial(this.itemKind(it).material)?.density;
+            return !!liquid && density < this.liquidDensity(liquid);
+        },
+        
+        /*  Those of items, lying on (x, y) (what's on its ground, if not given), that piece p's
+            hands reach (or from cell at, as if it were there): all of them, if they reach its
+            ground (see Terrain.reachOf; swimming over it, see diveDepth); else, in a liquid
+            whose surface they reach (see Flasks.reachesLiquid), what floats there. */
+        lyingInReach: function(p, x, y, items = this.groundAt(x, y)?.inventory.items ?? [], at = p) {
+            if (!items.length || (x === at.x && y === at.y ? !this.diveDepth(p, x, y) : this.reachOf(p, x, y, 0, at) === 'hand')) return items;
+            const liquid = this.reachesLiquid(p, x, y, at) ? this.liquidOn(x, y) : null;
+            return liquid ? items.filter(it => this.floatsIn(it, liquid)) : [];
+        },
+        
+        // ---- Diving ----
+        /*  Swimming, a piece's hands reach only so far down (see Terrain.interactOf). What's
+            sunk further down than that, on its own cell, takes a dive (Maynard, 12-29): taking
+            it (see Reach.playerTake), for what a take costs, is a Swimming check against the
+            diveDifficulty rule's, of down (how far the bottom is below where it floats, in
+            meters) and load (as swimDifficulty's). Failing, it comes up without it, and takes
+            the drowning damage. Nothing else can be done with what's there but take it.
+            
+            diveDepth: how far down it is (m) for piece p, at (x, y), or 0 if it needn't dive
+            there, or can't (in what can't be swum in). */
+        diveDepth: function(p, x = p.x, y = p.y) {
+            const down = this.floatOf(p, x, y);
+            return down > this.interactOf(p).down + 1e-9 && this.canSwimIn(x, y) ? down : 0;
+        },
+        
+        /*  Item id, if it's what piece p of yours would dive for, as reachItem's; or null. */
+        diveItem: function(p, id) {
+            const g = p?.owner === 'player' && this.diveDepth(p) ? this.groundAt(p.x, p.y) : null;
+            if (!g) return null;
+            const near = this.lyingInReach(p, p.x, p.y),
+                found = this.findItem(g, id);
+            return found && !this.findItem({inventory:{items:near}}, id) ? {...found, top:{ref:'ground', holder:g, open:true, dir:-1}} : null;
+        },
+        
+        /*  How likely (in %) piece p is to come up with something, diving where it is. */
+        diveChance: function(p) {
+            return this.checkChance(p, SKILL_SWIMMING, this.diveDifficulty(p));
+        },
+        diveDifficulty: function(p) {
+            return this.rule('diveDifficulty', {down:this.diveDepth(p), load:Math.min(2, this.encumbrance(p) ?? 0)}) || 0;
+        },
+        
+        /*  Piece p dives for item it: a check (its turn's: it doesn't tread water too, see
+            swimStep). Logged. Returns whether it got it. */
+        dive: function(p, it) {
+            const check = this.skillCheck(p, SKILL_SWIMMING, this.diveDifficulty(p), 'success'), what = this.itemLabel(it);
+            p.swam = true;
+            if (check.success) {
+                this.logCombat({kind:'dive', a:this.whoOf(p), what, roll:check.roll, chance:check.chance});
+            } else {
+                this._goUnder(p, 'dive', check, {what});
+            }
+            return check.success;
+        },
+        
+        /*  How items, lying on (x, y), lie in a liquid there at least UNDER deep: {over (those
+            that float), under (those at its bottom)}; or null, in none so deep. */
+        lyingApart: function(x, y, items) {
+            const liquid = this.liquidOn(x, y);
+            return liquid?.mm >= UNDER * 1000 ? {
+                over:items.filter(it => this.floatsIn(it, liquid)), under:items.filter(it => !this.floatsIn(it, liquid))
+            } : null;
         },
         
         /*  The share of a fall's damage the liquid on (x, y) takes off, falling into it: the
@@ -252,29 +339,95 @@
             currentBrinkPush rule's chance is its own, at any depth; but if less than the
             currentBrinkLeast rule's mm a turn runs there, it takes nobody. */
         currentOn: function(p, x = p.x, y = p.y) {
-            const liquid = this.liquidOn(x, y), current = this.world.currents.get(this.key(x, y));
-            if (!liquid || !current || this.traitHas(p, 'swims') && this.canSwimIn(x, y)) return null; // (see Traits.js)
-            const [vx, vy] = current, flux = Math.hypot(vx, vy),
-                speed = this.currentSpeed(flux, liquid.mm),
+            const run = this.runOn(x, y);
+            if (!run || this.traitHas(p, 'swims') && this.canSwimIn(x, y)) return null; // (see Traits.js)
+            const {liquid, speed, brink} = run,
                 rules = this.gameMap.rules,
-                depth = liquid.mm / 1000 / this.heightOf(p),
-                angle = Math.atan2(vy, vx),
-                way = WAYS.reduce((a, b) => Math.abs(Math.atan2(Math.sin(b.angle - angle), Math.cos(b.angle - angle))) <
-                    Math.abs(Math.atan2(Math.sin(a.angle - angle), Math.cos(a.angle - angle))) ? b : a),
-                brink = flux > 0 && this.isHole(...this.step(x, y, way.dx, way.dy));
-            if (!(flux > 0) || (!brink && depth <= rules.currentPushDepth) || speed < rules.currentPushSpeed) return null;
+                depth = liquid.mm / 1000 / this.heightOf(p);
+            if (!brink && depth <= rules.currentPushDepth || speed < rules.currentPushSpeed) return null;
             // (The liquid's flow, by its fluids' shares)
             let all = 0, flow = 0;
             for (const [f, ml] of Object.entries(liquid.fluids)) {
                 all += ml;
                 flow += ml * (pkg.items.get(f)?.flow ?? 1);
             }
-            // (A trickle over the edge, blood say, takes nobody with it: 12-23)
-            if (brink && flux < (rules.currentBrinkLeast ?? 0)) return null;
             const values = {depth, speed, density:this.liquidDensity(liquid), flow:flow / all, weight:this.weightOf(p)},
                 v = brink ? this.rule('currentBrinkPush', values) : this.rule('currentPush', values),
                 chance = clamp(Math.min(speed, Number.isFinite(v) ? v : 0), 0, 1);
-            return chance > 0 ? {speed, x:vx / flux, y:vy / flux, chance, brink} : null;
+            return chance > 0 ? {speed, x:run.x, y:run.y, chance, brink} : null;
+        },
+        
+        /*  What runs through (x, y): {liquid (see liquidOn), speed (cells a turn: see
+            currentSpeed), x, y (the way it runs, a unit long), brink (whether it runs into a
+            hole: see currentOn)}, or null if nothing does, or only a trickle over the edge,
+            blood say, which takes nothing with it (12-23: the currentBrinkLeast rule). */
+        runOn: function(x, y) {
+            const current = this.world.currents.get(this.key(x, y)), liquid = current ? this.liquidOn(x, y) : null;
+            if (!liquid) return null;
+            const [vx, vy] = current, flux = Math.hypot(vx, vy);
+            if (!(flux > 0)) return null;
+            const [{dx, dy}] = waysAlong(vx, vy),
+                brink = this.isHole(...this.step(x, y, dx, dy));
+            return brink && flux < (this.gameMap.rules.currentBrinkLeast ?? 0) ? null :
+                {liquid, speed:this.currentSpeed(flux, liquid.mm), x:vx / flux, y:vy / flux, brink};
+        },
+        
+        /*  The ways run (see runOn, currentOn) may take what's in it this turn, the likelier
+            of the two round it either side of the way it runs first more often: [{dx, dy}]; at
+            the brink, only over it, the nearest. */
+        waysOf: function(run) {
+            const [a, b] = waysAlong(run.x, run.y);
+            return run.brink ? [a] : this.combatRoll() < 1 - offWay(a, run.x, run.y) / (Math.PI / 3) ? [a, b] : [b, a];
+        },
+        
+        /** @private Where what floats on (x, y) can drift, ways ([{dx, dy}]) the ways to try, in
+            turn: [x, y], or null (see drift). Under a bridge, with the current there, to its far
+            side (what's on its cell is on its deck), up to left cells more. */
+        _driftTo: function(x, y, ways, left = UNDER_BRIDGE) {
+            const ml = Parts.total(this.mixAt(x, y), f => pkg.items.get(f)?.fluid && !pkg.items.get(f).loose),
+                // (How high the liquid's surface is there, in steps)
+                level = (this.terrainAt(x, y)?.top ?? 0) + ml / PER_MM / 1000 * pkg.TERRAIN_STEPS_PER_METER;
+            for (const {dx, dy} of ways) {
+                const [nx, ny] = this.step(x, y, dx, dy);
+                if (this.isHole(nx, ny)) return [nx, ny];
+                if (!this.isOpen(nx, ny) || this.liftAt(nx, ny) || (this.terrainAt(nx, ny)?.top ?? 0) > level) continue;
+                if (!this.rampAt(nx, ny) || this.liquidOn(nx, ny)) return [nx, ny];
+                const under = left > 0 ? this.world.currents.get(this.key(nx, ny)) : null,
+                    past = under ? this._driftTo(nx, ny, waysAlong(...under), left - 1) : null;
+                if (past) return past;
+            }
+            return null;
+        },
+        
+        /*  At a turn's end, what floats on the current map (see floatsIn) drifts with the
+            current it's in (Maynard, 12-29): each thing (a stack, whole) a cell, at the chance
+            of how fast it runs (cells a turn), one of the ways it takes a piece (see waysOf),
+            that it can: not onto what's higher than the surface it's on, nor where there's
+            something in the way. It has to be at least the driftDepth rule's meters deep, but
+            at the brink of a hole, into which it's lost, as what's thrown there. Logged, if
+            you see it go. */
+        drift: function() {
+            const {currents} = this.world, moves = [];
+            if (!currents.size || this.over) return;
+            for (const g of this.gameMap.own(this.gameMap.ground)) {
+                const run = currents.has(this.key(g.x, g.y)) ? this.runOn(g.x, g.y) : null;
+                if (!run || (!run.brink && run.liquid.mm < this.gameMap.rules.driftDepth * 1000)) continue;
+                for (const it of g.inventory.items) {
+                    if (!this.floatsIn(it, run.liquid) || this.combatRoll() >= run.speed) continue;
+                    const to = this._driftTo(g.x, g.y, this.waysOf(run));
+                    if (to) moves.push([g, it, to]);
+                }
+            }
+            for (const [g, it, [x, y]] of moves) {
+                this.takeOut(g, it);
+                if (!this.isHole(x, y)) {
+                    this.addItem(this.groundAt(x, y, true), it, true);
+                } else if (this.inSight(g.x, g.y)) {
+                    this.fx(g.x, g.y, i18n('fx-lost', this.itemLabel(it)), '--miss', {});
+                    this.logCombat({kind:'drift-in', what:this.itemLabel(it), hole:this.surfaceOf(this.terrainAt(x, y))?.name?.toLowerCase() ?? ''});
+                }
+                this.tidyGround(g.x, g.y);
+            }
         },
         
         /*  At a turn's end, the current where piece p is may push it a cell (see above, and
@@ -288,12 +441,7 @@
         currentStep: function(p) {
             const current = this.pieces.has(p.id) && !this.over ? this.currentOn(p) : null;
             if (!current || this.combatRoll() >= current.chance) return false;
-            // (The two ways either side of it, by how near each is)
-            const angle = Math.atan2(current.y, current.x),
-                off = w => Math.abs(Math.atan2(Math.sin(w.angle - angle), Math.cos(w.angle - angle))),
-                [a, b] = [...WAYS].sort((u, v) => off(u) - off(v)),
-                // (At the brink, over it: the nearest way's the hole, see currentOn)
-                ways = current.brink ? [a] : this.combatRoll() < 1 - off(a) / (Math.PI / 3) ? [a, b] : [b, a],
+            const ways = this.waysOf(current),
                 liquid = this.liquidOn(p.x, p.y),
                 all = Parts.total(liquid.fluids),
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}});

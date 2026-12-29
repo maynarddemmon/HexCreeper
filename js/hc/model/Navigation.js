@@ -173,8 +173,8 @@
         
         /*  The cells piece p, exploring, would go out of its way to, if they're near enough
             (their keys): on or next to ground you've seen with something it would collect
-            (see _collectOn; next to it, only one it would be in reach of from there: see
-            Terrain.reachOf), but with an enemy in sight, when nothing's collected (see
+            (see _collectOn; next to it, only what it would be in reach of from there: see
+            Swimming.lyingInReach), but with an enemy in sight, when nothing's collected (see
             Collect.canCollect: it'd go to and fro by it for ever); or a heal tile you know of,
             with something left in it, that would heal somebody hurt: p itself, or, if it
             heals round it too, one of its swarm (its whole tree) near it. */
@@ -198,7 +198,8 @@
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
                         for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) {
-                            if (this.reachOf(p, g.x, g.y, 0, {x, y}) === 'hand') goals.add(this.key(x, y));
+                            const items = this.lyingInReach(p, g.x, g.y, g.inventory.items, {x, y});
+                            if (items === g.inventory.items || this._collectOn(p, g, stacks, items)) goals.add(this.key(x, y));
                         }
                     }
                 }
@@ -211,9 +212,9 @@
             that one of them, or a new one, has room for now (Maynard, 12-20: else Explore
             went back to it for ever, picking none up: see Collect.collectCount), or a
             corpse it hasn't looked in (what's in one, it can't know till it's next to it).
-            @private */
-        _collectOn: function(p, g, stacks) {
-            return g.inventory.items.some(it => it.remainsOf && it.inventory ? !it.searched :
+            With items, only among those of what's there. @private */
+        _collectOn: function(p, g, stacks, items = g.inventory.items) {
+            return items.some(it => it.remainsOf && it.inventory ? !it.searched :
                 !it.left && stacks.some(s => this.collectsOnto(s, it) &&
                     this.collectCount(p, s, {item:it, holder:g}) >= 1));
         },

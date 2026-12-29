@@ -874,6 +874,7 @@
                 this.tickVitals();
                 this.tickNeeds();
                 this.tickBodies();
+                this.drift(); // (what floats on a current: see Swimming.js)
             })) return;
             each(() => {
                 this.recoverAp();

@@ -665,7 +665,7 @@
                     problem:game.equipProblem(p, id, true), cost:game.equipCostOf(p, info.item), notes:[], ref:'piece', how:'stow',
                     text:name => i18n(info.held ? 'rag-to-stow' : 'rag-to-unequip', name), run:() => game.playerEquip(p, id, true)
                 } : null) : {
-                    problem:game.takeProblem(p, id), cost:game.takeCost(p), notes:[], ref:'piece', action:'take', how:'take',
+                    problem:game.takeProblem(p, id), cost:game.takeCost(p), notes:game.diveItem(p, id) ? [i18n('tip-dive', game.diveChance(p))] : [], ref:'piece', action:'take', how:'take',
                     text:name => i18n('rag-to-take', name), run:n => game.playerTake(p, id, n)
                 };
             },

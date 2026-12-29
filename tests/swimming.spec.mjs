@@ -1,6 +1,6 @@
 /* global deep */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard} from './helpers.mjs';
+import {startGame, clearBoard, hexBtn, invBtn, pick} from './helpers.mjs';
 
 // Swimming (stage 4c, patch 3: see claude/terrain-stage4c-running-water.md;
 // js/hc/model/Liquids.js, In liquid): over wadeDepth of its height, a piece swims (a
@@ -168,4 +168,106 @@ test('from the bank, deep water\'s in reach by its surface, not its bottom, to d
         return out;
     });
     expect(r).toEqual([['source:1,0'], ['source:1,0'], 'down', true, true, 'missing', true, true, true]);
+});
+
+test('in a liquid, what\'s less dense than it floats, in reach from the bank; what\'s as dense or denser is at the bottom', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [],
+            lake = mix => g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {top:-42, solid:'granite', mix, still:true})),
+            put = kind => {
+                const it = g.makeItem(kind);
+                g.addItem(g.groundAt(1, 0, true), it, true);
+                return it;
+            },
+            // (Oak; steel; rock; a leather pack, with a dagger in it)
+            all = ['quarterstaff', 'dagger', 'rock', 'backpack'].map(put),
+            [staff, , , pack] = all,
+            inside = g.makeItem('dagger'),
+            taken = () => [...all, inside].map(it => g.takeProblem(c, it.id)),
+            kinds = items => items.map(it => it.kind);
+        g.addItem(pack, inside, true);
+        lake({water:4000000});
+        out.push(taken(), kinds(g.lyingInReach(c, 1, 0)));
+        const apart = g.lyingApart(1, 0, g.groundAt(1, 0).inventory.items);
+        out.push(kinds(apart.over), kinds(apart.under));
+        // Steel floats on quicksilver; what's as dense as the liquid sinks in it
+        lake({quicksilver:4000000});
+        out.push(kinds(g.lyingInReach(c, 1, 0)));
+        const water = {fluids:{water:1}, mm:1000}, was = hc.solids.getMaterial('oakwood').density;
+        hc.solids.getMaterial('oakwood').density = 1;
+        out.push(g.floatsIn(staff, water));
+        hc.solids.getMaterial('oakwood').density = was;
+        out.push(g.floatsIn(staff, water));
+        // In a puddle, all of it's in reach, and none under it
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {mix:{water:50000}, still:true}));
+        out.push(taken(), g.lyingApart(1, 0, all));
+        return out;
+    });
+    expect(r).toEqual([['', 'missing', 'missing', '', ''], ['quarterstaff', 'backpack'], ['quarterstaff', 'backpack'], ['dagger', 'rock'],
+        ['quarterstaff', 'dagger', 'rock', 'backpack'], false, true, ['', '', '', '', ''], null]);
+});
+
+test('from the bank, the Inventory lists what floats in deep water, to take, and pointing at it says what\'s at the bottom', async ({page}) => {
+    const dir = await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {top:-42, solid:'granite', mix:{water:4000000}, still:true}));
+        for (const kind of ['quarterstaff', 'dagger']) g.addItem(g.groundAt(1, 0, true), g.makeItem(kind), true);
+        return g.neighbors(0, 0).findIndex(([x, y]) => x === 1 && y === 0);
+    });
+    await page.keyboard.press('i');
+    await hexBtn(page, dir).click();
+    await expect(page.locator('.hc-rag-list, .hc-rag').first()).toContainText('quarterstaff');
+    await expect(page.locator('.hc-rag').first()).not.toContainText('dagger');
+});
+
+test('swimming over deep water, what\'s sunk under it takes a dive to take: a Swimming check, harder the deeper; failing, it drowns some and comes up without it', async ({page}) => {
+    const r = await page.evaluate(WOUNDS => {
+        const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = {},
+            lake = m => g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {top:-10 * m, solid:'granite', mix:{water:m * 1e6}, still:true})),
+            chance = n => Object.assign(g.gameMap.rules, {skillCheckMin:n, skillCheckMax:n}),
+            [dagger, staff] = ['dagger', 'quarterstaff'].map(kind => {
+                const it = g.makeItem(kind);
+                g.addItem(g.groundAt(1, 0, true), it, true);
+                return it;
+            });
+        lake(4);
+        g.playerAct(c, 1, 0);
+        const down = g.diveDepth(c);
+        out.down = Math.abs(down - (4 - 0.75 * g.heightOf(c))) < 1e-9;
+        out.hard = g.diveDifficulty(c) === 10 * down;
+        // Only to take, and only what's sunk: not put away somewhere else, nor collected
+        out.dives = [dagger, staff].map(it => !!g.diveItem(c, it.id));
+        out.reach = [dagger, staff].map(it => !!g.reachItem(c, it.id));
+        out.put = g.transferProblem(c, dagger.id, 'near:2,0');
+        c.wounds = [];
+        chance(0);
+        c.ap = g.apMax(c);
+        out.fails = [g.playerTake(c, dagger.id), !!g.findItem(c, dagger.id), wounds(c), g.combatLog.findLast(e => e.kind.startsWith('dive')).kind];
+        chance(100);
+        c.ap = g.apMax(c);
+        out.gets = [g.playerTake(c, dagger.id), !!g.findItem(c, dagger.id), g.combatLog.findLast(e => e.kind.startsWith('dive')).kind];
+        // In water its hands reach the bottom of, no dive
+        lake(1.5);
+        out.shallow = [g.mustSwim(1, 0, g.heightOf(c)), g.diveDepth(c)];
+        return out;
+    }, WOUNDS);
+    expect(r).toEqual({down:true, hard:true, dives:[true, false], reach:[false, true], put:'missing',
+        fails:[true, false, [['suffocation', 6]], 'dive-fail'], gets:[true, true, 'dive'], shallow:[true, 0]});
+});
+
+test('diving, by the Inventory: what\'s at the bottom is there to take, with its chance', async ({page}) => {
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), it = g.makeItem('dagger');
+        g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {top:-40, solid:'granite', mix:{water:4000000}, still:true}));
+        g.addItem(g.groundAt(1, 0, true), it, true);
+        g.playerAct(c, 1, 0);
+        c.ap = g.apMax(c);
+        return it.id;
+    });
+    await page.keyboard.press('i');
+    await hexBtn(page, -1).click();
+    await expect(page.locator('.hc-rag').first()).toContainText('100% from here');
+    await pick(page, id);
+    await invBtn(page, id, 'take').click();
+    await expect.poll(() => page.evaluate(() => hc.app.game.countOf(hc.app.game.getPlayerCore(), 'dagger'))).toBe(1);
 });

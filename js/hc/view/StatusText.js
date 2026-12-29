@@ -299,8 +299,11 @@
                 // seen (see Items.seenGroundAt)
                 const onGround = game.seenGroundAt(x, y)?.inventory.items ?? [];
                 if (onGround.length) {
-                    status = statusLines(status,
-                        i18n('status-ground', onGround.map(it => game.itemLabel(it)).join(', ')));
+                    // (In deep water, what floats, and what's at the bottom)
+                    const apart = game.lyingApart(x, y, onGround),
+                        told = (key, items) => items.length ? i18n(key, items.map(it => game.itemLabel(it)).join(', ')) : '';
+                    status = apart ? statusLines(status, told('status-floating', apart.over), told('status-bottom', apart.under)) :
+                        statusLines(status, told('status-ground', onGround));
                 }
                 // The clouds in the air over it, while it's in sight (see Gases.js), or they're
                 // what hides it

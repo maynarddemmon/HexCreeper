@@ -141,10 +141,12 @@
                     // (A chest's own row over it, to open it: Maynard, 12-19)
                     rows.push(...this._list([], {empty:null, lead, depth}));
                     wide(note(h.note ?? 'inv-shut'));
-                } else if (h.note) {
-                    // (Its liquid can be reached, not what's on its bottom: see Flasks.reachesLiquid)
-                    wide(note(src && h.note === 'inv-below' ? 'inv-below-liquid' : h.note, key), key);
-                } else if (h.place !== false || h.items.length || lead.length) {
+                    continue;
+                }
+                // (Below: its liquid can be reached, and what floats there, not what's on its
+                // bottom: see Flasks.reachesLiquid)
+                if (h.note) wide(note(src && h.note === 'inv-below' ? 'inv-below-liquid' : h.note, key), key);
+                if (h.note ? h.items.length : h.place !== false || h.items.length || lead.length) {
                     // (Nothing said to be there under what's to drink where nothing can be
                     // put, a font's; nor under its cell's row, Maynard, 12-20, which says
                     // whether anything's there, as a container's does)
@@ -185,7 +187,7 @@
                 };
             for (const ref of hex?.sections ?? []) {
                 const h = snap.holders.get(ref);
-                if (h.open && !h.note) add(h.items.map(id => snap.items.get(id)).filter(Boolean));
+                if (h.open) add(h.items.map(id => snap.items.get(id)).filter(Boolean));
             }
             return out;
         },
@@ -433,7 +435,7 @@
                     out.take = one(action, tips[action](label, id), a.equip);
                 }
             } else if (a.take != null) {
-                out.take = one('take', tips.take(label, stack), a.take);
+                out.take = one('take', tips.take(label, stack, id), a.take);
             }
             // (All that's in a corpse, or a sack that isn't yours: Maynard, 12-27)
             if (a.takeAll != null) out.uses.push(one('takeAll', tips.takeAll(label), a.takeAll, {ref:id}));

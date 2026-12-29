@@ -125,7 +125,8 @@
         eatLoose: function(p, least = 0) {
             const eats = this.eatsOf(p), most = eats.mouthful ?? Infinity;
             for (const [x, y] of [[p.x, p.y], ...this.neighbors(p.x, p.y)]) {
-                const all = this.inReach(p, x, y) ? this.eatenIn(eats, this.groundAt(x, y)) : [],
+                const near = this.lyingInReach(p, x, y),
+                    all = this.eatenIn(eats, this.groundAt(x, y)).filter(({item}) => near.some(it => it === item || this.findItem(it, item.id))),
                     found = all.find(({item}) => this.eatenGrams(eats, item) / item.count <= most) ?? (p.provoked ? null : all[0]);
                 if (!found || this.eatenWeight(eats, this.groundAt(x, y)) < least) continue;
                 const {item, holder} = found, each = this.eatenGrams(eats, item) / item.count,

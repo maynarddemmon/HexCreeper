@@ -221,8 +221,7 @@
             them its shovel can lift. */
         shovelSources: function(p) {
             const most = this.shovelOf(p);
-            return most > 0 ? this._shovelCells(p).filter(c => (this.groundAt(c.x, c.y)?.inventory.items ?? [])
-                .some(it => this.itemWeight(it) / it.count <= most)) : [];
+            return most > 0 ? this._shovelCells(p).filter(c => this.lyingInReach(p, c.x, c.y).some(it => this.itemWeight(it) / it.count <= most)) : [];
         },
         
         /*  The cells piece p could shovel onto from (x, y) (see shovelProblem). */
@@ -259,7 +258,7 @@
             return this.doAction(p, !this.shovelProblem(p, x, y, tx, ty), () => this.shovelCost(p), () => {
                 const from = this.groundAt(x, y), to = this.groundAt(tx, ty, true), moved = [];
                 let room = this.shovelOf(p);
-                for (const it of [...from.inventory.items]) {
+                for (const it of [...this.lyingInReach(p, x, y)]) {
                     const each = this.itemWeight(it) / it.count,
                         n = Math.min(it.count, each > 0 ? Math.floor(room / each + 1e-9) : it.count);
                     if (n <= 0) continue;

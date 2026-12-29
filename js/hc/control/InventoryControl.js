@@ -133,14 +133,16 @@
                         if (carried && !party && !viewOnly && game.kindsCollected(it).length) {
                             actions.uncollect = why(game.over ? 'over' : '');
                         }
-                        if (!worn && !viewOnly) {
+                        // (What it would dive for can only be taken: see Swimming.diveItem)
+                        const dives = !carried && !party && !viewOnly && !!game.diveItem(p, it.id);
+                        if (!worn && !viewOnly && !dives) {
                             actions.transfer = why(
                                 game.over ? 'over' : game.canAfford(p, game.transferCost(p)) ? '' : 'ap'
                             );
                         }
                         // All that's in one that isn't yours, a corpse or a sack, at once (see
                         // Reach.playerTakeAll).
-                        if (!carried && !party && !viewOnly && game.takeAllFrom(it).length) {
+                        if (!carried && !party && !viewOnly && !dives && game.takeAllFrom(it).length) {
                             actions.takeAll = why(game.takeAllProblem(p, it.id));
                         }
                         // What it carries that a shop it can trade with buys can be sold (see
@@ -339,8 +341,11 @@
                                 // (All that's in a chest or the like, at once: see Reach.playerTakeAll)
                                 ...top.ref.startsWith('fixture:') && top.open && !top.down && game.takeAllFrom(top.holder).length ?
                                     {takeAll:{ref:top.ref, tip:takeAllTip(title(top)), problem:why(game.takeAllProblem(p, top.ref))}} : {},
-                                rows:top.open && !top.down ? rows(top.holder, top.ref === 'piece') : [],
-                                ...top.down ? {note:top.open ? 'inv-below' : 'inv-below-shut'} : {}
+                                // (Below p, only what floats: see Reach.inTop)
+                                // (What it would dive for too, to take: see Swimming.diveItem)
+                                rows:rows(top.deep ? top.holder : game.inTop(top), top.ref === 'piece'),
+                                ...top.down ? {note:top.open ? 'inv-below' : 'inv-below-shut'} :
+                                    top.deep && top.afloat.length < top.holder.inventory.items.length ? {note:['inv-dive', game.diveChance(p)]} : {}
                             }),
                             // Your pieces next to it, together (each with what it carries)
                             ...party.length ? [{
@@ -377,7 +382,8 @@
                     },
                     tips:{
                         // (Of a stack, how many is asked: see Ragdoll's _act.)
-                        take:(what, stack) => i18n('tip-take', what, cost(game.takeCost(p))) + qtyHint(stack),
+                        take:(what, stack, id) => i18n('tip-take', what, cost(game.takeCost(p))) +
+                            (game.diveItem(p, id) ? ' ' + i18n('tip-dive', game.diveChance(p)) : '') + qtyHint(stack),
                         takeAll:what => takeAllTip(what),
                         drop:(what, stack) => i18n('tip-drop', what, cost(game.dropCost(p))) + qtyHint(stack),
                         equip:(what, id) => i18n(
@@ -429,7 +435,7 @@
                         // 12-20, see Reach.playerStack)
                         const to = action === 'take' ? 'piece' : action === 'drop' ? 'ground' : ref,
                             q = action === 'stack' ? game.stackCount(p, id, ref) : game.moveCount(p, id, to);
-                        return q ? {...q, label:game.itemName(game.reachItem(p, id).item)} : null;
+                        return q ? {...q, label:game.itemName((game.reachItem(p, id) ?? game.diveItem(p, id)).item)} : null;
                     },
                     onToggle:ref => game.toggleExpanded(p, ref),
                     onEndTurn:() => {

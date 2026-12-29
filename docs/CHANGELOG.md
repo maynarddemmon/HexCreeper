@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **Things float or sink** (Maynard, 12-29): what's made of something less dense than the liquid it lies in floats, wood and leather and corpses in water; as dense or denser, metal, stone, bone and glass, it's at the bottom. What floats can be got at from the bank, what's sunk only by swimming to it. It's drawn faint, and pointing at deep water says what's floating and what's at the bottom.
+- **Diving** (Maynard, 12-29): taking what's sunk where you swim, deeper than you can reach, is a Swimming check, harder the deeper and the more you carry; failing hurts as swimming's does, and you come up without it.
+- **What floats drifts with the current** (Maynard, 12-29), a hex at a time, as fast as it runs, under bridges, and over the edge of a chasm it's lost.
 - **Deep water's in reach from the bank** (Maynard, 12-29): to drink, fill a flask or soak something up, by its surface; it went by its bottom, so only shallow water could be reached. And a swimmer reaches from the surface, to the bank say, and can be reached there, to be treated or given things.
 - **Deep Breath**, a trait after Sea Legs (Maynard, 12-29): the first time you fail to swim, each swim, does no harm, and 2 resistance to suffocation: drowning does half as much, and thin air nothing.
 - **Fighting in deep water** (Maynard, 12-29): a swimmer can only attack what's swimming too, and only in melee, not throw or shoot; what's on land can attack it. A **Strong Swimmer** can, at a quarter less accuracy. And a swimmer is at the surface, for reach, high ground and what it sees and is aimed at: it was as if it stood on the bottom, so out of a sword's reach from the bank in the deepest water, and in easy reach in a pool.

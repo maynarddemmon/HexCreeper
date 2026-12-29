@@ -114,6 +114,8 @@
 	"swimDifficulty":"10",
 	"swimCost":"2",
 	"swimAttackPenalty":"-3",
+	"diveDifficulty":"10 * down",
+	"driftDepth":0.1,
 	"currentSpeed":"min(1, 0.5 * sqrt(rate))",
 	"currentPush":"0",
 	"currentPushDepth":0.2,

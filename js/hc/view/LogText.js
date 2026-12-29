@@ -130,9 +130,14 @@
                 case 'swim': text = i18n(e.tread ? 'log-swim-tread' : 'log-swim', a, e.roll, e.chance); break;
                 case 'swim-fail': text = i18n('log-swim-fail', a, e.liquid, e.hp, e.roll, e.chance); break;
                 case 'swim-held': text = i18n('log-swim-held', a, e.liquid, e.roll, e.chance); break;
+                // (Diving for something: see Swimming.dive)
+                case 'dive':
+                case 'dive-held': text = i18n('log-' + e.kind, a, e.what, e.roll, e.chance); break;
+                case 'dive-fail': text = i18n('log-dive-fail', a, e.what, e.hp, e.roll, e.chance); break;
                 case 'sink': text = i18n('log-sink', a, e.liquid, e.hp); break;
                 // (Swept along by a current: see Swimming.currentStep)
                 case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
+                case 'drift-in': text = i18n('log-drift-in', e.what, e.hole); break;
                 case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
                 // (A ramp or bridge gone from under it: see Fixtures.rampFell)
                 case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;
