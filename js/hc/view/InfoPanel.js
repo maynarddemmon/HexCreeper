@@ -120,6 +120,7 @@
                 attrs.tooltip = i18n('tip-end-turn');
                 this.callSuper(parent, attrs);
                 this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
+                this.getIDS().textAlign = 'left';     // (End Turn starting where the turn did: see showLabel)
                 this.getIDE().setAttribute('aria-label', i18n('btn-end-turn'));
             },
             
@@ -132,10 +133,23 @@
                 }
             },
             
-            /*  "End Turn" while it's under the pointer, pressed or focused; else the turn. */
+            /*  "End Turn" while it's under the pointer, pressed or focused; else the turn. It
+                still takes up as much as the turn did, so a pointer at the end of that is still
+                over it (Maynard, 12-29: it flickered between them), its underline only as long
+                as its words. */
             showLabel: function() {
-                const ending = !this.disabled && (this.focused || this.mouseOver || this.mouseDown);
+                const ending = !this.disabled && (this.focused || this.mouseOver || this.mouseDown),
+                    ids = this.getIDS(), widthNow = () => this.getIDE().getBoundingClientRect().width + 'px',
+                    was = ending && !this._ending ? widthNow() : null;
+                if (ending !== this._ending) ids.minWidth = '';
+                this._ending = ending;
                 this.setTextAndFit(ending ? i18n('btn-end-turn') : this._turnText ?? '');
+                if (was) {
+                    ids.setProperty('--line', widthNow());
+                    ids.minWidth = was;
+                } else if (!ending) {
+                    ids.removeProperty('--line');
+                }
             },
             
             /** @overrides (Its label goes with its state: see showLabel) */

@@ -219,7 +219,8 @@
 		height:1px;
 		transition:width .3s ease;
 	}
-	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:100%;}
+	/* (--line: how long it is, for one wider than its words: see InfoPanel.js, TurnBtn) */
+	.hc-Btn.underline:hover::after, .hc-Btn.underline:focus-visible::after {width:var(--line, 100%);}
 	.hc-Btn.underline.disabled:hover::after, .hc-Btn.underline.disabled:focus-visible::after {width:0%;}
 
 	/* Tabs (see Btn.js: TabBtn; Maynard, 12-18, the character sheet's Character, Skills and

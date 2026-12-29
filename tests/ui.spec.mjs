@@ -57,6 +57,34 @@ test('the header has every button; the turn, in the info panel, is End Turn', as
     await expect(endTurn).toHaveText(dayTurn(3));
 });
 
+test('End Turn takes up as much as the turn it takes the place of, so a pointer at the far end of that stays over it (Maynard, 12-29: it flickered)', async ({page}) => {
+    await startGame(page);
+    const endTurn = button(page, T('btn-end-turn')), was = await endTurn.boundingBox();
+    // (Every label it's had from here on)
+    await page.evaluate(name => {
+        const el = document.querySelector(`[aria-label="${name}"]`), said = window.said = [];
+        new MutationObserver(() => {if (said.at(-1) !== el.textContent) said.push(el.textContent);}).observe(el, {childList:true, characterData:true, subtree:true});
+    }, T('btn-end-turn'));
+    for (let i = 0; i < 6; i++) {
+        await page.mouse.move(was.x + was.width - 3 + i % 2, was.y + was.height / 2);
+        await page.waitForTimeout(40);
+    }
+    await expect(endTurn).toHaveText(T('btn-end-turn'));
+    expect(Math.abs((await endTurn.boundingBox()).width - was.width)).toBeLessThan(1);
+    expect(await page.evaluate(() => window.said)).toEqual([T('btn-end-turn')]);
+    // (Underlined only as far as its words go)
+    await expect.poll(() => endTurn.evaluate(el => {
+        const words = document.createRange();
+        words.selectNodeContents(el);
+        const {right} = words.getBoundingClientRect(), {left, width} = el.getBoundingClientRect(), line = parseFloat(getComputedStyle(el, '::after').width);
+        return line < width - 10 && line > right - left - 1 && line < right - left + 12;
+    })).toBe(true);
+    // Gone from it, it's the turn's own width again
+    await page.mouse.move(600, 600);
+    await expect(endTurn).toHaveText(dayTurn(1));
+    expect(Math.abs((await endTurn.boundingBox()).width - was.width)).toBeLessThan(1);
+});
+
 test('the Inventory shows the piece\'s gold and all your pieces\', "held / total", at the top right, level with the load bar', async ({page}) => {
     await startGame(page);
     // (37 on your core, 5 on another piece of yours)
