@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **The info panel's top line is the selected piece's name and the turn** (Maynard, 12-29): its level, and the dots between, are gone. The character sheet has the level.
 - **The turn no longer flickers** under the pointer (Maynard, 12-29), at the end of its text past where End Turn's ends: End Turn takes up as much as the turn it takes the place of.
 - **Ore in the town's mountains** (Maynard, 12-29): 4 to 6 veins of iron, copper, tin, zinc or lead, somewhere else each game, each coming out at the mountains' foot where you can walk to it and running 10 to 20 hexes in. Mined, a vein's a tunnel; the mountain round it can't be broken or climbed, as before.
 - **Trees of all sizes** (Maynard, 12-29): from half as wide as they were to a little wider than their hex. About a third are young, and can be walked through (half again as slow); about one in seven is old: twice the HP, twice the wood, and harder to see past.

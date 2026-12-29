@@ -25,7 +25,7 @@
         HUD_BAR_WIDTH = 120,
         HUD_BAR_HEIGHT = 6,
         HUD_VALUE_X = HUD_LABEL_WIDTH + HUD_GAP, // where a line's value starts (a bar, on a bar's line)
-        HUD_TURN_GAP = 4, // between the selected piece and the turn (see TurnBtn)
+        HUD_TURN_GAP = 10, // between the selected piece's name and the turn's button (see TurnBtn)
         HUD_BTN_PAD = 6,  // the room a button leaves at each side of its text
         
         // Sets view's text (or its color), if it's changed: setting it costs a layout, and
@@ -286,8 +286,7 @@
             }
         });
     
-    /*  The info panel, at the board's top left: the selected piece (its name and level, and the
-        turn; then bars for its AP, HP, thirst, hunger, fatigue, load and XP), the map (its seed
+    /*  The info panel, at the board's top left: the selected piece (its name, and the turn; then bars for its AP, HP, thirst, hunger, fatigue, load and XP), the map (its seed
         is in Settings), and the map's goals and penalties with how each stands. onEndTurn() ends
         the turn, and onParty() opens the menu of your pieces, or closes it: its buttons. */
     pkg.InfoPanel = new JSClass('InfoPanel', View, {
@@ -352,7 +351,7 @@
                 // another: see PartyBtn)
                 const name = pieceName(sel);
                 if (party) self.partyBtn.setName(name);
-                self.selected.update(party ? i18n('info-selected-rest', sel.level) : i18n('info-selected-value', name, sel.level));
+                self.selected.update(party ? '' : name);
                 // AP, with a dash at each whole point
                 const pool = game.apMax(sel),
                     dashes = [];
@@ -399,7 +398,8 @@
                 self._turnAfter = after;
                 const range = document.createRange();
                 range.selectNodeContents(value.getIDE());
-                turnBtn.setX(value.x + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
+                // (As far from its name as a button, which has room at its end already)
+                turnBtn.setX(value.x + (party ? HUD_TURN_GAP - HUD_BTN_PAD : value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
             }
             for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
             

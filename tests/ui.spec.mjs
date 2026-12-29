@@ -28,7 +28,7 @@ test('the header has every button; the turn, in the info panel, is End Turn', as
     // The turn, after the selected piece, in the info panel (Maynard, 12-13: End Turn was in
     // the header); "End Turn" under the pointer, or focused
     const endTurn = button(page, T('btn-end-turn')),
-        selected = page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true});
+        selected = page.getByText(TEST_CHARACTER.name, {exact:true}).filter({visible:true});
     await expect(selected).toBeVisible();
     await expect(endTurn).toHaveText(dayTurn(1));
     const [a, b] = [await selected.boundingBox(), await endTurn.boundingBox()];
@@ -487,7 +487,7 @@ test('the info panel: the map on a line (its seed is in Settings), then the sele
     const [map, maxHp, maxThirst] = r;
     await expect(page.getByText(map, {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(/seed/i).filter({visible:true})).toHaveCount(0);
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(TEST_CHARACTER.name, {exact:true}).filter({visible:true})).toBeVisible();
     const bar = label => page.locator('.myt-HudBar').filter({has:page.getByText(label, {exact:true})});
     for (const label of ['AP', 'HP', 'Thirst', 'Hunger', 'Fatigue', 'XP']) await expect(bar(label)).toBeVisible();
     await expect(bar('HP')).toContainText(`1/${maxHp}`);
@@ -505,7 +505,6 @@ test('the info panel: the map on a line (its seed is in Settings), then the sele
     });
     // (Its name a button, there being two: Maynard, 12-26)
     await expect(page.getByText(T('info-party', T('info-detached')), {exact:true})).toBeVisible();
-    await expect(page.getByText(T('info-selected-rest', 1), {exact:true})).toBeVisible();
 });
 
 test('the info panel: a need\'s value is green while it does the piece good, red while it harms it; AP past whole points is lighter', async ({page}) => {
@@ -548,7 +547,7 @@ test('with more than one piece of yours, the name in the info panel opens a menu
         selected = () => page.evaluate(() => hc.app.game.getSelected().name);
     // (Alone, only its name, as it was)
     await expect(party).toBeHidden();
-    await expect(page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true})).toBeVisible();
+    await expect(page.getByText(TEST_CHARACTER.name, {exact:true}).filter({visible:true})).toBeVisible();
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         c.name = 'Tess';
@@ -558,11 +557,10 @@ test('with more than one piece of yours, the name in the info panel opens a menu
         hc.view.draw();
     });
     await expect(party).toHaveText('Tess ▾');
-    await expect(page.getByText(T('info-selected-rest', 1), {exact:true})).toBeVisible();
-    // (The level and the turn after it)
-    const [a, b, c] = [await party.boundingBox(), await page.getByText(T('info-selected-rest', 1), {exact:true}).boundingBox(), await turn.boundingBox()];
-    expect(b.x).toBeGreaterThan(a.x + a.width - 2);
-    expect(c.x).toBeGreaterThan(b.x + 20);
+    // (The turn right after it: its level was between them, till Maynard, 12-29)
+    const [a, b] = [await party.boundingBox(), await turn.boundingBox()];
+    expect(b.x).toBeGreaterThan(a.x + a.width);
+    expect(b.x).toBeLessThan(a.x + a.width + 12);
     // Clicked, the menu, under it; again, or Esc, or a click on the board, it closes
     await party.click();
     await expect(choices).toHaveText([/^Tess · HP \d+\/\d+$/, /^Bram · HP/, /^Ana · HP/]);
