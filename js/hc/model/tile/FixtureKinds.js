@@ -68,8 +68,12 @@
       at its ends, each its own, by its cell: see RenderCells.footprintsOf).
     - size: how much of its cell its footprint takes (default 0.7: 1, edge to edge); taper,
       how much smaller its top is than its foot (default 0; 1, to a point: a stalagmite);
+      a size can be [min, max]: each its own, by how tall it is of its kind's heights (an old
+      tree; see Fixtures.fixtureSize);
       depth, how deep a rect is, across its line (default 0.35, of its cell); bands, how
       many bands of its border color go round a rect (default 0: an iron-bound chest's 4).
+    - variants: {kind:chance}: what else a map's maker may lay in its place (Maynard, 12-29: a
+      young tree, or an old one, for a tree), each on so many % of them (see variantOf).
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
       5 (an index into hex.dirs), which splits the six cells round it into its front
       (facing and the next direction round), its sides (the next, and the one opposite:
@@ -452,6 +456,12 @@
         parseSpan = v => Array.isArray(v) && v.length === 2 && isNatNum(v[0]) && isIntOfAtLeast(v[1], v[0]) ?
             {min:v[0], max:v[1]} : null,
         
+        // A kind's variants (see above): [[id, chance]], or undefined if they don't make sense
+        parseVariants = v => {
+            const list = pkg.isObj(v) ? Object.entries(v) : [];
+            return list.length && list.every(([, n]) => Number.isFinite(n) && n > 0) && list.reduce((sum, [, n]) => sum + n, 0) <= 100 ? list : undefined;
+        },
+        
         // A kind's own properties: its type; pool and magnitude are {min, max}, or null for
         // an infinite pool or a magnitude of the whole pool (which needs a pool that isn't
         // infinite; a feature has neither); state, the formulas' variables (names), and
@@ -488,7 +498,8 @@
                     breaksInto:parseItemList(e.breaksInto),
                     fillColor:e.fillColor || null,
                     borderColor:e.borderColor || null,
-                    shape:e.shape ?? 'hex', size:e.size ?? 0.7, taper:e.taper ?? 0, depth:e.depth ?? 0.35,
+                    shape:e.shape ?? 'hex', size:Array.isArray(e.size) ? e.size[1] : e.size ?? 0.7,
+                    sizes:Array.isArray(e.size) ? [...e.size] : null, variants:e.variants == null ? null : parseVariants(e.variants), taper:e.taper ?? 0, depth:e.depth ?? 0.35,
                     orientable:e.orientable ?? false,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
@@ -551,7 +562,10 @@
                     ['moveCost', own.moveCost !== undefined, formula('a number')],
                     ['leaves', optString], ['destroyInto', optString], ['fillColor', optString], ['borderColor', optString],
                     ['shape', FEATURE_SHAPES.includes(own.shape), 'should be one of ' + FEATURE_SHAPES.join(', ')],
-                    ['size', num(own.size) && own.size > 0 && own.size <= 1.2, 'should be a number above 0, at most 1.2'],
+                    ['size', num(own.size) && own.size > 0 && own.size <= 1.2 &&
+                        (!own.sizes || own.sizes.length === 2 && num(own.sizes[0]) && own.sizes[0] > 0 && own.sizes[0] <= own.size && !!own.heights),
+                    'should be a number above 0, at most 1.2, or, with a height that\'s [min, max], [min, max]'],
+                    ['variants', own.variants !== undefined, 'should be {fixture id:% of them (above 0, 100 at most in all)}'],
                     ['depth', num(own.depth) && own.depth > 0 && own.depth <= 1.2, 'should be a number above 0, at most 1.2'],
                     ['taper', num(own.taper) && own.taper >= 0 && own.taper <= 1, 'should be a number from 0 to 1'],
                     ['orientable', typeof own.orientable === 'boolean', 'should be true or false'],
@@ -615,6 +629,18 @@
         };
     
     pkg.fixtures = new Subtypes('fixture', parseFixture);
+    
+    /*  The kind of fixture a map's maker lays for kind id: it, or one of its variants (see
+        above), by a roll of rng if it has any. */
+    pkg.variantOf = (id, rng) => {
+        const variants = pkg.fixtures.get(id)?.variants;
+        if (!variants) return id;
+        let roll = rng() * 100;
+        for (const [other, chance] of variants) {
+            if ((roll -= chance) < 0) return pkg.fixtures.get(other) ? other : id;
+        }
+        return id;
+    };
     // A fixture of a kind that isn't known: shown at once, doing nothing, not in the way.
     pkg.fixtures.fallback = parseFixture({type:FIXTURE_FEATURE});
     pkg.SPAWNER_VARS = SPAWNER_VARS;

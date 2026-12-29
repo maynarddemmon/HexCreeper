@@ -1363,13 +1363,16 @@
 		},
 		
 		// Trees (the forest round the town): in the way, half see-through each, each its own
-		// height (see "height"); chopped down (broken), each leaves a stump, and wood.
+		// height and size (see "height", "size"); chopped down (broken), each leaves a stump, and
+		// wood. Some of those a map lays are young, and can be walked through, or old, and
+		// spread a little past their hex (Maynard, 12-29: see "variants").
 		"tree":{
 			"type":"feature",
 			"name":"Tree",
 			"description":"A tall pine, its needles dark green.",
-			"height":[4.5, 7.5],
-			"shape":"circle", "size":0.7, "taper":0.9,
+			"variants":{"young_tree":30, "old_tree":15},
+			"height":[4, 8],
+			"shape":"circle", "size":[0.55, 0.9], "taper":0.9,
 			"composition":"pinewood",
 			"hp":40,
 			"coverage":45,
@@ -1378,6 +1381,34 @@
 			"breaksInto":[{"kind":"wood_scraps", "count":[3, 6]}, {"kind":"wood_splinters", "count":[5, 10]}],
 			"fillColor":"#2f5e36",
 			"borderColor":"#244a2a"
+		},
+		"young_tree":{
+			"extends":"tree",
+			"name":"Young tree",
+			"description":"A young pine, thin enough to push through.",
+			"variants":null,
+			"height":[2, 3.8],
+			"size":[0.32, 0.52],
+			"hp":12,
+			"coverage":20,
+			"moveCost":1.5,
+			"destroyInto":"",
+			"breaksInto":[{"kind":"wood_scraps", "count":[1, 2]}, {"kind":"wood_splinters", "count":[2, 5]}],
+			"fillColor":"#3d7343",
+			"borderColor":"#2f5a35"
+		},
+		"old_tree":{
+			"extends":"tree",
+			"name":"Old tree",
+			"description":"A great old pine, its boughs spread wide.",
+			"variants":null,
+			"height":[8, 11],
+			"size":[0.95, 1.15],
+			"hp":80,
+			"coverage":60,
+			"breaksInto":[{"kind":"wood_scraps", "count":[6, 12]}, {"kind":"wood_splinters", "count":[10, 20]}],
+			"fillColor":"#264f2f",
+			"borderColor":"#1c3d22"
 		},
 		"stump":{
 			"type":"feature",

@@ -182,3 +182,79 @@ test('a map\'s veins that make no sense are refused', async ({page}) => {
         return [...out, said.length];
     })).toEqual([null, {min:2, max:2, kinds:{iron_vein:1}}, null, null, null, 3]);
 });
+
+test('the town\'s are in its mountains: 4 to 6, each coming out at their foot where you can walk to it, and as high as the mountain; mined, it\'s a tunnel you can follow in', async ({page}) => {
+    test.setTimeout(90000);
+    const spec = readData('gamemap/town.json5', {real:true}).veins;
+    expect([spec.count, spec.in]).toEqual([[4, 6], 'mountain']);
+    for (const seed of [2, 9]) {
+        const r = await page.evaluate(seed => new Promise(ok => hc.maps.loadMap('town', def => {
+            const lay = g.layVeins;
+            let veins = null;
+            g.layVeins = function(m) {
+                const v = lay.call(this, m);
+                if (m.id === 'town') veins = v;
+                return v;
+            };
+            Object.assign(g, {mapDef:def, mapDefs:def.linked ?? {}, seed, character:null});
+            g.reset();
+            delete g.layVeins;
+            const m = g.gameMap, near = g.distanceField([g.getPlayerCore()], 400, true), p = g.getPlayerCore(), V = hc.view, out = {};
+            hc.cfg.VISION.fog = false;
+            g.world.changed();
+            out.n = veins.length;
+            out.foot = veins.every(v => g.neighbors(...v.cells[0]).some(c => near.has(g.key(...c))));
+            out.walls = veins.every(v => v.cells.length >= 10 && v.cells.length <= 20 && v.cells.every(c => g.isWall(...c) && g.terrainAt(...c).solid === v.solid));
+            out.drawn = veins.every(v => v.cells.every(([x, y]) => Math.abs(V.heightOf(x, y) - m.reliefAt(x, y) / hc.TERRAIN_STEPS_PER_METER) < 0.01));
+            // (Mined in from its foot, a hex at a time)
+            const {cells} = veins[0], at = g.neighbors(...cells[0]).find(c => near.has(g.key(...c)) && g.isOpen(...c));
+            g.world.board.delete(g.key(p.x, p.y));
+            [p.x, p.y] = at;
+            g.world.board.set(g.key(...at), p.id);
+            g.piecesMoved();
+            for (const q of [...g.pieces.values()]) if (q !== p) g.removePiece(q);
+            p.inventory.items = [g.makeItem('pickaxe')];
+            g.equipAll(p);
+            out.steps = [];
+            for (const c of cells.slice(0, 3)) {
+                const t = g.terrainAt(...c), was = g.standingTop(p.x, p.y);
+                p.ap = 1000;
+                out.steps.push([g.meleeReaches(p, p.x, p.y, t, ...c)]);
+                for (let i = 0; i < 600 && g.isWall(...c); i++) {
+                    g.turn++;
+                    g.strikeThing(p, g.terrainAt(...c), true);
+                }
+                out.steps.at(-1).push(g.isOpen(...c), !g.oreOf(g.terrainAt(...c)), Math.abs(g.standingTop(...c) - was) <= g.stepHeightOf(p) * hc.TERRAIN_STEPS_PER_METER + 1);
+                g.world.board.delete(g.key(p.x, p.y));
+                [p.x, p.y] = c;
+                g.world.board.set(g.key(...c), p.id);
+                g.piecesMoved();
+            }
+            ok(out);
+        })), seed);
+        expect(r.n).toBeGreaterThanOrEqual(4);
+        expect(r.n).toBeLessThanOrEqual(6);
+        expect(r).toMatchObject({foot:true, walls:true, drawn:true, steps:[[true, true, true, true], [true, true, true, true], [true, true, true, true]]});
+    }
+});
+
+test('a saved game from before a map had veins, or its light, gets them, laid once, as it\'s loaded; those it had stay', async ({page}) => {
+    test.setTimeout(90000);
+    const r = await page.evaluate(() => new Promise(ok => hc.maps.loadMap('town', def => {
+        const {linked} = def, old = {...def, veins:null, daylight:false, tint:[1, 1, 1]}, ores = () => [...g.gameMap.own(g.world.terrain)].filter(t => g.oreOf(t)).length,
+            files = {...linked, town:def}, out = {};
+        Object.assign(g, {mapDef:old, mapDefs:Object.fromEntries(Object.entries(linked).map(([id, d]) => [id, {...d, tint:undefined}])), seed:4, character:null});
+        g.reset();
+        const load = () => g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        load();
+        out.before = [ores(), g.gameMap.daylight];
+        g.freshenMaps(files);
+        out.after = [ores() >= 40, g.gameMap.daylight, g.mapDefs.ice_caverns_1.tint.length];
+        const n = ores();
+        load();
+        g.freshenMaps(files);
+        out.again = [ores() === n, g.gameMap.daylight];
+        ok(out);
+    })));
+    expect(r).toEqual({before:[0, false], after:[true, true, 3], again:[true, true]});
+});

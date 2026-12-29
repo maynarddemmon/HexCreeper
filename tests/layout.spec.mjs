@@ -108,17 +108,20 @@ test('heights jitter, and fixtures are on chance % of their cells, from the seed
     expect(new Set(a.map(([, top]) => top)).size).toBeGreaterThan(3);
 });
 
-test('a tree: each its own height, 4.5 to 7.5 m, in the way; chopped down, it leaves a stump, and wood', async ({page}) => {
+test('a tree: each its own height, 4 to 8 m, in the way; chopped down, it leaves a stump, and wood', async ({page}) => {
     const r = await play(page, layoutMap({rows:['@ T'], legend:{'@':{start:true}, T:{fixture:'tree'}}}), (g, cells) => {
         const heights = Array.from({length:40}, (_, i) => g.makeFixture(0, 0, 'tree', g.rngFor('test', i)).height),
             core = g.getPlayerCore(),
             [x, y] = cells.at(1, 0),
-            tree = g.fixtureAt(x, y),
+            // (Not a young one, or an old: see below)
+            tree = Object.assign(g.makeFixture(x, y, 'tree'), {revealedAt:0});
+        g.gameMap.fixtures.set(g.key(x, y), tree);
+        const
             blocks = g.fixtureBlocks(x, y);
         g.hitDamage = () => ({total:1000});
         const broken = g.damageFixture(tree, core);
         return {
-            range:[Math.min(...heights) >= 4.5, Math.max(...heights) <= 7.5, heights.every(h => Math.round(h * 10) === h * 10),
+            range:[Math.min(...heights) >= 4, Math.max(...heights) <= 8, heights.every(h => Math.round(h * 10) === h * 10),
                 new Set(heights).size > 10],
             blocks, broken, now:g.fixtureAt(x, y)?.subtype, stumpBlocks:g.fixtureBlocks(x, y),
             wood:g.countOf(g.groundAt(x, y) ?? {}, 'wood_scraps') > 0
@@ -384,4 +387,31 @@ test('a hole\'s relief (what it\'s drawn below) is its entry\'s height, its heig
         heights:{rows:['5 0'], step:0.2}
     }), g => [g.gameMap.reliefAt(-2, 0), g.gameMap.reliefAt(-1, 0), g.isHole(-2, 0), g.isHole(-1, 0)]);
     expect(r).toEqual([-10, 0, true, true]);
+});
+
+test('where a map lays a tree, some are young, and can be walked through, and some old, a little wider than their hex (Maynard, 12-29); each as wide as it\'s tall, of its kind', async ({page}) => {
+    const r = await play(page, layoutMap({
+        rows:Array.from({length:20}, (_, i) => i === 10 ? 'T T T T T @ T T T T' : (i % 2 ? ' ' : '') + Array(12).fill('T').join(' ')),
+        legend:{T:{fixture:'tree'}, '@':{start:true}}
+    }), g => {
+        const out = {};
+        for (const f of g.gameMap.fixtures.values()) {
+            const k = out[f.subtype] ??= {n:0, blocks:0, size:[9, 0], height:[99, 0]}, size = g.fixtureSize(f);
+            k.n++;
+            if (g.fixtureBlocks(f.x, f.y)) k.blocks++;
+            k.size = [Math.min(k.size[0], size), Math.max(k.size[1], size)];
+            k.height = [Math.min(k.height[0], f.height), Math.max(k.height[1], f.height)];
+        }
+        return out;
+    });
+    const {young_tree:young, tree, old_tree:old} = r, all = young.n + tree.n + old.n;
+    expect(young.n / all).toBeGreaterThan(0.2);
+    expect(young.n / all).toBeLessThan(0.4);
+    expect(old.n / all).toBeGreaterThan(0.08);
+    expect([young.blocks, tree.blocks, old.blocks]).toEqual([0, tree.n, old.n]);
+    expect(young.size[0]).toBeLessThan(0.4);
+    expect(young.size[1]).toBeLessThan(tree.size[0] + 0.01);
+    expect(tree.size[1]).toBeLessThan(old.size[0]);
+    expect(old.size[1]).toBeGreaterThan(1.05);
+    expect(young.height[1]).toBeLessThanOrEqual(tree.height[0]);
 });

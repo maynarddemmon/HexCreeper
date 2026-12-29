@@ -5,7 +5,13 @@
     where it runs out into a cavern it's a ridge along the floor, RIDGE m high in the middle,
     going down to the floor at its ends.
     
-    A map file's "veins", {count:[least, most], kinds:{solid:weight}}, says how many it has
+    With "in", a solid's id, they're in the mountains of that instead (Maynard, 12-29: the
+    town's; ground too high and sheer to climb): each comes out at their foot, where a piece of
+    yours can walk to it, and runs on in, all of it wall, as high as the mountain there (see
+    inMountain). A wall of it broken is floor as low as what's next to it (see footOf), so it's
+    mined as a tunnel.
+    
+    A map file's "veins", {count:[least, most], kinds:{solid:weight}, in}, says how many it has
     and of what; they're laid once, as it's made (see layVeins), by rolls of their own, so the
     rest of the map's as it was.
     
@@ -44,10 +50,10 @@
         if (v === undefined) return null;
         const [min, max] = Array.isArray(v?.count) ? v.count : [v?.count, v?.count];
         if (isObj(v) && Number.isInteger(min) && Number.isInteger(max) && min >= 0 && max >= min && isObj(v.kinds) && Object.keys(v.kinds).length &&
-            Object.entries(v.kinds).every(([id, w]) => pkg.solids.get(id)?.material.ore > 0 && Number.isFinite(w) && w > 0)) {
-            return {min, max, kinds:{...v.kinds}};
+            Object.entries(v.kinds).every(([id, w]) => pkg.solids.get(id)?.material.ore > 0 && Number.isFinite(w) && w > 0) && (v.in === undefined || pkg.solids.get(v.in))) {
+            return {min, max, kinds:{...v.kinds}, ...v.in ? {in:v.in} : {}};
         }
-        console.warn(where, 'veins should be {count (a whole number, or [least, most]), kinds:{a solid that\'s an ore\'s id:weight}}');
+        console.warn(where, 'veins should be {count (a whole number, or [least, most]), kinds:{a solid that\'s an ore\'s id:weight}, in (a solid\'s id, if given)}');
         return null;
     };
     
@@ -58,7 +64,7 @@
             const spec = m.def?.veins, out = [], {world} = this;
             if (!spec) return out;
             const rng = this.rngFor('veins'), attrs = m.tileGenerator?.attrs ?? {}, home = {x:m.origin[0], y:m.origin[1]},
-                near = this.distanceField([home], 400), floor = [...near.keys()].map(pkg.keyCell),
+                near = this.distanceField([home], 400, !!spec.in), floor = [...near.keys()].map(pkg.keyCell),
                 // (Its own rock, and its plain floor, with nothing on it; not by a level bridge,
                 // whose row the rock round it hides)
                 isRock = (x, y) => {
@@ -70,6 +76,37 @@
                     return near.has(k) && m.has(x, y) && this.isOpen(x, y) && !world.fixtures.has(k) && !world.board.has(k) && !world.fixedCells.has(k) && !world.nearBridges.has(k) &&
                         !t?.solid && !t?.bed && Math.abs((t?.top ?? 0) - m.reliefAt(x, y)) <= 1 && !Object.keys(t?.mix ?? {}).length && hexDist({x, y}, home) >= CLEAR;
                 },
+                // (Of a mountain it runs in: see above)
+                isMountain = (x, y) => {
+                    const k = this.key(x, y), t = world.terrain.get(k);
+                    return m.has(x, y) && t?.solid === spec.in && this.isGroundRecord(t) && !world.fixtures.has(k) && !world.fixedCells.has(k) && !world.nearBridges.has(k);
+                },
+                // The cells of a vein that comes out of the mountain at (x, y), or null: away
+                // from the floor there that can be walked to
+                into = (x, y) => {
+                    const [wx, wy] = hex.center(x, y), feet = this.neighbors(x, y).filter(c => isFoot(...c)).map(c => hex.center(...c));
+                    if (!feet.length) return null;
+                    const angle = Math.atan2(...[1, 0].map(i => feet.reduce((sum, c) => sum + [wx, wy][i] - c[i], 0))) + TURN * (2 * rng() - 1),
+                        length = rollBetween(VEIN_LEAST, VEIN_MOST, rng), phase = 2 * Math.PI * rng(), bend = WANDER * rng(),
+                        cos = Math.cos(angle), sin = Math.sin(angle), cells = [[x, y]];
+                    for (let d = 0.25; cells.length < length && d < 2 * VEIN_MOST; d += 0.25) {
+                        const off = bend * (Math.sin(phase + d / 3) - Math.sin(phase)), c = cellAt(wx + d * cos - off * sin, wy + d * sin + off * cos),
+                            end = cells.at(-1);
+                        if (cells.some(q => q[0] === c[0] && q[1] === c[1])) continue;
+                        if (!isMountain(...c) || hexDist({x:c[0], y:c[1]}, {x:end[0], y:end[1]}) !== 1) break;
+                        cells.push(c);
+                    }
+                    return cells.length >= VEIN_LEAST ? cells : null;
+                },
+                // (Floor that can be walked to, with nothing in the way, and dry)
+                isFoot = (x, y) => {
+                    const k = this.key(x, y), t = world.terrain.get(k);
+                    return near.has(k) && this.isOpen(x, y) && t?.solid !== spec.in && !t?.stream && !world.nearBridges.has(k) && hexDist({x, y}, home) >= CLEAR;
+                },
+                apart = cells => !out.some(v => v.cells.some(c => cells.some(q => hexDist({x:c[0], y:c[1]}, {x:q[0], y:q[1]}) < APART))),
+                // (Where the mountains come down to it)
+                edges = !spec.in ? [] : [...new Set(floor.filter(c => isFoot(...c)).flatMap(c => this.neighbors(...c)).filter(c => isMountain(...c))
+                    .map(c => this.key(...c)))].map(pkg.keyCell),
                 // How far it is from (wx, wy) the way angle to a wall, or LOOK
                 run = (wx, wy, angle) => {
                     let d = 0;
@@ -107,17 +144,21 @@
             for (let n = rollBetween(spec.min, spec.max, rng); n > 0 && floor.length; n--) {
                 const solid = pick(spec.kinds, rng), wants = rng() < RIDGES;
                 let cells = null;
-                for (const ridge of [wants, !wants]) {
+                for (let i = 0; spec.in && i < TRIES && edges.length && !cells; i++) {
+                    cells = into(...edges[Math.floor(rng() * edges.length)]);
+                    if (cells && !apart(cells)) cells = null;
+                }
+                for (const ridge of spec.in ? [] : [wants, !wants]) {
                     for (let i = 0; i < TRIES && !cells; i++) {
                         const [x, y] = floor[Math.floor(rng() * floor.length)];
                         if (!isPlain(x, y) || out.some(v => v.cells.some(c => hexDist({x:c[0], y:c[1]}, {x, y}) < APART))) continue;
                         cells = through(x, y, ridge);
-                        if (cells && out.some(v => v.cells.some(c => cells.some(q => hexDist({x:c[0], y:c[1]}, {x:q[0], y:q[1]}) < APART)))) cells = null;
+                        if (cells && !apart(cells)) cells = null;
                     }
                     if (cells) break;
                 }
                 if (!cells) continue;
-                this.layVein(m, solid, cells, c => isRock(...c));
+                this.layVein(m, solid, cells, c => !!spec.in || isRock(...c));
                 out.push({solid, cells});
             }
             if (out.length) world.changed();
@@ -145,6 +186,19 @@
         oreOf: function(t) {
             const material = t?.solid ? pkg.solids.get(t.solid)?.material : null;
             return material?.ore > 0 ? material : null;
+        },
+        
+        /*  Whether wall t is a vein's in a mountain (see above): it's drawn only as high as the
+            mountain is there (see View.heightOf). */
+        inMountain: function(t) {return !!this.oreOf(t) && !!(this.mapAt(t.x, t.y) ?? this.gameMap).def?.veins?.in;},
+        
+        /*  How high the floor's left where a vein's wall in a mountain is broken, at (x, y), in
+            steps: as the lowest ground next to it that can be walked on; as high as the
+            mountain, if there's none. */
+        footOf: function(x, y) {
+            const tops = this.neighbors(x, y).filter(([nx, ny]) => !this.isWall(nx, ny) && !this.isHole(nx, ny) && this.climbableAt(nx, ny))
+                .map(([nx, ny]) => this.terrainAt(nx, ny)?.top ?? 0);
+            return tops.length ? Math.min(...tops) : (this.mapAt(x, y) ?? this.gameMap).reliefAt(x, y);
         },
         
         /*  Whether the floor of ore at (x, y), dug down to top, has none left (see above). */

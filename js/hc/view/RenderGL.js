@@ -1054,7 +1054,7 @@
             fs[f] = cx;
             fs[f + 1] = cy;
             fs[f + 2] = zTop;
-            fs[f + 3] = wall && !rowOfBridge ? 1 : 0;
+            fs[f + 3] = wall && !rowOfBridge && !game.inMountain(t) ? 1 : 0;
             for (let e = 0; e < 6; e++) fs[f + 4 + e] = line[e];
             for (let i = 0; i < 3; i++) {
                 b[o + 40 + i] = side[i];

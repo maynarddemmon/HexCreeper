@@ -234,7 +234,7 @@
                 if (t) {
                     const kind = (game.mapAt(x, y) ?? game.gameMap).classOf(t);
                     z = kind === 'hole' ? groundOf(t) - cfg.PERSPECTIVE.HOLE_DEPTH :
-                        kind === 'wall' && t.solid === pkg.bridges.BRIDGE_SOLID ? groundOf(t) : (t.top ?? 0) / STEPS;
+                        kind === 'wall' && (t.solid === pkg.bridges.BRIDGE_SOLID || game.inMountain(t)) ? groundOf(t) : (t.top ?? 0) / STEPS;
                 }
                 h.cache.set(k, z);
             }

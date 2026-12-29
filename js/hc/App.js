@@ -276,6 +276,15 @@
             endModes();
             centerOn(false);
             draw();
+            // (What its maps' files say now that it can have: see Saving.freshenMaps)
+            const {world, mapDef} = game;
+            if (mapDef?.id) {
+                pkg.maps.loadMap(mapDef.id, def => {
+                    if (!def || game.world !== world) return;
+                    game.freshenMaps({...def.linked, [def.id]:def});
+                    draw();
+                });
+            }
         },
         
         /*  The save button's tooltip says when the game was last saved, and the save and

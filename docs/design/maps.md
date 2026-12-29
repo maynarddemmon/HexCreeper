@@ -10,6 +10,7 @@
   - `"rules":{id:value}` (optional): gameplay values in place of their defaults (see [Settings](settings.md)), for a game that starts in it: every map in a game has the game's rules, its first map's (Maynard, 12-11); a map reached from it that has its own, they're left out, with a warning (`Game.makeMap`).
   - `"light"` (optional, 1): how light it is, 0 to 1 (see [The board in WebGL](webgl-board.md), Darkness; Maynard, 12-22): the caverns 0.7 down to 0.55, the ice's 0.75 to 0.65, the basalt's 0.55 to 0.45, the obsidian's 0.5 to 0.42, the fire's 0.5 to 0.4, the undercroft 0.5.
   - `"tint"` (optional, white): the color of that light, `"#rrggbb"`; and `"daylight"` (optional, false): true, and it's under the sky, lit by the time of day too: the town (Maynard, 12-29; see [The board in WebGL](webgl-board.md), Tints, Day and night)
+  - A saved game keeps its maps' files as they were when it began. As it's loaded, it gets `light`, `tint` and `daylight` as the files are now, and `veins` for a map that had none (`Saving.freshenMaps`, from App's `afterLoad`; Maynard, 12-29).
   - `"goals"` and `"penalties"`, and a `"seed"` (all optional).
   
   Rules and attrs it doesn't give are at their defaults; ones that can't be used are skipped with a warning. The player never sees or changes them. A game remembers its map (its `def`: its rules and components, with the attrs the file gave) and saves it, so a saved game plays the same even if the map file changes; a saved game also keeps each component's full attrs.

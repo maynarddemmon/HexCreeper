@@ -164,7 +164,7 @@
             from that line's first end round into the cell's back half; barred, a shorter bar
             behind it, half as high. */
         footprintsOf = (t, kind) => {
-            const size = kind.size, a = axisOf(t, kind), cos = Math.cos(a), sin = Math.sin(a),
+            const size = game.fixtureSize(t), a = axisOf(t, kind), cos = Math.cos(a), sin = Math.sin(a),
                 turn = pts => pts.map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]),
                 box = (half, deep) => turn([[-half, -deep], [half, -deep], [half, deep], [-half, deep]]),
                 h = game.fixtureHeight(t);

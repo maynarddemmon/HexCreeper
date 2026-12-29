@@ -106,9 +106,10 @@
             return f;
         }
         
-        /*  A fixture as setFixture would put on its cell (x, y), not put there. */
+        /*  A fixture as setFixture would put on its cell (x, y), not put there: of subtype, or a
+            variant of it (see FixtureKinds.js). */
         newFixture(x, y, subtype, rng, type, extra = null) {
-            const f = this.game.makeFixture(...this.at(x, y), subtype, rng, type);
+            const f = this.game.makeFixture(...this.at(x, y), pkg.variantOf(subtype, rng), rng, type);
             this.game.addLoot(f, this.map, rng); // (what its map's chests have)
             if (extra) Object.assign(f, extra);
             return f;

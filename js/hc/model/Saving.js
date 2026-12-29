@@ -466,6 +466,27 @@
             this.rebuildSchedule();
         },
         
+        /*  A saved game keeps its maps' files as they were when it began. Of those as they are
+            now (defs, {id:def}: see Maps.loadMap), its maps get how they're lit (light, tint,
+            daylight: only for looks), and the veins they've been given since, laid in those
+            already in play (Maynard, 12-29: the town's). */
+        freshenMaps: function(defs) {
+            const kept = new Set([this.mapDef, ...Object.values(this.mapDefs ?? {}), ...[...this.maps.values()].map(m => m.def)]);
+            for (const def of kept) {
+                const now = defs[def?.id];
+                if (!now) continue;
+                const {light, tint, daylight} = now, m = [...this.maps.values()].find(q => q.def === def), veins = !def.veins && now.veins;
+                Object.assign(def, {light, tint, daylight}, veins ? {veins} : {});
+                if (!m) continue;
+                Object.assign(m, {light, tint, daylight});
+                if (veins) {
+                    delete m._ore;
+                    this.withMap(m, () => this.layVeins(m));
+                }
+            }
+            this.world.changed();
+        },
+        
         // ---- Save lockout ----
         // Against save scumming, a game can be saved (or exported) again only once the
         // saveLockout rule's turns (250; 0 for no wait) have gone by since it last was. A

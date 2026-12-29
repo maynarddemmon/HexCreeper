@@ -159,6 +159,15 @@
         /*  How tall fixture f stands, meters: its own height, or its kind's (see height). */
         fixtureHeight: function(f) {return this.postHeight(f) ?? f.height ?? this.fixtureType(f).height;},
         
+        /*  How much of its cell fixture f takes: its kind's size, or its own, as far along its
+            kind's sizes as it is along its heights. */
+        fixtureSize: function(f) {
+            const {size, sizes, heights} = this.fixtureType(f);
+            if (!sizes) return size;
+            const [low, high] = heights, u = high > low ? (this.fixtureHeight(f) - low) / (high - low) : 1;
+            return sizes[0] + (sizes[1] - sizes[0]) * Math.max(0, Math.min(1, u));
+        },
+        
         // ---- Features: in the way, seen through, broken ----
         
         /*  What fixture f's kind's prop (moveCost, coverage, cover, defense or stopsGas: a number or a formula of its

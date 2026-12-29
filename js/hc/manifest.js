@@ -61,7 +61,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg','hc.parseBurnable');
     file(MODEL_ROOT + 'Daytime.js').provides('hc.defineDay','hc.tintOf','hc.dayOf','hc.dayText','hc.skyOf').requires('hc');
-    file(TILE_ROOT + 'FixtureKinds.js').provides('hc.fixtures','hc.fixtureOptions','hc.glowLevel','hc.parsePlacedFixtures','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
+    file(TILE_ROOT + 'FixtureKinds.js').provides('hc.fixtures','hc.variantOf','hc.fixtureOptions','hc.glowLevel','hc.parsePlacedFixtures','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
         'hc.parseDischarge','hc.parseKeeper','hc.parseBlows','hc.parseLifts','hc.signs','hc.Subtypes','hc.solids','hc.itemKinds','hc.Decayable'
     );
     file(TILE_ROOT + 'Fixtures.js').provides('hc.Fixtures').requires('hc.fixtures','hc.Parts','hc.Decayable','hc.Schedule');

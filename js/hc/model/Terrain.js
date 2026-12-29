@@ -658,7 +658,7 @@
         /*  Wall (its terrain record) is broken: open ground of its solid (its map's plain
             ground, if it was ore: see Veins.js) in its place, as damageWall says. */
         openWall: function({x, y, solid}) {
-            const top = (this.mapAt(x, y) ?? this.gameMap).reliefAt(x, y) || null;
+            const top = (this.inMountain({x, y, solid}) ? this.footOf(x, y) : (this.mapAt(x, y) ?? this.gameMap).reliefAt(x, y)) || null;
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y,
                 {solid:this.oreOf({solid}) ? null : solid, top, mix:pkg.surfaceMix(pkg.solids.get(solid)?.leaves)}));
             this.fx(x, y, '', '--solid', {burst:true});
