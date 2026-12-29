@@ -112,6 +112,7 @@ Skills are what you've learned: weapons and armor (Short Blades, Polearms, Bows,
   - Cooking: fewer burnt dinners. Anyone can cook on a fire, but half of it comes out burnt.
   - Harvesting: Use on a mushroom patch or a crawler-stalk clump to pick it. It grows back.
   - Fashioning things out of scraps: whatever an enemy had that's broken when it dies leaves metal, leather and wood scraps, and broken furniture leaves wood too. With the skill, their cards in the Inventory have a button for each thing you can make: a lock pick (Lockpicking: a metal scrap), an armorsmith's kit (Armorsmithing: metal and leather), a weaponsmith's kit (Weaponsmithing: 2 metal), 5 arrows or bolts (Fletching: wood and metal). It takes an action, and uses them up even if it goes wrong.
+  - Refining ore: next to a forge, with Weaponsmithing or Armorsmithing, a chunk of ore's card has a button to refine it into an ingot (cinnabar, into quicksilver, if you've an empty flask). Iron and charcoal make steel, copper and tin bronze, copper and zinc brass. A wood fire may leave charcoal, and the blacksmith in the town sells a little; he buys ore and ingots.
   - Butchering: Use on a corpse of something that can be butchered for raw meat, a good meal once it's cooked. Raw meat rots.
   - Climbing and Swimming: see The Map.
   - Haggle: better prices in shops, and for followers.

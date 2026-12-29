@@ -344,7 +344,7 @@
 		{"id":"tool", "inventoryIcon":"wrench"},
 		// (A pyramid of each material in a cell's middle, as big as how much of it there is)
 		{
-			"id":"material", "inventoryIcon":"granules", "subcategories":[{"id":"rock", "inventoryIcon":"stone"}],
+			"id":"material", "inventoryIcon":"granules", "subcategories":[{"id":"rock", "inventoryIcon":"stone"}, {"id":"ore", "inventoryIcon":"stone"}, {"id":"ingot", "inventoryIcon":"ingot"}],
 			"groundIcon":{"shape":"pyramid"}
 		},
 		{"id":"container", "inventoryIcon":"backpack"},
@@ -1735,7 +1735,7 @@
 		// forge)
 		"iron_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of iron ore",
 			"plural":"chunks of iron ore",
 			"description":"Hematite: heavy, rust-red, and about half iron.",
@@ -1747,7 +1747,7 @@
 		},
 		"copper_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of copper ore",
 			"plural":"chunks of copper ore",
 			"description":"Chalcopyrite: brassy yellow where it's fresh, green where it isn't. About half of what comes out of it is copper.",
@@ -1759,7 +1759,7 @@
 		},
 		"tin_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of tin ore",
 			"plural":"chunks of tin ore",
 			"description":"Cassiterite: black, glassy grains in pale rock, heavier than it looks. It's what makes bronze of copper.",
@@ -1771,7 +1771,7 @@
 		},
 		"zinc_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of zinc ore",
 			"plural":"chunks of zinc ore",
 			"description":"Calamine: a chalky, pinkish crust that crumbles in the hand. With copper, it makes brass.",
@@ -1783,7 +1783,7 @@
 		},
 		"lead_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of lead ore",
 			"plural":"chunks of lead ore",
 			"description":"Galena: gray cubes that shine like a mirror where they break. It's mostly lead.",
@@ -1795,7 +1795,7 @@
 		},
 		"silver_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of silver ore",
 			"plural":"chunks of silver ore",
 			"description":"Galena with silver in it: a little brighter than the common kind, and worth a good deal more. The rest of it's lead.",
@@ -1807,7 +1807,7 @@
 		},
 		"gold_ore":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of gold ore",
 			"plural":"chunks of gold ore",
 			"description":"White quartz with threads of gold in it: a chunk has a few coins' worth.",
@@ -1819,7 +1819,7 @@
 		},
 		"cinnabar":{
 			"category":"material",
-			"subcategory":"rock",
+			"subcategory":"ore",
 			"name":"chunk of cinnabar",
 			"plural":"chunks of cinnabar",
 			"description":"Cinnabar: scarlet and heavy. Roasted, it sweats quicksilver.",
@@ -1828,6 +1828,128 @@
 			"volume":833,
 			"weight":5000,
 			"stack":10
+		},
+		// Metal, refined from that (Maynard, 12-28; see recipes.json5's crafts): 2.5 kg a bar, but
+		// for silver and gold
+		"iron_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"iron ingot",
+			"description":"A rough bar of iron. With charcoal, it makes steel.",
+			"value":3,
+			"material":"iron",
+			"volume":317.7,
+			"weight":2500,
+			"stack":10
+		},
+		"steel_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"steel ingot",
+			"description":"A bar of steel, enough for a long sword.",
+			"value":10,
+			"material":"steel",
+			"volume":316.5,
+			"weight":2500,
+			"stack":10
+		},
+		"copper_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"copper ingot",
+			"description":"A bar of copper, red as a new coin. With tin it makes bronze, with zinc brass.",
+			"value":5,
+			"material":"copper",
+			"volume":279.0,
+			"weight":2500,
+			"stack":10
+		},
+		"tin_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"tin ingot",
+			"description":"A soft, bright bar of tin. It makes bronze of copper.",
+			"value":6,
+			"material":"tin",
+			"volume":343.9,
+			"weight":2500,
+			"stack":10
+		},
+		"bronze_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"bronze ingot",
+			"description":"A bar of bronze: copper with a little tin, and harder than either.",
+			"value":7,
+			"material":"bronze",
+			"volume":294.1,
+			"weight":2500,
+			"stack":10
+		},
+		"zinc_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"zinc ingot",
+			"description":"A brittle, blue-gray bar of zinc. It makes brass of copper.",
+			"value":5,
+			"material":"zinc",
+			"volume":350.1,
+			"weight":2500,
+			"stack":10
+		},
+		"brass_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"brass ingot",
+			"description":"A bar of brass, yellow as butter.",
+			"value":7,
+			"material":"brass",
+			"volume":294.1,
+			"weight":2500,
+			"stack":10
+		},
+		"lead_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"lead ingot",
+			"description":"A dull, heavy bar of lead, soft enough to mark with a thumbnail.",
+			"value":2,
+			"material":"lead",
+			"volume":219.3,
+			"weight":2500,
+			"stack":10
+		},
+		"silver_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"silver ingot",
+			"description":"A little bar of silver, what there was in a lump of galena.",
+			"value":20,
+			"material":"silver",
+			"volume":9.5,
+			"weight":100,
+			"stack":10
+		},
+		"gold_ingot":{
+			"category":"material",
+			"subcategory":"ingot",
+			"name":"gold ingot",
+			"description":"A sliver of a bar, but it's gold.",
+			"value":30,
+			"material":"gold",
+			"volume":2.6,
+			"weight":50,
+			"stack":10
+		},
+		"charcoal":{
+			"category":"material",
+			"name":"lump of charcoal",
+			"plural":"lumps of charcoal",
+			"description":"Wood burned black. A wood fire may leave some; at a forge, it makes steel of iron.",
+			"value":1,
+			"material":"charcoal",
+			"volume":250,
+			"stack":20
 		},
 		"wood_scraps":{
 			"category":"material",
@@ -1875,6 +1997,7 @@
 		// at a forge, see recipes.json5: to be what a masterwork metal weapon's made with)
 		"feyruda":{
 			"category":"material",
+			"subcategory":"ore",
 			"name":"Feyruda",
 			"plural":"Feyruda",
 			"description":"A knobbly, violet-black lump of ore: what's left of three kilos of metal a Skarumam has eaten. Three of them can be refined into Feyrugda at a forge.",
@@ -1885,6 +2008,7 @@
 		},
 		"feyrugda":{
 			"category":"material",
+			"subcategory":"ingot",
 			"name":"Feyrugda",
 			"plural":"Feyrugda",
 			"description":"A small bar of violet-gray metal, refined from Feyruda. Dwarven smiths prized it above all others.",

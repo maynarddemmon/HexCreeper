@@ -154,7 +154,7 @@
       Schedule.js),
       dropping what was there. It can't be got at but by buying (nothing in it taken,
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
-      categories it buys (see items.json5: itemCategories). specials: a list of items
+      categories it buys (see items.json5: itemCategories), or subcategories ("material.ore"). specials: a list of items
       (none, if not given), rolled with its stock, that it shows only to a few
       (item.special: see Trade.stockFor).
     - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire

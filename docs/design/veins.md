@@ -6,4 +6,4 @@
 - **Mining** is breaking a wall or digging a floor, as any other is. An ore's debris is **chunks**, 5 kg each: about 25 kg a wall with a pickaxe (which has more in large pieces out of anything), about half that with a sword, a quarter with a sledgehammer. Broken, a wall of it is plain floor (`openWall`); a floor of it runs out 40 cm below where the ground was (`floorSpent`), so nobody's stuck in the hole. Measured, for an iron vein's hex: 26 swings of a pickaxe with str 10, 10 with 15, 6 for a miner (Breaker, 13).
 - **Which**: Caverns, iron, copper, tin, zinc and lead; ice and basalt, silver too; obsidian and fire, cinnabar and gold, and some iron, copper and silver; crystal, silver, gold, copper and iron; eolian and wind, gold, silver, tin and iron.
 - **What eats metal** gnaws at them: see [What eats what lies about](devourers.md).
-- **To come**: refining it at a forge (ingots; quicksilver out of cinnabar), and making weapons and armor of those.
+- **Refining** it, at a forge: see [Items](items.md). **To come**: weapons and armor made of the ingots.

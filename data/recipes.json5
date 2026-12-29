@@ -27,6 +27,7 @@
 	// button on their cards in the Inventory, for an action. Each has a name, and
 	//   skill:       the skill it takes, trained (skills.json5), or a list, any of which will do
 	//   workshop:    true if it takes one for the skill, next to the piece (a forge)
+	//   refines:     true if it's called refining, not fashioning
 	//   from:        what it takes, all used up either way: {"<item>":how many}
 	//   into:        what it makes: a list of items (see items.json5)
 	//   spoiled:     what's left if it goes wrong: a list of items ([] if not given)
@@ -47,8 +48,55 @@
 		// (Maynard, 12-28: by whichever of the two it's better at, at a forge; gone wrong, one of
 		// the three's lost)
 		"feyrugda":{
-			"name":"Feyrugda", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "difficulty":14,
+			"name":"Feyrugda", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":14,
 			"from":{"feyruda":3}, "into":["feyrugda"], "spoiled":[{"kind":"feyruda", "count":2}]
+		},
+		// Refining (Maynard, 12-28), by either skill, at a forge: ore, 5 kg a chunk, about half metal,
+		// into 2.5 kg ingots, or quicksilver; then steel of iron and charcoal, and the alloys. An
+		// ore gone wrong is lost
+		"iron_ingot":{
+			"name":"iron ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
+			"from":{"iron_ore":1}, "into":["iron_ingot"]
+		},
+		"copper_ingot":{
+			"name":"copper ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
+			"from":{"copper_ore":1}, "into":["copper_ingot"]
+		},
+		"tin_ingot":{
+			"name":"tin ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":4,
+			"from":{"tin_ore":1}, "into":["tin_ingot"]
+		},
+		"zinc_ingot":{
+			"name":"zinc ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
+			"from":{"zinc_ore":1}, "into":["zinc_ingot"]
+		},
+		"lead_ingot":{
+			"name":"lead ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":4,
+			"from":{"lead_ore":1}, "into":["lead_ingot"]
+		},
+		"silver_ingot":{
+			"name":"silver", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
+			"from":{"silver_ore":1}, "into":["silver_ingot", "lead_ingot"]
+		},
+		"gold_ingot":{
+			"name":"gold", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
+			"from":{"gold_ore":1}, "into":["gold_ingot"]
+		},
+		"quicksilver":{
+			"name":"quicksilver", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
+			"from":{"cinnabar":1}, "into":[{"kind":"quicksilver", "count":200}]
+		},
+		"steel_ingot":{
+			"name":"steel", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":12,
+			"from":{"iron_ingot":1, "charcoal":2}, "into":["steel_ingot"], "spoiled":["iron_ingot"]
+		},
+		"bronze_ingot":{
+			"name":"bronze", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
+			"from":{"copper_ingot":3, "tin_ingot":1}, "into":[{"kind":"bronze_ingot", "count":4}], "spoiled":[{"kind":"copper_ingot", "count":2}]
+		},
+		"brass_ingot":{
+			"name":"brass", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
+			"from":{"copper_ingot":2, "zinc_ingot":1}, "into":[{"kind":"brass_ingot", "count":3}], "spoiled":["copper_ingot"]
 		},
 		"arrow":{
 			"name":"arrows", "skill":"fletching", "difficulty":8,

@@ -185,7 +185,7 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
         return {
             one:[of('blacksmith_counter').length, of('leather_counter').length], byForge:g.cellDist(smith, forge) <= 4, way:[lx < sx, ly < sy, g.cellDist(smith, leather) < 16],
             reached:[smith, leather].map(f => g.neighbors(f.x, f.y).some(([x, y]) => seen.has(g.key(x, y)))),
-            smith:kinds(smith).every(k => METAL.includes(hc.items.get(k).material) || ['spear', 'pike'].includes(k)),
+            smith:kinds(smith).every(k => METAL.includes(hc.items.get(k).material) || ['spear', 'pike', 'charcoal'].includes(k)),
             has:['dagger', 'short_sword', 'long_sword', 'spear', 'iron_helm', 'chain_shirt'].every(k => kinds(smith).includes(k)),
             leather:kinds(leather).every(k => hc.items.get(k).material === 'leather'), hides:['leather_armor', 'leather_gloves', 'leather_boots', 'leather_belt'].every(k => kinds(leather).includes(k)),
             store:[made(arms(kinds(store)), ...METAL), made(arms(kinds(store)), 'leather').filter(k => hc.items.get(k).category !== 'weapon'), kinds(store).includes('spear')]

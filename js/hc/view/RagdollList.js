@@ -437,7 +437,7 @@
             if (a.takeAll != null) out.uses.push(one('takeAll', tips.takeAll(label), a.takeAll, {ref:id}));
             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
             for (const craft of info.crafts) {
-                out.uses.push(one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n('btn-rag-craft', craft.name)));
+                out.uses.push(one('craft', tips.craft(craft.id), craft.problem, {ref:craft.id}, i18n(craft.refines ? 'btn-rag-refine' : 'btn-rag-craft', craft.name)));
             }
             // (A lamp's: Maynard, 12-26)
             if (a.lamp != null) {

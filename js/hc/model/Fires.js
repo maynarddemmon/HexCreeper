@@ -6,7 +6,7 @@
     a fluid's own: items.json5): {catches (0 to 1: how readily; 1, at a touch), heat (how hot
     it burns, 1 as wood does), smoke (how much it makes, 1 as wood does), share (a fluid: the
     least of the liquid it's in that it has to be: 0 if not given), keeps (whether it keeps
-    itself alight: see below)}. That's anything organic,
+    itself alight: see below), leaves (what it may leave, burned: see below)}. That's anything organic,
     wood, cloth, leather, flesh and fungus, and oil, tar, fat and strong drink; not what's
     mostly water (honey, blood). On a cell it's what lies on the ground, a fixture (a door, a
     chest), and what's spilled there; not what a piece has on it, or what's in a chest (till
@@ -26,6 +26,10 @@
     in it, more the hotter (Maynard: "metal will lose durability each turn it is in the
     fire"); stone, glass and the like don't. In one over MELTS %, as only lava is, what's worn to
     nothing has melted, and is gone, and of what stacks (coins, darts), one a turn.
+    
+    Wood may leave charcoal (Maynard, 12-28: "a chance to be left behind in any wood fire"):
+    what's burned through leaves its leaves' item, by its chance (%) for each kg of it, or part
+    of one, less for what's under a scrap's SCRAP g. In a fire that goes on, it burns too.
     
     A strong fire (over STRONG %) sets light to what's next to it, by chance, the hotter and
     the more readily it catches the likelier.
@@ -58,6 +62,7 @@
         SMOKES = 0.15,      // ...and how much smoke, % a g
         ASHES = 0.03,       // ...and ash, mL a g
         FLUID_BURNS = 60,   // how much of a fluid that covers its cell burns a turn, mL
+        SCRAP = 100,        // (see leaves, above)
         PER_HP = 1000,      // what a fixture weighs for each of its HP, g
         WEARS = 1,          // how much durability metal loses a turn in the hottest
         BOILS = 5,          // how much water a turn's fire boils off its cell, mL for each %
@@ -68,9 +73,10 @@
         if it doesn't make sense. */
     pkg.parseBurnable = v => {
         if (v === undefined || v === null) return null;
-        const {catches, heat = 1, smoke = 1, share = 0, keeps = false} = isObj(v) ? v : {};
+        const {catches, heat = 1, smoke = 1, share = 0, keeps = false, leaves = null} = isObj(v) ? v : {};
         return nonNeg(catches) && catches > 0 && catches <= 1 && nonNeg(heat) && nonNeg(smoke) && nonNeg(share) && share <= 1 &&
-            typeof keeps === 'boolean' ? {catches, heat, smoke, share, keeps} : undefined;
+            typeof keeps === 'boolean' && (leaves === null || isObj(leaves) && typeof leaves.kind === 'string' && nonNeg(leaves.chance)) ?
+            {catches, heat, smoke, share, keeps, leaves:leaves && {kind:leaves.kind, chance:leaves.chance}} : undefined;
     };
     
     pkg.Fires = new JS.Module('Fires', {
@@ -307,8 +313,21 @@
                 this.unequip(q);
                 if (this.isLiquid(q)) this.addToMix(x, y, q.parts); else this.addItem(this.groundAt(x, y, true), q, true);
             }
+            if (text === 'fx-burnt') this._leaveChar(x, y, kind.material, kind.weight, Math.min(n, it.count));
             this.tidyGround(x, y);
             if (all && this.inSight(x, y)) this.fx(x, y, i18n(text, label), '--place-ink', {});
+        },
+        
+        /** @private N things of material, of g grams each, have burned through on cell (x, y): what
+            they leave there (see above). */
+        _leaveChar: function(x, y, material, g, n = 1) {
+            const leaves = pkg.solids.getMaterial(material)?.burns?.leaves;
+            if (!leaves || !pkg.items.get(leaves.kind)) return;
+            let left = 0;
+            for (let i = n * Math.max(1, Math.ceil(g / 1000)); i > 0; i--) {
+                if (this.combatRoll() * FULL < leaves.chance * Math.min(1, g / SCRAP)) left++;
+            }
+            if (left) this.addItem(this.groundAt(x, y, true), this.makeItem(leaves.kind, left), true);
         },
         
         /** @private Fixture f loses n HP to fire: burned through, it's gone for good, what was
@@ -320,8 +339,9 @@
                 f.hp = left;
                 return;
             }
-            const {name} = this.fixtureType(f), {x, y} = f;
+            const {name, composition, hp} = this.fixtureType(f), {x, y} = f;
             this.removeFixture(f, null);
+            this._leaveChar(x, y, composition, (hp ?? 1) * PER_HP);
             this.world.changed();
             if (this.inSight(x, y)) this.fx(x, y, i18n('fx-burnt', name), '--place-ink', {});
         },

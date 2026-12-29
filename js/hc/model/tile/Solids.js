@@ -79,7 +79,7 @@
                     ['soaks', m.soaks === undefined || nonNeg(m.soaks), 'should be ' + nonNeg.says],
                     ['organic', optBool], ['metal', optBool], ['ore', optPercent],
                     ['ore', !m.ore || !!debris?.length, 'needs debris, the chunks it comes away in'],
-                    ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke, keeps (true or false)}']
+                    ['burns', burns !== undefined, 'should be {catches (above 0, at most 1), heat, smoke, keeps (true or false), leaves:{kind (an item\'s id), chance (%)}}']
                 ]);
             return ok ? {
                 hardness:m.hardness, density:m.density ?? 0, opacity:m.opacity ?? 100, color:m.color || null, debris,

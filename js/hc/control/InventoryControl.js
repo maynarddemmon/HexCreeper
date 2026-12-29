@@ -150,7 +150,7 @@
                             // (What it can be fashioned into: Maynard, 12-27, see Crafts.js)
                             crafts:!carried || party || viewOnly ? [] : game.craftsWith(p, it.kind).map(craft => {
                                 const {from, into} = game.craftLabels(craft), problem = game.craftProblem(p, craft.id);
-                                return {id:craft.id, name:into, problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
+                                return {id:craft.id, name:into, refines:craft.refines, problem:problem === 'short' ? i18n('inv-why-short', from) : why(problem)};
                             }),
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,
@@ -393,7 +393,7 @@
                         },
                         craft:id => {
                             const craft = pkg.crafts.get(id), skill = game.craftSkill(p, craft), {from, into, spoiled} = game.craftLabels(craft);
-                            return i18n(game.traitHas(p, 'thrifty') ? 'tip-craft-thrifty' : 'tip-craft', into, from, game.checkChance(p, skill, craft.difficulty),
+                            return i18n((craft.refines ? 'tip-refine' : 'tip-craft') + (game.traitHas(p, 'thrifty') ? '-thrifty' : ''), into, from, game.checkChance(p, skill, craft.difficulty),
                                 pkg.skills.get(skill).name, spoiled, cost(game.actionCost(p)));
                         },
                         collect:(id, on) => i18n(on ? 'tip-collect-on' : 'tip-collect-off', game.itemName(

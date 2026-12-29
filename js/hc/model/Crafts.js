@@ -9,7 +9,10 @@
     either way), workshop (true if it takes a workshop for the skill next to the piece, a
     forge: Maynard, 12-28, Feyrugda; see Repair.workshopNear), from ({item id:how many}: all used up either way), into
     and spoiled (lists of items, as an enemy's: what it makes, and what's left if it goes
-    wrong), difficulty (of the check: see SkillUses.skillCheck)}.
+    wrong), difficulty (of the check: see SkillUses.skillCheck), refines (true: ore or metal at
+    a forge, Maynard, 12-28: only what it's called)}. A fluid it makes (quicksilver, out of
+    cinnabar) goes into what the piece carries to drink out of that's empty, or has some in it
+    already (see craftRoom); it takes room for all of it.
     
     A piece of yours that carries what a craft takes (anywhere in what it carries) tries it
     for an action. Only a success earns XP, as with a lock. */
@@ -25,13 +28,14 @@
             [into, spoiled] = [r.into, r.spoiled ?? []].map(v => pkg.Items.parseItemList(v));
         return at.all(r, [
             ['skill', skills.length > 0 && skills.every(isId), 'should be a skill\'s id, or a list of them'],
+            ['refines', r.refines === undefined || typeof r.refines === 'boolean', 'should be true or false'],
             ['workshop', r.workshop === undefined || typeof r.workshop === 'boolean', 'should be true or false'],
             ['from', isObj(r.from) && Object.keys(r.from).length > 0 && Object.values(r.from).every(n => Number.isInteger(n) && n > 0),
                 'should be {item id:how many}'],
             ['into', !!into?.length, 'should be ' + pkg.Items.parseItemList.says],
             ['spoiled', !!spoiled, 'should be ' + pkg.Items.parseItemList.says],
             ['difficulty', Number.isFinite(r.difficulty), 'should be a number']
-        ]) ? {skills:[...skills], workshop:!!r.workshop, from:{...r.from}, into, spoiled, difficulty:r.difficulty} : null;
+        ]) ? {skills:[...skills], workshop:!!r.workshop, refines:!!r.refines, from:{...r.from}, into, spoiled, difficulty:r.difficulty} : null;
     });
     
     pkg.Crafts = new JS.Module('Crafts', {
@@ -50,21 +54,46 @@
         
         /*  Why piece p can't try craft id: '' if it can, else 'over', 'player', 'missing' (no
             such craft), 'untrained', 'short' (it doesn't carry all it takes), 'forge' (it takes a
-            workshop, and there's none next to it) or 'ap'. */
+            workshop, and there's none next to it), 'vessel' (it makes a fluid, and there's not
+            the room for it) or 'ap'. */
         craftProblem: function(p, id) {
             const craft = pkg.crafts.get(id);
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !craft ? 'missing' :
                 !this.craftSkill(p, craft) ? 'untrained' :
                 Object.entries(craft.from).some(([kind, n]) => this.countOf(p, kind) < n) ? 'short' :
                 craft.workshop && !craft.skills.some(id => this.workshopNear(p, id)) ? 'forge' :
+                craft.into.some(({kind, count}) => pkg.items.get(kind)?.fluid && this.craftVessels(p, kind).reduce((n, [, ml]) => n + ml, 0) < count[1]) ? 'vessel' :
                 this.canAct(p) ? '' : 'ap';
+        },
+        
+        /*  What piece p carries that fluid could go into (see above), and how many mL of it each
+            has room for: [[item, mL]]. */
+        craftVessels: function(p, fluid) {
+            const out = [], look = holder => {
+                for (const it of holder?.inventory?.items ?? []) {
+                    const kind = this.itemKind(it), liquid = this.liquidIn(it);
+                    if (kind.category === 'drink' && kind.inventory?.fluids) {
+                        if (!it.inventory?.items.length || liquid && Object.keys(liquid.parts).every(f => f === fluid)) {
+                            const ml = this.fitCount(it, this.makeLiquid(fluid, 1000000));
+                            if (ml > 0) out.push([it, ml]);
+                        }
+                    } else {
+                        look(it);
+                    }
+                }
+            };
+            look(p);
+            return out;
         },
         
         /*  What craft takes ("1 metal scrap and 1 leather scrap", in a list), makes and
             leaves if it goes wrong, by name: {from, into, spoiled}. */
         craftLabels: function(craft) {
-            const label = ({kind, count}) => this.itemLabel({kind, count:Array.isArray(count) ? count[1] : count ?? 1}),
-                all = list => list.map(label).join(', ');
+            const label = ({kind, count}) => {
+                    const n = Array.isArray(count) ? count[1] : count ?? 1;
+                    return this.itemLabel(pkg.items.get(kind)?.fluid ? this.makeLiquid(kind, n) : {kind, count:n});
+                },
+                all = list => list.map(label).join(', ') || myt.I18N.get('craft-nothing');
             return {
                 from:all(Object.entries(craft.from).map(([kind, count]) => ({kind, count}))), into:all(craft.into), spoiled:all(craft.spoiled)
             };
@@ -79,8 +108,18 @@
                     {success, roll, chance} = this.skillCheck(p, this.craftSkill(p, craft), craft.difficulty, 'success');
                 const kept = !success && this.traitHas(p, 'thrifty');
                 if (!kept) for (const [kind, n] of Object.entries(craft.from)) this.removeKind(p, kind, n);
-                const got = kept ? '' : this.giveRolled(p, success ? craft.into : craft.spoiled, () => this.combatRoll()).join(', ');
-                this.usedSkill(p, {kind:'craft', what, from, got, success, roll, chance, ...kept ? {kept} : {}}, p.x, p.y, got || myt.I18N.get('fx-nothing'));
+                const made = kept ? [] : success ? craft.into : craft.spoiled, isFluid = e => !!pkg.items.get(e.kind)?.fluid,
+                    got = [...this.giveRolled(p, made.filter(e => !isFluid(e)), () => this.combatRoll()), ...made.filter(isFluid).map(({kind, count}) => {
+                        const label = this.itemLabel(this.makeLiquid(kind, count[1]));
+                        let ml = count[1];
+                        for (const [it, room] of this.craftVessels(p, kind)) {
+                            const n = Math.min(room, ml);
+                            if (n > 0) this.addItem(it, this.makeLiquid(kind, n), true);
+                            ml -= n;
+                        }
+                        return label;
+                    })].join(', ');
+                this.usedSkill(p, {kind:'craft', what, ...craft.refines ? {refines:true} : {}, from, got, success, roll, chance, ...kept ? {kept} : {}}, p.x, p.y, got || myt.I18N.get('fx-nothing'));
             });
         }
     });

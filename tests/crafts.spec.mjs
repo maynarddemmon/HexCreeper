@@ -120,7 +120,7 @@ test('Feyruda, three, is refined into Feyrugda at a forge, by a weaponsmith or a
     await page.keyboard.press('i');
     await pick(page, ore);
     const btn = invBtn(page, ore, 'craft');
-    await expect(btn).toHaveText(T('btn-rag-craft', 'Feyrugda'));
+    await expect(btn).toHaveText(T('btn-rag-refine', 'Feyrugda'));
     await btn.click();
     expect(await page.evaluate(() => has('feyruda', 'feyrugda')[0])).toBeLessThan(3);
 });

@@ -72,7 +72,8 @@ test('what keeps itself alight, once lit, burns till it\'s gone: wood, however l
                     was.push(hot());
                     turns(1);
                 }
-                return {left:(g.groundAt(4, 0)?.inventory.items ?? []).map(i => i.kind), n, end:was[Math.max(0, was.length - 12)]};
+                // (But for charcoal: see refining.spec.mjs)
+                return {left:(g.groundAt(4, 0)?.inventory.items ?? []).map(i => i.kind).filter(k => k !== 'charcoal'), n, end:was[Math.max(0, was.length - 12)]};
             };
         // (What a broken table leaves, ten times: Maynard's)
         out.table = [];

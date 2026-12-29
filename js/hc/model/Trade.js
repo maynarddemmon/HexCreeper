@@ -62,10 +62,10 @@
         },
         
         /*  The first shop piece p can trade with that buys item it (one of its kind's
-            category), as shopsInReach has it, or null. */
+            category, or "category.subcategory"), as shopsInReach has it, or null. */
         shopFor: function(p, it) {
-            const category = this.itemKind(it).category;
-            return this.shopsInReach(p).find(top => this.fixtureType(top.holder).shop.buys.includes(category)) ?? null;
+            const {category, subcategory} = this.itemKind(it);
+            return this.shopsInReach(p).find(top => this.fixtureType(top.holder).shop.buys.some(b => b === category || b === category + '.' + subcategory)) ?? null;
         },
         
         /*  What shop f sells piece p: its stock, but what it keeps for a few (it.special: its
