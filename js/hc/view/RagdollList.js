@@ -142,7 +142,8 @@
                     rows.push(...this._list([], {empty:null, lead, depth}));
                     wide(note(h.note ?? 'inv-shut'));
                 } else if (h.note) {
-                    wide(note(h.note, key), key);
+                    // (Its liquid can be reached, not what's on its bottom: see Flasks.reachesLiquid)
+                    wide(note(src && h.note === 'inv-below' ? 'inv-below-liquid' : h.note, key), key);
                 } else if (h.place !== false || h.items.length || lead.length) {
                     // (Nothing said to be there under what's to drink where nothing can be
                     // put, a font's; nor under its cell's row, Maynard, 12-20, which says

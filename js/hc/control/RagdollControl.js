@@ -385,7 +385,7 @@
                     const key = cellKey(h.x, h.y);
                     // (Not where nothing's to be got at, a wall, unless there's a fixture to pour onto)
                     if (!(h.reach || things.some(t => t.key === useKey(h.x, h.y))) || !things.some(t => t.key === key)) continue;
-                    const at = game.inReach(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink', true) : null,
+                    const at = game.reachesLiquid(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink', true) : null,
                         ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
                         label = at ? at.name : i18n('inv-ground-name');
                     snap.cells.set(h.dir, {

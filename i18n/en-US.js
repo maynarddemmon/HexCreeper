@@ -1156,6 +1156,7 @@ myt.I18N.setDictionary({
 "inv-fixture-near":"$0 ($1)",
 "inv-fixture-below":"$0 ($1, below)",
 "inv-below":"Too far down to reach into: things can only be put down there.",
+"inv-below-liquid":"Its bottom is too far down to reach: things can only be put down there.",
 "inv-below-shut":"It's shut, and too far down to open.",
 "inv-below-shop":"It's too far down to trade with.",
 "inv-stock-holding":"$0 ($1)",

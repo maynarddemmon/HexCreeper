@@ -54,17 +54,26 @@
             return !!f && !!this.fixtureType(f).holds;
         },
         
+        /*  Whether piece p's hands reach what lies on the ground at (x, y) to drink it, fill a
+            flask from it or soak it up: any of it, bottom to surface (Maynard, 12-29: a deep
+            pool by a bank was out of reach, its bottom being; see Terrain.reachOf). */
+        reachesLiquid: function(p, x, y) {
+            return this.inReach(p, x, y, (this.liquidOn(x, y)?.mm ?? 0) / 1000);
+        },
+        
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
-            Terrain.reachOf), each {ref ('source:x,y'; 'under:x,y', what lies on the ground
+            reachesLiquid; a font, Terrain.reachOf), each {ref ('source:x,y'; 'under:x,y', what lies on the ground
             by a font), x, y, dir (as reachHolders'), surface,
             shares, ml, shallow, film} (see fluidAt): those deep enough for use ('fill',
             'drink' or 'soak'). */
         fluidSources: function(p, use = 'fill') {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {
-                const at = this.inReach(p, x, y) ? this.fluidAt(x, y, use) : null;
+                const font = this.holdsAt(x, y),
+                    lies = this.reachesLiquid(p, x, y),
+                    at = (font ? this.inReach(p, x, y) : lies) ? this.fluidAt(x, y, use) : null;
                 if (at) out.push({ref:'source:' + x + ',' + y, x, y, dir, ...at});
-                const under = this.holdsAt(x, y) && this.inReach(p, x, y) ? this.fluidAt(x, y, use, true) : null;
+                const under = font && lies ? this.fluidAt(x, y, use, true) : null;
                 if (under) out.push({ref:'under:' + x + ',' + y, x, y, dir, ...under});
             }
             return out;

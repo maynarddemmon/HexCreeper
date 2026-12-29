@@ -171,11 +171,11 @@
         
         /*  Whether piece p (yours) can treat piece q (wound id woundId of it, with the kind
             of item with id kind, if given, else any): q is yours, it or next to it (in
-            reach, any of it, feet to head: see Terrain.reachOf), with a wound something p
+            reach: see Terrain.reachesPiece), with a wound something p
             carries could treat (see treatKinds, treatable); p has the points, and isn't
             asleep. */
         canTreat: function(p, q, kind = null, woundId = null) {
-            return this.canAct(p, 'treatCost') && q?.owner === 'player' && this.inReach(p, q.x, q.y, this.heightOf(q)) &&
+            return this.canAct(p, 'treatCost') && q?.owner === 'player' && this.reachesPiece(p, q) &&
                 this.treatKinds(p).some(k => (kind === null || k === kind) &&
                     this.treatable(q, k, p).some(w => woundId === null || w.id === woundId));
         },

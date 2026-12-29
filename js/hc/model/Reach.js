@@ -72,7 +72,7 @@
             if (p.owner === 'player') {
                 for (const {x, y, dir} of around) {
                     const q = this.pieceAt(x, y),
-                        at = q?.owner === 'player' ? where(dir, this.reachOf(p, x, y, this.heightOf(q))) : null;
+                        at = q?.owner === 'player' ? where(dir, this.reachOf(p, x, y, this.floatOf(q) + this.heightOf(q))) : null;
                     if (at) out.push({ref:'party:' + q.id, holder:q, open:true, ...at});
                 }
             }

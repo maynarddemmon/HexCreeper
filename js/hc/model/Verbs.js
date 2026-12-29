@@ -128,7 +128,8 @@
                     this.inReach(p, thing.x, thing.y) && this.cooksAt(thing.x, thing.y);
             }
             return fits && role === 'src' && (thing.kind === 'cell' || thing.kind === 'fixture') ?
-                this.inReach(p, thing.x, thing.y) && !!this.verbFluid(thing, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
+                (thing.kind === 'cell' ? this.reachesLiquid(p, thing.x, thing.y) : this.inReach(p, thing.x, thing.y)) &&
+                    !!this.verbFluid(thing, verb === 'soak' || this.hasAbsorbent(p) ? 'soak' : 'drink') : fits;
         },
         
         /*  The liquid thing (a cell, or a fixture: see verbThings) has to take from, for use

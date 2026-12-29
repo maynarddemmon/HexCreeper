@@ -146,3 +146,26 @@ test('a swimmer\'s at the surface, however deep it is: in a sword\'s reach from 
     });
     expect(r).toEqual([0, false, true, true]);
 });
+
+test('from the bank, deep water\'s in reach by its surface, not its bottom, to drink, fill and soak; one far below isn\'t; a swimmer reaches the bank', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = [], flask = g.makeItem('flask'),
+            lake = (x, y, top, water) => g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top, solid:'granite', mix:{water}, still:true})),
+            refs = use => g.fluidSources(c, use).map(s => s.ref);
+        g.addItem(c, flask, true);
+        // 4 m of water, to 20 cm below the bank; and 1 m of it, 3 m below
+        lake(1, 0, -42, 4000000);
+        lake(0, 1, -40, 1000000);
+        out.push(refs('drink'), refs('soak'), g.reachOf(c, 1, 0));
+        out.push(g.playerFill(c, flask.id, 'source:1,0'), g.playerDrink(c, 'source:1,0'));
+        // What lies on its bottom, no
+        const it = g.makeItem('pebble');
+        g.addItem(g.groundAt(1, 0, true), it);
+        out.push(g.takeProblem(c, it.id));
+        // In it, the bank's in reach, and it is from there
+        const e = g.addPiece('core', 'player', 1, 0);
+        out.push(g.inReach(e, 0, 0), g.reachesPiece(c, e), g.inReach(e, 0, 0, 0) && !g.inReach({...e, x:0, y:0}, 1, 0));
+        return out;
+    });
+    expect(r).toEqual([['source:1,0'], ['source:1,0'], 'down', true, true, 'missing', true, true, true]);
+});

@@ -199,7 +199,7 @@
             Combat.isFlanking), with something to lift, p with a trait for it and the points. */
         canPickPocket: function(p, e) {
             return this.canAct(p) && e?.owner === 'enemy' && this.traitHas(p, 'pickpocket') && (this.isUnaware(e) || this.isFlanking(p, e)) && !this.isLurking(e) &&
-                this.adjacent(p, e) && this.inReach(p, e.x, e.y, this.heightOf(e)) && this.pocketsOf(e).length > 0;
+                this.adjacent(p, e) && this.reachesPiece(p, e) && this.pocketsOf(e).length > 0;
         },
         
         /*  How likely (in %) piece p is to pick e's pocket: a Stealth check against the

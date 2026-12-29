@@ -357,8 +357,8 @@
             return v;
         },
         
-        /*  How piece p's hands reach cell (x, y), from where it stands (or from cell at, as
-            if it stood there): 'hand' (its own; or one next to it whose ground is no more
+        /*  How piece p's hands reach cell (x, y), from where it stands, or floats (see
+            Swimming.floatOf; or from cell at, as if it were there): 'hand' (its own; or one next to it whose ground is no more
             than interactOf's up above where it stands, nor more than its down below, or
             with tall, the meters what's there stands, a piece, any of it, feet to head:
             whatever it does by hand), 'down' (one next to it lower than that: only to put
@@ -367,7 +367,7 @@
         reachOf: function(p, x, y, tall = 0, at = p) {
             if (x === at.x && y === at.y) return 'hand';
             if (!this.adjacent(at, {x, y})) return null;
-            const rise = this.riseOf(at.x, at.y, x, y), {up, down} = this.interactOf(p);
+            const rise = this.riseOf(at.x, at.y, x, y) - this.floatOf(p, at.x, at.y), {up, down} = this.interactOf(p);
             return rise > up + 1e-9 ? null : rise + tall < -down - 1e-9 ? 'down' : 'hand';
         },
         
@@ -383,6 +383,10 @@
         /*  Whether piece p can do things by hand on cell (x, y), to what stands tall meters
             there (see reachOf). */
         inReach: function(p, x, y, tall = 0) {return this.reachOf(p, x, y, tall) === 'hand';},
+        
+        /*  Whether piece p can do things by hand to piece q: any of it's in reach, feet to
+            head, standing or floating (see Swimming.floatOf). */
+        reachesPiece: function(p, q) {return this.inReach(p, q.x, q.y, this.floatOf(q) + this.heightOf(q));},
         
         /*  Piece p's cell and the cells next to it (see neighbors: through a bridge too),
             its own first: [{x, y}]. With reach, only those its hands reach (see reachOf):
