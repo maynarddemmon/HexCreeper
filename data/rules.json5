@@ -122,8 +122,9 @@
 		// All XP is earned by skills: a piece's XP is all its skills' together.
 		
 		// The XP (in points) a skill takes to go from level to the next, of level (what its
-		// XP has made it so far). Its levels from XP go up to 100.
-		"skillLevelXp":"15 * Math.pow(1.08, level)",
+		// XP has made it so far). Its levels from XP go up to 100. (Steeper, Maynard, 12-28:
+		// 1.25, was 1.08, so what made 24 levels makes 12; the first few come as they did.)
+		"skillLevelXp":"15 * Math.pow(1.25, level)",
 		
 		// The level a trained skill starts at (not XP: its levels from XP, and bought, go on
 		// top of it).

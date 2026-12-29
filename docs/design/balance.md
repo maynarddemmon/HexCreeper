@@ -28,3 +28,15 @@
   - Someone behind on gear (a long sword, chain shirt and iron helm to the end) won 76 to 89% from the first basalt map to the third, and about 60 to 75% after (measured with the eolian a level higher).
   - The bot's archer does badly from the Deep Caverns on (it stands and clubs with its bow once something's next to it), so nothing here is measured for archers.
   - The simulator's "HP left" was of the max HP a hero's critical wounds left him, so it said too much before this (here and above); it's of his whole max HP now.
+- **Skills cost more, the higher they are (2026-12-28, Maynard: `skillLevelXp` 1.25, was 1.08).** At level 7 he had Long Blades 24 from XP, 47 in all: he puts most of his XP in one skill, which nothing here had measured, the simulator's hero sharing its out evenly. So: a mountain dwarf reaver, greatsword, chain and helm (better with depth), alone, 75% of his XP in Long Blades, 30 fights each. All but the odd one won either way; his skill's value, and HP left:
+
+  | Level | Against | Value before, after | HP left before, after |
+  |---|---|---|---|
+  | 7 | goblin pack | 44, 35 | 92%, 86% |
+  | 7 | hobgoblin line | 44, 35 | 89%, 84% |
+  | 10 | orc warband | 57, 40 | 84%, 77% |
+  | 14 | orc warband (Obsidian) | 74, 47 | 94%, 88% |
+  | 19 | wind orc warflight | 91, 53 | 93%, 85% |
+
+  - It's a small change to a fight: he hits less, but he already hit nearly always, the enemies' skills come down too (less, theirs being lower), and armor, HP and strength count for more. What it does is stop skills running away from everything else. `20 * 1.2 ^ level`, `30 * 1.15` and `53 * 1.08` come to 12 or so at his XP too, and fight the same; this one leaves the first few levels as they were.
+  - He wins nearly everything with most of his HP left, before and after, at these levels: the depths are easy for a fighter built like this, before he has a follower.
