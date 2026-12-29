@@ -623,7 +623,7 @@
                     notes:(plan?.off ?? []).map(x => {
                         const over = game.moveOverFor(p, x, avoid), name = cap(game.itemLabel(x));
                         return over ? i18n('rag-off-over', name, game.slotLabel({kind:x.kind, at:over.map(s => s.ref)})) :
-                            game.stowCount(p, x, {hands:true, avoid}) >= x.count ? i18n('rag-off-away', name) :
+                            game.stowCount(p, x, {hands:true, avoid, leaving:it}) >= x.count ? i18n('rag-off-away', name) :
                             i18n('rag-off-drop', name);
                     })
                 };

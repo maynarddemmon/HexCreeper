@@ -98,6 +98,8 @@ test('hands hold: a weapon in the right, a shield in the left; two hands take bo
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = [],
             sword = give('long_sword'), shield = give('wooden_shield'), great = give('greatsword'), dagger = give('dagger');
+        // (Not too bulky to put away, here: see the last test)
+        for (const kind of ['wooden_shield', 'greatsword']) hc.items.get(kind).bulky = false;
         // (The shield first: it leaves the right hand for a weapon)
         g.playerEquip(c, shield.id);
         g.playerEquip(c, sword.id);
@@ -429,4 +431,54 @@ test('what\'s in a sack held in the hand it goes in is taken out before the sack
         return [did, !!sword.equipped, count(c), count(g.groundAt(c.x, c.y)), g.groundAt(c.x, c.y)?.inventory.items.map(it => it.id === sack.id)];
     });
     expect(r).toEqual([true, true, 1, 0, [true]]);
+});
+
+test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or holster, or a carrying strap, one each, worn on the back or the chest, in any of their slots', async ({page}) => {
+    await defineKinds(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            into = (holder, kind) => g.addProblem(holder, g.makeItem(kind), 1);
+        c.inventory.items = [];
+        out.kinds = hc.items.list().filter(k => k.bulky).map(k => k.id).sort();
+        out.twoHanded = hc.items.list().filter(k => k.hands === 2 && !k.bulky).map(k => k.id);
+        const pack = give('backpack'), straps = [1, 2, 3].map(() => give('carrying_strap'));
+        g.playerEquip(c, pack.id);
+        out.fits = [pack, 'large_sack', 'belt_pouch', 'huge_scabbard', 'crossbow_holster', straps[0], 'corpse'].map(h =>
+            ['spear', 'greatsword', 'crossbow', 'long_sword'].map(k => into(typeof h === 'string' ? g.makeItem(h) : h, k)));
+        // Beside the pack, on the back; then the chest's two
+        for (const s of straps) c.ap = g.apMax(c), g.playerEquip(c, s.id);
+        out.worn = straps.map(s => s.at?.map(ref => hc.Slots.parse(ref).id) ?? null);
+        out.pack = !!pack.equipped;
+        // Taken, it hangs on one, not in the pack nor a hand
+        const spear = g.makeItem('spear');
+        g.addItem(g.groundAt(c.x, c.y, true), spear, true);
+        c.ap = g.apMax(c);
+        out.took = [g.playerTake(c, spear.id), g.findItem(c, spear.id).holder.kind];
+        // Two of them change places, on the strap and in the hands, none dropped
+        const pike = g.makeItem('pike');
+        g.addItem(straps[2], pike, true);
+        g.playerEquip(c, spear.id);
+        for (const s of straps.slice(0, 2)) if (!s.inventory?.items.length) g.takeOut(c, s);
+        c.ap = g.apMax(c);
+        out.room = [g.stowCount(c, spear, {hands:false}), g.stowCount(c, spear, {hands:false, leaving:pike})];
+        out.swap = [g.playerEquip(c, pike.id), g.inHand(pike), g.findItem(c, spear.id)?.holder.kind ?? null];
+        // With no strap, a hand; with neither, nowhere, and why
+        c.inventory.items = [pack];
+        const [a, b, d] = ['spear', 'pike', 'wooden_shield'].map(kind => {
+            const it = g.makeItem(kind);
+            g.addItem(g.groundAt(c.x, c.y, true), it, true);
+            return it;
+        });
+        for (const it of [a, b]) c.ap = g.apMax(c), g.playerTake(c, it.id);
+        out.held = [a, b].map(it => !!it.held);
+        out.no = [g.takeProblem(c, d.id), g.transferProblem(c, d.id, pack.id)];
+        return out;
+    });
+    expect(r).toEqual({
+        kinds:['crossbow', 'great_club', 'greatsword', 'pickaxe', 'pike', 'quarterstaff', 'short_bow', 'shovel', 'sledgehammer', 'spear', 'wooden_shield'],
+        twoHanded:[],
+        fits:[['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['kind', '', 'kind', 'kind'],
+            ['kind', 'kind', '', 'kind'], ['', '', '', 'kind'], ['', '', '', '']],
+        worn:[['back.*'], ['chest.strap'], ['chest.*']], pack:true, took:[true, 'carrying_strap'], room:[0, 1], swap:[true, true, 'carrying_strap'], held:[true, true], no:['bulky', 'bulky']
+    });
 });

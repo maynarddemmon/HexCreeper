@@ -987,7 +987,7 @@ test('every item kind has an icon (Maynard, 12-16): its own, else its subcategor
                 'arrow', 'sling_stone', 'bolt', 'leather_armor', 'leather_boots', 'chain_shirt', 'iron_helm', 'wooden_shield',
                 'canteen', 'flask', 'mushroom_jerky', 'bandage', 'tinker_kit', 'rock', 'pebbles', 'backpack', 'small_sack',
                 'quiver', 'robe', 'gold_coin', 'small_corpse', 'bones',
-                'small_scabbard', 'huge_scabbard', 'crossbow_holster', 'silver_ring', 'gold_ring', 'brooch'
+                'small_scabbard', 'huge_scabbard', 'crossbow_holster', 'carrying_strap', 'silver_ring', 'gold_ring', 'brooch'
             ].map(k => [k, icon(k)])),
             none:g.inventoryIcon({kind:'no_such_thing'})
         };
@@ -1008,7 +1008,7 @@ test('every item kind has an icon (Maynard, 12-16): its own, else its subcategor
         // (What extends a corpse, its category's)
         small_corpse:'skull', bones:'bone',
         // (Sheaths their own; jewelry a ring, by its category, a brooch its own: Maynard, 12-16)
-        small_scabbard:'scabbard', huge_scabbard:'scabbard', crossbow_holster:'holster', silver_ring:'ring', gold_ring:'ring',
+        small_scabbard:'scabbard', huge_scabbard:'scabbard', crossbow_holster:'holster', carrying_strap:'strap', silver_ring:'ring', gold_ring:'ring',
         brooch:'brooch'
     });
     expect(r.none).toBe('package');

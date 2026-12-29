@@ -95,12 +95,17 @@
         
         /*  How many of item it piece p has room for where it carries things (see above): in
             the stacks of it it holds, what it carries things in (see stowTargets), and with
-            hands, its free hands (a stack in each; not those in avoid). None of a liquid. */
-        stowCount: function(p, it, {hands = true, avoid = new Set()} = {}) {
+            hands, its free hands (a stack in each; not those in avoid). None of a liquid.
+            leaving: something that comes out of what it carries things in first (see
+            _equipInto), its room there free. */
+        stowCount: function(p, it, {hands = true, avoid = new Set(), leaving = null} = {}) {
             const k = this.itemKind(it);
             if (k.fluid) return 0;
             let n = (p.inventory?.items ?? []).filter(x => this._joinsHeld(x, it)).reduce((m, x) => m + k.stack - x.count, 0);
-            for (const t of this.stowTargets(p, it)) n += this.fitCount(t, it);
+            for (const t of this.stowTargets(p, it)) {
+                const items = t.inventory?.items ?? [];
+                n += this.fitCount(items.includes(leaving) ? {...t, inventory:{...t.inventory, items:items.filter(x => x !== leaving)}} : t, it);
+            }
             if (hands) n += this.freeHands(p, avoid).length * k.stack;
             return Math.min(it.count, n);
         },
@@ -242,9 +247,10 @@
             // (Drawn from a sheath, it goes back in it: Maynard, 12-16, see stowTargets)
             const from = this.findItem(p, it.id)?.holder;
             if (from?.kind !== undefined && this.inventoryLimits(from).equipFactor !== 1) it.sheath = from.id;
-            // (Out of what comes off for it, if it's in that: a sword in a sack held in the hand
-            // it goes in, which would drop it with the sack)
-            if (place.off.some(x => this.holdsItem(x, it))) this._relocate(p, it, p);
+            // (Out of what it's in first, if something comes off for it: that may go where it was, a
+            // spear on the strap a pike was on; Maynard, 12-29. And if that's what comes off, a sack
+            // held in the hand a sword in it goes in, the sword would be dropped with it)
+            if (place.off.length && from?.kind !== undefined) this._relocate(p, it, p);
             const avoid = new Set(place.slots.map(s => s.ref)), onMap = this.pieces?.get(p.id) === p;
             for (const x of place.off) {
                 const over = this.moveOverFor(p, x, avoid);

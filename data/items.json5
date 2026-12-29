@@ -8,6 +8,10 @@
 	//   volume:    in cubic centimeters
 	//   weight:    in grams; if not given, its volume times its material's density
 	//              (grams a cubic centimeter)
+	//   bulky:     true if it's too bulky for a pack, a sack or the like, whatever its volume
+	//              and weight (Maynard, 12-29: what's as long as a spear, two-handed weapons, a
+	//              shield): it's held or equipped, or goes in what's made for it ("only",
+	//              below), on the ground, or in a chest
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
 	//   value:     what one is worth, in coins (a gold coin's is 1), or for a fluid, a
 	//              liter of it: what a shop buys and sells it by (see js/hc/model/Trade.js).
@@ -30,7 +34,7 @@
 	//              can hold (none if not given: what's "hot" goes only in what withstands
 	//              it; see "liquidTraits"). "only":[ids]: the categories, subcategories
 	//              or kinds it holds (a bandolier: ["flask"]; of a liquid, its main fluid's:
-	//              a blood sac's ["blood", "ichor", "acid"]; a mix's id, a liquid of it); "quick":true: what's in it,
+	//              a blood sac's ["blood", "ichor", "acid"]; a mix's id, a liquid of it; "bulky", whatever is); "quick":true: what's in it,
 	//              while it's worn, can be thrown straight from it (Maynard, 12-15);
 	//              "equipFactor": what equipping what's in it, or putting it back, costs,
 	//              times its equip cost (Maynard, 12-16: a scabbard's 0.4; 1 if not given).
@@ -609,6 +613,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":1},
 			"volume":1800,
+			"bulky":true,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"bludgeoning":[2, 6]}, "cost":0.25}
 		},
@@ -621,6 +626,7 @@
 			"material":"ironwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":[2, 3]},
 			"volume":2000,
+			"bulky":true,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"bludgeoning":[2, 10]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":15, "hardMin":12}}}
 		},
@@ -635,6 +641,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":1},
 			"volume":1500,
+			"bulky":true,
 			"weight":1600,
 			"missile":{"shape":"line", "length":0.9, "width":0.07},
 			"equipsInto":["hold", "hold"],
@@ -655,6 +662,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":[2, 3]},
 			"volume":3500,
+			"bulky":true,
 			"weight":3000,
 			"equipsInto":["hold", "hold"],
 			"equip":{
@@ -672,6 +680,7 @@
 			"material":"steel",
 			"tatters":{"into":"metal_scraps", "chance":50, "count":[2, 3]},
 			"volume":400,
+			"bulky":true,
 			"equipsInto":["hold", "hold"],
 			"equip":{
 				"damage":{"slashing":[2, 10]}, "penetration":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}},
@@ -736,6 +745,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":1},
 			"volume":700,
+			"bulky":true,
 			"weight":500,
 			"equipsInto":["hold", "hold"],
 			"equip":{
@@ -754,6 +764,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":[2, 3]},
 			"volume":2500,
+			"bulky":true,
 			"weight":3000,
 			"equipsInto":["hold", "hold"],
 			"equip":{
@@ -813,6 +824,7 @@
 			"material":"oakwood",
 			"tatters":{"into":"wood_scraps", "chance":50, "count":[2, 3]},
 			"volume":4000,
+			"bulky":true,
 			"equipsInto":["hold"],
 			"equip":{"armor":{"PHYSICAL":2}, "cost":0.5, "requires":{"str":{"min":11, "hardMin":9}}}
 		},
@@ -2305,6 +2317,7 @@
 			"material":"iron",
 			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":1800,
+			"bulky":true,
 			"weight":2700,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"piercing":[1, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":12, "hardMin":9}}},
@@ -2321,6 +2334,7 @@
 			"material":"iron",
 			"tatters":{"into":"metal_scraps", "chance":50, "count":[2, 3]},
 			"volume":2200,
+			"bulky":true,
 			"weight":4500,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"bludgeoning":[2, 8]}, "penetration":{"PHYSICAL":3}, "cost":0.5, "requires":{"str":{"min":14, "hardMin":11}}},
@@ -2337,6 +2351,7 @@
 			"material":"iron",
 			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
 			"volume":3000,
+			"bulky":true,
 			"weight":2000,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"bludgeoning":[1, 6]}, "penetration":{"PHYSICAL":1}, "cost":0.5, "requires":{"str":{"min":10, "hardMin":8}}},
@@ -2853,6 +2868,21 @@
 			"weight":600,
 			"equipsInto":["back.[holster|pack]"],
 			"inventory":{"capacity":1, "volume":2600, "only":["crossbow"], "volumeFactor":0, "equipFactor":0.4}
+		},
+		// (Maynard, 12-29: for one thing too bulky for a pack; it's worn across the back or the
+		// chest, in any of their slots)
+		"carrying_strap":{
+			"category":"container",
+			"name":"carrying strap",
+			"inventoryIcon":"strap",
+			"description":"A leather strap with two loops, slung across the back or the chest, to carry one thing too bulky for a pack: a spear, a staff, a bow, a shield, a pickaxe.",
+			"value":3,
+			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
+			"volume":200,
+			"weight":200,
+			"equipsInto":["[back|chest].[strap|pack]"],
+			"inventory":{"capacity":1, "only":["bulky"], "volumeFactor":0}
 		},
 		
 		// Jewelry (Maynard, 12-16): a ring on a hand's ring slot, a brooch on a robe's

@@ -229,6 +229,10 @@
 			"name":"huge scabbard", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":6,
 			"from":{"leather_scraps":4}, "into":["huge_scabbard"], "spoiled":[{"kind":"leather_scraps", "count":2}]
 		},
+		"carrying_strap":{
+			"name":"carrying strap", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":4,
+			"from":{"leather_scraps":2}, "into":["carrying_strap"], "spoiled":["leather_scraps"]
+		},
 		"leather_gloves":{
 			"name":"leather gloves", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
 			"from":{"leather_scraps":2}, "into":["leather_gloves"], "spoiled":["leather_scraps"]

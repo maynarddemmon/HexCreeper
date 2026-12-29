@@ -1204,6 +1204,7 @@ myt.I18N.setDictionary({
 "inv-why-holding":"There's something in it: take that out first.",
 "inv-why-ap":"Not enough action points.",
 "inv-why-lift":"It would fall: there's only air under you.",
+"inv-why-bulky":"It's too bulky for that: carry it in a hand, or on a carrying strap.",
 "inv-why-capacity":"There's no room for it.",
 "inv-why-weight":"It's too heavy.",
 "inv-why-volume":"It's too big.",

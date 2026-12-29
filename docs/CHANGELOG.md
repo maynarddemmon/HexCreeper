@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **Some things are too bulky for a pack** (Maynard, 12-29), whatever they weigh: the spear, pike, quarterstaff, great club, greatsword, bow, crossbow, pickaxe, sledgehammer and shovel, and the wooden shield. They're held or equipped, or go in what's made for them, a scabbard or a holster, or on a new **carrying strap**, which takes one of them, across the back or the chest: at the leather shop, or made of leather scraps.
 - **Rags and sponges soak by themselves** (Maynard, 12-29), lying in a liquid: dropped on spilled blood, a rag takes it up over a few turns; and what one's soaked with leaks into what it lies in, so a bloody rag left in a stream, or drifting down it, comes clean.
 - **Things float or sink** (Maynard, 12-29): what's made of something less dense than the liquid it lies in floats, wood and leather and corpses in water; as dense or denser, metal, stone, bone and glass, it's at the bottom. What floats can be got at from the bank, what's sunk only by swimming to it. It's drawn faint, and pointing at deep water says what's floating and what's at the bottom.
 - **Diving** (Maynard, 12-29): taking what's sunk where you swim, deeper than you can reach, is a Swimming check, harder the deeper and the more you carry; failing hurts as swimming's does, and you come up without it.

@@ -394,7 +394,8 @@
         
         /** @private Why item it can't go in holder whatever its limits: 'lit' (it's burning),
             'kind' (holder
-            takes only some things, and it isn't one: see ItemKinds.js, inventory), 'fluid' (it's a
+            takes only some things, and it isn't one: see ItemKinds.js, inventory), 'bulky' (it's
+            too bulky for a pack, a sack or the like: see ItemKinds.js; Maynard, 12-29), 'fluid' (it's a
             liquid, and holder doesn't hold fluids), 'solid' (holder holds only fluids, and
             it isn't a liquid, nor something that dissolves in the one there, nor melts:
             see meltsTo), or why it can't be in or join the liquid there, or what's to melt
@@ -416,8 +417,10 @@
             const {burns = null} = holder.kind !== undefined ? this.itemKind(holder) : {};
             if (burns && (!main || Object.keys(it.parts).some(f => f !== burns.fluid))) {
                 retval = 'kind';
-            } else if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory || (main && this.isMixOf(it, id)))) {
+            } else if (limits.only && !limits.only.some(id => id === of.id || id === of.category || id === of.subcategory || (id === 'bulky' && of.bulky) || (main && this.isMixOf(it, id)))) {
                 retval = 'kind';
+            } else if (k.bulky && !limits.only && holder.kind !== undefined && this.itemKind(holder).category !== 'remains') {
+                retval = 'bulky';
             } else if (k.fluid && !limits.fluids) {
                 retval = 'fluid';
             } else if (!k.fluid && limits.fluids) {
@@ -458,12 +461,14 @@
         
         /*  Why count of item it (all of it if not given) can't go in holder: '' if it can,
             else 'loop' (it would go in itself), why it can't whatever the limits (see
-            _misfit: 'fluid', 'solid', 'unmixable', or a trait such as 'hot'), or
-            'capacity', 'weight' or 'volume' (the first limit it's over). */
+            _misfit: 'bulky', 'fluid', 'solid', 'unmixable', or a trait such as 'hot'), or
+            'capacity', 'weight' or 'volume' (the first limit it's over); for a piece with
+            nowhere for it, 'bulky' if that's why. */
         addProblem: function(holder, it, count = it.count) {
-            const fits = this.fitsByLimit(holder, it);
+            const fits = this.fitsByLimit(holder, it),
+                over = ['capacity', 'weight', 'volume'].find(limit => fits[limit] < count) ?? '';
             return holder.kind !== undefined && this.holdsItem(it, holder) ? 'loop' :
-                this._misfit(holder, it) || (['capacity', 'weight', 'volume'].find(limit => fits[limit] < count) ?? '');
+                this._misfit(holder, it) || (over === 'capacity' && holder.owner !== undefined && this.itemKind(it).bulky ? 'bulky' : over);
         },
         
         /*  Puts item it (all of it) in holder, if it fits (or whatever its limits, with

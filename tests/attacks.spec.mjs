@@ -218,14 +218,14 @@ test('two-handed weapons: equipping one takes off what\'s in the offhand, and th
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(),
-            shield = give('wooden_shield', 1, 'offhand'), bow = give('short_bow'), pack = give('backpack');
-        // (Somewhere to put what comes off: Maynard, 12-15)
-        g._equipIn(c, pack);
-        const kinds = () => g.equipment(c).map(it => it.kind).filter(k => k !== 'backpack');
+            shield = give('wooden_shield', 1, 'offhand'), bow = give('short_bow'), strap = give('carrying_strap');
+        // (Somewhere to put what comes off: Maynard, 12-15; too bulky for a pack, 12-29)
+        g._equipIn(c, strap);
+        const kinds = () => g.equipment(c).map(it => it.kind).filter(k => k !== 'carrying_strap');
         g.playerEquip(c, bow.id);
-        const one = [kinds(), g.findItem(c, shield.id).holder === pack];
+        const one = [kinds(), g.findItem(c, shield.id).holder === strap];
         g.playerEquip(c, shield.id);
-        return [one, kinds(), g.findItem(c, bow.id).holder === pack];
+        return [one, kinds(), g.findItem(c, bow.id).holder === strap];
     });
     expect(r).toEqual([[['short_bow'], true], ['wooden_shield'], true]);
 });

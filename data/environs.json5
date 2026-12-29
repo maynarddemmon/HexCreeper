@@ -1026,6 +1026,7 @@
 				{"kind":"large_scabbard"},
 				{"kind":"huge_scabbard", "chance":50},
 				{"kind":"crossbow_holster", "chance":50},
+				{"kind":"carrying_strap", "count":[1, 2]},
 				{"kind":"silver_ring", "chance":50},
 				{"kind":"brooch", "chance":30},
 				{"kind":"ring_of_fire"},
@@ -1155,6 +1156,7 @@
 				{"kind":"leather_gloves", "count":[1, 2]},
 				{"kind":"leather_boots", "count":[1, 2]},
 				{"kind":"leather_belt", "count":[2, 4]},
+				{"kind":"carrying_strap", "count":[1, 3]},
 				{"kind":"boots_of_shock_resistance"},
 				// (For leatherworkers, who can use the bench there: Maynard, 12-28)
 				{"kind":"leatherworker_kit", "count":[1, 2]},
