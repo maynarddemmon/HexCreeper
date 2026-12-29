@@ -462,6 +462,7 @@
 		{"when":"alcohol > 0.08 && honey > 0.05", "name":"mead", "adjective":"sticky", "description":"Honey wine: a cup is a quarter of a liter."},
 		{"when":"alcohol > 0.03 && malt > 0.01", "name":"ale", "adjective":"beery", "description":"Ale: a mug is a quarter of a liter."},
 		{"when":"wormwood_tonic > 0.5", "name":"wormwood tonic", "adjective":"bitter", "dose":50, "description":"Wormwood tonic, watered down: it won't do much."},
+		{"when":"healing_draught > 0.5", "name":"healing draught", "adjective":"syrupy", "dose":50, "description":"Healing draught, watered down: it heals, a little."},
 		{"when":"bitter_brew > 0.5", "name":"bitter brew", "adjective":"bitter"},
 		{"when":"holy_water > 0.5", "name":"holy water", "adjective":"blessed", "dose":50, "description":"Holy water, a little watered down: it heals."},
 		{"when":"water > 0.9 && salt_granules > 0.02", "name":"salt water", "adjective":"briny", "description":"Sea-salty water: drinking it leaves you thirstier."},
@@ -1192,6 +1193,26 @@
 			"cures":["parasites"]
 		},
 		// ...and what it is badly made (see recipes.json5)
+		// What crawler stalks steep into (Claude, 12-28: for the apothecary to make): more healing
+		// than eating them, but not critical wounds, as holy water does
+		"healing_draught":{
+			"category":"drink",
+			"name":"healing draught",
+			"adjective":"syrupy",
+			"plural":"healing draught",
+			"description":"Crawler stalks boiled down to a pale syrup. A swallow (50 ml, a vial) heals 8 HP, but not critical wounds.",
+			"value":80,
+			"spill":{"color":"#d8d2a0", "opacity":0.7},
+			"material":"water",
+			"boils":{"gas":"steam", "ml":12},
+			"volume":1,
+			"stack":1000000,
+			"fluid":true,
+			"slip":4,
+			"evaporates":0.2,
+			"dose":50,
+			"heals":8
+		},
 		"bitter_brew":{
 			"category":"drink",
 			"name":"bitter brew",

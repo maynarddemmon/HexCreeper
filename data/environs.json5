@@ -1106,6 +1106,7 @@
 			"keeper":{
 				"name":"Hargrim", "species":"dwarf", "background":"clan_smith", "level":15,
 				"says":"Put it on the anvil, then. Let's see what you've done to it.",
+				"does":"Repairs weapons, armor and other metal things, for gold.",
 				"mends":["weaponsmithing", "armorsmithing", "tinkering"]
 			},
 			"fillColor":"#5b5f66",
@@ -1141,7 +1142,7 @@
 		"leather_counter":{
 			"type":"feature",
 			"name":"Leather shop",
-			"description":"A leatherworker's counter, hides hung behind it: armor, gloves, boots and belts. Buy and sell here (in the Inventory, from next to it).",
+			"description":"A leatherworker's counter, hides hung behind it: armor, gloves, boots and belts. Buy and sell here (in the Inventory, from next to it), or talk to the leatherworker to have things repaired.",
 			"height":1,
 			"shape":"square", "size":0.9,
 			"composition":"pinewood",
@@ -1170,6 +1171,13 @@
 				]}]
 			},
 			"workshop":["leatherworking"],
+			// The leatherworker (Maynard, 12-28), who mends what's of leather
+			"keeper":{
+				"name":"Odda", "species":"human", "background":"hunter", "level":12,
+				"says":"Mud, blood and no oil on it since the day you bought it. Give it here.",
+				"does":"Repairs leather things, for gold.",
+				"mends":["leatherworking"]
+			},
 			"fillColor":"#8a5a3a",
 			"borderColor":"#4a2d1a"
 		},
@@ -1202,7 +1210,7 @@
 		"apothecary_counter":{
 			"type":"feature",
 			"name":"Apothecary",
-			"description":"An apothecary's counter, stained and smelling of herbs: tonics, holy water and bandages. Buy and sell here (in the Inventory, from next to it).",
+			"description":"An apothecary's counter, stained and smelling of herbs: tonics, holy water and bandages. Buy and sell here (in the Inventory, from next to it), or talk to the apothecary to have medicine made.",
 			"height":1,
 			"shape":"square", "size":0.9,
 			"composition":"pinewood",
@@ -1226,6 +1234,19 @@
 					{"kind":"glass_flask", "count":3, "contents":[{"kind":"acid", "count":250}]},
 					{"kind":"crystal_flask", "contents":[{"kind":"quicksilver", "count":250}]}
 				]}]
+			},
+			// The apothecary (Maynard, 12-28), who makes medicine of what you bring, for a price
+			"keeper":{
+				"name":"Isaura", "species":"half_elf", "background":"acolyte", "level":12,
+				"says":"Bring me the leaf and I'll do the rest. Don't lick anything.",
+				"does":"Makes medicine of what you bring, for gold.",
+				"makes":[
+					{"name":"vial of wormwood tonic", "takes":"a sprig of wormwood, fresh or dried", "with":["wormwood", "dried_wormwood"],
+						"into":[{"kind":"vial", "contents":[{"kind":"wormwood_tonic", "count":50}]}]},
+					{"name":"vial of healing draught", "takes":"2 crawler stalks", "with":["crawler_stalk"], "n":2,
+						"into":[{"kind":"vial", "contents":[{"kind":"healing_draught", "count":50}]}]},
+					{"name":"pair of bandages", "takes":"a rag", "with":["rag"], "into":[{"kind":"bandage", "count":2}]}
+				]
 			},
 			"fillColor":"#6f7f5a",
 			"borderColor":"#35422c"

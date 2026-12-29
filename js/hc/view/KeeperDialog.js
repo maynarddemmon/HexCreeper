@@ -20,9 +20,10 @@
         LINE = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono};
     
     /*  Somebody who keeps a place, talked to (Maynard, 12-28: see js/hc/model/Keepers.js): the
-        smith, who mends things for gold. Each thing that's worn, your piece's, then those of any
-        of yours near, with what mending it costs; and buttons to have all of it done, or all
-        that's equipped. onDone() is called after each thing done, for the board to catch up. */
+        smith or the leatherworker, who mend things for gold: each thing that's worn, your piece's,
+        then those of any of yours near, with what mending it costs, and buttons to have all of
+        it done, or all that's equipped; and the apothecary, who makes them: each thing, what it
+        takes and what it costs, once or as many times over as you can. onDone() is called after each thing done, for the board to catch up. */
     pkg.KeeperDialog = new JSClass('KeeperDialog', pkg.AckDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
@@ -52,7 +53,7 @@
         
         /** @private Everything in it, made again (after each thing done). */
         _build: function() {
-            const {_container:all, _game:game, _p:p, _q:q} = this, {says} = game.keeperOf(q),
+            const {_container:all, _game:game, _p:p, _q:q} = this, {says, mends, makes} = game.keeperOf(q),
                 line = (text, attrs = {}) => {new Text(all, {...LINE, ...attrs, text});},
                 owners = game.mendable(p, q), items = owners.flatMap(o => o.items), on = items.filter(it => game.isOn(it));
             for (const view of [...all.getSubviews()]) view.destroy();
@@ -75,8 +76,14 @@
                             i18n('mend-worn', game.conditionOf(it).name, game.durabilityOf(it), pkg.durability.WHOLE), [this._btnFor([it], 'btn-mend', 'tip-mend')]);
                     }
                 }
-            } else {
-                line(i18n('mend-none'), {textColor:colorText});
+            } else if (mends.length) {
+                line(i18n('mend-none', q.name), {textColor:colorText});
+            }
+            for (const make of makes) {
+                const have = game.makeCount(p, make), price = game.makePrice(p, make),
+                    most = Math.min(have, Math.floor(game.countOf(p, ITEM_GOLD) / price));
+                this._row(make.name, '', [this._makeBtn(make, 1), ...most > 1 ? [this._makeBtn(make, most)] : []], fontSizeMedium);
+                line(i18n('make-takes', make.takes, make.with.reduce((n, kind) => n + game.countOf(p, kind), 0)));
             }
             this.setContentHeightToFit(all.height);
         },
@@ -98,12 +105,29 @@
             };
         },
         
-        /** @private A row: name, how worn it is, and buttons (see _btnFor) at its right. */
-        _row: function(name, worn, buttons) {
+        /** @private A button that has make made, times over, for a row (see _btnFor). */
+        _makeBtn: function(make, times) {
+            const {_game:game, _p:p, _q:q} = this, price = times * game.makePrice(p, make), problem = game.makeProblem(p, q, make, times),
+                what = times > 1 ? i18n('keeper-times', times, make.name) : make.name;
+            return {
+                text:times > 1 ? i18n('btn-make-times', times, price) : i18n('btn-make-one', price), name:make.name, can:!problem,
+                tip:(problem ? i18n('mend-no-' + problem) + ' ' : '') + i18n('tip-make', q.name, what, price),
+                run:() => {
+                    if (!game.playerMake(p, q, make, times)) return;
+                    this._said = i18n('make-done', what, price);
+                    this.onDone?.();
+                    this._build();
+                }
+            };
+        },
+        
+        /** @private A row: name (a heading, with no worn, of size), how worn it is, and buttons
+            (see _btnFor) at its right. */
+        _row: function(name, worn, buttons, size = fontSizeLarge) {
             const row = new WideView(this._container, {height:rowHeight}), heading = !worn;
             new Text(row, {
                 x:padding, valign:'middle', text:name, textColor:colorText,
-                ...heading ? {fontSize:fontSizeLarge} : {fontSize:fontSizeMedium, width:WORN_X - padding - spacing, whiteSpace:'nowrap', textOverflow:'ellipsis', overflow:'hidden', tooltip:name}
+                ...heading ? {fontSize:size} : {fontSize:fontSizeMedium, width:WORN_X - padding - spacing, whiteSpace:'nowrap', textOverflow:'ellipsis', overflow:'hidden', tooltip:name}
             });
             if (worn) new Text(row, {x:WORN_X, valign:'middle', text:worn, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily:fontFamilyMono});
             let right = PANEL_WIDTH - padding;

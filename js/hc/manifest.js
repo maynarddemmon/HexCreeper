@@ -199,7 +199,7 @@ JS.Packages(file => {
     // (Praying, gods and altars: Maynard, 12-20)
     file(MODEL_ROOT + 'Prayer.js').provides('hc.Prayer','hc.gods').requires('hc.Subtypes','hc.Schedule','hc.EFFECT_FOCUSING');
     file(MODEL_ROOT + 'People.js').provides('hc.People').requires('hc');
-    file(MODEL_ROOT + 'Keepers.js').provides('hc.Keepers','hc.parseKeeper').requires('hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.check');
+    file(MODEL_ROOT + 'Keepers.js').provides('hc.Keepers','hc.parseKeeper').requires('hc.Items','hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.check');
     file(MODEL_ROOT + 'Recruits.js').provides('hc.Recruits').requires('hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.SKILL_INFLUENCE','hc.XP_UNIT');
     file(MODEL_ROOT + 'Trade.js').provides('hc.Trade').requires('hc.ITEM_GOLD','hc.SKILL_HAGGLE','hc.XP_UNIT');
     file(MODEL_ROOT + 'Bridges.js').provides('hc.bridges').requires('hc.check','hc.hex');

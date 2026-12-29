@@ -228,6 +228,7 @@
             rexpr('followersMost', STAT_VARS),
             rexpr('hirePrice', [VAR_LEVEL, 'attitude', 'haggle']),
             rexpr('mendPrice', ['value', 'worth', 'durability', 'haggle']),
+            rexpr('makePrice', ['value', 'worth', 'haggle']),
             rexpr('persuadeChance', [VAR_LEVEL, 'attitude', 'cha', 'skill', 'value']),
             rnum('persuadeFailure', 0, 20),
             rnum('persuadeCooldown', 0, 100000),

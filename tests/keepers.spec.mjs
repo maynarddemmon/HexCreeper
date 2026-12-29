@@ -2,16 +2,17 @@
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, T} from './helpers.mjs';
 
-/*  Who keeps a shop: the town's smith, who mends things for gold (Maynard, 12-28; see
+/*  Who keeps a shop: the town's smith and leatherworker, who mend things for gold, and the
+    apothecary, who makes medicine (Maynard, 12-28; see
     js/hc/model/Keepers.js, view/KeeperDialog.js), with the game's own data. Your character, on
-    open ground, 2 from a blacksmith's counter; the smith by it, and your character next to
-    him, with 1000 gold. On window: g, c (your character), q (the smith), and give(kind,
+    open ground, 2 from a blacksmith's counter (or another's); the smith by it, and your
+    character next to him, with 1000 gold. On window: g, c (your character), q (the smith), and give(kind,
     durability, p), something for it (or p) to carry. */
-const setUp = async page => {
+const setUp = async (page, counter = 'blacksmith_counter') => {
     await startGame(page, {realData:true});
     await clearBoard(page);
-    await page.evaluate(() => {
-        const g = window.g = hc.app.game, c = window.c = g.getPlayerCore(), f = g.makeFixture(c.x + 2, c.y, 'blacksmith_counter');
+    await page.evaluate(counter => {
+        const g = window.g = hc.app.game, c = window.c = g.getPlayerCore(), f = g.makeFixture(c.x + 2, c.y, counter);
         f.revealedAt = 0;
         g.gameMap.fixtures.set(g.key(f.x, f.y), f);
         g.world.changed();
@@ -33,7 +34,7 @@ const setUp = async page => {
             g.addItem(p === c ? c.inventory.items[0] : p, it, true);
             return it;
         };
-    });
+    }, counter);
 };
 
 test('the smith\'s by the counter, a level 15 dwarf clan smith, once, and still when it\'s loaded', async ({page}) => {
@@ -48,7 +49,7 @@ test('the smith\'s by the counter, a level 15 dwarf clan smith, once, and still 
     })).toEqual(Array(2).fill([[15, 'dwarf', true, true, true]]));
 });
 
-test('in the town, he\'s there after the first turn, and the counter and the forge can still be got to', async ({page}) => {
+test('in the town, each of them\'s there after the first turn, and can be got to, as can their counters and the forge', async ({page}) => {
     await startGame(page, {realData:true});
     expect(await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', def => {
         const g = hc.app.game;
@@ -65,8 +66,9 @@ test('in the town, he\'s there after the first turn, and the counter and the for
                 queue.push([nx, ny]);
             }
         }
-        done([smiths.length, ...[...['blacksmith_counter', 'forge'].map(k => all.find(f => f.subtype === k)), smiths[0]].map(a => g.neighbors(a.x, a.y).some(([x, y]) => seen.has(g.key(x, y))))]);
-    })))).toEqual([1, true, true, true]);
+        const got = a => g.neighbors(a.x, a.y).some(([x, y]) => seen.has(g.key(x, y)));
+        done([smiths.length, ['blacksmith_counter', 'forge', 'leather_counter', 'apothecary_counter'].every(k => got(all.find(f => f.subtype === k))), smiths.every(got)]);
+    })))).toEqual([3, true, true]);
 });
 
 test('he mends weapons, armor and metal things, equipped or packed, broken or worn, to perfect, for gold and no action points; not leather', async ({page}) => {
@@ -139,5 +141,61 @@ test('stepping into him opens his dialog: what\'s worn, and what each costs; Rep
     await expect(button(/^Repair all/)).toHaveCount(0);
     await button(/: iron helm$/).click();
     expect(await durabilities()).toEqual([100, 100, 100]);
-    await expect(page.getByText(T('mend-none'))).toBeVisible();
+    await expect(page.getByText(T('mend-none', 'Hargrim'))).toBeVisible();
+});
+
+test('the leatherworker mends leather, and nothing else', async ({page}) => {
+    await setUp(page, 'leather_counter');
+    expect(await page.evaluate(() => {
+        for (const k of ['leather_boots', 'long_sword', 'chain_shirt', 'wooden_shield', 'sling']) give(k, 40);
+        const items = g.mendable(c, q).flatMap(o => o.items);
+        return [items.map(it => it.kind).sort(), g.playerMend(c, q, items), items.map(it => g.durabilityOf(it))];
+    })).toEqual([['leather_boots', 'sling'], true, [100, 100]]);
+});
+
+test('the apothecary makes medicine of what you carry, for gold: more than it sells for, less than the shop asks', async ({page}) => {
+    await setUp(page, 'apothecary_counter');
+    expect(await page.evaluate(() => {
+        const add = (kind, n) => g.addItem(c.inventory.items[0], g.makeItem(kind, n), true), {makes} = g.keeperOf(q), [tonic, draught, bandages] = makes,
+            has = (...kinds) => kinds.map(k => g.countOf(c, k)), out = [];
+        // (None of it does what it hasn't the makings of)
+        out.push(makes.map(m => g.makeProblem(c, q, m)));
+        add('wormwood', 1);
+        add('dried_wormwood', 2);
+        add('crawler_stalk', 5);
+        add('rag', 3);
+        out.push(makes.map(m => g.makeCount(c, m)), g.makeProblem(c, q, draught, 3));
+        const gold = g.countOf(c, 'gold_coin'), price = 2 * g.makePrice(c, tonic) + g.makePrice(c, draught) + 3 * g.makePrice(c, bandages);
+        out.push(g.playerMake(c, q, tonic, 2), has('wormwood', 'dried_wormwood', 'vial', 'wormwood_tonic'), g.playerMake(c, q, draught), has('crawler_stalk', 'healing_draught'),
+            g.playerMake(c, q, bandages, 3), has('rag', 'bandage'), gold - g.countOf(c, 'gold_coin') === price, c.ap);
+        const vial = c.inventory.items[0].inventory.items.find(i => g.liquidIn(i)?.parts.wormwood_tonic), fee = g.makePrice(c, tonic);
+        out.push(fee > g.tradePrice(c, vial, 1, 'sell'), fee < g.tradePrice(c, vial, 1, 'buy'));
+        g.setGold(0);
+        out.push(g.makeProblem(c, q, tonic), g.playerMake(c, q, tonic));
+        return out;
+    })).toEqual([['short', 'short', 'short'], [3, 2, 3], 'short', true, [0, 1, 2, 100], true, [3, 50], true, [0, 6], true, 1000, true, true, 'gold', false]);
+});
+
+test('a healing draught heals 8 HP, but no critical wound', async ({page}) => {
+    await setUp(page, 'apothecary_counter');
+    expect(await page.evaluate(() => {
+        const dose = n => g.consumeEffects(c, g.makeLiquid('healing_draught', n), n).heals;
+        return [dose(50), dose(25)];
+    })).toEqual([8, 4]);
+});
+
+test('the apothecary\'s dialog: what each takes, how much of it you have, and Make, once or as many as you can', async ({page}) => {
+    await setUp(page, 'apothecary_counter');
+    const key = await page.evaluate(() => {
+        g.addItem(c.inventory.items[0], g.makeItem('rag', 3), true);
+        g.setGold(4);
+        return ['e', 'd', 'c', 'z', 'a', 'q'][g.neighbors(c.x, c.y).findIndex(([x, y]) => x === q.x && y === q.y)];
+    });
+    await page.keyboard.press(key);
+    await expect(page.getByText('Isaura', {exact:true})).toBeVisible();
+    await expect(page.getByText(T('make-takes', 'a rag', 3))).toBeVisible();
+    await expect(page.getByRole('button', {name:/tonic$/})).toHaveClass(/disabled/);
+    // (4 gold: enough for two, at 2 each)
+    await page.getByRole('button', {name:/^Make 2 .*bandages$/}).click();
+    expect(await page.evaluate(() => [g.countOf(c, 'bandage'), g.countOf(c, 'rag'), g.countOf(c, 'gold_coin')])).toEqual([4, 1, 0]);
 });

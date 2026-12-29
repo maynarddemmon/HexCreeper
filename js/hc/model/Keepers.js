@@ -1,11 +1,14 @@
 /*  Keepers (Maynard, 12-28; a module included in Game): somebody who's always by a fixture, a
     shop's counter (its kind's "keeper": see Fixtures.js), a person (see People.js) who does
-    something for gold there: the town's smith, who mends what your pieces have. (To come:
-    making it better.)
+    something for gold there: the town's smith and its leatherworker, who mend what your pieces
+    have, and its apothecary, who makes medicine of what they bring. (To come: making weapons
+    and armor better.)
     
     A keeper is {name, species, background, level, says (what they say when you talk to them,
-    if anything), mends (the ids of the skills whose repairs they do: see
-    Repair.repairSkillOf)}. They stand in the room their fixture's in, as near it as leaves
+    if anything), does (what they do, for the status), mends (the ids of the skills whose
+    repairs they do: see Repair.repairSkillOf), makes (what they make: [{name, takes (what of,
+    in words), with ([item ids]: one or another of them, those first used first), n (how many
+    of those), into (a list of items: see Items.parseItemList)}])}. They stand in the room their fixture's in, as near it as leaves
     everybody a way through (see Recruits._spotFor), there from the first turn that ends on its
     map (see settleKeepers: so in a game saved before there were any too), and don't leave
     (piece.keeps, {x, y}: their fixture's place).
@@ -14,20 +17,43 @@
     carries, equipped or packed, made perfect, from any condition, without fail, for the
     mendPrice rule's gold each (of what it's worth as new and as it is, its durability and the
     piece's Haggle value), out of its own. It's their work, so it takes none of its action
-    points, and teaches it nothing. */
+    points, and teaches it nothing.
+    
+    Making: of what a piece of yours next to them carries (anywhere in what it carries), for the
+    makePrice rule's gold each (of what's made, and what it's made of, are worth, and Haggle),
+    with what it comes in (a vial). The same: it takes no points, and never goes wrong. */
 (pkg => {
     'use strict';
     
-    const {ITEM_GOLD, SKILL_HAGGLE} = pkg,
+    const {I18N:{get:i18n}} = myt,
+        {ITEM_GOLD, SKILL_HAGGLE} = pkg,
         {text} = pkg.check,
         PARTY = 5; // how far from a keeper those of yours can be whose things they'll mend
     
+    const isTexts = v => Array.isArray(v) && v.every(text),
+        
+        // One of what a keeper makes, as the data has it (see above), made usable, or null
+        parseMake = v => {
+            const into = pkg.isObj(v) ? pkg.Items.parseItemList(v.into) : null, n = v?.n ?? 1;
+            return into?.length && into.every(e => e.kind) && text(v.name) && text(v.takes) && isTexts(v.with) && v.with.length && Number.isInteger(n) && n >= 1 ?
+                {name:v.name, takes:v.takes, with:[...v.with], n, into} : null;
+        },
+        
+        // What a list of items (see Items.parseItemList) is worth, as new, the most of each
+        worthOf = list => list.reduce((sum, {kind, count, contents}) => {
+            const k = pkg.items.get(kind);
+            return sum + count[1] * ((k?.value ?? 0) / (k?.fluid ? 1000 : 1) + worthOf(contents));
+        }, 0);
+    
     /*  A fixture kind's keeper as the data has it, made usable; null for none, undefined if it
         doesn't make sense. */
-    pkg.parseKeeper = v => v === undefined || v === null ? null :
-        pkg.isObj(v) && [v.name, v.species, v.background].every(text) && Number.isInteger(v.level) && v.level >= 1 &&
-            (v.says === undefined || text(v.says)) && Array.isArray(v.mends) && v.mends.length > 0 && v.mends.every(text) ?
-            {name:v.name, species:v.species, background:v.background, level:v.level, says:v.says ?? '', mends:[...v.mends]} : undefined;
+    pkg.parseKeeper = v => {
+        if (v === undefined || v === null) return null;
+        const mends = v.mends ?? [], makes = Array.isArray(v.makes ?? []) ? (v.makes ?? []).map(parseMake) : [null];
+        return pkg.isObj(v) && [v.name, v.species, v.background].every(text) && Number.isInteger(v.level) && v.level >= 1 &&
+            [v.says, v.does].every(s => s === undefined || text(s)) && isTexts(mends) && makes.every(Boolean) && mends.length + makes.length > 0 ?
+            {name:v.name, species:v.species, background:v.background, level:v.level, says:v.says ?? '', does:v.does ?? '', mends:[...mends], makes} : undefined;
+    };
     
     pkg.Keepers = new JS.Module('Keepers', {
         /*  As a turn ends: each of the current map's fixtures with a keeper has them there (see
@@ -92,6 +118,40 @@
                 this.removeKind(p, ITEM_GOLD, price);
                 for (const it of items) this.setDurability(it, pkg.durability.WHOLE);
                 this.logCombat({kind:'mend', a:this.whoOf(p), who:q.name, what:names.join(', '), price});
+            });
+        },
+        
+        // ---- Making ----
+        /*  How many times over piece p has what make (one of a keeper's makes) takes. */
+        makeCount: function(p, make) {return Math.floor(make.with.reduce((n, kind) => n + this.countOf(p, kind), 0) / make.n);},
+        
+        /*  What having make made once costs piece p, in gold. */
+        makePrice: function(p, make) {
+            return Math.max(1, Math.round(this.rule('makePrice', {
+                value:worthOf(make.into), worth:(pkg.items.get(make.with[0])?.value ?? 0) * make.n, haggle:this.skillValue(p, SKILL_HAGGLE)
+            })) || 0);
+        },
+        
+        /*  Why piece p can't have keeper q make make, times over: '' if it can, else 'over',
+            'player' (not yours, or not next to them), 'missing' (they don't make it), 'short'
+            (it hasn't what it takes) or 'gold'. */
+        makeProblem: function(p, q, make, times = 1) {
+            return this.over ? 'over' : !this.keeperOf(q) || this.personAt(p, q.x, q.y) !== q ? 'player' :
+                !this.keeperOf(q).makes.includes(make) ? 'missing' : !(times >= 1) || this.makeCount(p, make) < times ? 'short' :
+                this.countOf(p, ITEM_GOLD) < times * this.makePrice(p, make) ? 'gold' : '';
+        },
+        
+        /*  Piece p has keeper q make make, times over, if it can (see above): it's given to p
+            (what it can't carry falls under it). Returns whether it did. */
+        playerMake: function(p, q, make, times = 1) {
+            return this.doAction(p, !this.makeProblem(p, q, make, times), false, () => {
+                const price = times * this.makePrice(p, make);
+                this.removeKind(p, ITEM_GOLD, price);
+                let left = times * make.n;
+                for (const kind of make.with) left -= this.removeKind(p, kind, left);
+                // (All at once, so they stack)
+                this.giveRolled(p, Array(times).fill(make.into).flat(), () => 0);
+                this.logCombat({kind:'made', a:this.whoOf(p), who:q.name, what:times > 1 ? i18n('keeper-times', times, make.name) : make.name, price});
             });
         }
     });

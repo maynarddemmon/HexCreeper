@@ -253,6 +253,10 @@
 		// durability (0 to 100) and Haggle. More than it adds to what it sells for, so mending
 		// things to sell makes nothing.
 		"mendPrice":"Math.max(value * (100 - durability) / 100 * 0.6, (value - worth) * 0.7) * (1 - Math.min(100, Math.max(0, haggle)) / 400)",
+		// What the apothecary asks to make something of what you bring (Maynard, 12-28), in gold:
+		// of what it's worth, made, what it's made of is, and Haggle. About two thirds of what the
+		// shop asks for it, and more than it sells for.
+		"makePrice":"(value - worth) * 1.1 * (1 - Math.min(100, Math.max(0, haggle)) / 400)",
 		
 		
 		// Hit Points //////////////////////////////////////////////////////////////////////////////

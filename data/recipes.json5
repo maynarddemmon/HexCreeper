@@ -20,6 +20,17 @@
 			"difficulty":8,
 			"into":"wormwood_tonic",
 			"spoiled":"bitter_brew"
+		},
+		// Two stalks a vial (Claude, 12-28)
+		"healing_draught":{
+			"name":"healing draught",
+			"skill":"first_aid",
+			"with":["crawler_stalk"],
+			"in":"water", "ml":25,
+			"turns":[15, 20],
+			"difficulty":8,
+			"into":"healing_draught",
+			"spoiled":"bitter_brew"
 		}
 	},
 	

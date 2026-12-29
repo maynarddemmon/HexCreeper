@@ -481,10 +481,13 @@
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
                         // (Who's always by one: see Keepers.js)
                         for (const f of pkg.fixtures.list().filter(k => k.keeper)) {
-                            const {species, background, mends} = f.keeper;
+                            const {species, background, mends, makes} = f.keeper;
                             if (!pkg.species.get(species)) console.warn('Fixture', f.id, 'is kept by species', species, 'which there is none of');
                             if (!pkg.backgrounds.get(background)) console.warn('Fixture', f.id, 'is kept by background', background, 'which there is none of');
                             for (const s of mends) if (!pkg.skills.get(s)) console.warn('Fixture', f.id, 'has skill', s, 'to mend with, which there is none of');
+                            for (const id of makes.flatMap(m => [...m.with.filter(k => !pkg.items.get(k)), ...pkg.Items.unknownIn(m.into)])) {
+                                console.warn('Fixture', f.id, 'has things made of or into', id, 'which there is none of');
+                            }
                         }
                         // (What creature generators spawn: see Fixtures.js, spawner)
                         for (const f of pkg.fixtures.list()) {
