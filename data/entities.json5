@@ -449,10 +449,18 @@
 		},
 		"strong_swimmer":{
 			"name":"Strong Swimmer",
-			"description":"Swims and wades as easily as it walks, and no current carries it off.",
+			"description":"Swims and wades as easily as it walks, and no current carries it off. Swimming, it can attack what isn't, throw and shoot, though less accurately.",
 			"cost":1,
 			"requires":["sea_legs"],
 			"swims":true
+		},
+		"deep_breath":{
+			"name":"Deep Breath",
+			"description":"The first time it fails to swim, each swim, it takes no harm. And it resists 2 of any damage from want of air, drowning too.",
+			"cost":1,
+			"requires":["sea_legs"],
+			"resistance":{"suffocation":2},
+			"holdsBreath":true
 		},
 		"rigging_climber":{
 			"name":"Rigging Climber",

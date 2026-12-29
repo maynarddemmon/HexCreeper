@@ -50,7 +50,7 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say, and how high its eyes are)
-                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeHeightOf(p)),
+                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeOf(p)),
                 {looks, airs} = this.world,
                 sightKey = [looks, airs, ...sigs].join(';');
             if (sightKey !== this._sightKey) {
@@ -307,12 +307,12 @@
         
         /** @private How high a line of fire from piece a aims at cell b (way: see canSee),
             in meters from its map's base: the end of the line (see lineEnd), and the middle
-            of the piece on it (b itself, if it's one: see Characters.heightOf), or a fixture's,
-            FIXTURE_AIM up. */
+            of the piece on it (b itself, if it's one: see Characters.heightOf; floating, see
+            Swimming.floatOf), or a fixture's, FIXTURE_AIM up. */
         aimTop: function(a, b, way, ground) {
             const end = this.lineEnd(a, b, way, ground),
                 q = b.species !== undefined ? b : this.pieceAt(b.x, b.y);
-            return end + (q ? this.heightOf(q) / 2 : this.gameMap.fixtures.has(this.key(b.x, b.y)) ? FIXTURE_AIM : 0);
+            return end + (q ? this.floatOf(q, b.x, b.y) + this.heightOf(q) / 2 : this.gameMap.fixtures.has(this.key(b.x, b.y)) ? FIXTURE_AIM : 0);
         },
         
         // The line of fire from piece a to cell b (a shot, a throw, or a reach past the

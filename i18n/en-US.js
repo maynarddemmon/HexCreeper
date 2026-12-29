@@ -307,6 +307,8 @@ myt.I18N.setDictionary({
 "status-flanked-it":"it's flanked by $0: defense $1",
 "status-too-high":"too high to reach from here ($0 up)",
 "status-too-low":"too low to reach from here ($0 down)",
+"status-swimming-you":"you can't attack it while you're swimming",
+"status-swimming-it":"it can't attack you while it's swimming",
 "status-flanked-you":"you're flanked by $0: defense $1",
 
 // Dialogs
@@ -473,7 +475,8 @@ myt.I18N.setDictionary({
 "log-climb":"$0 climbs $1 ($2 vs $3%).",
 "log-swim":"$0 swims ($1 vs $2%).",
 "log-swim-tread":"$0 treads water ($1 vs $2%).",
-"log-swim-fail":"$0 goes under the $1, for $2 HP, and tires ($3 vs $4%).",
+"log-swim-fail":"$0 goes under the $1, for $2 HP ($3 vs $4%).",
+"log-swim-held":"$0 goes under the $1, but holds their breath ($2 vs $3%).",
 "log-sink":"$0 is in over their head in the $1, for $2 HP.",
 "log-swept":"$0 is swept along by the $1.",
 "log-swept-down":"$0 is swept along by the $1, over a drop, for $2 HP.",

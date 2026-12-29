@@ -114,7 +114,7 @@ JS.Packages(file => {
         'hc.check','hc.Parts','hc.attrs','hc.items','hc.effects','hc.species'
     );
     file(MODEL_ROOT + 'Swimming.js').provides('hc.Swimming').requires(
-        'hc.liquids','hc.Parts','hc.hex','hc.EFFECT_EXHAUSTED','hc.SKILL_SWIMMING'
+        'hc.liquids','hc.Parts','hc.hex','hc.SKILL_SWIMMING'
     );
     file(MODEL_ROOT + 'Bodies.js').provides('hc.Bodies').requires(
         'hc.liquids','hc.Parts','hc.effects','hc.species',

@@ -12,13 +12,15 @@
     so routes and the enemies keep off it.
     Above wadeDepth, in a liquid that can be swum (most of it a swimmable fluid: not tar,
     honey, quicksilver or lava), a piece swims: a step there costs the swimCost rule's
-    times as much (see wadeFactor), and each step and each turn's end there is a Swimming
+    times as much (see wadeFactor), and each step there is a Swimming
     check against the swimDifficulty rule's (of depth, and of load, the share of the most it
     can carry that it carries: see Items.encumbrance), which earns XP if it's made; failing
     it, it takes the liquid's drowning damage (each fluid's, for its share: suffocation
-    1d6 if it doesn't say) and the swimExhaustion rule's turns of exhaustion (no action
-    points back), but still moves. In one that can't be swum, there's no check: it takes
-    the drowning damage. See swimStep. Routes and the enemies keep off where they'd swim
+    1d6 if it doesn't say), but still moves. A turn it hasn't swum a step in, it treads
+    water: a check at the turn's end (Maynard, 12-29: it was every turn's, and failing one
+    exhausted it too, so it never got the points for its next step). In one that can't be
+    swum, there's no check: it takes the drowning damage, each step and each turn's end.
+    See swimStep. Routes and the enemies keep off where they'd swim
     (see mustSwim).
     A current (what runs through a cell: see Flow.js, World.currents) pushes a piece in it
     a cell the way it runs (see currentStep), at the end of each turn, at the currentPush
@@ -36,7 +38,7 @@
     'use strict';
     
     const {
-            EFFECT_EXHAUSTED, DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp, Parts, liquids:{LIQUID}
+            DAMAGE_BLUDGEONING, SKILL_SWIMMING, clamp, Parts, liquids:{LIQUID}
         } = pkg,
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         TRACE = Parts.TRACE,   // less of a fluid than this (in milliliters) is none (see Parts.js)
@@ -104,6 +106,30 @@
             return this.liquidShare(x, y, height) > this.gameMap.rules.wadeDepth;
         },
         
+        /*  How far off the ground piece p floats (m) at (x, y), swimming (see mustSwim): in to
+            its wading depth, so it's at the surface however deep the liquid is; 0 if it
+            isn't swimming, or isn't a piece. For what goes by where its body is: melee's
+            reach, standing higher, its eyes, and what's aimed at it (Maynard, 12-29). */
+        floatOf: function(p, x = p.x, y = p.y) {
+            const liquid = p.owner != null ? this.liquidOn(x, y) : null;
+            return liquid ? Math.max(0, liquid.mm / 1000 - this.gameMap.rules.wadeDepth * this.heightOf(p)) : 0;
+        },
+        
+        /*  Whether swimming gets in the way of piece p's attack of this kind (see
+            Attacks.js) on d (a piece, or a thing or a cell), at (x, y) and (dx, dy)
+            (Maynard, 12-29): in melee, on a piece that isn't swimming too; a throw or a shot,
+            on anything; not one of its own (a howl). It can't make it (swimStops), but with a
+            trait for it (see Traits.js, swims), which loses accuracy for it (swimAttackAdj):
+            the swimAttackPenalty rule's, of skill, its accuracy otherwise. */
+        swimHinders: function(p, d, kind = 'melee', x = p.x, y = p.y, dx = d.x, dy = d.y) {
+            return kind !== 'innate' && this.floatOf(p, x, y) > 0 &&
+                (kind !== 'melee' || d.owner != null && !(this.floatOf(d, dx, dy) > 0));
+        },
+        swimStops: function(p, ...args) {return this.swimHinders(p, ...args) && !this.traitHas(p, 'swims');},
+        swimAttackAdj: function(skill, ...args) {
+            return this.swimHinders(...args) ? this.rule('swimAttackPenalty', {skill}) || 0 : 0;
+        },
+        
         /*  Whether the liquid on (x, y) can be swum in: most of it fluids that can be (see
             ItemKinds.js, swimmable). */
         canSwimIn: function(x, y) {
@@ -125,8 +151,11 @@
         
         /*  Piece p is in over its wading depth (see mustSwim), after a step (or at a turn's
             end, treading, if tread): in a liquid that can be swum, a Swimming check (XP if
-            it's made), failing which it takes the drowning damage and exhaustion (see
-            above); in one that can't, the drowning damage. Logged. Returns whether it kept
+            it's made), failing which it takes the drowning damage; in one that can't, the
+            drowning damage. A step's check is its turn's (swam, till the turn's end: see
+            Bodies.tickBodies; saved with it): it doesn't tread too. One with a trait for it
+            (Maynard, 12-29: see Traits.js, holdsBreath) takes nothing the first time it fails,
+            each swim (breathSpent, till a turn it ends out of deep water: as swam). Logged. Returns whether it kept
             afloat (false too if it isn't in over its head: nothing's done). */
         swimStep: function(p, tread = false) {
             if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
@@ -135,9 +164,16 @@
                 name = this.liquidName({kind:LIQUID, count:all, parts:{...liquid.fluids}}),
                 swims = this.canSwimIn(p.x, p.y),
                 check = swims ? this.skillCheck(p, SKILL_SWIMMING, this.swimDifficulty(p), 'success') : null;
+            if (swims && !tread) p.swam = true;
             if (check?.success) {
                 this.logCombat({kind:'swim', a:this.whoOf(p), tread, roll:check.roll, chance:check.chance});
                 return true;
+            }
+            if (check && !p.breathSpent && this.traitHas(p, 'holdsBreath')) {
+                p.breathSpent = true;
+                this.logCombat({kind:'swim-held', a:this.whoOf(p), liquid:name, roll:check.roll, chance:check.chance});
+                this.fx(p.x, p.y, '0', '--miss', {});
+                return false;
             }
             // (Each fluid's drowning, for its share: a harm, see Harms.js)
             const harm = this.harmParts(p, Object.entries(liquid.fluids)
@@ -145,10 +181,6 @@
                 hp = Math.round(harm.total * 100) / 100;
             this.logCombat(check ? {kind:'swim-fail', a:this.whoOf(p), liquid:name, hp, roll:check.roll, chance:check.chance} :
                 {kind:'sink', a:this.whoOf(p), liquid:name, hp});
-            if (check) {
-                const turns = this.gameMap.rules.swimExhaustion;
-                if (turns > 0) this.addEffect(p, EFFECT_EXHAUSTED, turns);
-            }
             if (!(harm.total > 0)) this.fx(p.x, p.y, '0', '--miss', {});
             this.dealHarm(p, harm);
             return false;

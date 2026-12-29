@@ -27,6 +27,8 @@
     is) can be no more than the meleeHeightReach rule's meters, of its weapon's reach (a
     meter a hex), so a piece in a deep pit is out of a dagger's reach from its rim. Throws
     and shots go by their line of fire.
+    A piece swimming can only attack another that is, in melee, but with a trait for it (see
+    Swimming.swimHinders); what's on land can attack it.
     
     Past the cells next to it, an attack needs a line of fire (Sight.lineOfFire: no solid
     in the way, nothing that can't be seen through), and loses the pieceInLine rule's
@@ -157,18 +159,20 @@
                     return dist > increment * max || near === null ? null : near + kit.rangePenalty(Math.ceil(dist / increment));
                 },
                 options = [],
-                {melee, shot, ammo, item, thrown, innate} = kit;
+                {melee, shot, ammo, item, thrown, innate} = kit,
+                // (Not out of the water: see Swimming.swimStops)
+                afloat = (ammo || thrown) && this.swimStops(p, d, 'thrown');
             if (melee && dist <= melee.range[1]) {
                 const near = within(melee.range[0], melee.close),
                     // (Not too far up or down to reach: see meleeReaches)
                     reaches = near !== null && this.meleeReaches(p, p.x, p.y, d, d.x, d.y, kit.meleeHeight);
                 if (reaches) options.push({kind:'melee', dist, adj:near});
             }
-            if (ammo) {
+            if (ammo && !afloat) {
                 const adj = ranged(shot.increment, shot.maxIncrements, shot.minRange, shot.close);
                 if (adj !== null) options.push({kind:'ranged', dist, adj, ammo});
             }
-            if (thrown) {
+            if (thrown && !afloat) {
                 const adj = ranged(thrown.increment, kit.throwIncrements, thrown.minRange, thrown.close);
                 if (adj !== null) options.push({kind:'thrown', dist, adj, item});
             }
@@ -233,15 +237,23 @@
         
         /*  Whether piece p, standing at (ax, ay), can reach t (a piece, a solid or a fixture,
             or a cell) at (tx, ty) in melee for their heights: the gap between their bodies,
-            each from the ground it stands on up as tall as it is (a piece: see
-            Characters.heightOf; a fixture or a cell, its ground; 0 if they overlap), is no more
-            than by, how far p's melee reaches past its body (see meleeHeightReachOf). A wall
-            goes the whole way up: always. */
+            each from the ground it stands on, or where it floats, up as tall as it is (a piece:
+            see Characters.heightOf; a fixture or a cell, its ground; 0 if they overlap), is no
+            more than by, how far p's melee reaches past its body (see meleeHeightReachOf). A
+            wall goes the whole way up: always. And not from the water at what's out of it (see
+            Swimming.swimStops). */
         meleeReaches: function(p, ax, ay, t, tx = t.x, ty = t.y, by = this.meleeHeightReachOf(p)) {
             if (this.isWall(tx, ty)) return true;
-            const rise = this.riseOf(ax, ay, tx, ty),
+            const rise = this.bodyRise(p, ax, ay, t, tx, ty),
                 tall = t?.owner != null ? this.heightOf(t) : 0;
-            return Math.max(0, rise - this.heightOf(p), -(rise + tall)) <= by + 1e-9;
+            return Math.max(0, rise - this.heightOf(p), -(rise + tall)) <= by + 1e-9 && !this.swimStops(p, t, 'melee', ax, ay, tx, ty);
+        },
+        
+        /*  How far up (down: negative) t's body starts from p's, in meters, as meleeReaches
+            has them: from the ground each stands on, or where it floats (see
+            Swimming.floatOf). */
+        bodyRise: function(p, ax, ay, t, tx = t.x, ty = t.y) {
+            return this.riseOf(ax, ay, tx, ty) + this.floatOf(t, tx, ty) - this.floatOf(p, ax, ay);
         },
         
         /*  What piece p loses in accuracy, at (x, y), attacking in melee (attack: see

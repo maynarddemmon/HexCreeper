@@ -13,8 +13,8 @@
                     Swimming.immerse): on the step in and at the turn's end
         drowning    in over its wading depth (see Swimming.mustSwim), the chance it fails
                     its Swimming check times the drowning damage, on the step in and at
-                    the turn's end, and its exhaustion's points; in a liquid that can't be
-                    swum, lethal
+                    the turn's end (if it hasn't swum that turn: see Swimming.swimStep); in a
+                    liquid that can't be swum, lethal
         a gas       a cloud thick enough to hurt (see Gases.js): at the turn's end
         sharp footing   what cuts underfoot (broken obsidian: see Heat.cutsAt), less its
                     armor: on the step in
@@ -106,7 +106,6 @@
                                 .map(([f, ml]) => ({hurts:pkg.items.get(f)?.drowning ?? {}, scale:ml / all})));
                         enter += fails * drowning;
                         stay += fails * drowning;
-                        ap += fails * (this.gameMap.rules.swimExhaustion ?? 0) * this.apRecovery(p);
                     } else {
                         lethal = true;
                     }

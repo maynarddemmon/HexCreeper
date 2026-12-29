@@ -129,6 +129,7 @@
                 // (Swimming, sinking: see Swimming.swimStep)
                 case 'swim': text = i18n(e.tread ? 'log-swim-tread' : 'log-swim', a, e.roll, e.chance); break;
                 case 'swim-fail': text = i18n('log-swim-fail', a, e.liquid, e.hp, e.roll, e.chance); break;
+                case 'swim-held': text = i18n('log-swim-held', a, e.liquid, e.roll, e.chance); break;
                 case 'sink': text = i18n('log-sink', a, e.liquid, e.hp); break;
                 // (Swept along by a current: see Swimming.currentStep)
                 case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;

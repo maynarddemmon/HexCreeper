@@ -4,8 +4,8 @@ import {startGame, clearBoard} from './helpers.mjs';
 
 // Swimming (stage 4c, patch 3: see claude/terrain-stage4c-running-water.md;
 // js/hc/model/Liquids.js, In liquid): over wadeDepth of its height, a piece swims (a
-// Swimming check each step and at each turn's end; failing, drowning damage and
-// exhaustion, but it moves) in what can be swum, and sinks (the damage, no check) in what
+// Swimming check each step, or at the end of a turn without one; failing, drowning damage,
+// but it moves) in what can be swum, and sinks (the damage, no check) in what
 // can't. Your core alone on a cleared board (see clearBoard), max HP 1000, not bleeding;
 // 1.5 m of still water at (1, 0), every die its most.
 
@@ -43,12 +43,15 @@ test('in over its wading depth it swims: a step there costs swimCost; a check th
     expect(r).toEqual([true, false, 2, true, 4, [1, 0], [], false, true]);
 });
 
-test('failing it, it moves anyway, takes drowning damage (suffocation) and a turn of exhaustion; again treading at the turn\'s end', async ({page}) => {
+test('failing it, it moves anyway, and takes drowning damage (suffocation), not exhausted; treading at the end of a turn it hasn\'t swum in, again', async ({page}) => {
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         g.gameMap.rules.skillCheckMin = g.gameMap.rules.skillCheckMax = 0;
         g.playerAct(c, 1, 0);
         out.push([c.x, c.y], wounds(c), g.effectOn(c, 'exhausted')?.countdown ?? null, g.combatLog.findLast(e => e.kind === 'swim-fail').hp);
+        // (That turn's end, nothing more: it swam; the next, treading)
+        g.tickBodies();
+        out.push(wounds(c));
         g.tickBodies();
         out.push(wounds(c), (c.skills.swimming?.xp ?? 0) > 0);
         // A creature that needn't breathe takes nothing
@@ -58,22 +61,24 @@ test('failing it, it moves anyway, takes drowning damage (suffocation) and a tur
         hc.species.get('human').immunities = null;
         return out;
     }, WOUNDS);
-    expect(r).toEqual([[1, 0], [['suffocation', 6]], 1, 6, [['suffocation', 12]], false, [['suffocation', 12]]]);
+    expect(r).toEqual([[1, 0], [['suffocation', 6]], null, 6, [['suffocation', 6]], [['suffocation', 12]], false, [['suffocation', 12]]]);
 });
 
-test('in what can\'t be swum (tar), over its head it sinks: the drowning damage, no check, no exhaustion', async ({page}) => {
+test('in what can\'t be swum (tar), over its head it sinks: the drowning damage, no check, each step and each turn\'s end', async ({page}) => {
     const r = await page.evaluate(WOUNDS => {
         const g = hc.app.game, c = g.getPlayerCore(), wounds = eval(WOUNDS), out = [];
         deep(1, 0, {tar:1500000});
         out.push(g.canSwimIn(1, 0), hc.items.get('tar').swimmable, hc.items.get('water').drowning);
         g.playerAct(c, 1, 0);
-        out.push([c.x, c.y], wounds(c), g.effectOn(c, 'exhausted'), g.combatLog.findLast(e => e.kind === 'sink')?.liquid);
+        out.push([c.x, c.y], wounds(c), g.combatLog.findLast(e => e.kind === 'sink')?.liquid);
+        g.tickBodies();
+        out.push(wounds(c));
         // Mostly water, a little tar: swum
         deep(1, 0, {tar:500000, water:1000000});
         out.push(g.canSwimIn(1, 0));
         return out;
     }, WOUNDS);
-    expect(r).toEqual([false, false, {suffocation:[1, 6]}, [1, 0], [['suffocation', 6]], undefined, 'tar', true]);
+    expect(r).toEqual([false, false, {suffocation:[1, 6]}, [1, 0], [['suffocation', 6]], 'tar', [['suffocation', 12]], true]);
 });
 
 test('the check is harder for what it carries (swimDifficulty, of load); routes and the enemies keep off where they\'d swim', async ({page}) => {
@@ -93,4 +98,51 @@ test('the check is harder for what it carries (swimDifficulty, of load); routes 
         return out;
     });
     expect(r).toEqual([5, 20, true, false, true]);
+});
+
+test('a swimmer can only attack another, in melee; what\'s on land can attack it; a Strong Swimmer can, for swimAttackPenalty', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {},
+            e = g.addPiece('core', 'enemy', 2, 0, null, 'goblin'),
+            it = g.makeItem('dagger', 1),
+            kinds = () => [g.attackOption(c, e)?.kind ?? null, g.attackOption(c, e, it)?.kind ?? null, g.attackOption(e, c)?.kind ?? null];
+        Object.assign(g.gameMap.rules, {hitChance:'50 + accuracy - defense', hitMin:0, hitMax:100});
+        g.addItem(c, it, true);
+        c.x = 1;
+        g.gameMap.board.delete(g.key(0, 0));
+        g.gameMap.board.set(g.key(1, 0), c.id);
+        // On land, both; swimming, only the enemy, and it isn't flanked by c
+        g.gameMap.terrain.delete(g.key(1, 0));
+        out.land = kinds();
+        out.dry = g.hitChance(c, e);
+        deep(1, 0, {water:1500000});
+        out.swims = kinds();
+        out.step = g.legalMoves(c, false).some(m => m.attack);
+        // With the trait, both, at -3 (and the pool's own offenseAdj)
+        c.traits = ['strong_swimmer'];
+        out.strong = kinds();
+        out.loses = g.hitChance(c, e) - out.dry - (g.surfaceAt(1, 0)?.offenseAdj ?? 0);
+        c.traits = [];
+        // Both swimming: melee, not a throw, and nothing lost by it
+        deep(2, 0, {water:1500000});
+        out.both = kinds();
+        out.adj = g.swimAttackAdj(0, c, e);
+        return out;
+    });
+    expect(r).toEqual({land:['melee', 'thrown', 'melee'], dry:r.dry, swims:[null, null, 'melee'], step:false,
+        strong:['melee', 'thrown', 'melee'], loses:-3, both:['melee', null, 'melee'], adj:0});
+});
+
+test('a swimmer\'s at the surface, however deep it is: in a sword\'s reach from the bank, and its eyes above it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), e = g.addPiece('core', 'enemy', 1, 0, null, 'goblin'), out = [];
+        // (A lake 6 m deep, its surface level with the bank)
+        const lake = mix => g.gameMap.terrain.set(g.key(1, 0), g.makeTerrain(1, 0, {top:-60, solid:'granite', mix, still:true}));
+        lake({});
+        out.push(g.floatOf(e), g.meleeReaches(c, 0, 0, e));
+        lake({water:6000000});
+        out.push(g.meleeReaches(c, 0, 0, e), Math.abs(g.eyeOf(e) + 0.75 * g.heightOf(e) - g.eyeHeightOf(e)) < 1e-6);
+        return out;
+    });
+    expect(r).toEqual([0, false, true, true]);
 });

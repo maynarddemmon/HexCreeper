@@ -297,14 +297,15 @@
             // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
             // with what standing higher adds, see highGroundAdj, and what being crowded with
             // a reach weapon takes, see Attacks.reachCrowdingAdj, and attacking from prone,
-            // see Prone.proneAttackAdj; and d's defense with what being flanked takes, see
+            // see Prone.proneAttackAdj, or from the water, see Swimming.swimAttackAdj; and d's defense with what being flanked takes, see
             // flanking, and lying prone adds, see Prone.proneDefenseAdj.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 accuracy = at?.accuracy ?? this.accuracyOf(a, at?.attack),
                 chance = Math.floor(this.rule('hitChance', {
-                    accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy) +
-                        this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy) + this.proneAttackAdj(a, at?.attack, accuracy),
+                    accuracy:accuracy + (this.surfaceAt(ax, ay)?.offenseAdj ?? 0) + this.highGroundAdj(ax, ay, dx, dy, this.floatOf(a, ax, ay) - this.floatOf(d, dx, dy)) +
+                        this.reachCrowdingAdj(a, ax, ay, at?.attack, accuracy) + this.proneAttackAdj(a, at?.attack, accuracy) +
+                        this.swimAttackAdj(accuracy, a, d, at?.attack?.kind, ax, ay, dx, dy),
                     defense:(at?.defense ?? this.defenseOf(d)) + (this.surfaceAt(dx, dy)?.defenseAdj ?? 0) +
                         (at?.flank ?? this.flanking(d, {by:a}).adj) + this.proneDefenseAdj(d, at?.attack)
                 })) || 0;
@@ -313,11 +314,11 @@
         
         /*  What an attacker at (ax, ay) gains in accuracy against (dx, dy) by where it stands:
             the highGround rule's, of how many meters higher it stands (see
-            Terrain.standingTop; lower, negative); nothing against a wall, which goes up to the
-            ceiling. */
-        highGroundAdj: function(ax, ay, dx, dy) {
+            Terrain.standingTop; lower, negative), and floats, meters more (see
+            Swimming.floatOf); nothing against a wall, which goes up to the ceiling. */
+        highGroundAdj: function(ax, ay, dx, dy, floats = 0) {
             if (this.isWall(dx, dy)) return 0;
-            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER;
+            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER + floats;
             return this.rule('highGround', {height}) || 0;
         },
         

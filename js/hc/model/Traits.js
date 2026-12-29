@@ -119,8 +119,11 @@
                          Repair.js, Crafts.js)
             masterly     it needs no workshop for a repair that takes one (see Repair.js)
             hones        a weapon it repairs to perfect is keen (see Durability.keenDamage)
-            swims        swimming and wading cost it no more than walking, and no current
-                         carries it off (see Swimming.js)
+            swims        swimming and wading cost it no more than walking, no current carries
+                         it off, and it can attack from the water, less accurately (see
+                         Swimming.js: swimHinders)
+            holdsBreath  the first Swimming check it fails, each swim, does it no harm (see
+                         Swimming.swimStep)
             unwinded     a climb or a jump doesn't exhaust it (see Effects.js)
             special      shops sell it what they keep for a few (see Trade.js)
             tumbles      it can tumble past an enemy, to the hex beyond (see
@@ -203,7 +206,7 @@
         FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
             'gathers'],
         FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires',
-            'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'unwinded', 'special', 'silentShot',
+            'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'holdsBreath', 'unwinded', 'special', 'silentShot',
             'tumbles', 'distracts', 'pickpocket'],
         // The attributes a trait (or a species) can give a base for, and adjust
         BASES = ['height', 'stats', 'damage', 'attackSkill', 'corpse', 'doll', 'size'],

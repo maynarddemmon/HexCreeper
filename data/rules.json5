@@ -464,15 +464,19 @@
 		// human, 1.7 m, in a pool 0.4 m deep, 0.24, so 1.24 times).
 		"wadeDepth":0.75,
 		"wadeCost":"1 + depth",
-		// Swimming, above wadeDepth, in a liquid that can be swum: each step, and each turn's
-		// end there, a Swimming check against swimDifficulty (of depth, as above, and load,
-		// what it carries as a share of the most it can: 1 for all of it), failing which it
-		// takes the liquid's drowning damage and swimExhaustion turns of exhaustion (no action
-		// points back), but still moves; a step costs swimCost (of depth) times as much. In
-		// one that can't be swum (tar, lava...), no check: it takes the drowning damage.
-		"swimDifficulty":"5 + 30 * load",
-		"swimCost":"2 + depth",
-		"swimExhaustion":1,
+		// Swimming, above wadeDepth, in a liquid that can be swum: each step there, or a turn's
+		// end without one, is a Swimming check against swimDifficulty (of depth, as above, and
+		// load, what it carries as a share of the most it can: 1 for all of it), failing which
+		// it takes the liquid's drowning damage, but still moves; a step costs swimCost (of
+		// depth) times as much: a little less than wading up to its chest. In one that can't
+		// be swum (tar, lava...), no check: it takes the drowning damage.
+		"swimDifficulty":"-5 + 30 * load",
+		"swimCost":"1.5",
+		// Swimming, a piece can only attack another that is, and only in melee (Maynard,
+		// 12-29); a Strong Swimmer can attack what isn't, and throw and shoot, less this
+		// accuracy, of skill, its accuracy: a quarter of it, at least 1 (as
+		// reachCrowdingPenalty). See js/hc/model/Swimming.js: swimHinders.
+		"swimAttackPenalty":"Math.min(-1, -Math.ceil(Math.abs(skill * 0.25)))",
 		// Currents (see js/hc/model/Swimming.js, currentStep): how fast a current runs, cells a
 		// turn, is currentSpeed, of rate, how fast the flow moves its liquid (what runs
 		// through a cell over how deep it is: the flow moves deep water slowly, a seventh of

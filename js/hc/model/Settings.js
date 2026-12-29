@@ -304,11 +304,12 @@
             rnum('wadeDepth', 0, 1, 0.05),
             rexpr('wadeCost', WADE_VARS),
             // Swimming: the check's difficulty (of the depth, as for wading, and the share of
-            // its most the piece carries, load), a step's cost, and the turns' exhaustion
-            // failing it (see Swimming.swimStep)
+            // its most the piece carries, load), and a step's cost (see Swimming.swimStep)
             rexpr('swimDifficulty', ['depth', 'load']),
             rexpr('swimCost', WADE_VARS),
-            rnum('swimExhaustion', 0, 10),
+            // What a Strong Swimmer's attack from the water loses, of its accuracy, skill (see
+            // Swimming.swimHinders)
+            rexpr('swimAttackPenalty', ['skill']),
             // A current: how fast it runs, cells a turn (of rate, how fast the flow moves the
             // liquid: what runs through a cell over how deep it is: see Swimming.currentSpeed);
             // the chance a turn it pushes a piece a cell (no more than how fast it runs: of the

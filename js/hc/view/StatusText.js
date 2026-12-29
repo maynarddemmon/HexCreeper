@@ -185,8 +185,12 @@
                     // In its weapon's reach but too far up or down for it (see
                     // Attacks.meleeReaches): how far
                     const range = game.weaponAttacks(sel).melee?.range[1] ?? 1;
-                    if (game.cellDist(sel, at) <= range && !game.meleeReaches(sel, sel.x, sel.y, at)) {
-                        const rise = game.riseOf(sel.x, sel.y, at.x, at.y),
+                    // (Swimming, what either can't do from the water: see Swimming.swimStops)
+                    for (const [who, p, q] of [['you', sel, at], ['it', at, sel]]) {
+                        if (game.swimStops(p, q)) status = statusLines(status, i18n('status-swimming-' + who));
+                    }
+                    if (game.cellDist(sel, at) <= range && !game.swimStops(sel, at) && !game.meleeReaches(sel, sel.x, sel.y, at)) {
+                        const rise = game.bodyRise(sel, sel.x, sel.y, at),
                             key = rise > 0 ? 'status-too-high' : 'status-too-low';
                         status = statusLines(status, i18n(key, formatHeight(Math.abs(rise))));
                     }

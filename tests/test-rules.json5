@@ -113,7 +113,7 @@
 	"wadeCost":"1",
 	"swimDifficulty":"10",
 	"swimCost":"2",
-	"swimExhaustion":1,
+	"swimAttackPenalty":"-3",
 	"currentSpeed":"min(1, 0.5 * sqrt(rate))",
 	"currentPush":"0",
 	"currentPushDepth":0.2,

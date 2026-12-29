@@ -36,11 +36,11 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
         wet(2, 0, {ichor:800});
         wet(3, 0, {ichor:170000});
         out.ichor = [g.hurtsAt(c, 2, 0), risk(3, 0), g.hurtsAt(creeper, 3, 0)];
-        // 1.5 m of water: an even chance of failing to swim, the drowning's 3.5 then; its
-        // exhaustion, a turn's recovery; sure, nothing. Tar, deep, can't be swum: lethal
+        // 1.5 m of water: an even chance of failing to swim, the drowning's 3.5 then;
+        // sure, nothing. Tar, deep, can't be swum: lethal
         wet(4, 0, {water:1500000});
         Object.assign(g.gameMap.rules, {skillCheckMin:50, skillCheckMax:50});
-        out.swim = [risk(4, 0), g.apRecovery(c) / 2];
+        out.swim = risk(4, 0);
         Object.assign(g.gameMap.rules, {skillCheckMin:100, skillCheckMax:100});
         out.sure = risk(4, 0);
         wet(5, 0, {tar:1500000});
@@ -66,7 +66,7 @@ test('a cell\'s risk, a piece\'s own: immersion by depth, drowning by its Swimmi
     expect(r.dry).toEqual({enter:0, stay:0, heat:0, ap:0, lethal:false});
     expect(r.acid).toEqual([{enter:2.5, stay:2.5, heat:0, ap:0, lethal:false}, true]);
     expect(r.ichor).toEqual([false, {enter:2, stay:2, heat:0, ap:0, lethal:false}, false]);
-    expect(r.swim[0]).toEqual({enter:1.75, stay:1.75, heat:0, ap:r.swim[1], lethal:false});
+    expect(r.swim).toEqual({enter:1.75, stay:1.75, heat:0, ap:0, lethal:false});
     expect(r.sure).toEqual({enter:0, stay:0, heat:0, ap:0, lethal:false});
     expect(r.tar).toBe(true);
     expect(r.gas).toEqual({enter:0, stay:1, heat:0, ap:0, lethal:false});

@@ -377,6 +377,36 @@ test('Strong Swimmer: water costs it no more than ground, and no current takes i
     expect(now).toEqual([true, 1, false]);
 });
 
+test('Deep Breath: the first failed check of a swim does it no harm, till it\'s been out of deep water; 2 less of drowning, and thin air none', async ({page}) => {
+    const [was, now] = await both(page, 'deep_breath', () => {
+        const {x, y} = c, k = g.key(x, y), dry = g.gameMap.terrain.get(k),
+            pool = () => g.gameMap.terrain.set(k, g.makeTerrain(x, y, {mix:{water:1.5 * hc.TERRAIN_CELL_AREA * 1e6}, still:true})),
+            // (What the end of a turn there does it, treading water)
+            turn = () => {
+                const n = c.wounds.reduce((sum, w) => sum + w.amount, 0);
+                g.tickBodies();
+                return c.wounds.reduce((sum, w) => sum + w.amount, 0) - n;
+            },
+            {skillCheckMin, skillCheckMax} = g.gameMap.rules, roll = g.rollRange, out = [];
+        Object.assign(g.gameMap.rules, {skillCheckMin:0, skillCheckMax:0});
+        g.fixMaxHp(c, 100);
+        g.rollRange = (min, max) => max;
+        pool();
+        out.push(turn(), turn());
+        if (dry) g.gameMap.terrain.set(k, dry); else g.gameMap.terrain.delete(k);
+        turn();
+        pool();
+        out.push(turn(), g.harmParts(c, {suffocation:1}).total);
+        if (dry) g.gameMap.terrain.set(k, dry); else g.gameMap.terrain.delete(k);
+        turn();
+        g.rollRange = roll;
+        Object.assign(g.gameMap.rules, {skillCheckMin, skillCheckMax});
+        return out;
+    });
+    expect(was).toEqual([6, 6, 6, 1]);
+    expect(now).toEqual([0, 4, 0, 0]);
+});
+
 test('Rigging Climber: a jump doesn\'t exhaust it', async ({page}) => {
     expect(await both(page, 'rigging_climber', () => {
         c.effects = [];
