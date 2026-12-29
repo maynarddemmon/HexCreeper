@@ -469,6 +469,23 @@
 			"requires":["sea_legs"],
 			"unwinded":true
 		},
+		// (Vaulting, with a pole: Maynard, 12-29, see js/hc/model/Vaulting.js; each adds to the
+		// rules', so 4 times, 3 times and 2 hexes)
+		"high_vaulter":{
+			"name":"High Vaulter",
+			"description":"With a pole in hand, takes steps four times as high without a climb, and vaults over things three times as high as it could jump.",
+			"cost":1,
+			"requires":["tumble|rigging_climber"],
+			"vaultStep":2,
+			"vaultOver":1
+		},
+		"far_vaulter":{
+			"name":"Far Vaulter",
+			"description":"With a pole in hand, vaults two hexes further than it could jump.",
+			"cost":1,
+			"requires":["tumble|rigging_climber"],
+			"vaultFar":1
+		},
 		"tumble":{
 			"name":"Tumble",
 			"description":"Can tumble past an enemy next to it, to the hex beyond.",

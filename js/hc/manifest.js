@@ -13,7 +13,7 @@ JS.Packages(file => {
     file(HC_ROOT + 'hc.js').provides('hc','hc.theme','hc.cfg',
         'hc.AP_UNIT','hc.XP_UNIT','hc.STATS','hc.CHARACTER_NAME_MAX','hc.CHARACTER_DESCRIPTION_MAX','hc.ITEM_GOLD','hc.ITEM_BANDAGE','hc.ITEM_LOCK_PICK','hc.MAX_INCREMENT',
         'hc.NEEDS','hc.VITAL_UNIT',
-        'hc.EFFECT_EXHAUSTED','hc.EFFECT_PINNED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
+        'hc.EFFECT_EXHAUSTED','hc.EFFECT_PINNED','hc.EFFECT_RALLYING','hc.EFFECT_RALLIED','hc.EFFECT_VAULTED','hc.EFFECT_SETTLING','hc.EFFECT_RESTING',
         'hc.EFFECT_NODDING_OFF','hc.EFFECT_SLEEPING','hc.EFFECT_RESTLESS','hc.EFFECT_WAKEFUL','hc.EFFECT_PRONE','hc.EFFECT_FOCUSING',
         'hc.MODIFIER_WEARINESS','hc.MODIFIER_WASTED','hc.SKILL_LUCK','hc.SKILL_DODGE','hc.SKILL_THROWING','hc.SKILL_UNARMED','hc.SKILL_FIRST_AID','hc.SKILL_LOCKPICKING',
         'hc.SKILL_BUTCHERING','hc.SKILL_HARVESTING','hc.SKILL_CLIMBING','hc.SKILL_SWIMMING','hc.SKILL_WEAPONSMITHING',
@@ -113,6 +113,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Liquids.js').provides('hc.Liquids','hc.liquids').requires(
         'hc.check','hc.Parts','hc.attrs','hc.items','hc.effects','hc.species'
     );
+    file(MODEL_ROOT + 'Vaulting.js').provides('hc.Vaulting').requires('hc.hex','hc.EFFECT_VAULTED');
     file(MODEL_ROOT + 'Swimming.js').provides('hc.Swimming').requires(
         'hc.liquids','hc.Parts','hc.hex','hc.SKILL_SWIMMING'
     );
@@ -214,7 +215,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Litter.js').provides('hc.Litter','hc.litter').requires('hc');
     file(MODEL_ROOT + 'Devourers.js').provides('hc.Devourers').requires('hc.ITEM_GOLD');
     file(MODEL_ROOT + 'Spawners.js').provides('hc.Spawners').requires('hc.LocalizedSpawnGenerator');
-    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Stealth','hc.Devourers','hc.Keepers','hc.Hides','hc.Litter','hc.Veins','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Signs','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Crafts','hc.Risks','hc.Durability','hc.Quality','hc.Repair','hc.Prayer','hc.Trade','hc.People','hc.Recruits','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Navigation','hc.Follow','hc.AutoFight','hc.Boons','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.TraitPoints','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
+    file(MODEL_ROOT + 'Game.js').provides('hc.Game').requires('hc.GameMap','hc.hex','hc.PARENT_DEATHS','hc.Attacks','hc.Stealth','hc.Devourers','hc.Keepers','hc.Hides','hc.Litter','hc.Veins','hc.Spawners','hc.Collect','hc.Absorbents','hc.Verbs','hc.Digging','hc.Prone','hc.Harms','hc.Heat','hc.Knockback','hc.Winds','hc.Signs','hc.Discharges','hc.Gusts','hc.Lamps','hc.Lighting','hc.Ailments','hc.Cooking','hc.Recipes','hc.Crafts','hc.Risks','hc.Durability','hc.Quality','hc.Repair','hc.Prayer','hc.Trade','hc.People','hc.Recruits','hc.PIECE_TYPES','hc.Terrain','hc.Sight','hc.Links','hc.Saving','hc.Animation','hc.Movement','hc.Vaulting','hc.Navigation','hc.Follow','hc.AutoFight','hc.Boons','hc.Characters','hc.Combat','hc.Skills','hc.SkillUses','hc.Goals','hc.solids','hc.Fixtures','hc.Effects','hc.Liquids','hc.Swimming','hc.Bodies','hc.Flow','hc.Gases','hc.Items','hc.Equipment','hc.Reach','hc.Eating','hc.Flasks','hc.Vitals','hc.Needs','hc.Schedule','hc.Decayable','hc.Traits','hc.TraitPoints','hc.Dolls','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.ProximitySpawnGenerator','hc.CavernsSpawnGenerator','hc.SquadAI');
     file(MODEL_ROOT + 'Settings.js').provides('hc.settings').requires(
         'hc.cfg','hc.attrs','hc.STATS','hc.NEEDS','hc.VAR_XP','hc.VAR_LEVEL','hc.STAT_VARS'
     );

@@ -341,7 +341,8 @@
         
         /*  The most piece p steps up or down without climbing, in meters: the stepHeight
             rule's, of how tall it is (see Characters.heightOf; null: the fallback species'), at
-            least 0. Remembered for each species while the rule's the same: every step asks. */
+            least 0. Remembered for each species while the rule's the same: every step asks. With
+            a pole, more: see Vaulting.js. */
         stepHeightOf: function(p) {
             const rules = this.gameMap.rules,
                 species = p?.species ?? null;
@@ -354,7 +355,7 @@
                 const h = this.rule('stepHeight', {height:this.heightOf({species})});
                 c.by.set(species, v = Number.isFinite(h) ? Math.max(0, h) : 0);
             }
-            return v;
+            return v * this.vaultStepOf(p);
         },
         
         /*  How piece p's hands reach cell (x, y), from where it stands, or floats (see
@@ -753,7 +754,10 @@
         // (an action, and the points its exhaustion costs: about as much again), so it's no
         // quicker than walking, but it can cross holes, and what's in the way that's no taller
         // than jumpHeight (meters: Maynard, 12-22, see jumpTop; none, if not given), landing no more
-        // than a step higher or lower (see Movement.jumpCells). With openDoors, a door a step would open (see
+        // than a step higher or lower (see Movement.jumpCells). For jumpers that vault (see
+        // Vaulting.js), jumpHeight is {high, far, over} (see SquadAI.jumpOf): theirs go far
+        // hexes further, or over what's over times as high, an action dearer, as they can't
+        // again for a while. With openDoors, a door a step would open (see
         // Fixtures.stepOpens) counts as a cell it can go on, an action dearer (the step that
         // opens it). With breakers (enemy pieces), a barrier (see barrierAt) one of them
         // could break counts as a cell it can go on, as many actions dearer as the hits the
@@ -766,6 +770,7 @@
         // for pieces there to go by it. Worked out in tenths, so it can go by whole numbers,
         // and given in actions.
         distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0, to = null) {
+            const {high:jumpHigh, far:vaultFar, over:vaultOver} = typeof jumpHeight === 'number' ? {high:jumpHeight, far:0, over:1} : jumpHeight;
             const anySafe = this.world.maps.some(m => m?.safe),
                 kept = (x, y) => anySafe && !!this.world.mapAt(x, y)?.safe;
             if (anySafe) sources = sources.filter(p => !kept(p.x, p.y));
@@ -838,8 +843,8 @@
                 // Cell (jx, jy), from which a jump (2 actions) lands on a cell d from the
                 // sources at height top: as stepFrom, if it's no more than a step higher or
                 // lower
-                jumpFrom = (jx, jy, d, top, hazard = 0) => {
-                    const nk = numKey(jx, jy), was = dist.get(nk), next = d + 2 * TENTHS + hazard;
+                jumpFrom = (jx, jy, d, top, hazard = 0, actions = 2) => {
+                    const nk = numKey(jx, jy), was = dist.get(nk), next = d + actions * TENTHS + hazard;
                     if (next > far || was <= next) return;
                     const n = infoAt(jx, jy), k = n & 3;
                     if ((k === OPEN || k === BARRIER) && Math.abs((n >> 2) - top) <= jumpRise) {
@@ -860,12 +865,29 @@
                     if (v === undefined) tops.set(nk, v = kept(x, y) ? Infinity : this.jumpTop(x, y));
                     return v;
                 },
-                high = jumpHeight > 0 ? jumpHeight * STEPS + 1e-6 : 0,
-                clears = (k, x, y, jx, jy) => {
+                high = jumpHigh > 0 ? jumpHigh * STEPS + 1e-6 : 0,
+                clears = (k, x, y, jx, jy, high) => {
                     if (k !== SOLID && k !== BARRIER) return true;
                     if (!high) return false;
                     const from = infoAt(jx, jy);
                     return (from & 3) === OPEN && topAt(x, y) - (from >> 2) <= high;
+                },
+                // A jump from (jx, jy) over one or the other of two cells, of kinds ka and kb: how
+                // many actions it's counted as (one more, a vault), or 0 if it can't be made
+                jumpCost = (ka, ax, ay, kb, bx, by, jx, jy) => {
+                    const over = h => clears(ka, ax, ay, jx, jy, h) || clears(kb, bx, by, jx, jy, h);
+                    return over(high) ? 2 : vaultOver > 1 && over(high * vaultOver) ? 3 : 0;
+                },
+                // Vaults onto (x, y), of 3 hexes or more, over nothing but what can't be walked on
+                vaultFrom = (x, y, d, top, hazard) => {
+                    for (let n = 3; n <= 2 + vaultFar; n++) {
+                        for (const {x:jx, y:jy, over} of this.vaultsFrom(x, y, n)) {
+                            if (over.every(step => step.every(([ox, oy]) => kindAt(ox, oy) !== OPEN) &&
+                                step.some(([ox, oy]) => clears(kindAt(ox, oy), ox, oy, jx, jy, high * vaultOver)))) {
+                                jumpFrom(jx, jy, d, top, hazard, 3);
+                            }
+                        }
+                    }
                 };
             for (const p of sources) {
                 dist.set(numKey(p.x, p.y), 0);
@@ -904,9 +926,8 @@
                             for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface, noClimb);
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
-                                if (ka !== OPEN && kb !== OPEN && (clears(ka, ...a, jx, jy) || clears(kb, ...b, jx, jy))) {
-                                    jumpFrom(jx, jy, d, top, hazard);
-                                }
+                                const actions = ka !== OPEN && kb !== OPEN ? jumpCost(ka, ...a, kb, ...b, jx, jy) : 0;
+                                if (actions) jumpFrom(jx, jy, d, top, hazard, actions);
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
@@ -917,11 +938,11 @@
                                     bx = x + jumpSteps[j + 4], by = y + jumpSteps[j + 5],
                                     jx = x + jumpSteps[j], jy = y + jumpSteps[j + 1],
                                     ka = kindAt(ax, ay), kb = kindAt(bx, by);
-                                if (ka !== OPEN && kb !== OPEN && (clears(ka, ax, ay, jx, jy) || clears(kb, bx, by, jx, jy))) {
-                                    jumpFrom(jx, jy, d, top, hazard);
-                                }
+                                const actions = ka !== OPEN && kb !== OPEN ? jumpCost(ka, ax, ay, kb, bx, by, jx, jy) : 0;
+                                if (actions) jumpFrom(jx, jy, d, top, hazard, actions);
                             }
                         }
+                        if (vaultFar > 0) vaultFrom(x, y, d, top, hazard);
                     }
                 }
             }

@@ -1027,6 +1027,8 @@
 				{"kind":"huge_scabbard", "chance":50},
 				{"kind":"crossbow_holster", "chance":50},
 				{"kind":"carrying_strap", "count":[1, 2]},
+				{"kind":"ten_foot_pole", "count":[1, 2]},
+				{"kind":"collapsible_pole", "chance":30},
 				{"kind":"silver_ring", "chance":50},
 				{"kind":"brooch", "chance":30},
 				{"kind":"ring_of_fire"},

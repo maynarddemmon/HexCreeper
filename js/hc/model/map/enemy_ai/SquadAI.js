@@ -159,11 +159,18 @@
         },
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  How high all of squad can jump, in meters (Maynard, 12-22: see
-            Terrain.jumpHeightOf): the least of its pieces', so none's left behind where the
-            rest go over; down to a quarter, so squads much alike share a field. */
+        /*  How all of squad can jump, for Terrain.distanceField: {high (how high, in meters:
+            Maynard, 12-22, see Terrain.jumpHeightOf), far, over (how much further, and higher, it
+            can vault: Maynard, 12-29, see Vaulting.vaultOf; 0 and 1, if it can't)}: the least of
+            its pieces', so none's left behind where the rest go over; high down to a quarter, so
+            squads much alike share a field. */
         jumpOf: function(squad) {
-            return Math.floor(4 * Math.min(...squad.map(p => this.game.jumpHeightOf(p))) + 1e-6) / 4;
+            const g = this.game, vaults = squad.map(p => g.vaultOf(p) ?? {far:0, over:1}),
+                least = of => Math.min(...of);
+            return {
+                high:Math.floor(4 * least(squad.map(p => g.jumpHeightOf(p))) + 1e-6) / 4,
+                far:least(vaults.map(v => v.far)), over:least(vaults.map(v => v.over))
+            };
         },
         
         /*  What a step onto each cell costs squad more, by its risks (see
@@ -181,7 +188,7 @@
         fieldTo: function(targets, squad, breakers, fields = []) {
             const g = this.game, cost = this.hazardCost(squad), jump = this.jumpOf(squad),
                 alike = ({x, y, v}) => cost(x, y) === v || Math.abs(cost(x, y) - v) <= ALIKE;
-            let same = fields.find(f => f.jump === jump && f.risky.every(alike));
+            let same = fields.find(f => ['high', 'far', 'over'].every(k => f.jump[k] === jump[k]) && f.risky.every(alike));
             if (!same) {
                 const risky = new Map(),
                     field = g.distanceField(targets, FAR, true, breakers, (x, y) => {
@@ -1542,9 +1549,13 @@
                         // back: it's for getting to the player, over holes, say.
                         const [x0, y0] = st.pos.get(id),
                             near = players.some(p => there(st, p.id) > 1e-9 && this.game.cellDist(p, {x:x0, y:y0}) <= A.jumpClose);
-                        for (const {x, y} of near ? [] : this.game.jumpCells(view, id, true)) {
+                        // (Vaulting, with a pole, only once: see Vaulting.js)
+                        const vaults = 'vault:' + id;
+                        for (const {x, y, vault} of near ? [] : this.game.jumpCells(view, id, true)) {
+                            if (vault && st.leapt.has(vaults)) continue;
                             next(id, {jump:[x, y]}, {
-                                pos:new Map(st.pos).set(id, [x, y]), gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2)
+                                pos:new Map(st.pos).set(id, [x, y]), gain:st.gain - A.jump - stepRisk(id, x, y, fdist(x, y) <= 2),
+                                ...vault ? {leapt:new Set(st.leapt).add(vaults)} : {}
                             });
                         }
                         strikePast(id, x0, y0, away);

@@ -592,6 +592,14 @@
 		// a goblin 0.57, an ogre 1.66), and never less than its stepHeight. What it lands on is
 		// still no more than a step up.
 		"jumpHeight":"height * (str + agl) / 40",
+		// Vaulting (Maynard, 12-29; see js/hc/model/Vaulting.js): with a pole in a hand (an item's
+		// "pole": a spear, a pike), a step up or down takes no climb up to vaultStep times as high;
+		// and a piece can jump vaultFar hexes further, over things vaultOver times as high, but
+		// not again for vaultRefresh turns (it can still jump). Traits add to them.
+		"vaultStep":2,
+		"vaultFar":1,
+		"vaultOver":2,
+		"vaultRefresh":5,
 		
 		// Action Points ///////////////////////////////////////////////////////////////////////////
 		
@@ -918,6 +926,11 @@
 		"rallied":{
 			"name":"Rallied",
 			"description":"Can't rally again until this wears off.",
+			"icon":"hourglass"
+		},
+		"vaulted":{
+			"name":"Vaulted",
+			"description":"Can't vault again until this wears off; it can still jump.",
 			"icon":"hourglass"
 		},
 		"settling":{

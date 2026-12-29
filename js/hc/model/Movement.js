@@ -171,7 +171,9 @@
             with drops, any lower, into a pit or off a ledge, which hurts: see jumpDamage). With
             overGaps, only jumps over cells it couldn't stand on (not open: holes, say),
             where walking would take the long way round: enemies jump only those, since in
-            open ground a jump is no quicker and leaves the piece sitting out a turn. */
+            open ground a jump is no quicker and leaves the piece sitting out a turn. With a pole
+            in hand, and ready, those it could only vault to as well, {x, y, vault:true, over (the
+            cells it passes over)}: further off, or over what's higher (see Vaulting.js). */
         jumpCells: function(view, id, overGaps = false, drops = false) {
             const {posOf, occupant, open} = view,
                 [px, py] = posOf(id),
@@ -180,13 +182,23 @@
                 // overloaded piece, or one lying prone: see Prone.js.)
                 high = this.jumpHeightOf(piece),
                 stuck = this.surfaceAt(px, py)?.noJump || view.pinned?.(id) || this.isProne(piece),
+                vault = !stuck && this.canVault(piece) ? this.vaultOf(piece) : null,
+                lands = (x, y) => open(x, y) && occupant(x, y) === undefined &&
+                    (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.climbRiseOf(px, py, x, y, this.heightOf(piece))) &&
+                    this.roomFor(piece, x, y) && !this.keptOut(piece, x, y),
                 out = [];
             for (const {x, y, over} of stuck ? [] : this.jumpsFrom(px, py)) {
-                if (this.jumpClears(high, px, py, over, occupant) && !(overGaps && over.some(([ox, oy]) => open(ox, oy))) &&
-                    open(x, y) && occupant(x, y) === undefined &&
-                    (rise => !this.isClimb(rise, piece) || (drops && rise < 0))(this.climbRiseOf(px, py, x, y, this.heightOf(piece))) &&
-                    this.roomFor(piece, x, y) && !this.keptOut(piece, x, y)) {
-                    out.push({x, y});
+                const clears = this.jumpClears(high, px, py, over, occupant);
+                if ((clears || vault && this.jumpClears(high * vault.over, px, py, over, occupant)) &&
+                    !(overGaps && over.some(([ox, oy]) => open(ox, oy))) && lands(x, y)) {
+                    out.push({x, y, ...clears ? {} : {vault:true, over}});
+                }
+            }
+            for (let n = 3; n <= 2 + (vault?.far ?? 0); n++) {
+                for (const {x, y, over} of this.vaultsFrom(px, py, n)) {
+                    if (!(overGaps && over.flat().some(([ox, oy]) => open(ox, oy))) && lands(x, y) && over.every(step => this.jumpClears(high * vault.over, px, py, step, occupant))) {
+                        out.push({x, y, vault:true, over:over.flat()});
+                    }
                 }
             }
             return out;
@@ -290,15 +302,17 @@
             spend.) */
         jumpPiece: function(p, x, y, drops = false) {
             let done = false;
-            const cells = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, false, drops);
-            if (cells.some(c => c.x === x && c.y === y)) {
+            const to = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, false, drops)
+                .find(c => c.x === x && c.y === y);
+            if (to) {
+                if (to.vault) this.vaulted(p); // (see Vaulting.js)
                 const hp = this.jumpDamage(p, x, y), height = -this.climbRiseOf(p.x, p.y, x, y, this.heightOf(p)),
                     // (In sight where it jumped from: its landing's told even out of sight, see
                     // Combat.whoOf)
                     seen = this.inSight(p.x, p.y);
                 this.applyMoves(p, [[p.id, x, y]], true);
                 if (!this.traitHas(p, 'unwinded')) this.addEffect(p, EFFECT_EXHAUSTED, this.statRule('jumpExhaustion', p));
-                this.fx(x, y, 'jump', '--place-ink', {});
+                this.fx(x, y, i18n(to.vault ? 'fx-vault' : 'fx-jump'), '--place-ink', {});
                 // (Landing, it may slip: see Prone.js)
                 this.slipStep(p);
                 if (hp > 0) {
@@ -335,15 +349,15 @@
         playerJump: function(p, x, y) {
             // (Onto an enemy it didn't know was there, or over one too tall to clear: it finds
             // it, for nothing, and doesn't jump: see Stealth.js)
-            const can = this.jumpTargets(p).some(c => c.x === x && c.y === y), clear = can &&
-                    this.jumpCells(this.boardView(), p.id, false, true).some(c => c.x === x && c.y === y);
+            const at = c => c.x === x && c.y === y, can = this.jumpTargets(p).find(at),
+                clear = can && this.jumpCells(this.boardView(), p.id, false, true).some(at);
             if (can && !clear) {
                 return this.doAction(p, true, false, () => {
-                    const over = this.jumpsFrom(p.x, p.y).filter(j => j.x === x && j.y === y).flatMap(j => j.over);
+                    const over = can.over ?? this.jumpsFrom(p.x, p.y).filter(at).flatMap(j => j.over);
                     return [[x, y], ...over].filter(([cx, cy]) => this.bumpInto(p, cx, cy)).length > 0;
                 });
             }
-            return this.doAction(p, can, null,
+            return this.doAction(p, !!can, null,
                 () => this.jumpPiece(p, x, y, true));
         },
         

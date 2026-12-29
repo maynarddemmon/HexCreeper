@@ -610,13 +610,13 @@
         
         if (mode?.id === 'jump') {
             // The cells the selected piece can jump to (over one, red if the jump would hurt:
-            // down past a step, see Movement.jumpDamage)
+            // down past a step, see Movement.jumpDamage), those it would vault to as places
             fillCell(sel.x, sel.y, '--sel-bg');
             for (const q of game.jumpTargets(sel)) {
-                fillCell(q.x, q.y, !sameCell(V.hover, q) ? '--move' :
+                fillCell(q.x, q.y, !sameCell(V.hover, q) ? q.vault ? '--place' : '--move' :
                     game.jumpDamage(sel, q.x, q.y) > 0 ? '--harm-hover' : '--move-hover');
             }
-            if (V.jumpAt(sel, V.hover)) ghost = [[sel.id, V.hover.x, V.hover.y]];
+            if (V.jumpAt(sel, V.hover, true)) ghost = [[sel.id, V.hover.x, V.hover.y]];
         } else if (mode && pkg.boardModes[mode.id].cells) {
             // The cells the selected piece can choose (see BoardModes.js: those with a fixture
             // it can do something to, to dig, to shovel from, then onto, to pour on), on its

@@ -475,7 +475,7 @@ test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or
         return out;
     });
     expect(r).toEqual({
-        kinds:['crossbow', 'great_club', 'greatsword', 'pickaxe', 'pike', 'quarterstaff', 'short_bow', 'shovel', 'sledgehammer', 'spear', 'wooden_shield'],
+        kinds:['crossbow', 'great_club', 'greatsword', 'pickaxe', 'pike', 'quarterstaff', 'short_bow', 'shovel', 'sledgehammer', 'spear', 'ten_foot_pole', 'wooden_shield'],
         twoHanded:[],
         fits:[['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['kind', '', 'kind', 'kind'],
             ['kind', 'kind', '', 'kind'], ['', '', '', 'kind'], ['', '', '', '']],

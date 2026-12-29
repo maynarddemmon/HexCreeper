@@ -72,7 +72,7 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
+            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Goals,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,

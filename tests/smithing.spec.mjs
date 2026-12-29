@@ -39,7 +39,7 @@ test.beforeEach(async ({page}) => {
     });
 });
 
-test('weapons are Weaponsmithing\'s to make, armor and shields Armorsmithing\'s, what\'s of leather Leatherworking\'s; each metal thing at a forge, out of its own metal, no heavier than went in', async () => {
+test('weapons are Weaponsmithing\'s to make, armor and shields Armorsmithing\'s, what else is of metal Tinkering\'s, what\'s of leather Leatherworking\'s; each metal thing at a forge, out of its own metal, no heavier than went in', async () => {
     const {crafts} = readData('recipes.json5', {real:true}), {items} = readData('items.json5', {real:true}), {materials} = readData('environs.json5', {real:true}),
         of = (k, f) => items[k][f] ?? (items[k].extends ? of(items[k].extends, f) : undefined),
         weighs = (k, n) => n * (of(k, 'weight') ?? of(k, 'volume') * materials[of(k, 'material')].density), seen = new Set();
@@ -49,7 +49,7 @@ test('weapons are Weaponsmithing\'s to make, armor and shields Armorsmithing\'s,
         if (ingot) {
             seen.add(kind);
             expect([id, c.workshop]).toEqual([id, true]);
-            expect([id, [c.skill].flat()[0]]).toEqual([id, category === 'armor' ? 'armorsmithing' : 'weaponsmithing']);
+            expect([id, [c.skill].flat()[0]]).toEqual([id, category === 'armor' ? 'armorsmithing' : of(kind, 'equip') ? 'weaponsmithing' : 'tinkering']);
             if (!c.from.wood_scraps) expect([id, of(kind, 'material')]).toEqual([id, ingot.replace('_ingot', '')]);
             expect([id, weighs(kind, made.count ?? 1) <= Object.entries(c.from).reduce((n, [k, m]) => n + weighs(k, m), 0) * 2]).toEqual([id, true]);
         } else if (of(kind, 'material') === 'leather' && !/_kit$/.test(kind)) {

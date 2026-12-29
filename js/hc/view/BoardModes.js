@@ -48,7 +48,7 @@
         
         // Jump: the selected piece two cells (see Movement.js)
         jump:{
-            status:() => i18n('status-jump'),
+            status:() => i18n('status-jump') + (game.canVault(game.getSelected()) ? ' ' + i18n('status-vault') : ''),
             cells:sel => game.jumpTargets(sel),
             click:(sel, c) => game.playerJump(sel, c.x, c.y)
         },

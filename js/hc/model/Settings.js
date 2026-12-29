@@ -369,6 +369,13 @@
             rexpr('jumpExhaustion', STAT_VARS),
             // (How tall a thing a piece can jump over, m, of how tall it is: see Terrain.jumpHeightOf)
             rexpr('jumpHeight', [...STAT_VARS, 'height']),
+            // Vaulting, with a pole (see Vaulting.js): how many times as high a step takes no
+            // climb, how many hexes further it jumps, and how many times as high, and the turns
+            // before it can again
+            rnum('vaultStep', 1, 10, 0.5),
+            rnum('vaultFar', 0, 5),
+            rnum('vaultOver', 1, 10, 0.5),
+            rnum('vaultRefresh', 0, 100),
             rexpr('rallyCost', STAT_VARS),
             rexpr('takeCost', STAT_VARS),
             rexpr('dropCost', STAT_VARS),

@@ -75,6 +75,9 @@
                          Recruits.followersMost)
             wakesAt      asleep, it wakes as an enemy comes within so many hexes (see
                          Needs.stirred)
+            vaultStep    with a pole, how many more times as high a step takes no climb;
+            vaultFar     how many hexes further it vaults; and
+            vaultOver    how many more times as high (Maynard, 12-29: see Vaulting.js)
         What something of its is times, multiplied together:
             seenFrom     how far an enemy sees it from (see Stealth.noticeChance)
             handling     what equipping, taking, dropping and transferring cost it, and
@@ -202,7 +205,8 @@
         // What it can do that others can't (see above): numbers added, factors multiplied (and
         // a share), and whether
         SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'lurks', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards',
-            'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt'],
+            'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt',
+            'vaultStep', 'vaultFar', 'vaultOver'],
         FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
             'gathers'],
         FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires',

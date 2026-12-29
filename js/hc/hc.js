@@ -92,6 +92,7 @@
         EFFECT_PINNED:'pinned',           // by a critical shot (see Combat.strike; Movement.isPinned)
         EFFECT_RALLYING:'rallying',
         EFFECT_RALLIED:'rallied',
+        EFFECT_VAULTED:'vaulted',         // with a pole (see Vaulting.js)
         EFFECT_SETTLING:'settling',
         EFFECT_RESTING:'resting',
         EFFECT_NODDING_OFF:'nodding_off',

@@ -149,6 +149,10 @@
 			"name":"pike", "skill":"weaponsmithing", "workshop":true, "masterwork":true, "difficulty":10,
 			"from":{"steel_ingot":1, "wood_scraps":3}, "into":["pike"], "spoiled":[{"kind":"metal_scraps", "count":3}]
 		},
+		"collapsible_pole":{
+			"name":"collapsible pole", "skill":"tinkering", "workshop":true, "difficulty":14,
+			"from":{"brass_ingot":1, "metal_scraps":1}, "into":["collapsible_pole"], "spoiled":[{"kind":"metal_scraps", "count":3}]
+		},
 		"pickaxe":{
 			"name":"pickaxe", "skill":["weaponsmithing", "tinkering"], "workshop":true, "masterwork":true, "difficulty":8,
 			"from":{"iron_ingot":1, "wood_scraps":2}, "into":["pickaxe"], "spoiled":[{"kind":"metal_scraps", "count":3}]

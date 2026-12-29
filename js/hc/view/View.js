@@ -378,8 +378,11 @@
             /*  The piece on cell c, if piece p can swap with it (from swapTargets), else null. */
             swapAt: (p, c) => c && p ? V.game.swapTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
             
-            /*  The cell c, if piece p can jump to it (from jumpTargets), else null. */
-            jumpAt: (p, c) => c && p ? V.game.jumpTargets(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,
+            /*  The cell c, if piece p can jump to it (from jumpTargets), else null. Not one it
+                would vault to (see Vaulting.js), but with vaults: only Jump does that, not a
+                click on the board, as it can't again for a while. */
+            jumpAt: (p, c, vaults = false) => c && p ? V.game.jumpTargets(p)
+                .find(q => q.x === c.x && q.y === c.y && (vaults || !q.vault)) ?? null : null,
             
             /*  The cell c, if piece p can tumble to it (from tumbleCells), else null. */
             tumbleAt: (p, c) => c && p ? V.game.tumbleCells(p).find(q => q.x === c.x && q.y === c.y) ?? null : null,

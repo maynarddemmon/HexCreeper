@@ -1349,7 +1349,7 @@
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
     // one being drawn was made from the same
     const madeFrom = (...more) => [
-            game.world.version, game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
+            game.world.version, game.stepHeightOf(game.getPlayerCore() ?? null), game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
             cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
         ],
         madeSame = key => !!scene.key && key.every((q, i) => q === scene.key[i]);

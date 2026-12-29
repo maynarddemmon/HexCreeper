@@ -12,6 +12,8 @@
 	//              and weight (Maynard, 12-29: what's as long as a spear, two-handed weapons, a
 	//              shield): it's held or equipped, or goes in what's made for it ("only",
 	//              below), on the ground, or in a chest
+	//   pole:      true if it's one to vault with, in a hand (Maynard, 12-29: see
+	//              js/hc/model/Vaulting.js)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
 	//   value:     what one is worth, in coins (a gold coin's is 1), or for a fluid, a
 	//              liter of it: what a shop buys and sells it by (see js/hc/model/Trade.js).
@@ -614,6 +616,7 @@
 			"tatters":{"into":"wood_scraps", "chance":50, "count":1},
 			"volume":1800,
 			"bulky":true,
+			"pole":true,
 			"equipsInto":["hold", "hold"],
 			"equip":{"damage":{"bludgeoning":[2, 6]}, "cost":0.25}
 		},
@@ -642,6 +645,7 @@
 			"tatters":{"into":"wood_scraps", "chance":50, "count":1},
 			"volume":1500,
 			"bulky":true,
+			"pole":true,
 			"weight":1600,
 			"missile":{"shape":"line", "length":0.9, "width":0.07},
 			"equipsInto":["hold", "hold"],
@@ -663,6 +667,7 @@
 			"tatters":{"into":"wood_scraps", "chance":50, "count":[2, 3]},
 			"volume":3500,
 			"bulky":true,
+			"pole":true,
 			"weight":3000,
 			"equipsInto":["hold", "hold"],
 			"equip":{
@@ -959,6 +964,31 @@
 		
 		// (Maynard, 12-22: strapped under boots. Three quarters less likely to slip, on
 		// anything; a step costs a quarter more, but onto ice)
+		// Poles to vault with (Maynard, 12-29; see js/hc/model/Vaulting.js), held in the off hand
+		"ten_foot_pole":{
+			"category":"tool",
+			"name":"ten-foot pole",
+			"inventoryIcon":"pole",
+			"description":"Ten feet of stout oak. Held in a hand, it helps you up ledges, and to vault: further, and over higher things, than you could jump. It goes in no pack.",
+			"value":2,
+			"material":"oakwood",
+			"volume":2800,
+			"bulky":true,
+			"pole":true,
+			"equipsInto":["hold"]
+		},
+		"collapsible_pole":{
+			"category":"tool",
+			"name":"collapsible pole",
+			"inventoryIcon":"telescope-pole",
+			"description":"Brass tubes, one inside another, that draw out and lock into a ten-foot pole, and slide back into a thing you can put in a pack. Tinker's work, and dear. Held in a hand, it helps you up ledges, and to vault.",
+			"value":120,
+			"material":"brass",
+			"volume":700,
+			"weight":2200,
+			"pole":true,
+			"equipsInto":["hold"]
+		},
 		"crampons":{
 			"category":"tool",
 			"name":"crampons",

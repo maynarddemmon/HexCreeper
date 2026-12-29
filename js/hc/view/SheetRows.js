@@ -109,6 +109,9 @@
                 [i18n('sheet-initiative'), formatAp(game.apRule('apInitiative', q))],
                 // (The tallest thing it can jump over: Maynard, 12-22)
                 [i18n('sheet-jump'), i18n('sheet-jump-value', game.jumpHeightOf(q).toFixed(2))],
+                // (And with a pole in hand, vaulting: Maynard, 12-29)
+                ...(v => v ? [[i18n('sheet-vault'), i18n('sheet-vault-value', (v.over * game.jumpHeightOf(q)).toFixed(2), 2 + v.far)]] :
+                    [])(game.vaultOf(q)),
                 [i18n('sheet-accuracy'), game.accuracyOf(q)],
                 [i18n('sheet-defense'), game.defenseOf(q)],
                 // (By damage type: see Damage.js)
