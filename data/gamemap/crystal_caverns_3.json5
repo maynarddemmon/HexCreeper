@@ -3,7 +3,7 @@
 	// Crystal Caverns, crystal_caverns_2; generated for now, as the Lower Fire Caverns are): the
 	// biggest and the deepest.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.38,
+	"light":0.38, "tint":"#dcc4ff",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

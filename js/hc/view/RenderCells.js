@@ -15,7 +15,7 @@
         {cfg:{ANIM, TELEPORTER, SHADOW}, FIXTURE_HEAL} = pkg,
         
         {
-            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutToHex, dataColor, hullOf, rgbaOf, shadowDir, sizeAt, turning
+            CORNERS, HEX_APOTHEM, HEX_RADIUS, addPoly, cutToHex, dataColor, hullOf, rgbaOf, shadowDir, shadowSign, sizeAt, turning
         } = pkg.renderKit,
         
         // Where a heal or harm tile's magnitude goes, from its center, in cells (and
@@ -443,8 +443,11 @@
                 // the nonzero rule)
                 ctx.beginPath();
                 for (const shape of shapes) addPoly(shape.flatMap(([px, py]) => worldToScreen(px, py, z)));
+                ctx.save();
+                ctx.globalAlpha *= shadowSign()[1];
                 ctx.fillStyle = SHADOW.color;
                 ctx.fill();
+                ctx.restore();
             }
             plan.draw();
         },
@@ -452,7 +455,7 @@
         /*  All that how what lies on a cell's ground (g) is drawn goes by, but the cell (seen
             how big: see planGround): while it's the same, so is the picture. */
         groundSign = (g, seen) => [
-            seen < HEAP_MIN_SIZE, SHADOW.on, pkg.sprites.loadedCount(), ...g.inventory.items.flatMap(it => [it.kind, it.count]),
+            seen < HEAP_MIN_SIZE, SHADOW.on, ...shadowSign(), pkg.sprites.loadedCount(), ...g.inventory.items.flatMap(it => [it.kind, it.count]),
             ...(game.lyingApart(g.x, g.y, g.inventory.items)?.under ?? []).map(it => it.id)
         ],
         
@@ -579,7 +582,8 @@
         /*  Pyramids laid out (see pyramidLayout), each scale times as big: {out, ok (whether
             each is clear of the rest and in the cell)}. */
         layPyramids = (piles, [fx, fy], turn, scale) => {
-            const [ux, uy] = shadowDir(),
+            // (As the "shadow" light has it, whatever the time of day, so they stay put)
+            const [ux, uy] = shadowDir(SHADOW.angle),
                 out = [],
                 // (How far apart two pyramids' capsules are: their lines all run the same way)
                 apart = (p, q) => {

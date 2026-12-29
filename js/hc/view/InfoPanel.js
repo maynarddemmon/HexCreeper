@@ -103,7 +103,7 @@
         }),
         
         /*  The turn, in the info panel, which ends it (Maynard, 12-13: it was End Turn in
-            the header): "turn 12", or "End Turn" while it's under the pointer, pressed or
+            the header): "Day 1.345 Dusk" (Maynard, 12-29: see Daytime.js), or "End Turn" while it's under the pointer, pressed or
             focused (by Tab: a click lets the focus go, so it doesn't stay so till something
             else is clicked); Enter, or a click, ends the turn (as Space does anywhere).
             Named End Turn for screen readers (and tests). Not once the game's over. onPress ends
@@ -125,8 +125,9 @@
             
             /*  The turn it shows, n. */
             setTurn: function(n) {
-                if (this._turn !== n) {
-                    this._turn = n;
+                const text = i18n('info-turn-value', pkg.dayText(n), pkg.dayOf(n).time);
+                if (this._turnText !== text) {
+                    this._turnText = text;
                     this.showLabel();
                 }
             },
@@ -134,7 +135,7 @@
             /*  "End Turn" while it's under the pointer, pressed or focused; else the turn. */
             showLabel: function() {
                 const ending = !this.disabled && (this.focused || this.mouseOver || this.mouseDown);
-                this.setTextAndFit(ending ? i18n('btn-end-turn') : i18n('info-turn-value', this._turn ?? ''));
+                this.setTextAndFit(ending ? i18n('btn-end-turn') : this._turnText ?? '');
             },
             
             /** @overrides (Its label goes with its state: see showLabel) */

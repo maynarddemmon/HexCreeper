@@ -6,6 +6,33 @@
 	// camera, if that's lower; a hole 3 m below the ground; see js/hc/view/View.js, cutZ).
 	"shadow":{"angle":120, "color":"#0000004d", "length":0.2},
 	
+	// The day (see js/hc/model/Daytime.js), over the maps the sky's over (a map file's
+	// "daylight": the town): how many "turns" long, from dawn; its "times", each from the
+	// turn of the day it comes "at", with its "name" (one without is only a step on the way),
+	// how "light" it is (0 to 1), and the light's "tint"; and the "lights" its shadows fall
+	// from, the sun then the moon: "from" and "to" when, the "angle" they fall at as it
+	// rises and as it sets, their "length" while it's low and at its highest (each as
+	// "shadow"'s), and their "strength", of "shadow"'s.
+	"day":{
+		"turns":1000,
+		"times":[
+			{"at":0, "name":"Dawn", "light":0.76, "tint":"#ffcfab"},
+			{"at":100, "name":"Morning", "light":0.92, "tint":"#ffedd6"},
+			{"at":220, "name":"Midday", "light":1, "tint":"#ffffff"},
+			{"at":320, "light":1, "tint":"#ffffff"},
+			{"at":380, "name":"Afternoon", "light":1, "tint":"#fff6e6"},
+			{"at":470, "light":0.94, "tint":"#ffe6c4"},
+			{"at":520, "name":"Dusk", "light":0.86, "tint":"#ffc59a"},
+			{"at":620, "name":"Night", "light":0.58, "tint":"#bcc2f2"},
+			{"at":680, "light":0.5, "tint":"#abbeff"},
+			{"at":930, "light":0.5, "tint":"#abbeff"}
+		],
+		"lights":[
+			{"from":0, "to":610, "angle":[166, 14], "length":[0.4, 0.14], "strength":1},
+			{"from":610, "to":1000, "angle":[150, 30], "length":[0.3, 0.16], "strength":0.6}
+		]
+	},
+	
 	// What the maps are made of: materials, solids, the light, surfaces, fixtures, and
 	// status effects. Included by init.json5.
 	

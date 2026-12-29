@@ -4,7 +4,7 @@
 	// lava, with ways through them a cell to three wide. Standing by lava hurts a little (see
 	// js/hc/model/Heat.js).
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.5,
+	"light":0.5, "tint":"#ffd9c4",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	"nests":{"kind":"black_stalagmite", "count":2},
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)

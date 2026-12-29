@@ -174,7 +174,7 @@ test('a map is won once every required goal is met and no required penalty is', 
     await wait(page);
     expect(await state(page)).toMatchObject({over:true, outcome:'won', lostBy:null});
     await expect(page.getByText(T('dlg-won-title'))).toBeVisible();
-    await expect(page.getByText('You completed Endless Play on turn 4.', {exact:false})).toBeVisible();
+    await expect(page.getByText('You completed Endless Play on Day 1.004.', {exact:false})).toBeVisible();
     await button(page, T('btn-maps')).filter({hasText:'Maps'}).click(); // the dialog's, not the header's
     await expect(button(page, 'Play Open Ground')).toBeVisible();
 });
@@ -338,7 +338,7 @@ test('one after another is hidden till that one locks so: not evaluated, listed 
     expect(kept).toEqual([true, false]);
     // First met and locked: Second shown, and evaluated at once, so the map's won
     await wait(page);
-    expect(await shown()).toMatchObject({over:true, outcome:'won', log:['2 · New goal: Second.'],
+    expect(await shown()).toMatchObject({over:true, outcome:'won', log:['1.002 · New goal: Second.'],
         objectives:[{value:true, locked:true, shown:true}, {value:true, locked:false, shown:true}]});
 });
 
@@ -367,7 +367,7 @@ test('one after another map\'s is shown once that one locks so, that map in play
         ])}));
         return out;
     });
-    expect(r).toEqual([false, true, true, ['2 · New goal in Elsewhere: There.'], false, [
+    expect(r).toEqual([false, true, true, ['1.002 · New goal in Elsewhere: There.'], false, [
         'Map b\'s y is after c.x.succeeded, but a game there can\'t get to map c',
         'Map b\'s y is after a.z.failed, but there\'s no other z there',
         'Map b\'s y is after a.x.succeeded, but it doesn\'t lock when it\'s succeeded'

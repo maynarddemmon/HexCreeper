@@ -45,7 +45,7 @@
             uniform float u_levels[${SHADOW_LEVELS}]; // how strong each layer's shadows are, the strongest first
             uniform int u_count;      // how many layers there are
             uniform vec4 u_shadow;    // its color, how strong (0: none)
-            uniform vec2 u_facing;    // the way shadows fall, a unit long
+            uniform vec2 u_facing;    // the way shadows fall, as long as how much what faces the light is lit (1 at the most)
             uniform float u_texels;   // the picture's size, px
             // How much of the light is kept from p (0 to 1): the four pixels round it, by
             // how near each is; at each, by the strongest of what's between p and the light
@@ -106,10 +106,10 @@
                 float up = clamp(abs(p.z - m.a) / ${WARM_UP.toFixed(2)}, 0.0, 1.0);
                 return m.rgb * (1.0 - up * up) * (1.0 - up * up);
             }
-            // Color c at p, facing the way n, where the light there is anyway is ambient (0 to 1:
-            // its map's, see GameMap.light), in that and theirs: they bring back what the dark
+            // Color c at p, facing the way n, where the light there is anyway is ambient (each
+            // color's, 0 to 1: its map's, see RenderGL.lightOf), in that and theirs: they bring back what the dark
             // hides, and add their own color
-            vec3 glowOn(vec3 c, vec3 p, vec3 n, float ambient) {
+            vec3 glowOn(vec3 c, vec3 p, vec3 n, vec3 ambient) {
                 vec3 sum = warmthAt(p, n);
                 for (int i = 0; i < u_glows; i++) {
                     vec3 d = u_glowAt[i].xyz - p;
@@ -225,7 +225,7 @@
                     soft = 1.0 - smoothstep(0.15, 1.0, l + 0.9 * (n - 0.45)),
                     a = min(1.0, v_color.a * soft * (0.55 + 0.9 * n));
                 // (As much of the light there as it's light itself: dark smoke stays dark)
-                vec3 c = v_color.rgb * (0.8 + 0.4 * n) * min(vec3(1.25), 2.0 * glowOn(vec3(0.5), v_at, vec3(0.0, 0.0, 1.0), v_more.y));
+                vec3 c = v_color.rgb * (0.8 + 0.4 * n) * min(vec3(1.25), 2.0 * glowOn(vec3(0.5), v_at, vec3(0.0, 0.0, 1.0), vec3(v_more.y)));
                 color = vec4(min(c, vec3(1.0)) * a, a);
             }`,
         
@@ -248,16 +248,17 @@
             precision highp float;
             ${CAMERA}
             ${CELL_POINT.replace('CUT', 'u_eye.z')}
-            layout(location=4) in vec4 i_side;   // the color its sides are lit from; how light it is there, and whether it's out of sight (see darkByte)
+            layout(location=4) in vec4 i_side;   // the color its sides are lit from
             layout(location=5) in vec4 i_top;    // its top's; whether shadows fall on it
             layout(location=6) in vec4 i_line;   // its outline's
             layout(location=7) in uvec4 i_mask;  // the edges outlined, the ledges (covered by liquid: its edges highlighted, and shadowed), 1 if it has grid lines, 2 if it's covered by liquid and 4 << e if that runs on across edge e, (its shadow's strength)
             layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
             layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
+            layout(location=10) in vec4 i_light; // the light there is there, and whether it's out of sight (see RenderGL.layLight)
             uniform vec2 u_normals[6];
             out vec3 v_at;
             out vec2 v_local;
-            flat out vec4 v_side, v_top, v_line, v_mark;
+            flat out vec4 v_side, v_top, v_line, v_mark, v_light;
             flat out vec2 v_normal, v_tile;
             flat out uvec4 v_mask;
             flat out float v_px, v_cut;
@@ -267,7 +268,7 @@
                 gl_Position = project(p);
                 v_at = p;
                 v_local = a_v.xy * (1.0 + u_grow);
-                v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_mask = i_mask; v_tile = i_tile;
+                v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_light = i_light; v_mask = i_mask; v_tile = i_tile;
                 v_normal = a_v.z < 0.5 ? vec2(0.0) : u_normals[int(a_v.w)];
                 v_px = u_px / gl_Position.w;
                 v_cut = i_at.w > 0.5 || i_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
@@ -280,7 +281,7 @@
             ${GLOW_LIGHT}
             in vec3 v_at;
             in vec2 v_local;
-            flat in vec4 v_side, v_top, v_line, v_mark;
+            flat in vec4 v_side, v_top, v_line, v_mark, v_light;
             flat in vec2 v_normal, v_tile;
             flat in uvec4 v_mask;
             flat in float v_px, v_cut;
@@ -335,11 +336,9 @@
                     c = mix(c, u_ledge.rgb, u_ledge.a * ledge);
                     c = mix(c, v_line.rgb, v_line.a * line);
                 }
-                // (How dark it is there, and whether it's out of sight: see darkByte)
-                float dim = step(0.5, v_side.a), ambient = (v_side.a * 255.0 - 128.0 * dim) / 127.0;
-                c = glowOn(c, v_at, v_normal != vec2(0.0) ? vec3(v_normal, 0.0) : vec3(0.0, 0.0, 1.0), ambient);
+                c = glowOn(c, v_at, v_normal != vec2(0.0) ? vec3(v_normal, 0.0) : vec3(0.0, 0.0, 1.0), v_light.rgb);
                 if (v_normal == vec2(0.0)) c = mix(c, v_mark.rgb, v_mark.a);
-                color = vec4(mix(c, u_fog.rgb, u_fog.a * dim), 1.0);
+                color = vec4(mix(c, u_fog.rgb, u_fog.a * v_light.a), 1.0);
             }`,
         CELL_SHADOW_VS = `#version 300 es
             precision highp float;
@@ -361,18 +360,19 @@
             precision highp float;
             ${CAMERA}
             layout(location=0) in vec3 a_at;
-            layout(location=1) in vec4 a_normal; // the way out of its face (x, y; z 1: a top), and how light it is there (below 0: out of sight)
+            layout(location=1) in vec4 a_normal; // the way out of its face (x, y; z 1: a top)
             layout(location=2) in vec4 a_color;
             layout(location=3) in vec4 a_mark;
             layout(location=4) in vec2 a_tile;   // where in the atlas (below 0: none)
+            layout(location=6) in vec4 a_light;  // the light there is there, and whether it's out of sight (see RenderGL.layLight)
             out vec3 v_at;
             out vec2 v_tile;
-            flat out vec4 v_normal, v_color, v_mark;
+            flat out vec4 v_normal, v_color, v_mark, v_light;
             flat out float v_cut;
             void main() {
                 vec3 p = vec3(a_at.xy, min(a_at.z, u_eye.z));
                 gl_Position = project(p);
-                v_at = p; v_normal = a_normal; v_color = a_color; v_mark = a_mark; v_tile = a_tile;
+                v_at = p; v_normal = a_normal; v_color = a_color; v_mark = a_mark; v_light = a_light; v_tile = a_tile;
                 v_cut = a_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
             }`,
         MESH_FS = `#version 300 es
@@ -383,7 +383,7 @@
             ${GLOW_LIGHT}
             in vec3 v_at;
             in vec2 v_tile;
-            flat in vec4 v_normal, v_color, v_mark;
+            flat in vec4 v_normal, v_color, v_mark, v_light;
             flat in float v_cut;
             uniform sampler2D u_atlas;
             uniform vec4 u_fog;
@@ -406,9 +406,9 @@
                         c.rgb = mix(c.rgb, u_shadow.rgb, u_shadow.a * shadowAt(v_at + vec3(v_normal.xy * 0.02, 0.0), u_sides));
                     }
                 }
-                c.rgb = glowOn(c.rgb, v_at, v_normal.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(v_normal.xy, 0.0), abs(v_normal.w));
+                c.rgb = glowOn(c.rgb, v_at, v_normal.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(v_normal.xy, 0.0), v_light.rgb);
                 c.rgb = mix(c.rgb, v_mark.rgb, v_mark.a);
-                c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * step(v_normal.w, 0.0));
+                c.rgb = mix(c.rgb, u_fog.rgb, u_fog.a * v_light.a);
                 color = vec4(c.rgb * c.a, c.a);
             }`,
         MESH_SHADOW_VS = `#version 300 es

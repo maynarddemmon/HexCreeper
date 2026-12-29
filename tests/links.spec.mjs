@@ -132,7 +132,7 @@ test('B detaches the selected piece; L, then a ringed piece, attaches it', async
     });
     const turn = await page.evaluate(() => hc.app.game.turn);
     await expect(page.getByText(T('info-party', T('info-detached')), {exact:true})).toBeVisible();
-    await expect(button(page, T('btn-end-turn'))).toHaveText(T('info-turn-value', turn));
+    await expect(button(page, T('btn-end-turn'))).toHaveText(T('info-turn-value', '1.' + String(turn).padStart(3, '0'), 'Dawn'));
     await openMenu(page);
     await expect(menuItem(page, T('btn-detach'))).toHaveClass(/\bdisabled\b/);
     await page.keyboard.press('Escape');

@@ -2,7 +2,7 @@
 	// The Eolian Caves (Maynard, 12-23: the second, below the Upper Eolian Caves,
 	// eolian_caves_1): more chasms, higher ledges; the Wind Caverns come off it.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.55,
+	"light":0.55, "tint":"#ffeac4",
 	// The wind: a gust every so many turns (see js/hc/model/Gusts.js)
 	"gusts":{"every":[10, 15]},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)

@@ -206,6 +206,7 @@
                         pkg.solids.define(data.materials, data.solids);
                         pkg.surfaces.define(data.surfaces);
                         pkg.defineShadow(data.shadow);
+                        pkg.defineDay(data.day);
                         pkg.gases.define(data.gases);
                         pkg.fixtures.define(data.fixtures);
                         pkg.effects.define(data.effects);
@@ -392,6 +393,10 @@
                     // (How light it is: see GameMap.light)
                     light:data.light === undefined ? 1 : Number.isFinite(data.light) && data.light >= 0 && data.light <= 1 ? data.light :
                         (console.warn(where, 'light should be a number from 0 to 1'), 1),
+                    // (What color, and whether the time of day lights it: see GameMap)
+                    tint:data.tint === undefined ? [1, 1, 1] : pkg.tintOf(data.tint) ?? (console.warn(where, 'tint should be "#rrggbb"'), [1, 1, 1]),
+                    daylight:data.daylight === undefined ? false :
+                        typeof data.daylight === 'boolean' ? data.daylight : (console.warn(where, 'daylight should be true or false'), false),
                     // (Its own background block for characters, if it has one: else the data's)
                     character:(data.character !== undefined && pkg.parseCharacter(data.character, where)) || undefined
                 };

@@ -4,7 +4,7 @@
 	// and goals): the biggest, wide caverns over chasms, sheets of ice. Its tables are a
 	// first pass.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.65,
+	"light":0.65, "tint":"#c2dbff",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

@@ -14,7 +14,7 @@
         PER_MM = pkg.TERRAIN_CELL_AREA * 1000,
         
         {
-            CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutToHex, polyArea, rgbaOf, shadowDir
+            CORNERS, HEX_APOTHEM, HEX_AREA, HEX_RADIUS, NORMALS, cutToHex, polyArea, rgbaOf, shadowDir, shadowLight
         } = pkg.renderKit,
         
         // Heights: how much lighter (or darker) open ground is for each meter up (or down),
@@ -417,7 +417,7 @@
             across edge e stands higher than it, so it wicks up its side; facing(e), how that
             edge faces the light (1 toward it, -1 away), or 0 if it's side on to it. */
         spillSides = (spill, x, y) => {
-            const {game} = pkg.app, [ux, uy] = shadowDir(),
+            const {game} = pkg.app, [ux, uy] = shadowDir(), {up} = shadowLight(),
                 // (How high it lies, meters: the cell's ground and its depth)
                 level = (game.terrainAt(x, y)?.top ?? 0) / STEPS + spill.depth;
             return {
@@ -427,7 +427,7 @@
                     return game.isWallRecord(t) || !game.isHoleRecord(t) && (t?.top ?? 0) / STEPS > level + SPILL_LEVEL_EPS;
                 },
                 facing:e => {
-                    const [nx, ny] = NORMALS[e], lit = -(nx * ux + ny * uy);
+                    const [nx, ny] = NORMALS[e], lit = -(nx * ux + ny * uy) * up;
                     return Math.abs(lit) < 0.25 ? 0 : Math.sign(lit);
                 }
             };
@@ -460,8 +460,9 @@
             const lit = SPILL_EDGE * sk >= SPILL_EDGE_MIN_PX;
             if (2 * Math.sqrt(blobShare(spill.cover) * HEX_AREA / Math.PI) * sk < SPILL_MIN_PX) return;
             const [ux, uy] = shadowDir(),
-                light = `rgba(255,255,255,${SPILL_SHADE})`,
-                dark = `rgba(0,0,0,${SPILL_SHADE})`,
+                shade = SPILL_SHADE * shadowLight().up,
+                light = `rgba(255,255,255,${shade})`,
+                dark = `rgba(0,0,0,${shade})`,
                 {above, facing} = spillSides(spill, x, y),
                 f = 1 - SPILL_EDGE / HEX_APOTHEM,
                 // The band along edge e, inside the cell

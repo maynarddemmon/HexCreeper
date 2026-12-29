@@ -60,6 +60,7 @@ JS.Packages(file => {
     file(TILE_ROOT + 'Subtypes.js').provides('hc.Subtypes').requires('hc','hc.check');
     file(TILE_ROOT + 'Solids.js').provides('hc.solids','hc.surfaces','hc.defineShadow','hc.defineSurfaceMixes','hc.surfaceMix',
         'hc.surfaceMixOptions','hc.surfaceFor').requires('hc.Subtypes','hc.cfg','hc.parseBurnable');
+    file(MODEL_ROOT + 'Daytime.js').provides('hc.defineDay','hc.tintOf','hc.dayOf','hc.dayText','hc.skyOf').requires('hc');
     file(TILE_ROOT + 'FixtureKinds.js').provides('hc.fixtures','hc.fixtureOptions','hc.glowLevel','hc.parsePlacedFixtures','hc.SPAWNER_VARS','hc.SPAWN_XP_VARS').requires(
         'hc.parseDischarge','hc.parseKeeper','hc.parseBlows','hc.parseLifts','hc.signs','hc.Subtypes','hc.solids','hc.itemKinds','hc.Decayable'
     );
@@ -68,7 +69,7 @@ JS.Packages(file => {
     // Map
     file(MAP_ROOT + 'MapComponent.js').provides('hc.MapComponent').requires('hc.attrs');
     file(MAP_ROOT + 'DataCheck.js').provides('hc.checkData').requires('hc.FIXTURE_TYPES','hc.ITEM_GOLD','hc.warnTraits','hc.warnSkills','hc.boonTraits','hc.traitsRequired');
-    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.checkData','hc.litter','hc.parseVeins','hc.recipes','hc.crafts','hc.hides','hc.traits','hc.checkTraitLoops','hc.checkTraitLiquids','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
+    file(MAP_ROOT + 'Maps.js').provides('hc.maps').requires('hc.cfg','hc.defineDay','hc.checkData','hc.litter','hc.parseVeins','hc.recipes','hc.crafts','hc.hides','hc.traits','hc.checkTraitLoops','hc.checkTraitLiquids','hc.dolls','hc.Slots','hc.durability','hc.qualities','JSON5','hc.bridges','hc.goals','hc.solids','hc.Fixtures','hc.gases','hc.effects','hc.gods','hc.damageTypes','hc.items','hc.Items','hc.defineSkills','hc.defineEnemies','hc.settings','hc.ProximityTileGenerator','hc.CavernsTileGenerator','hc.LayoutTileGenerator','hc.PassagesTileGenerator','hc.layoutKit','hc.ProximitySpawnGenerator','hc.SquadAI');
     file(MAP_ROOT + 'Generators.js').provides('hc.TileGenerator','hc.SpawnGenerator').requires('hc.MapComponent','hc.enemyTrees','hc.hex','hc.hexDist');
     
     // Map Spawn Generators

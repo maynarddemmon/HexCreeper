@@ -47,6 +47,8 @@ for (const map of ['caverns_1', 'caverns_2', 'town']) {
             // Only the terrain and what stands on it, marked so
             for (const p of g.allPiecesOf('enemy')) g.removePiece(p);
             hc.cfg.SHADOW.on = false;
+            // (In plain light: a side in a warm one would look like a red mark)
+            for (const m of g.world.maps) if (m) Object.assign(m, {tint:[1, 1, 1], daylight:false});
             let data = null;
             hc.glBoard.drawScene = (now, windows) => {
                 for (const k of g.gameMap.seenCells) {

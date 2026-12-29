@@ -55,8 +55,8 @@ test('a row is its turn, a dot, then what happened, wrapping in its own column, 
     });
     const tess = TEST_CHARACTER.name;
     expect(r.rows.map(row => [row.turn, row.sep, row.kind])).toEqual([
-        ['100', '·', 'combat'], ['100', '·', 'combat'], ['100', '·', 'xp'], ['100', '·', 'gold'],
-        ['101', '·', 'combat'], ['101', '·', 'combat'], ['101', '·', '']
+        ['1.100', '·', 'combat'], ['1.100', '·', 'combat'], ['1.100', '·', 'xp'], ['1.100', '·', 'gold'],
+        ['1.101', '·', 'combat'], ['1.101', '·', 'combat'], ['1.101', '·', '']
     ]);
     expect(r.rows[0].text).toBe(T('log-hit', tess, 'Goblin', 12, 55, 3));
     expect(r.rows.map(row => row.color)).toEqual([r.dmg, r.dmg, r.gain, r.coin, r.dmg, r.dmg, r.ink]);
@@ -158,5 +158,5 @@ test('it goes back only the logTurns rule\'s turns', async ({page}) => {
     });
     expect(turns).toEqual([8, 8, 9, 9, 10, 10, 11, 11, 12, 12]);
     await expect(rows(page)).toHaveCount(10);
-    await expect(rows(page).first().locator('.turn')).toHaveText('8');
+    await expect(rows(page).first().locator('.turn')).toHaveText('1.008');
 });

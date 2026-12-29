@@ -2,6 +2,9 @@ import {readdirSync, readFileSync} from 'node:fs';
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, cellOnPage, button, waitForGame, pressStart, T, TEST_CHARACTER, CANCEL, CLOSE, sheetTab} from './helpers.mjs';
 
+// Turn n (of the first morning's), as the info panel has it
+const dayTurn = n => T('info-turn-value', '1.' + String(n).padStart(3, '0'), 'Dawn');
+
 const settingsTitle = page => page.getByText(T('tip-settings'), {exact:true}).filter({visible:true});
 
 test('every color the code names is one of index.html\'s: one that isn\'t draws in whatever was last drawn in', () => {
@@ -27,7 +30,7 @@ test('the header has every button; the turn, in the info panel, is End Turn', as
     const endTurn = button(page, T('btn-end-turn')),
         selected = page.getByText(T('info-selected-value', TEST_CHARACTER.name, 1), {exact:true});
     await expect(selected).toBeVisible();
-    await expect(endTurn).toHaveText(T('info-turn-value', 1));
+    await expect(endTurn).toHaveText(dayTurn(1));
     const [a, b] = [await selected.boundingBox(), await endTurn.boundingBox()];
     expect(b.y).toBeGreaterThan(headerHeight);
     expect(Math.abs(a.y - b.y)).toBeLessThan(5);
@@ -37,21 +40,21 @@ test('the header has every button; the turn, in the info panel, is End Turn', as
     await endTurn.click();
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(2);
     await page.mouse.move(600, 600);
-    await expect(endTurn).toHaveText(T('info-turn-value', 2));
+    await expect(endTurn).toHaveText(dayTurn(2));
     // Focused (Tab, say), "End Turn" too; Enter ends the turn
     await endTurn.focus();
     await expect(endTurn).toHaveText(T('btn-end-turn'));
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(() => hc.app.game.turn)).toBe(3);
     await endTurn.blur();
-    await expect(endTurn).toHaveText(T('info-turn-value', 3));
+    await expect(endTurn).toHaveText(dayTurn(3));
     // With nothing selected, just the turn
     await page.evaluate(() => {
         hc.app.game.selectedId = null;
         hc.view.draw();
     });
     await expect(selected).toHaveCount(0);
-    await expect(endTurn).toHaveText(T('info-turn-value', 3));
+    await expect(endTurn).toHaveText(dayTurn(3));
 });
 
 test('the Inventory shows the piece\'s gold and all your pieces\', "held / total", at the top right, level with the load bar', async ({page}) => {

@@ -876,7 +876,7 @@
                     const html = log.slice(drawn.length).map(e => {
                         const kind = logKind(e);
                         drawn.push(e);
-                        return `<div class="hc-log-row${kind ? ' ' + kind : ''}"><span class="turn">${e.turn}</span>` +
+                        return `<div class="hc-log-row${kind ? ' ' + kind : ''}"><span class="turn">${pkg.dayText(e.turn)}</span>` +
                             `<span class="sep">·</span><span class="text">${pkg.escapeHtml(logEntry(e))}</span></div>`;
                     }).join('');
                     rows.insertAdjacentHTML('beforeend', html);
@@ -1134,7 +1134,7 @@
                     if (game.outcome === 'won') {
                         openConfirmMsgDialog(
                             i18n('dlg-won-title'),
-                            i18n('dlg-won-msg', game.gameMap.name, game.turn, game.goldFound),
+                            i18n('dlg-won-msg', game.gameMap.name, pkg.dayText(game.turn), game.goldFound),
                             () => {appView.briefNewGame();},
                             () => {appView.openMaps();},
                             i18n('btn-play-again'), i18n('btn-maps')

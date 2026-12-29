@@ -94,7 +94,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | `js/hc/hc.js` | The `hc` namespace, the tunable numbers, the UI theme and config, and small utilities |
 | `js/hc/component/` | Reusable [myt](https://github.com/maynarddemmon/myt) views, taken from TimeCorps: `Misc.js` (layout views, `Panel`, `LabeledValue`), `Btn.js` (`Btn`, `UnderlineBtn`, `SquareBtn`, `ToggleBtn`), `Grid.js` (grids: their cells and headings), `Dialogs.js` (modal, confirm and acknowledge dialogs, and `hc.dialogUtil`) |
 | `js/hc/model/` | The game itself. `Game.js` (state, pieces and the turn) includes a module for each of its parts, each with a comment at its top saying what it does. Among them: |
-| | *Moving and seeing:* `Grid.js` (hex geometry), `Terrain.js`, `Movement.js`, `Vaulting.js` (with a pole), `Sight.js`, `Navigation.js` (routes for Go to and Explore), `Bridges.js` and `Teleporters.js` (ways between maps), `Swimming.js`, `Prone.js`, `Knockback.js` |
+| | *Moving and seeing:* `Grid.js` (hex geometry), `Terrain.js`, `Movement.js`, `Vaulting.js` (with a pole), `Sight.js`, `Navigation.js` (routes for Go to and Explore), `Bridges.js` and `Teleporters.js` (ways between maps), `Swimming.js`, `Prone.js`, `Knockback.js`, `Daytime.js` (the time of day, and its light) |
 | | *Characters:* `Characters.js`, `Traits.js`, `Skills.js`, `SkillUses.js`, `Needs.js` (thirst, hunger, fatigue), `Vitals.js` (HP and wounds), `Effects.js` |
 | | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js` |
 | | *Fighting:* `Combat.js`, `Attacks.js` (reach, throws and shots), `Damage.js`, `Harms.js` |

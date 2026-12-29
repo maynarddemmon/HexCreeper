@@ -35,7 +35,7 @@
             e.kind === 'collect' && e.gold ? 'gold' : null,
         
         /*  An entry of the combat log (see Combat.js) in words, after its turn. */
-        logLine = e => i18n('log-line', e.turn, logEntry(e)),
+        logLine = e => i18n('log-line', pkg.dayText(e.turn), logEntry(e)),
         
         /*  An entry of the combat log (see Combat.js) in words, without its turn. */
         logEntry = e => {

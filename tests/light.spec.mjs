@@ -102,7 +102,7 @@ test('lava isn\'t dark itself, and lights what\'s round it, less further off', {
     expect(dark[2]).toBe(before[2]);
 });
 
-test('every map\'s light is from 0 to 1, the town\'s day', () => {
+test('every map\'s light is from 0 to 1, the town\'s all the sky\'s', () => {
     for (const {id} of readData('init.json5', {real:true}).maps) {
         const {light = 1} = readData('gamemap/' + id + '.json5', {real:true});
         expect(light, id).toBeGreaterThan(0);

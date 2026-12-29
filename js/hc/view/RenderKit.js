@@ -80,11 +80,26 @@
         solidFillAlpha = solid => Math.max(SOLID_MIN_FILL, (solid?.opacity ?? 100) / 100),
         
         // ---- Shadows (cfg.SHADOW, from data/environs.json5) ----
-        // One light, so every shadow falls the same way: away from it, at SHADOW.angle.
+        // One light, so every shadow falls the same way: away from it, at its angle: SHADOW's,
+        // or, on a map under the sky, the sun's or the moon's (Maynard, 12-29: see Daytime.js).
+        
+        // What light the map you're on has shadows from: {angle, length, strength (of them, by
+        // SHADOW's color's), up (how much what faces it is lit, and what faces away shaded)}
+        shadowLight = () => {
+            const {gameMap, turn} = pkg.app.game;
+            return gameMap?.daylight ? pkg.skyOf(turn) : {angle:SHADOW.angle, length:SHADOW.length, strength:1, up:1};
+        },
+        
+        // All of it that what's drawn on a cell's tile goes by, a step at a time, so it isn't
+        // drawn again each turn: [angle, strength, up]
+        shadowSign = () => {
+            const {angle, strength, up} = shadowLight();
+            return [angle, Math.round(strength * 10) / 10, Math.round(up * 10) / 10];
+        },
         
         // Where shadows fall, as a unit vector on the screen
-        shadowDir = () => {
-            const a = SHADOW.angle * Math.PI / 180;
+        shadowDir = (angle = shadowLight().angle) => {
+            const a = angle * Math.PI / 180;
             return [Math.cos(a), Math.sin(a)];
         },
         
@@ -177,7 +192,7 @@
             board) is in the light: as RenderGL.js's sideOf has the board's. */
         sideColor = (c, nx, ny) => {
             const [r, g, b, a] = rgbaOf(c), [ux, uy] = shadowDir(),
-                lit = -(nx * ux + ny * uy),
+                lit = -(nx * ux + ny * uy) * shadowLight().up,
                 [to, f] = lit > 0 ? [255, 0.3 * lit] : [0, 0.45 * -lit],
                 tone = v => Math.round(v * 0.85 + (to - v * 0.85) * f);
             return `rgba(${tone(r)},${tone(g)},${tone(b)},${a})`;
@@ -217,7 +232,7 @@
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     pkg.renderKit = {
-        FOG_DIM, dataColor, iconPath, solidFillAlpha, shadowDir, CORNERS, NORMALS, HEX_RADIUS,
+        FOG_DIM, dataColor, iconPath, solidFillAlpha, shadowLight, shadowSign, shadowDir, CORNERS, NORMALS, HEX_RADIUS,
         HEX_APOTHEM, HEX_AREA, hullOf, polyArea, cutToHex, rgbaOf, sideColor, sizeAt, turning, addPoly
     };
 })(hc);

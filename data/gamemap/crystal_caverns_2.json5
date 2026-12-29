@@ -2,7 +2,7 @@
 	// The Crystal Caverns (Maynard, 12-23: the second of the three in the crystal, below the
 	// Upper Crystal Caverns, crystal_caverns_1): bigger, deeper bowls.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.42,
+	"light":0.42, "tint":"#e4d0ff",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

@@ -1385,6 +1385,8 @@ def main(out):
     w('\t// and a stone bridge high across the river\'s canyon, trails winding up to it. How high')
     w('\t// each cell is, is in the layout\'s heights: its floor at 0, as the Caverns\' start is.')
     w('\t// It isn\'t safe (Maynard, 12-11): the creepers come out, and the Caverns\' enemies can.')
+    w('\t// It\'s under the sky: the time of day lights it (Maynard, 12-29: environs.json5\'s "day").')
+    w('\t"daylight":true,')
     w('\t"tileGenerator":{')
     w('\t\t"type":"layout", "baseSolid":"earth", "bottom":%g, "ceiling":%g,' % (math.floor(base - 4), math.ceil(top + 1)))
     w('\t\t// The river: from its spring in the canyon, winding through the valley, through the')

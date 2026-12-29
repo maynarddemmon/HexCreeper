@@ -1,6 +1,6 @@
 {
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.7,
+	"light":0.7, "tint":"#fff6e8",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	"nests":{"kind":"small_black_stalagmite", "count":1},
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter; half as much

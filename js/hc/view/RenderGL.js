@@ -38,7 +38,7 @@
         K = pkg.renderKit,
         {TILE_SPAN, SHADOW_LEVELS, GLOWS_MOST, PROGRAMS} = pkg.renderShaders,
         {
-            CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, solidFillAlpha,
+            CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, shadowLight, shadowSign, solidFillAlpha,
             footprintsOf, turning
         } = K,
         
@@ -122,8 +122,8 @@
         DECK_THICK = 0.15,
         
         FLOATS = 10,           // of a cell: i_at, i_downA, i_downB
-        CELL_BYTES = FLOATS * 4 + 16 + 8 + 4,
-        MESH_BYTES = 12 + 4 + 4 + 4 + 8 + 4,
+        CELL_BYTES = FLOATS * 4 + 16 + 8 + 4 + 4,
+        MESH_BYTES = 12 + 4 + 4 + 4 + 8 + 4 + 4,
         DOT_BYTES = 16 + 4 + 8,
         LINE_BYTES = 12 + 12 + 4 + 4 + 4,
         
@@ -264,6 +264,7 @@
         attr(7, 4, gl.UNSIGNED_BYTE, n, 52, {each, whole:true});
         attr(8, 2, gl.FLOAT, n, 56, {each});
         attr(9, 4, gl.UNSIGNED_BYTE, n, 64, {each, normal});
+        attr(10, 4, gl.UNSIGNED_BYTE, n, 68, {each, normal});
         
         for (const [shape, from] of [[parts.meshShape, parts.meshBuffer], [parts.tokenShape, parts.tokenBuffer]]) {
             gl.bindVertexArray(shape);
@@ -274,6 +275,7 @@
             attr(3, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 20, {normal});
             attr(4, 2, gl.FLOAT, MESH_BYTES, 24);
             attr(5, 1, gl.FLOAT, MESH_BYTES, 32);
+            attr(6, 4, gl.UNSIGNED_BYTE, MESH_BYTES, 36, {normal});
         }
         
         gl.bindVertexArray(parts.dotShape);
@@ -475,12 +477,27 @@
     const cellStrengths = new Set(), meshStrengths = new Set();
     
     // Adds triangles to a mesh: pts, [[x, y, z]...], three each, from the scene's middle
-    // How light it is where what's being added to the scene is, 0 to 1 (its map's: see build);
-    // and out of sight (dim), where the fog's over it too, not as dark
-    let ambient = 1;
-    const lightAt = dim => dim ? (1 + ambient) / 2 : ambient,
-        // Map m's (see GameMap.light), as dark as the darkness preference has it
-        ambientOf = m => 1 - (1 - (m?.light ?? 1)) * cfg.DARKNESS / 100;
+    // The light there is where what's being added to the scene is, [red, green, blue], 0 to 1
+    // (its map's: see build)
+    const DAYLIGHT = [1, 1, 1];
+    let ambient = DAYLIGHT;
+    // Puts it at bytes[o] on; out of sight (dim), where the fog's over it too, not as dark
+    const layLight = (bytes, o, dim) => {
+            for (let i = 0; i < 3; i++) bytes[o + i] = Math.round(255 * (dim ? (1 + ambient[i]) / 2 : ambient[i]));
+            bytes[o + 3] = dim ? 255 : 0;
+        },
+        // Map m's (see GameMap: light, tint, and by the time of day: daylight), as dark, and
+        // as far from white, as the darkness preference has it
+        lightOf = m => {
+            const {light = 1, tint = DAYLIGHT, daylight = false} = m ?? {},
+                sky = daylight ? pkg.skyOf(game.turn).light : DAYLIGHT;
+            return tint.map((v, i) => 1 - (1 - light * v * sky[i]) * cfg.DARKNESS / 100);
+        },
+        // How bright that is, 0 to 1
+        ambientOf = m => {
+            const [r, g, b] = lightOf(m);
+            return 0.3 * r + 0.59 * g + 0.11 * b;
+        };
     
     const addFaces = (points, pts, {normal:[nx, ny, nz], dim, color, mark, strength = 0, at = null}) => {
         meshStrengths.add(Math.round(strength * 255));
@@ -492,7 +509,8 @@
             i8[o + 12] = Math.round(nx * 127);
             i8[o + 13] = Math.round(ny * 127);
             i8[o + 14] = Math.round(nz * 127);
-            i8[o + 15] = Math.max(1, Math.round(127 * lightAt(dim))) * (dim ? -1 : 1);
+            i8[o + 15] = 0;
+            layLight(b, o + 36, dim);
             for (let k = 0; k < 4; k++) {
                 b[o + 16 + k] = color[k];
                 b[o + 20 + k] = mark[k];
@@ -880,7 +898,7 @@
                 if (!v) {
                     const plain = game.baseSurface(map), {visitedQuads:visited, quads} = map.tileGenerator, [fx, fy] = map.origin;
                     maps.set(map, v = {
-                        light:ambientOf(map), plain, floor:dataColor(plain?.fillColor, '--bg'),
+                        light:ambientOf(map), lit:lightOf(map), plain, floor:dataColor(plain?.fillColor, '--bg'),
                         tinted:(x, y) => !!visited?.size && visited.has(K.quadKey(quads, x - fx, y - fy))
                     });
                 }
@@ -924,7 +942,7 @@
                 k = pkg.cellKey(x, y);
             if (fogOn && !seen.has(k)) continue;
             const map = mapOf(x, y),
-                {light, plain, floor, tinted:visited} = shared(map),
+                {light, lit, plain, floor, tinted:visited} = shared(map),
                 t = game.seenTerrainAt(x, y),
                 kind = t ? map.classOf(t) : 'ground',
                 wall = kind === 'wall',
@@ -958,7 +976,7 @@
                 top = full ? layered([[bare, 1], [spill.color, 1]]) : rgbaOf(bare);
             // (What gives off light isn't dark itself; and what lies there that does)
             const hot = spill && pkg.items.get(spill.main)?.glow;
-            ambient = hot ? Math.max(light, spill.cover) : light;
+            ambient = hot ? lit.map(v => Math.max(v, spill.cover)) : lit;
             if (hot) out.warm.push({x:dx0, y:dy0, z:zTop, share:spill.cover, glow:hot});
             if (!unseen) for (const it of lying?.inventory.items ?? []) {
                 const glow = game.itemGlow(it);
@@ -1043,7 +1061,8 @@
                 b[o + 44 + i] = top[i];
                 b[o + 48 + i] = outline ? outline[i] : 0;
             }
-            b[o + 43] = (dim ? 128 : 0) + Math.round(127 * lightAt(dim));
+            b[o + 43] = 0;
+            layLight(b, o + 68, dim);
             b[o + 47] = wall || hot && full ? 0 : 255; // (no shadows on what gives off light)
             b[o + 51] = outline ? outline[3] * 255 : 0;
             b[o + 52] = edges;
@@ -1082,7 +1101,7 @@
                 zHigh = Math.max(zHigh, z + Math.max(0, game.fixtureHeight(fixture) || 0));
             }
         }
-        ambient = 1;
+        ambient = DAYLIGHT;
         for (const list of Object.values(UNSEEN)) list.length = 0;
         // (The rings on open altars: each a tile on its top)
         for (const q of out.turning) if (q.f) addRings(q);
@@ -1165,7 +1184,8 @@
             if (flux < BUBBLE.LEAST || z > cutZ()) continue;
             const speed = game.currentSpeed(flux, spill.depth * 1000, map);
             if (speed < BUBBLE.SLOWEST) continue;
-            const [r, g, b] = rgbaOf(spill.color).map(n => (255 + (n - 255) * BUBBLE.TINT) * (pkg.items.get(spill.main)?.glow ? 1 : ambientOf(map))),
+            const lit = pkg.items.get(spill.main)?.glow ? DAYLIGHT : lightOf(map),
+                [r, g, b] = rgbaOf(spill.color).slice(0, 3).map((n, i) => (255 + (n - 255) * BUBBLE.TINT) * lit[i]),
                 cell = pkg.hashString(String(k)) >>> 0,
                 hash = (a, b2, c) => {
                     let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b2 + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
@@ -1348,9 +1368,11 @@
     // ---- Drawing ----
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
     // one being drawn was made from the same
+    // (Under the sky, how light it is, a step at a time: it's kept with each cell)
+    const dayLit = () => game.world.maps.some(m => m?.daylight) ? pkg.skyOf(game.turn).light.map(v => Math.round(v * 100)).join() : '';
     const madeFrom = (...more) => [
             game.world.version, game.stepHeightOf(game.getPlayerCore() ?? null), game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
-            cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
+            cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, ...shadowSign(), dayLit(), cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
         ],
         madeSame = key => !!scene.key && key.every((q, i) => q === scene.key[i]);
     
@@ -1384,14 +1406,14 @@
         // (Cells never seen: the background, under the fog)
         const back = rgb(dataColor(sight ? '--bg' : game.baseSurface(game.gameMap)?.fillColor || '--bg')),
             veil = sight ? rgb(css('--fog')) : [0, 0, 0, 0],
-            light = ambientOf(game.gameMap);
+            light = lightOf(game.gameMap);
         if (!S.it) {
             sayWhy('board-no-webgl');
             return NO_MARKS;
         }
         paint(now, {
             tokens, view:viewRect(), w:W, h:H, texels:Math.max(W, H) * V.dpr > 1600 ? 4096 : 2048,
-            back:[...[0, 1, 2].map(i => light * (back[i] + (veil[i] - back[i]) * veil[3])), 1]
+            back:[...[0, 1, 2].map(i => light[i] * (back[i] + (veil[i] - back[i]) * veil[3])), 1]
         });
         V.ctx.drawImage(S.it.canvas, 0, 0, W, H);
         // (With the board's depths still there: what's in front of a cloud hides it)
@@ -1482,28 +1504,30 @@
         }
         const h = V.cameraHeight(), focus = focusZ(), cut = cutZ(),
             [ux, uy] = shadowDir(),
+            {length, strength, up} = shadowLight(),
             shadow = rgb(SHADOW.color),
+            shaded = SHADOW.on && strength > 0,
             tall = tokens.reduce((most, q) => Math.max(most, q.z + q.h), focus),
             zLow = Math.min(scene.zLow, focus) - 1, zHigh = Math.max(Math.min(Math.max(scene.zHigh, tall), cut), focus) + 1,
             // (How far from the camera the nearest and farthest are, of the focus's)
             near = Math.max(0.05, 1 - (Math.min(zHigh, cut) - focus) / h - 0.02), far = 1 - (zLow - focus) / h + 0.02,
             // What the shadows' picture covers: the view, and what falls on it from outside
-            reach = SHADOW.length * (zHigh - zLow),
+            reach = length * (zHigh - zLow),
             lx = (view[0] + view[2]) / 2 - scene.x, ly = (view[1] + view[3]) / 2 - scene.y,
-            mid = SHADOW.length * (zHigh + zLow) / 2,
+            mid = length * (zHigh + zLow) / 2,
             across = Math.max(view[2] - view[0], view[3] - view[1]) + reach + 1,
             set = ({program, at:u}, more) => {
                 gl.useProgram(program);
                 const all = {
                     u_cam:[cam.x - scene.x, cam.y - scene.y], u_shift:shift, u_size:[2 * cam.size / W, 2 * cam.size / H], u_eye:[h, focus, cut],
                     u_far:[(far + near) / (far - near), -2 * far * near / (far - near)],
-                    u_light:[ux * SHADOW.length, uy * SHADOW.length, zLow, zHigh],
+                    u_light:[ux * length, uy * length, zLow, zHigh],
                     u_lit:[lx + ux * mid, ly + uy * mid, 2 / across, 2 / across],
-                    u_shadow:SHADOW.on ? shadow : [0, 0, 0, 0], u_facing:[ux, uy], u_texels:texels, u_cut:cut,
+                    u_shadow:shaded ? [...shadow.slice(0, 3), shadow[3] * strength] : [0, 0, 0, 0], u_facing:[ux * up, uy * up], u_texels:texels, u_cut:cut,
                     u_grow:0.5 / (cam.size * HEX_RADIUS), u_px:cam.size, u_dpr:dpr,
                     // (How far above a side what shades it has to be, m: a couple of the
                     // picture's px along the light)
-                    u_sides:cfg.SIDE_SHADOWS ? 0.1 + 2 * across / texels / SHADOW.length : 0,
+                    u_sides:cfg.SIDE_SHADOWS ? 0.1 + 2 * across / texels / length : 0,
                     u_fog:rgb(css('--fog')), u_grid:rgb(css('--grid')), u_ledge:rgb(css('--ledge')),
                     u_tile:[scene.tilePx / tiles.atlas, 0], u_view:[W, H], u_line:[K.ITEM_LINE, K.ITEM_LINE_MIN],
                     u_warmAt:scene.warmAt ?? [0, 0, 0, 0], u_time:ANIM.on ? now / 1000 % 3600 : 0, ...more
@@ -1531,7 +1555,7 @@
                 }
             },
             corners = COLUMN.length / 4,
-            levels = SHADOW.on ? scene.levels ?? [] : [],
+            levels = shaded ? scene.levels ?? [] : [],
             {shown} = scene;
         
         shadowPicture(parts, texels, Math.max(1, levels.length));
