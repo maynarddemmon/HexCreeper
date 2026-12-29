@@ -52,7 +52,7 @@ test('every ore has a craft that refines it, by Weaponsmithing or Armorsmithing,
     }
 });
 
-test('ore\'s refined into ingots next to a forge, by either skill, a chunk an action; gone wrong, it\'s lost; untrained, or away from one, it can\'t be', async ({page}) => {
+test('ore\'s refined into ingots next to a forge, by either skill, a chunk an action; gone wrong, it\'s left to try again; untrained, or away from one, it can\'t be', async ({page}) => {
     expect(await page.evaluate(() => {
         const out = [];
         hold('iron_ore', 3);
@@ -68,7 +68,18 @@ test('ore\'s refined into ingots next to a forge, by either skill, a chunk an ac
         roll(1);
         out.push(g.playerCraft(p, 'iron_ingot'), has('iron_ore', 'iron_ingot'));
         return out;
-    })).toEqual(['forge', true, [2, 1], true, true, [1, 1], 'untrained', true, [0, 2]]);
+    })).toEqual(['forge', true, [2, 1], true, true, [2, 1], 'untrained', true, [1, 2]]);
+});
+
+test('gone wrong, an alloy loses one of what goes into it, no more', async ({page}) => {
+    expect(await page.evaluate(() => {
+        forge();
+        roll(100);
+        for (const [k, n] of [['iron_ingot', 1], ['charcoal', 2], ['copper_ingot', 5], ['tin_ingot', 1], ['zinc_ingot', 1]]) hold(k, n);
+        const out = [], left = () => has('iron_ingot', 'charcoal', 'copper_ingot', 'tin_ingot', 'zinc_ingot');
+        for (const id of ['steel_ingot', 'bronze_ingot', 'brass_ingot']) out.push(g.playerCraft(p, id), left());
+        return out;
+    })).toEqual([true, [1, 1, 5, 1, 1], true, [1, 1, 4, 1, 1], true, [1, 1, 3, 1, 1]]);
 });
 
 test('steel is iron and charcoal, bronze copper and tin, brass copper and zinc; silver ore gives lead too', async ({page}) => {
@@ -121,7 +132,7 @@ test('ore\'s card has a button that says it\'s refined, and why it can\'t be', a
     await page.evaluate(() => forge());
     await page.keyboard.press('i');
     await pick(page, id);
-    await expect(btn).toHaveAttribute('title', /nothing left/);
+    await expect(btn).toHaveAttribute('title', /you still have: chunk of copper ore\./);
     await btn.click();
     expect(await page.evaluate(() => has('copper_ore', 'copper_ingot'))).toEqual([1, 1]);
 });

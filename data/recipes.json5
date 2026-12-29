@@ -57,50 +57,51 @@
 		},
 		// Refining (Maynard, 12-28), by either skill, at a forge: ore, 5 kg a chunk, about half metal,
 		// into 2.5 kg ingots, or quicksilver; then steel of iron and charcoal, and the alloys. An
-		// ore gone wrong is lost
+		// ore gone wrong is left as it was, and an alloy loses one of what goes into it (Maynard, 12-28:
+		// more forgiving)
 		"iron_ingot":{
 			"name":"iron ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
-			"from":{"iron_ore":1}, "into":["iron_ingot"]
+			"from":{"iron_ore":1}, "into":["iron_ingot"], "spoiled":["iron_ore"]
 		},
 		"copper_ingot":{
 			"name":"copper ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
-			"from":{"copper_ore":1}, "into":["copper_ingot"]
+			"from":{"copper_ore":1}, "into":["copper_ingot"], "spoiled":["copper_ore"]
 		},
 		"tin_ingot":{
 			"name":"tin ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":4,
-			"from":{"tin_ore":1}, "into":["tin_ingot"]
+			"from":{"tin_ore":1}, "into":["tin_ingot"], "spoiled":["tin_ore"]
 		},
 		"zinc_ingot":{
 			"name":"zinc ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
-			"from":{"zinc_ore":1}, "into":["zinc_ingot"]
+			"from":{"zinc_ore":1}, "into":["zinc_ingot"], "spoiled":["zinc_ore"]
 		},
 		"lead_ingot":{
 			"name":"lead ingot", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":4,
-			"from":{"lead_ore":1}, "into":["lead_ingot"]
+			"from":{"lead_ore":1}, "into":["lead_ingot"], "spoiled":["lead_ore"]
 		},
 		"silver_ingot":{
 			"name":"silver", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
-			"from":{"silver_ore":1}, "into":["silver_ingot", "lead_ingot"]
+			"from":{"silver_ore":1}, "into":["silver_ingot", "lead_ingot"], "spoiled":["silver_ore"]
 		},
 		"gold_ingot":{
 			"name":"gold", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
-			"from":{"gold_ore":1}, "into":["gold_ingot"]
+			"from":{"gold_ore":1}, "into":["gold_ingot"], "spoiled":["gold_ore"]
 		},
 		"quicksilver":{
 			"name":"quicksilver", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
-			"from":{"cinnabar":1}, "into":[{"kind":"quicksilver", "count":200}]
+			"from":{"cinnabar":1}, "into":[{"kind":"quicksilver", "count":200}], "spoiled":["cinnabar"]
 		},
 		"steel_ingot":{
 			"name":"steel", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":12,
-			"from":{"iron_ingot":1, "charcoal":2}, "into":["steel_ingot"], "spoiled":["iron_ingot"]
+			"from":{"iron_ingot":1, "charcoal":2}, "into":["steel_ingot"], "spoiled":["iron_ingot", "charcoal"]
 		},
 		"bronze_ingot":{
 			"name":"bronze", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":6,
-			"from":{"copper_ingot":3, "tin_ingot":1}, "into":[{"kind":"bronze_ingot", "count":4}], "spoiled":[{"kind":"copper_ingot", "count":2}]
+			"from":{"copper_ingot":3, "tin_ingot":1}, "into":[{"kind":"bronze_ingot", "count":4}], "spoiled":[{"kind":"copper_ingot", "count":2}, "tin_ingot"]
 		},
 		"brass_ingot":{
 			"name":"brass", "skill":["weaponsmithing", "armorsmithing"], "workshop":true, "refines":true, "difficulty":8,
-			"from":{"copper_ingot":2, "zinc_ingot":1}, "into":[{"kind":"brass_ingot", "count":3}], "spoiled":["copper_ingot"]
+			"from":{"copper_ingot":2, "zinc_ingot":1}, "into":[{"kind":"brass_ingot", "count":3}], "spoiled":["copper_ingot", "zinc_ingot"]
 		},
 		// Forging (Maynard, 12-28): weapons by Weaponsmithing, armor by Armorsmithing, at a forge, out
 		// of about their own weight in ingots (2.5 kg each). A critical success makes a fine one;
