@@ -132,6 +132,100 @@ test('a double click on a cell is Go to there (Maynard, 12-20), the camera follo
     expect(await page.evaluate(() => hc.view.menuOpen)).toBe(false);
 });
 
+// A person (nobody in particular) at (x, y), who stays there; page.evaluate's
+const personAt = (x, y) => {
+    const q = hc.app.game.addPerson(x, y, {name:'Ann', species:'human', backgrounds:['hermit'], level:1});
+    hc.view.draw();
+    return q.id;
+};
+const coreAt = page => page.evaluate(() => [hc.app.game.getPlayerCore().x, hc.app.game.getPlayerCore().y]);
+
+test('Go to a cell it can\'t enter goes as near as it can (Maynard, 12-30): a wall, double clicked, the middle of a thicker one, an enemy\'s; there already, it stays', async ({page}) => {
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.enemyAI.takeTurn = () => {};
+        const wall = (x, y) => g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
+        wall(4, 0);
+        for (const [x, y] of [[-6, 0], ...g.neighbors(-6, 0)]) wall(x, y);
+        g.world.changed();
+        hc.view.draw();
+    });
+    await cameraStill(page);
+    await page.mouse.dblclick(...await cellOnPage(page, 4, 0));
+    await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
+    expect(await coreAt(page)).toEqual([3, 0]);
+    const turn = await page.evaluate(() => {
+        hc.app.goTo({x:4, y:0});
+        return hc.app.game.turn;
+    });
+    await page.waitForTimeout(300);
+    expect([await coreAt(page), await page.evaluate(() => hc.app.game.turn)]).toEqual([[3, 0], turn]);
+    // (The middle of a ring of wall: two off is as near as there is)
+    await page.evaluate(() => {hc.app.goTo({x:-6, y:0});});
+    await expect.poll(() => coreAt(page), {timeout:10000}).toEqual([-4, 0]);
+    await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
+    // (An enemy in sight as it sets out)
+    await page.evaluate(() => {
+        hc.app.game.addPiece('core', 'enemy', 0, 0);
+        hc.app.goTo({x:0, y:0});
+    });
+    await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
+    expect(await coreAt(page)).toEqual([-1, 0]);
+});
+
+test('Go to isn\'t stopped by somebody on the cell it\'s going to (Maynard, 12-30): gone by the time it\'s there, it arrives; still there, it stops next to them', async ({page}) => {
+    await page.evaluate(() => {hc.app.goTo({x:9, y:0});});
+    await expect.poll(async () => (await coreAt(page))[0], {timeout:10000}).toBeGreaterThan(0);
+    const id = await page.evaluate(`(${personAt})(9, 0)`), from = (await coreAt(page))[0];
+    await expect.poll(async () => (await coreAt(page))[0], {timeout:10000}).toBeGreaterThan(from + 1);
+    await page.evaluate(id => hc.app.game.removePiece(hc.app.game.pieces.get(id)), id);
+    await expect(status(page, 'Arrived.')).toBeVisible({timeout:10000});
+    expect(await coreAt(page)).toEqual([9, 0]);
+    await page.evaluate(`(${personAt})(0, 0)`);
+    await page.evaluate(() => {hc.app.goTo({x:0, y:0});});
+    await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
+    expect(await coreAt(page)).toEqual([1, 0]);
+});
+
+test('a double click on somebody near enough to talk to is only the conversation: it doesn\'t set the piece off to them', async ({page}) => {
+    const r = await page.evaluate(`(() => {
+        (${personAt})(2, 0);
+        hc.dialogUtil.openAckMsgDialog('t', 'm');
+        const view = hc.app.gameView, busy = view.handleDoubleClick({x:2, y:0});
+        return busy;
+    })()`);
+    expect(r).toBe(false);
+});
+
+test('Go to goes round somebody in the way, or, with no way round, waits for them to move on; not for ever', async ({page}) => {
+    const r = await page.evaluate(`(() => {
+        const g = hc.app.game, core = g.getPlayerCore(), ann = (${personAt})(2, 0);
+        hc.cfg.VISION.fog = false;
+        const round = g.routeTo(core, 4, 0, true).some(([x, y]) => x === 2 && y === 0);
+        for (let x = -2; x <= 6; x++) {
+            for (let y = -2; y <= 2; y++) if (y !== 0 || x < 0 || x > 5) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
+        }
+        g.gameMap.rules.jumpHeight = '0.1';
+        g.world.changed();
+        window.ann = ann;
+        const out = {round, past:g.routeTo(core, 4, 0, true)?.length, firm:g.routeTo(core, 4, 0)};
+        hc.app.goTo({x:4, y:0});
+        return out;
+    })()`);
+    expect(r).toEqual({round:false, past:4, firm:null});
+    // Next to them, it waits, the turns going by; they go, and it goes on
+    await expect.poll(() => coreAt(page), {timeout:10000}).toEqual([1, 0]);
+    const turn = await page.evaluate(() => hc.app.game.turn);
+    await expect.poll(() => page.evaluate(() => hc.app.game.turn), {timeout:10000}).toBeGreaterThan(turn + 1);
+    await page.evaluate(() => hc.app.game.removePiece(hc.app.game.pieces.get(window.ann)));
+    await expect(status(page, 'Arrived.')).toBeVisible({timeout:10000});
+    // Somebody who stays: it gives up, as near as it can get
+    await page.evaluate(`(${personAt})(2, 0)`);
+    await page.evaluate(() => {hc.app.goTo({x:0, y:0});});
+    await expect(status(page, T('nav-near'))).toBeVisible({timeout:20000});
+    expect(await coreAt(page)).toEqual([3, 0]);
+});
+
 test('Go to: a piece that slips and falls gets up and goes on (Maynard, 12-12); one that can\'t stand, stops', async ({page}) => {
     await page.evaluate(() => {
         const g = hc.app.game;

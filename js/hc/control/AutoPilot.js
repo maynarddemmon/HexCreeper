@@ -29,7 +29,9 @@
         GENERATOR = 'generator:', // (see enemiesInSight)
         ROUNDS = 4,  // how many times Explore comes to the same cell, with nothing new, before it stops
         LAG = 3,     // how far (hexes) one that's coming along falls behind its leader before that waits for it
-        MOST_WAIT = 4; // ...and for how many turns running, at most
+        MOST_WAIT = 4, // ...and for how many turns running, at most
+        MOST_HELD = 8, // how many turns running Go to waits for somebody in the way to move on
+        MOST_AIMS = 8; // how many times Go to picks somewhere near to head for, with nothing new seen, before it stops
     
     pkg.AutoPilot = ({endTurn, afterTurn, cancelModes}) => {
         let nav = null,      // what's going on (see startNav), or null
@@ -43,7 +45,8 @@
             // ends, and the next step comes once that turn has played (or after a move's time,
             // with animation off). It stops on getting there (Go to), when there's no way on,
             // when one of your pieces is hurt or an enemy comes into view that wasn't in sight
-            // the step before, and when you press a key or click. Where there's no walking on
+            // the step before, and when you press a key or click. Go to somewhere it can't get
+            // to goes as near as it can (see gotoRoute). Where there's no walking on
             // it jumps (Maynard, 12-23: see Navigation.js), but not with an enemy in sight: a
             // jump leaves it exhausted, so that's yours to do.
         
@@ -112,8 +115,41 @@
                     seen ? 'nav-enemy' : '';
             },
             
-            // The way on for piece p, going where nav says.
-            navRoute = p => nav.kind === 'goto' ? game.routeTo(p, ...nav.target) : game.exploreRoute(p),
+            /*  The way on for piece p, going where nav says: a route, null if there's none
+                (Go to: it's as near as it can get), or 'wait', for somebody to move on. */
+            navRoute = p => nav.kind === 'goto' ? gotoRoute(p) : game.exploreRoute(p),
+            
+            /*  Go to's (Maynard, 12-30: "just try to get as close as possible and then stop
+                rather than stopping immediately"): to nav.target, if there's a way, whoever
+                (a person) stands on it or in the way now; else to the nearest it can get
+                (nav.aim), from where it looks again, as it may see more by then, or whatever
+                was there may have gone. Somebody in its next cell, with no way round worth
+                taking, it waits for (nav.held turns), then takes people as in the way
+                (nav.firm). On the target itself, it only waits for one walking by. */
+            gotoRoute = p => {
+                const {target} = nav, isAt = to => p.x === to[0] && p.y === to[1];
+                if (nav.aim && isAt(nav.aim)) nav.aim = null;
+                for (const to of nav.aim ? [nav.aim, target] : [target]) {
+                    let route = game.routeTo(p, ...to, !nav.firm);
+                    const at = route && game.adjacent(p, {x:route[0][0], y:route[0][1]}) ? game.pieceAt(...route[0]) : null;
+                    if (game.isPerson(at)) {
+                        if ((route.length > 1 || at.goingTo) && nav.held < MOST_HELD) {
+                            nav.held++;
+                            return 'wait';
+                        }
+                        if (route.length > 1) nav.firm = true;
+                        route = nav.firm ? game.routeTo(p, ...to) : null;
+                    }
+                    if (route) {
+                        if (to === target) nav.aim = null;
+                        return route;
+                    }
+                }
+                const {size} = game.gameMap.seenCells;
+                if (nav.known !== size) Object.assign(nav, {known:size, aims:0});
+                nav.aim = nav.aims++ < MOST_AIMS ? game.nearestTo(p, ...target) : null;
+                return nav.aim && game.routeTo(p, ...nav.aim);
+            },
             
             /*  Whether one of those coming along after piece p has fallen behind, so p waits
                 for it: more than LAG from its leader, with a way to it (see Follow.js); but
@@ -186,8 +222,12 @@
                     endTurn();
                 } else {
                     const route = navRoute(p);
-                    if (!route) {
-                        stop = game.unafraid(() => navRoute(p)) ? 'nav-crystal' : nav.kind === 'goto' ? 'nav-no-route' : 'nav-explored';
+                    if (route === 'wait') {
+                        endTurn();
+                    } else if (!route) {
+                        const goes = nav.kind === 'goto';
+                        stop = game.unafraid(() => goes ? game.routeTo(p, ...nav.target) : game.exploreRoute(p)) ? 'nav-crystal' :
+                            goes ? 'nav-near' : 'nav-explored';
                     } else {
                         // The step on, if it can make it, points or not (dear going costs more:
                         // see Combat.moveCost). Without the points (an action's too, for a
@@ -227,7 +267,7 @@
                 }
                 if (did) {
                     afterTurn();
-                    if (did === 'step' || did === 'jump') nav.waited = 0;
+                    if (did === 'step' || did === 'jump') nav.waited = nav.held = 0;
                     if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
                         stop = 'nav-arrived';
                     }
@@ -274,7 +314,7 @@
                 if (p && !game.over) {
                     // (ids: those that come along with it, all that's linked below it)
                     nav = {
-                        kind, target, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
+                        kind, target, held:0, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
                         fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
                         timer:null, ids:game.group(p).filter(q => q !== p).map(q => q.id)
                     };

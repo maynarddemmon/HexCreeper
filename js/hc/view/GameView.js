@@ -122,11 +122,12 @@
             there, as the menu's Go to sends it (see AutoPilot.js), unless something else was
             being chosen as its first click came, or is (busy: a menu, a mode, whose click
             that was, see handleClick), it's already there, or a piece of yours is (a click
-            on that selects it, a second its menu); the camera following it if it was before
+            on that selects it, a second its menu), or the first click opened a dialog (it
+            was on somebody near enough to talk to, or a chest); the camera following it if it was before
             the clicks (follow, its own: they let go of it). Returns whether it went. */
         handleDoubleClick: function(c, follow = false, busy = false) {
             const sel = game.getSelected();
-            if (!c || busy || game.over || !sel || sel.owner !== 'player' || V.menuOpen || V.mode ||
+            if (!c || busy || !pkg.dialogUtil.isClear() || game.over || !sel || sel.owner !== 'player' || V.menuOpen || V.mode ||
                 (sel.x === c.x && sel.y === c.y) || game.pieceAt(c.x, c.y)?.owner === 'player') return false;
             pkg.app.goTo(c);
             if (follow) V.follow(true);

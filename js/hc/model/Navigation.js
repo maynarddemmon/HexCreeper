@@ -26,6 +26,7 @@
     const {cfg, FIXTURE_HEAL} = pkg,
         UNSEEN_COST = 3, // a step onto a cell you haven't seen counts as this many, so known ways come first
         JUMP_COST = 12,  // a jump counts as this many
+        PERSON_COST = 8, // onto one a person's on, going past people (see routeTo), this many: round them, if it isn't further
         SWARM_COST = 2,  // and onto one of yours, which it can swap with, or which moves on, this many
         RADIUS = 120,    // the farthest a route goes, in steps (unseen ones counting as UNSEEN_COST)
         TENTHS = 10;      // routes and fields count in tenths of a step, so dear going (floors' moveCost) can count fractions
@@ -38,12 +39,13 @@
             _jumpsFor), over the cells it could
             go on: cells you've seen that are open, with no harm tile you know of and no
             piece on them but one of p's side (which it can swap with, or which moves on), and,
-            if unseen is true, cells you haven't seen. Returns the
+            if unseen is true, cells you haven't seen, and if past is, those people are on
+            (see routeTo). Returns the
             route to the nearest cell (not p's own) that isGoal(x, y) accepts, as the cells
             after p's, [[x, y], ...], or null if there's none within radius (RADIUS) steps. */
-        searchRoute: function(p, isGoal, unseen, radius = RADIUS, jumps = false) {
+        searchRoute: function(p, isGoal, unseen, radius = RADIUS, jumps = false, past = false) {
             const {key, cell} = pkg.hex.keysNear(p.x, p.y), // (numbers, which cost nothing to make)
-                costOf = this._stepCosts(p, unseen),
+                costOf = this._stepCosts(p, unseen, past),
                 jumpsFrom = jumps ? this._jumpsFor(p, costOf, key) : null,
                 start = key(p.x, p.y),
                 cost = new Map([[start, 0]]),
@@ -89,10 +91,10 @@
             haven't seen may be anything): its moveCost (see Game.moveCostAt, and Prone.gripCost: in crampons) for a cell
             you've seen that's open, that wouldn't hurt p (see Risks.riskStepCost: what it
             would cost in action points added), and no piece on it (SWARM_COST times that if
-            one of p's side is), or a door
+            one of p's side is, PERSON_COST steps more if a person is and past is true), or a door
             a step would open (a step more, for opening it); UNSEEN_COST for one you haven't
             seen, if unseen is true; 0 for one it can't go on. @private */
-        _stepCosts: function(p, unseen) {
+        _stepCosts: function(p, unseen, past = false) {
             const height = this.heightOf(p),
                 grip = this.gripOf(p), sure = this.traitHas(p, 'roughGround'), swims = this.traitHas(p, 'swims'),
                 pieceCost = (k, x, y) => {
@@ -100,7 +102,9 @@
                         // (Not one you don't know of: see Stealth.js, lurking)
                         id = at !== undefined && p.owner === 'player' && this.isLurking(this.pieces.get(at)) ? undefined : at,
                         step = Math.max(1, Math.round(TENTHS * this.moveCostAt(x, y, height, sure, swims) * this.gripCost(grip, x, y)));
-                    return id === undefined ? step : this.pieces.get(id)?.owner === p.owner ? SWARM_COST * step : 0;
+                    if (id === undefined) return step;
+                    const q = this.pieces.get(id);
+                    return q?.owner === p.owner ? SWARM_COST * step : past && this.isPerson(q) ? step + PERSON_COST * TENTHS : 0;
                 },
                 costs = new Map(),
                 risk = this.riskStepCost(p),
@@ -151,15 +155,38 @@
         
         /*  A route for piece p to a cell isGoal accepts (see searchRoute): on foot, over
             cells you've seen; else, jumping where there's no walking, and with unseen,
-            through ones you haven't; or null. */
-        walkOrJump: function(p, isGoal, unseen) {
-            const walk = this.searchRoute(p, isGoal, unseen);
-            return walk?.every(([x, y]) => this.hasSeen(this.key(x, y))) ? walk : this.searchRoute(p, isGoal, unseen, RADIUS, true);
+            through ones you haven't; or null. past as searchRoute's. */
+        walkOrJump: function(p, isGoal, unseen, past = false) {
+            const walk = this.searchRoute(p, isGoal, unseen, RADIUS, false, past);
+            return walk?.every(([x, y]) => this.hasSeen(this.key(x, y))) ? walk : this.searchRoute(p, isGoal, unseen, RADIUS, true, past);
         },
         
-        // A route for piece p to cell (x, y), through cells you haven't seen if need be
-        // (see walkOrJump), or null.
-        routeTo: function(p, x, y) {return this.walkOrJump(p, this._isAt(x, y), true);},
+        /*  A route for piece p to cell (x, y), through cells you haven't seen if need be
+            (see walkOrJump), or null. With past, people aren't in the way, as they may well
+            have moved on by the time it's there (Maynard, 12-30): it goes round one if that's
+            not much further, else by where they are, as far as it can. */
+        routeTo: function(p, x, y, past = false) {return this.walkOrJump(p, this._isAt(x, y), true, past);},
+        
+        /*  The cell nearest to (x, y) that piece p can get to, [x, y], the soonest got to if
+            there are several: over cells you've seen, if you've seen (x, y), else through
+            ones you haven't too, as far as a route goes; or null if it's as near as it can get
+            (Maynard, 12-30: "just try to get as close as possible"). */
+        nearestTo: function(p, x, y) {
+            const to = {x, y};
+            let near = this.cellDist(p, to), at = null;
+            // (Cells come up the soonest got to first)
+            if (near > 1) {
+                this.searchRoute(p, (cx, cy) => {
+                    const dist = this.cellDist({x:cx, y:cy}, to);
+                    if (dist < near) {
+                        near = dist;
+                        at = [cx, cy];
+                    }
+                    return near <= 1;
+                }, !this.hasSeen(this.key(x, y)), RADIUS, true);
+            }
+            return at;
+        },
         
         /*  A route for piece p to where it explores next, through cells you've seen: a detour,
             if there's one within the exploreDetour rule's steps (see detoursFor); else to

@@ -2,6 +2,10 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-30
+
+- **Go to gets as near as it can** (Maynard, 12-30), where it stopped at once if there was no way there: a double click on a wall, or on anything else it can't enter, goes next to it. Somebody walking onto the cell it's going to, or into its way, doesn't stop it: it goes round them, waits a little for them to move on, or stops next to them if they're on the cell itself. A double click on somebody near enough to talk to only talks.
+
 ## 2026-12-29
 
 - **The Personae tab has a grid** (Maynard, 12-29) of who the piece has talked to, with the turn it met them, on the left; picking one shows what was said with them on the right. Each side scrolls by itself, and the grid sorts by either heading.
