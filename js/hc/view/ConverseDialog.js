@@ -16,10 +16,17 @@
         js/hc/model/Talks.js): everything that's been said between them and yours, whoever
         was talking, the lines of conversations before this one muted, each turn's under its
         day; then what the piece talking can say now, a button each (and its number's key).
-        It's made again after each thing said, and scrolled to its end. */
+        It's made again after each thing said, and scrolled to its end. onOpen(what, p, q) is
+        called when what's said opens something (see Talks.playerSay: 'shop'). */
     pkg.ConverseDialog = new JS.Class('ConverseDialog', pkg.TalkDialog, {
         /*  Piece p of game's starts a conversation with person q, and it shows. Returns
             whether there was one to have (see Talks.playerTalk). */
+        initNode: function(parent, attrs) {
+            this.onOpen = attrs.onOpen;
+            delete attrs.onOpen;
+            this.callSuper(parent, attrs);
+        },
+        
         showTalk: function(game, p, q) {
             const talk = game.playerTalk(p, q);
             if (!talk) return false;
@@ -91,6 +98,8 @@
                 this._build(game.talkView(p, q, this._from));
             }
             this.onDone?.();
+            // (What it opens: their shop, see Talks.playerSay)
+            if (said.open) this.onOpen?.(said.open, p, q);
         },
         
         /** @private A number's key says what has it (see _build). */

@@ -4,7 +4,7 @@
         {name, species, background, level, at:{map, place or fixture, within}, hire:{level},
         like, scratch:{name:value}, start, nodes:{id:node}}
     who they are; where they stand: at a place of a map's (see GameMap.placeOf), or by the
-    first fixture of a kind it has, and with within, anywhere that many hexes from there, in
+    first fixture of a kind it has (or of the first of several kinds), and with within, anywhere that many hexes from there, in
     the same room; for one to hire (see Recruits.js), how their level stands to yours (their
     own level is then only what they'd be at level 1); a scratch space of their own; and
     what they say: a directed graph of nodes, as the quests' is (see
@@ -25,7 +25,8 @@
                 "scratch.<name>" or the person's own, "npc.<name>"), moves the pointer to its
                 node to, if it has one, and with close ends the conversation. With a do
                 ("hire", "persuade" or "part": see Recruits.js) it's tried, and the pointer goes to its
-                node pass or fail by how that went. One with a when
+                node pass or fail by how that went. With open ("shop") it opens their
+                shop's stock, the Inventory there. One with a when
                 and no say is taken by itself, the first that holds, as the pointer gets
                 there or a conversation opens: how the world moves them on while you're away.
     
@@ -41,6 +42,7 @@
                         can be asked again, and whether they'll have nothing to do with you
         npc.home, npc.yours   whether they're on the map they're from, and one of your
                         followers (your character can talk to those: see talkerOf)
+        npc.shop        whether the one talking is next to the shop they keep (see shopOf)
     They're worked out as the pointer gets to a node, not kept current (Maynard: "a dialog is
     an immediate thing").
     
@@ -61,10 +63,11 @@
         // What npc has besides a person's scratch entries (see above), and what's kept with
         // them of one for hire (see Recruits.js): not names for those
         RESERVED = [
-            'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'askedAt', 'joined', 'node',
+            'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop', 'askedAt', 'joined', 'node',
             'transcript'
         ],
         DOES = ['hire', 'persuade', 'part'],
+        OPENS = ['shop'],
         // How many exits are taken by themselves in a row, at most: past it, they lead round
         // in a circle
         HOPS = 20;
@@ -92,13 +95,15 @@
                             .map(([nid, node]) => [nid, isObj(node) && isObj(tpl.nodes?.[nid]) ? {...tpl.nodes[nid], ...node} : node]))
                     },
                     {name, species, background, level, at, start, hire = null} = isObj(data) ? data : {},
+                    // (The kinds of fixture they stand by: the first the map has)
+                    fixtures = at?.fixture === undefined ? [] : [at.fixture].flat(),
                     scratch = {};
                 if (isObj(own) && own.like !== undefined && !tpl) {
                     problems.push(`${id}: it's like ${own.like}, which isn't a template: left out`);
                     continue;
                 }
                 if (!ID.test(id) || ![name, species, background].every(text) || !(Number.isInteger(level) && level >= 1) ||
-                    !isObj(at) || !text(at.map) || text(at.place) === text(at.fixture) ||
+                    !isObj(at) || !text(at.map) || text(at.place) === (fixtures.length > 0) || !fixtures.every(text) ||
                     !(at.within === undefined || (Number.isInteger(at.within) && at.within >= 1)) ||
                     !(hire === null || (isObj(hire) && Number.isInteger(hire.level) && Math.abs(hire.level) <= 3)) ||
                     !isObj(data.nodes) || !Object.hasOwn(data.nodes, start)) {
@@ -140,8 +145,12 @@
                                     throw new Error('an exit with a do (hire or persuade: of one for hire) has a say, and' +
                                         ' nodes pass and fail');
                                 }
+                                if (!(exit.open === undefined || (OPENS.includes(exit.open) && exit.say !== undefined))) {
+                                    throw new Error('an exit\'s open is "shop", of something you say');
+                                }
                                 const {xp, set} = effects(exit);
                                 return {
+                                    open:exit.open ?? null,
                                     do:exit.do ?? null, pass:exit.pass ?? null, fail:exit.fail ?? null,
                                     say:exit.say === undefined ? null : phrases(exit.say),
                                     shown:exit.shown === undefined ? null : expression(exit.shown),
@@ -165,7 +174,7 @@
                 }
                 made.set(id, {
                     id, name, species, background, level, scratch, start, nodes,
-                    at:{map:at.map, place:at.place ?? null, fixture:at.fixture ?? null, within:at.within ?? 0},
+                    at:{map:at.map, place:at.place ?? null, fixtures, within:at.within ?? 0},
                     hire:hire && {level:hire.level}
                 });
             }
@@ -218,10 +227,19 @@
         _personaSpot: function(who) {
             const {at, id} = who, m = this.maps.get(at.map);
             return !m ? null : this.withMap(m, () => {
-                const c = at.place !== null ? m.placeOf(at.place) : [...m.own(m.fixtures)].find(f => f.subtype === at.fixture);
+                const all = at.place === null ? [...m.own(m.fixtures)] : [],
+                    c = at.place !== null ? m.placeOf(at.place) :
+                        at.fixtures.map(kind => all.find(f => f.subtype === kind)).find(Boolean);
                 return !c ? null : at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
                     this.pieceAt(c.x, c.y) ? null : [c.x, c.y];
             });
+        },
+        
+        /*  The shop person who (as defined) stands by (a fixture of one of their kinds that's
+            a shop: see Trade.js) that piece p of yours can trade at, where it is, as
+            Trade.shopsInReach has it; or null. */
+        shopOf: function(p, who) {
+            return this.shopsInReach(p).find(top => who.at.fixtures.includes(top.holder.subtype)) ?? null;
         },
         
         /*  Who piece q is to piece p of yours, to talk to: a person with something to say,
@@ -257,7 +275,9 @@
                     price:hire ? this.hirePrice(p, hire.n) : 0, chance:hire ? this.persuadeChance(p, hire.n) : 0,
                     wait:hire ? this.askAgainIn(hire.n) : 0, spurned:!!hire && this.isSpurned(attitude),
                     // (On the map they're from; and one of yours: a follower)
-                    home:!!q && this.mapOf(q).id === who.at.map, yours:q?.owner === 'player'
+                    home:!!q && this.mapOf(q).id === who.at.map, yours:q?.owner === 'player',
+                    // (Whether the one talking can trade at the shop they stand by, now)
+                    shop:!!this.shopOf(p, who)
                 },
                 pc:pkg.quests.pcOf(this, p)
             });
@@ -329,7 +349,8 @@
             pointer's at (one that's shown: see talkView): it's in the transcript, what it
             does is done, and the pointer goes where it leads, if anywhere. The quests are
             settled after, for what it changed. Returns {close: whether the conversation's
-            over}, or null if p can't say that. */
+            over, open: what it opens ('shop': their shop's stock, for the view, see shopOf)
+            or null}, or null if p can't say that. */
         playerSay: function(p, q, index) {
             const who = this.talkerOf(p, q), state = who ? this._talkOf(who.id) : null,
                 exit = who?.nodes.get(state?.node)?.exits[index],
@@ -346,7 +367,7 @@
             if (to !== null) this._talkReach(who, state, p, to);
             this.settleQuests();
             // (They've joined you, or left: that's that, for now)
-            return {close:exit.close || did === true};
+            return {close:exit.close || did === true, open:exit.open};
         },
         
         /*  Everybody your piece p has talked with, in the order they first did, each with

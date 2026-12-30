@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **A barkeep, in place of the board of adventurers for hire** (Maynard, 12-29): Bess stands by the tavern's bar, a shop that sells food and drink (cooked meat, roast mushrooms, jerky; ale, wine, mead, whisky, water) and buys them, restocked every 300 turns. Asked what there is, from next to the bar, she opens it; asked who's looking for work, she says who's in the tavern, by the fire and about the town, with a line on each. A conversation's exit can open the person's shop (`"open":"shop"`, `npc.shop`), and a person can stand by the first of several kinds of fixture. Hroth's by the fire now, not in the tavern. A game saved before keeps its board, and she stands by it, with nothing to sell.
 - **Parting ways is said to them** (Maynard, 12-29): your character can talk to a follower who was one of those for hire (Talk, M, in the follower's menu), and part with them. In town they're for hire again where they stand; anywhere else they think 4 the less of you, and are back in town. They keep their level and what they carry.
 - **Everybody in town has their lantern off** (Maynard, 12-29: the square was much too bright). One who joins you can turn it on.
 - **Your character starts without its lantern in the town** (Maynard, 12-29): it's in a corner of Zem's house, and he tells you to take it. A map's `startDrops` says what's left lying where.

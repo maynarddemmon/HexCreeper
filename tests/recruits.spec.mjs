@@ -64,7 +64,7 @@ test('the eighteen for hire are each somebody, one of each background, about the
         done(out);
     })));
     expect(r).toMatchObject({n:18, names:18, backgrounds:18, near:true, dark:true});
-    expect(r.tavern).toBeGreaterThan(5);
+    expect(r.tavern).toBeGreaterThan(4);
     // (At level 1 none's below it; then from 3 under to 2 over; then 12 at most: all of them, in time)
     expect(r.levels).toEqual([[1, 0, 2, 3], [5, -3, 2, 7], [10, -3, 2, 12], [20, -8, -8, 12]]);
 });
@@ -203,8 +203,9 @@ test('your character can talk to a follower who was for hire, from two hexes off
     await startGame(page, {realData:true});
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
         hc.app.startMap(m, 5, null);
+        // (Next to Dirk, on the tavern's floor: not up on its wall)
         const g = hc.app.game, c = window.core = g.getPlayerCore(), q = window.q = g.personaPiece('dirk'),
-            [x, y] = g.neighbors(q.x, q.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
+            [x, y] = g.neighbors(q.x, q.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny) && Math.abs(g.riseOf(q.x, q.y, nx, ny)) < 0.5);
         g.raiseLevel(c, 7);
         g.setGold(9000);
         g.gameMap.board.delete(g.key(c.x, c.y));
@@ -221,11 +222,13 @@ test('your character can talk to a follower who was for hire, from two hexes off
             say = window.say = text => g.playerSay(core, q, g.talkView(core, q).options.find(o => o.say.startsWith(text)).index);
         g.playerTalk(core, q);
         say('Would you come');
-        // Yours: your character talks to them, nobody else of yours
+        // Yours: your character talks to them, and they to nobody of yours (to others for
+        // hire, as anybody of yours does: from near enough)
+        const other = g.personaPiece('brannoc');
         return [say('Here\'s'), q.owner, g.talkView(core, q).options.map(o => o.say),
-            !!g.talkerOf(core, q), !!g.talkerOf(q, core), !!g.talkerOf(q, g.personaPiece('brannoc'))];
+            !!g.talkerOf(core, q), !!g.talkerOf(q, core), !!g.talkerOf(q, other) !== g.nearToTalk(q, other)];
     });
-    expect(hired).toEqual([{close:true}, 'player', ['It\'s time we parted ways.'], true, false, false]);
+    expect(hired).toEqual([{close:true, open:null}, 'player', ['It\'s time we parted ways.'], true, false, false]);
     // The follower's menu has Talk (M), which opens it; your character's hasn't
     const talkItem = () => page.evaluate(() => {
         hc.view.draw();
@@ -270,12 +273,12 @@ test('your character can talk to a follower who was for hire, from two hexes off
         [core.x, core.y] = [-2, 5];
         g.world.board.set(g.key(-2, 5), core.id);
         g.piecesMoved();
-        const board = [...g.gameMap.fixtures.values()].find(f => f.subtype === 'hiring_board');
+        const board = [...g.gameMap.fixtures.values()].find(f => f.subtype === 'bar_counter');
         out.away = [q.mapId, g.partWith(q), q.owner, q.mapId, hc.hexDist(q, board) <= 4, q.level === level, g.talks.dirk.attitude, g.pieces.get(q.id) === q];
         return out;
     });
     expect(r.asked).toBe('As you like. You know where to find me.');
-    expect(r.parted).toEqual([{close:true}, 'person', true, true, 0, false, 'Until next time, then.', true]);
+    expect(r.parted).toEqual([{close:true, open:null}, 'person', true, true, 0, false, 'Until next time, then.', true]);
     expect(r.away).toEqual(['caverns_1', true, 'person', 'town', true, true, -4, true]);
 });
 

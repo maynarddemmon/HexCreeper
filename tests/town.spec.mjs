@@ -175,10 +175,10 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
     expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
 });
 
-test('the tavern, across the square from the store, has its board of those for hire (Maynard, 12-26), that can be walked to; six of the eighteen are in it from the start, each of them with a way to them', async ({page}) => {
+test('the tavern, across the square from the store, has its bar (Maynard, 12-29: where the board of those for hire was), that can be walked to; five of the eighteen are in it from the start, each of them with a way to them', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await inTown(page, g => {
-        const boards = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'hiring_board'), [f] = boards,
+        const boards = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'bar_counter'), [f] = boards,
             core = g.getPlayerCore(), seen = new Set([g.key(core.x, core.y)]), queue = [[core.x, core.y]];
         for (const [x, y] of queue) {
             for (const [nx, ny] of g.neighbors(x, y)) {
@@ -196,7 +196,7 @@ test('the tavern, across the square from the store, has its board of those for h
             some:folk.length === 18, low:folk.every(n => n.level <= 3), none:g.followersMost(),
             // (The room, its floor but for the board, within its walls; each standing in it, with a way to it)
             room:g._spots(f).length,
-            standing:people.length === 6 && folk.every(n => g.neighbors(n.piece.x, n.piece.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
+            standing:people.length === 5 && folk.every(n => g.neighbors(n.piece.x, n.piece.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
             hp:folk.every(n => g.maxHpShown(n.piece) >= 8)
         };
     });

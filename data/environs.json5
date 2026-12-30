@@ -1148,6 +1148,35 @@
 		
 		// The tavern's (Maynard, 12-26: people standing in it, once they can be talked to; for now
 		// a board): who's looking for work, coming and going (see js/hc/model/Recruits.js)
+		// The tavern's bar (Maynard, 12-29: "a Barkeep NPC. They will sell food and drink"): a
+		// shop, its keeper the barkeep, who stands by it (see data/people/barkeep.json5).
+		// Restocked often, so what's cooked is never off.
+		"bar_counter":{
+			"type":"feature",
+			"name":"Bar",
+			"description":"The tavern's bar, scarred and sticky: food and drink. Buy and sell here (in the Inventory, from next to it).",
+			"height":1,
+			"shape":"square", "size":0.9,
+			"composition":"pinewood",
+			"coverage":60,
+			"defense":0,
+			"moveCost":0,
+			"inventory":{},
+			"contents":[
+				{"kind":"cooked_meat", "count":[3, 6]},
+				{"kind":"roast_mushroom", "count":[4, 8]},
+				{"kind":"mushroom_jerky", "count":[2, 4]},
+				{"kind":"flask", "count":[2, 4], "contents":[{"kind":"ale", "count":250}]},
+				{"kind":"flask", "count":[1, 2], "contents":[{"kind":"wine", "count":250}]},
+				{"kind":"flask", "chance":70, "contents":[{"kind":"mead", "count":250}]},
+				{"kind":"flask", "chance":50, "contents":[{"kind":"whisky", "count":250}]},
+				{"kind":"canteen", "count":[1, 2], "contents":[{"kind":"water", "count":1000}]}
+			],
+			"shop":{"restock":300, "buys":["food", "drink"]},
+			"fillColor":"#7a5232",
+			"borderColor":"#3d2714"
+		},
+		// (The board the bar replaced, 12-29: only in games saved before)
 		"hiring_board":{
 			"type":"feature",
 			"name":"Adventurers for Hire",

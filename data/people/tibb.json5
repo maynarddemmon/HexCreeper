@@ -9,7 +9,7 @@
 	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
 	"level":1,
 	"hire":{"level":0},
-	"at":{"map":"town", "fixture":"hiring_board", "within":4},
+	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
 	"nodes":{
 		"meet":{"says":"I wasn't doing anything."},
 		"about":{"says":"I find things. Sometimes before they're lost. There's a lot lying about under those mountains, I hear."}

@@ -132,7 +132,7 @@
         FIELDS = {
             party:['size', 'level', 'room'], pc:['name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
             quests:['active', 'done', 'count'],
-            npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours']
+            npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop']
         },
         
         /*  What compiles the data's conditions (expression), text (phrases) and what a node

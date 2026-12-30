@@ -692,7 +692,8 @@
             a container in the way (a chest), opens it, if it's shut, and the Inventory, at
             its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep); or,
             into a font or an altar, the Inventory at its hex, it selected (Maynard, 12-22:
-            see Fixtures.lookStep); or into somebody, talks to them; or into the tavern's board, who's for hire. Returns whether it did anything. */
+            see Fixtures.lookStep); or into somebody, talks to them; or into the tavern's board (of a game saved
+            before 12-29), who's for hire. Returns whether it did anything. */
         stepInto = (p, x, y) => {
             // (Somebody to talk to, or the tavern's board: Maynard, 12-26, see People.js and
             // Recruits.js)
@@ -733,10 +734,18 @@
         // Your piece p's conversation with person q (see ConverseDialog.js), once no other
         // dialog's showing; and after each thing said, the board catches up.
         converse = (p, q) => {
-            converseDialog ??= new pkg.ConverseDialog(appView, {onDone:() => {
-                gameView.afterTurn();
-                draw();
-            }});
+            converseDialog ??= new pkg.ConverseDialog(appView, {
+                onDone:() => {
+                    gameView.afterTurn();
+                    draw();
+                },
+                // (Their shop's stock: the Inventory, at its hex, as a step into its counter)
+                onOpen:(what, by, person) => {
+                    const shop = game.shopOf(by, game.personaOf(person))?.holder,
+                        hex = shop ? game.neighbors(by.x, by.y).findIndex(([x, y]) => x === shop.x && y === shop.y) : -1;
+                    if (shop) openInventory(by, hex >= 0 ? {hex} : {});
+                }
+            });
             openWhenClear(() => {
                 converseDialog.showTalk(game, p, q);
                 draw();

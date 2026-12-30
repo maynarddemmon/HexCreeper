@@ -1,3 +1,4 @@
+/* global core, bess */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
     sets scratch values, which move the quests on; and how the game starts, with the elder
@@ -101,18 +102,18 @@ test('a conversation: what they say as the pointer gets to a node, what you can 
     }, short.toString());
     expect(r.start).toEqual([[['npc: Hello, Tess.'], ['Who are you?', 'Any work?'], 0], ['Hear her out']]);
     expect(r.hidden).toBe(null);
-    expect(r.who).toEqual([{close:false}, [['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?'], ['Any work?'], 0]]);
-    expect(r.work).toEqual([{close:false}, ['I will.', 'No.']]);
-    expect(r.will).toEqual([{close:true}, {asked:true, told:false}, {greeted:0, mood:'glad'}, 'waiting', ['Look about'], true]);
+    expect(r.who).toEqual([{close:false, open:null}, [['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?'], ['Any work?'], 0]]);
+    expect(r.work).toEqual([{close:false, open:null}, ['I will.', 'No.']]);
+    expect(r.will).toEqual([{close:true, open:null}, {asked:true, told:false}, {greeted:0, mood:'glad'}, 'waiting', ['Look about'], true]);
     expect(r.again).toEqual([
         ['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?', 'pc: Any work?', 'npc: Look about, and tell me what you see.', 'pc: I will.'],
         ['What was it again?'], 6
     ]);
-    expect(r.what[0]).toEqual({close:false});
+    expect(r.what[0]).toEqual({close:false, open:null});
     expect(r.what[1][0].slice(6)).toEqual(['pc: What was it again?', 'npc: Look about, and tell me what you see.']);
     expect(r.report).toEqual([['Tell her'], [['All quiet.'], 9], {by:'npc', pc:expect.any(Number), name:'Ada', text:'Well? I\'m glad you\'re back.', at:3}]);
     // (The quest's last node has no exits: done with)
-    expect(r.told).toEqual([{close:false}, [], [], 'thanks', 3]);
+    expect(r.told).toEqual([{close:false, open:null}, [], [], 'thanks', 3]);
 });
 
 test('near enough to talk is next to them, or two hexes off and seeing them; further, or with a wall between, there\'s no conversation', async ({page}) => {
@@ -271,6 +272,50 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
 });
 
 test.describe(OWN, () => {
+    test('the barkeep stands by the tavern\'s bar, where the board was: it sells food and drink, opened by asking her from next to it; and she tells you about those for hire', async ({page}) => {
+        await startGame(page, {realData:true});
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = window.core = g.getPlayerCore(), bess = window.bess = g.personaPiece('barkeep'),
+                kinds = [...g.gameMap.fixtures.values()].map(f => f.subtype),
+                bar = window.bar = [...g.gameMap.fixtures.values()].find(f => f.subtype === 'bar_counter'),
+                put = window.put = ([x, y]) => {
+                    g.world.board.delete(g.key(c.x, c.y));
+                    [c.x, c.y] = [x, y];
+                    g.world.board.set(g.key(x, y), c.id);
+                    g.piecesMoved();
+                },
+                free = at => g.neighbors(at.x, at.y).filter(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y)),
+                stock = bar.inventory.items.map(it => g.itemKind(it).category + ':' + it.kind + (it.inventory?.items[0] ? '/' + Object.keys(it.inventory.items[0].parts ?? {})[0] : '')),
+                out = {bars:kinds.filter(k => k === 'bar_counter').length, boards:kinds.filter(k => k === 'hiring_board').length,
+                    who:[bess.name, hc.hexDist(bess, bar) <= 2], buys:g.fixtureType(bar).shop.buys,
+                    food:stock.filter(s => s.startsWith('food:')).length > 2, drink:stock.filter(s => /:(flask|canteen)/.test(s)).length >= 4},
+                say = text => g.playerSay(c, bess, g.talkView(c, bess).options.find(o => o.say === text).index);
+            // Next to her but not the bar: asked, she says to come up to it
+            put(free(bess).find(([x, y]) => hc.hexDist({x, y}, bar) > 1) ?? free(bess)[0]);
+            out.far = [g.playerTalk(c, bess).options.map(o => o.say), say('What\'s to eat and drink?'), g.talks.barkeep.transcript.at(-1).text];
+            out.about = [say('Who\'s looking for work?'), say('Those in here.'), g.talkView(c, bess).options.length, say('Tell me about Dirk.'),
+                g.talks.barkeep.transcript.at(-1).text, say('Never mind the rest.')].filter(v => typeof v !== 'object');
+            // Next to the bar, within two of her
+            put(free(bar).find(([x, y]) => hc.hexDist({x, y}, bess) <= 2));
+            g.selectedId = c.id;
+            hc.view.draw();
+            out.near = [!!g.shopOf(c, hc.personae.get('barkeep')), g.playerTalk(c, bess).options.map(o => o.say)];
+            done(out);
+        })));
+        expect(r).toMatchObject({bars:1, boards:0, who:['Bess', true], buys:['food', 'drink'], food:true, drink:true});
+        expect(r.far).toEqual([['What\'s to eat and drink?', 'Who\'s looking for work?'], {close:false, open:null}, 'It\'s all on the bar. Come up to it and see.']);
+        expect(r.about).toEqual([6, expect.stringMatching(/^A hunter\./)]);
+        expect(r.near).toEqual([true, ['What\'s to eat and drink?', 'Who\'s looking for work?']]);
+        // Asked from there: the conversation closes, and the Inventory opens at the bar
+        await page.evaluate(() => hc.app.stepInto(core, bess.x, bess.y));
+        await page.locator('[data-say]').filter({visible:true, hasText:'What\'s to eat and drink?'}).click();
+        await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+        await expect(sheetTab(page, 'inventory')).toBeVisible();
+        await expect(page.getByText(/^Bar/).filter({visible:true}).first()).toBeVisible();
+    });
+    
+
     let problems;
     test.beforeEach(async ({page}) => {
         problems = await startGame(page, {realData:true});

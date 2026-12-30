@@ -1,0 +1,148 @@
+// The barkeep (Maynard, 12-29: in place of the board of adventurers for hire): she keeps the
+// tavern's bar (see environs.json5: bar_counter), which sells food and drink, and can be
+// asked about those for hire. How a person's file is laid out: js/hc/model/Talks.js and
+// docs/design/talks.md. Her name and what she says are Claude's draft.
+{
+	"name":"Bess",
+	"species":"human",
+	"background":"merchant",
+	"level":4,
+	// (By the bar; in a game saved before there was one, by the board)
+	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":2},
+	"start":"hello",
+	"nodes":{
+		"hello":{
+			"says":"What'll it be?",
+			"exits":[
+				// (The bar's a shop: from next to it, this opens the Inventory there)
+				{"say":"What's to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What's to eat and drink?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who's looking for work?", "to":"work"}
+			]
+		},
+		"step_up":{
+			"says":"It's all on the bar. Come up to it and see.",
+			"exits":[
+				{"say":"What's to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"Who's looking for work?", "to":"work"}
+			]
+		},
+		"work":{
+			"says":"Half the town, these days. Those in here, those out by the fire, or the rest of them?",
+			"exits":[
+				{"say":"Those in here.", "to":"in_here"},
+				{"say":"Those by the fire.", "to":"by_fire"},
+				{"say":"The rest.", "to":"the_rest"},
+				{"say":"Never mind that.", "to":"hello"}
+			]
+		},
+		"in_here":{
+			"says":"Dirk, Brannoc, Odalys, Tibb and Skaga, in here, most days. Who do you want to know about?",
+			"exits":[
+				{"say":"Tell me about Dirk.", "to":"about_dirk"},
+				{"say":"Tell me about Brannoc.", "to":"about_brannoc"},
+				{"say":"Tell me about Odalys.", "to":"about_odalys"},
+				{"say":"Tell me about Tibb.", "to":"about_tibb"},
+				{"say":"Tell me about Skaga.", "to":"about_skaga"},
+				{"say":"Who else is there?", "to":"work"}
+			]
+		},
+		"by_fire":{
+			"says":"Pell, Maren, Corwen, Ansel, Jory and Hroth, out by the fire. Who do you want to know about?",
+			"exits":[
+				{"say":"Tell me about Pell.", "to":"about_pell"},
+				{"say":"Tell me about Maren.", "to":"about_maren"},
+				{"say":"Tell me about Corwen.", "to":"about_corwen"},
+				{"say":"Tell me about Ansel.", "to":"about_ansel"},
+				{"say":"Tell me about Jory.", "to":"about_jory"},
+				{"say":"Tell me about Hroth.", "to":"about_hroth"},
+				{"say":"Who else is there?", "to":"work"}
+			]
+		},
+		"the_rest":{
+			"says":"Dagna, Fenn, Burl, Ilse, Quill, Wren and Garran, about the town. Who do you want to know about?",
+			"exits":[
+				{"say":"Tell me about Dagna.", "to":"about_dagna"},
+				{"say":"Tell me about Fenn.", "to":"about_fenn"},
+				{"say":"Tell me about Burl.", "to":"about_burl"},
+				{"say":"Tell me about Ilse.", "to":"about_ilse"},
+				{"say":"Tell me about Quill.", "to":"about_quill"},
+				{"say":"Tell me about Wren.", "to":"about_wren"},
+				{"say":"Tell me about Garran.", "to":"about_garran"},
+				{"say":"Who else is there?", "to":"work"}
+			]
+		},
+		"about_dirk":{
+			"says":"A hunter. Knows the hills north of here better than anybody living, and shoots straighter than he talks.",
+			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_brannoc":{
+			"says":"A soldier, and a good one, or he was. Pays for what he drinks, which is more than some.",
+			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_odalys":{
+			"says":"She sings, most nights, and the place is fuller for it. Don't let her show you the trick with the knives.",
+			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_tibb":{
+			"says":"Count your coins before you sit by him, and after. He's never taken a thing in here. That I've seen.",
+			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_skaga":{
+			"says":"She fought in the pits, a long time, and won. She's never raised a hand in here. Nobody's asked her to twice.",
+			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_hroth":{
+			"says":"A reaver, come down in the world, or up, depending how you look at it. I don't have him in here after dark. Loud, but he means most of it.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_pell":{
+			"says":"Nobody's child, and half wild. Quick as a rat. I leave a bowl out, and it's always empty by morning.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_maren":{
+			"says":"A trader with nothing left to trade. She'll get you a better price than you'd get yourself, I'll say that.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_corwen":{
+			"says":"A lord's son, or says so. Carries himself like one. He can use that shield, mind.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_ansel":{
+			"says":"A farm lad with no farm. Strong as an ox, and about as talkative.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_jory":{
+			"says":"A sailor, three weeks' walk from any sea. Never falls over, however much I pour him.",
+			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_dagna":{
+			"says":"A smith of the clans. She's at the forge with Hargrim, when he'll have her there.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_fenn":{
+			"says":"A gnome who makes things. At the smithy too, getting under Hargrim's feet.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_burl":{
+			"says":"A miner. Stands by the signpost looking at the mountains as if they owed him money.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_ilse":{
+			"says":"She keeps the font, at the shrine. A healer, and gentle with it.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_quill":{
+			"says":"A scholar, at the shrine with his nose in something. Wants to see the temple under the mountains. Nobody else does.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_wren":{
+			"says":"An elf, a warden of the forest that was. By the signpost, mostly. You won't hear her coming.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		},
+		"about_garran":{
+			"says":"A hermit, down from the lake for salt. He says he's not staying. He's said so for a month.",
+			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
+		}
+	}
+}

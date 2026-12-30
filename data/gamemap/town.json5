@@ -93,8 +93,8 @@
 				"H":{"solid":"stone_wall", "fixture":"leather_counter", "chance":100},
 				// the tannery, by the river, south of the leather shop
 				"Z":{"solid":"stone_wall", "fixture":"tannery", "chance":100},
-				// the tavern's board of adventurers for hire
-				"P":{"solid":"stone_wall", "fixture":"hiring_board", "chance":100},
+				// the tavern's bar, and its barkeep's (Maynard, 12-29: where the board of adventurers for hire was)
+				"P":{"solid":"stone_wall", "fixture":"bar_counter", "chance":100},
 				// the signpost at the edge of the square, by the bridge
 				"!":{"fixture":"signpost", "chance":100, "signs":[
 						{"text":"cave", "orientation":"nw", "color":"#a77", "height":1.9},

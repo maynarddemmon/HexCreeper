@@ -159,7 +159,7 @@
 	// are, where they stand, and their conversation (see js/hc/model/Talks.js and
 	// docs/design/talks.md).
 	"people":[
-		"zem",
+		"zem", "barkeep",
 		// (What those for hire are like, and each of them: see data/people/hireling.json5)
 		"hireling",
 		"dirk", "brannoc", "odalys", "tibb", "skaga", "hroth",
