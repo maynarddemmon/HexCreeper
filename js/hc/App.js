@@ -709,9 +709,8 @@
                     return true;
                 }
                 if (game.keeperOf(person)) {
-                    // (The smith: Maynard, 12-28, see Keepers.js)
-                    keeperDialog ??= new pkg.KeeperDialog(appView, {onDone});
-                    openWhenClear(() => {keeperDialog.showKeeper(game, p, person);});
+                    // (A keeper with nothing to say but that: Maynard, 12-28, see Keepers.js)
+                    showKeeper(p, person);
                     return true;
                 }
                 // (Somebody with nothing to say, or the board)
@@ -731,6 +730,16 @@
             return box ?? game.playerAct(p, x, y);
         },
         
+        // What keeper q does for your piece p (see KeeperDialog.js), once no other dialog's
+        // showing.
+        showKeeper = (p, q) => {
+            keeperDialog ??= new pkg.KeeperDialog(appView, {onDone:() => {
+                gameView.afterTurn();
+                draw();
+            }});
+            openWhenClear(() => {keeperDialog.showKeeper(game, p, q);});
+        },
+        
         // Your piece p's conversation with person q (see ConverseDialog.js), once no other
         // dialog's showing; and after each thing said, the board catches up.
         converse = (p, q) => {
@@ -739,8 +748,13 @@
                     gameView.afterTurn();
                     draw();
                 },
-                // (Their shop's stock: the Inventory, at its hex, as a step into its counter)
+                // (Their shop's stock: the Inventory, at its hex, as a step into its counter.
+                // Or their work, as a keeper)
                 onOpen:(what, by, person) => {
+                    if (what === 'work') {
+                        if (game.keeperOf(person)) showKeeper(by, person);
+                        return;
+                    }
                     const shop = game.shopOf(by, game.personaOf(person))?.holder,
                         hex = shop ? game.neighbors(by.x, by.y).findIndex(([x, y]) => x === shop.x && y === shop.y) : -1;
                     if (shop) openInventory(by, hex >= 0 ? {hex} : {});

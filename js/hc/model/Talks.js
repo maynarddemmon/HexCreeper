@@ -28,8 +28,9 @@
                 "scratch.<name>" or the person's own, "npc.<name>"), moves the pointer to its
                 node to, if it has one, and with close ends the conversation. With a do
                 ("hire", "persuade" or "part": see Recruits.js) it's tried, and the pointer goes to its
-                node pass or fail by how that went. With open ("shop") it opens their
-                shop's stock, the Inventory there. One with a when
+                node pass or fail by how that went. With open it opens something of
+                theirs: "shop", their shop's stock, the Inventory there; "work", what
+                they do for gold, as a fixture's keeper (see Keepers.js). One with a when
                 and no say is taken by itself, the first that holds, as the pointer gets
                 there or a conversation opens: how the world moves them on while you're away.
     
@@ -70,7 +71,7 @@
             'transcript'
         ],
         DOES = ['hire', 'persuade', 'part'],
-        OPENS = ['shop'],
+        OPENS = ['shop', 'work'],
         // How many exits are taken by themselves in a row, at most: past it, they lead round
         // in a circle
         HOPS = 20;
@@ -152,7 +153,7 @@
                                         ' nodes pass and fail');
                                 }
                                 if (!(exit.open === undefined || (OPENS.includes(exit.open) && exit.say !== undefined))) {
-                                    throw new Error('an exit\'s open is "shop", of something you say');
+                                    throw new Error('an exit\'s open is "shop" or "work", of something you say');
                                 }
                                 const {xp, set} = effects(exit);
                                 return {
@@ -222,8 +223,14 @@
                 const who = pkg.personae.get(id), m = this.maps.get(who.at.map);
                 if (!m || this.talks[id]?.joined || this.personaPiece(id)) continue;
                 this.withMap(m, () => {
-                    const {name, species, background, level} = who, spot = this._personaSpot(who);
-                    if (spot) this.addPerson(...spot, {name, species, backgrounds:[background], level}).persona = id;
+                    // (One who keeps a fixture stands as its keeper does: see Keepers.js. In
+                    // a game saved before they'd anything to say, the keeper there is them)
+                    const {name, species, background, level} = who, kept = this.keptBy(who),
+                        old = kept && this.allPiecesOf('person').find(q => !q.persona && q.keeps?.x === kept.x && q.keeps.y === kept.y),
+                        spot = old ? null : kept ? this.keeperSpot(kept) : this._personaSpot(who),
+                        q = old ?? (spot && this.addPerson(...spot, {name, species, backgrounds:[background], level}));
+                    if (q) q.persona = id;
+                    if (q && kept) q.keeps = {x:kept.x, y:kept.y};
                 });
             }
             this.scaleHirelings();
@@ -361,8 +368,8 @@
             pointer's at (one that's shown: see talkView): it's in the transcript, what it
             does is done, and the pointer goes where it leads, if anywhere. The quests are
             settled after, for what it changed. Returns {close: whether the conversation's
-            over, open: what it opens ('shop': their shop's stock, for the view, see shopOf)
-            or null}, or null if p can't say that. */
+            over, open: what it opens, for the view ('shop': their shop's stock, see shopOf;
+            'work': what they do as a keeper, see Keepers.js) or null}, or null if p can't say that. */
         playerSay: function(p, q, index) {
             const who = this.talkerOf(p, q), state = who ? this._talkOf(who.id) : null,
                 exit = who?.nodes.get(state?.node)?.exits[index],

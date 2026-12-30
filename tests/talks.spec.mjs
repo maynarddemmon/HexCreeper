@@ -1,4 +1,4 @@
-/* global core, bess */
+/* global core, bess, smith */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
     sets scratch values, which move the quests on; and how the game starts, with the elder
@@ -272,6 +272,59 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
 });
 
 test.describe(OWN, () => {
+    test('the shops\' keepers have something to say (Maynard, 12-29): one of each, by their counters from the start; what they do for gold and what they sell are asked for; a keeper of a game saved before is them', async ({page}) => {
+        await startGame(page, {realData:true});
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = window.core = g.getPlayerCore(), all = [...g.gameMap.fixtures.values()],
+                put = ([x, y]) => {
+                    g.world.board.delete(g.key(c.x, c.y));
+                    [c.x, c.y] = [x, y];
+                    g.world.board.set(g.key(x, y), c.id);
+                    g.piecesMoved();
+                },
+                named = name => g.allPiecesOf('person').filter(q => q.name === name),
+                out = {};
+            out.who = [['hargrim', 'blacksmith_counter'], ['odda', 'leather_counter'], ['isaura', 'apothecary_counter']].map(([id, kind]) => {
+                const q = g.personaPiece(id), f = all.find(x => x.subtype === kind);
+                return [named(q.name).length, q.level, !!g.keeperOf(q), q.keeps.x === f.x && q.keeps.y === f.y, hc.hexDist(q, f) <= 2];
+            });
+            // (A turn on, there's still one of each: the counters' own keepers aren't put there too)
+            g.playerWait();
+            out.still = ['Hargrim', 'Odda', 'Isaura'].map(name => named(name).length);
+            // As in a game saved before 12-29: a keeper with nothing to say is taken as them
+            const smith = window.smith = g.personaPiece('hargrim'), was = [smith.id, smith.x, smith.y];
+            delete smith.persona;
+            g.settlePersonae();
+            out.old = [named('Hargrim').length, g.personaPiece('hargrim')?.id === was[0], smith.x === was[1] && smith.y === was[2]];
+            // Next to him and his counter
+            const counter = all.find(x => x.subtype === 'blacksmith_counter');
+            put(g.neighbors(counter.x, counter.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && hc.hexDist({x, y}, smith) <= 2));
+            g.selectedId = c.id;
+            hc.view.draw();
+            const talk = g.playerTalk(c, smith);
+            out.options = talk.options.map(o => o.say);
+            out.says = g.talks.hargrim.transcript.at(-1).text;
+            out.about = [g.playerSay(c, smith, talk.options.find(o => o.say === 'Who are you?').index), g.talkView(c, smith).options.map(o => o.say)];
+            out.opens = ['I\'ve things that need mending.', 'What have you to sell?'].map(say =>
+                g.playerSay(c, smith, g.talkView(c, smith).options.find(o => o.say === say).index));
+            done(out);
+        })));
+        expect(r.who).toEqual([[1, 15, true, true, true], [1, 12, true, true, true], [1, 12, true, true, true]]);
+        expect(r.still).toEqual([1, 1, 1]);
+        expect(r.old).toEqual([1, true, true]);
+        expect(r.options).toEqual(['I\'ve things that need mending.', 'What have you to sell?', 'Who are you?', 'What\'s under the mountain?']);
+        expect(r.says).toMatch(/^Hargrim\./);
+        expect(r.about).toEqual([{close:false, open:null}, ['I\'ve things that need mending.', 'What have you to sell?', 'What\'s under the mountain?']]);
+        expect(r.opens).toEqual([{close:true, open:'work'}, {close:true, open:'shop'}]);
+        // A step into him is his conversation; asked, his work opens, and from that the Inventory's his counter's
+        await page.evaluate(() => hc.app.stepInto(core, smith.x, smith.y));
+        await page.locator('[data-say]').filter({visible:true, hasText:'I\'ve things that need mending.'}).click();
+        await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+        await expect(page.getByText(T('keeper-says', 'Put it on the anvil, then. Let\'s see what you\'ve done to it.'))).toBeVisible();
+    });
+    
+
     test('the barkeep stands by the tavern\'s bar, where the board was: it sells food and drink, opened by asking her from next to it; and she tells you about those for hire', async ({page}) => {
         await startGame(page, {realData:true});
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {

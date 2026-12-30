@@ -15,6 +15,12 @@
     map (see settleKeepers: so in a game saved before there were any too), and don't leave
     (piece.keeps, {x, y}: their fixture's place).
     
+    A keeper can be somebody with something to say (Maynard, 12-29: see Talks.js), a person
+    with a file of their own who stands by the fixture (its at): who they are is then that
+    file's, and what they do there is asked for in their conversation (an exit that opens
+    it: "open":"work"). The kind's own name and the rest are for where there's no such
+    person (a map of its own, the tests).
+    
     Mending: a piece of yours next to them has what it, and any of yours within PARTY of them,
     carries, equipped or packed, made perfect, from any condition, without fail, for the
     mendPrice rule's gold each (of what it's worth as new and as it is, its durability and the
@@ -74,12 +80,30 @@
             const {keepers} = this.fixturesToTick();
             if (!keepers.length) return;
             const people = this.allPiecesOf('person');
+            // (Those kept by somebody with something to say, a person with a file of their
+            // own, who's put there as those are: see Talks.settlePersonae)
+            let theirs = null;
             for (const f of keepers) {
                 if (people.some(q => q.keeps?.x === f.x && q.keeps.y === f.y)) continue;
-                const {name, species, background, level} = this.fixtureType(f).keeper,
-                    at = this._spotFor(f, {id:0, until:0}, this._spots(f), ([x, y]) => this.cellDist(f, {x, y}));
+                theirs ??= pkg.personae.ids().map(id => this.keptBy(pkg.personae.get(id))).filter(Boolean);
+                if (theirs.some(t => t.x === f.x && t.y === f.y)) continue;
+                const {name, species, background, level} = this.fixtureType(f).keeper, at = this.keeperSpot(f);
                 if (at) this.addPerson(...at, {name, species, backgrounds:[background], level}).keeps = {x:f.x, y:f.y};
             }
+        },
+        
+        /*  Where the keeper of fixture f stands (see above), [x, y], or null if there's
+            nowhere. */
+        keeperSpot: function(f) {
+            return this._spotFor(f, {id:0, until:0}, this._spots(f), ([x, y]) => this.cellDist(f, {x, y}));
+        },
+        
+        /*  The fixture person who (as defined: see Talks.js) keeps: the one they stand by, if
+            its kind has a keeper (who they are is then their file's, not its: only what
+            they do there is the kind's); or null. */
+        keptBy: function(who) {
+            const f = this._personaAt(who);
+            return f?.subtype !== undefined && this.fixtureType(f)?.keeper ? f : null;
         },
         
         /*  What person q is the keeper of (a fixture kind's keeper: see above), or null if

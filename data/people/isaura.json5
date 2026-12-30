@@ -1,0 +1,56 @@
+// Isaura, the town's apothecary (Maynard, 12-28; 12-29, with something to say). She keeps
+// the apothecary's counter: what she makes there is its kind's "keeper" in environs.json5
+// (see js/hc/model/Keepers.js), opened by an exit's "open":"work"; its stock, by
+// "open":"shop". What she says is Claude's draft.
+{
+	"name":"Isaura",
+	"species":"half_elf",
+	"background":"acolyte",
+	"level":12,
+	// (By the counter they keep: see js/hc/model/Keepers.js)
+	"at":{"map":"town", "fixture":"apothecary_counter"},
+	"start":"hello",
+	"nodes":{
+		"hello":{
+			"says":"Isaura. I keep the remedies. Are you hurt, or only curious?",
+			"exits":[
+				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who are you?", "to":"about"},
+				{"say":"What should I gather?", "to":"gather"}
+			]
+		},
+		"step_up":{
+			"says":"What's made is on the counter. Come closer.",
+			"exits":[
+				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"Who are you?", "to":"about"},
+				{"say":"What should I gather?", "to":"gather"}
+			]
+		},
+		"about":{
+			"says":"I served at the shrine, when there was more to serve. Now I boil leaves. It's much the same work: people come in frightened, and go out less so.",
+			"exits":[
+				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"What should I gather?", "to":"gather"}
+			]
+		},
+		"gather":{
+			"says":"Wormwood, for the tonic: grey-green, in patches, and it keeps dried. Crawler stalks, two to a draught. And any rag you find: I'll make bandages of it.",
+			"exits":[
+				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who are you?", "to":"about"}
+			]
+		}
+	}
+}

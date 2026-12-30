@@ -1,0 +1,57 @@
+// Hargrim, the town's smith (Maynard, 12-28; 12-29, with something to say: the shops'
+// keepers as conversations). He keeps the blacksmith's counter: what he mends there is its
+// kind's "keeper" in environs.json5 (see js/hc/model/Keepers.js), opened by an exit's
+// "open":"work"; its stock, by "open":"shop". How a person's file is laid out:
+// js/hc/model/Talks.js and docs/design/talks.md. What he says is Claude's draft.
+{
+	"name":"Hargrim",
+	"species":"dwarf",
+	"background":"clan_smith",
+	"level":15,
+	// (By the counter they keep: see js/hc/model/Keepers.js)
+	"at":{"map":"town", "fixture":"blacksmith_counter"},
+	"start":"hello",
+	"nodes":{
+		"hello":{
+			"says":"Hargrim. If it's metal and it's broken, it's mine to mend. What do you want?",
+			"exits":[
+				{"say":"I've things that need mending.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who are you?", "to":"about"},
+				{"say":"What's under the mountain?", "to":"below"}
+			]
+		},
+		"step_up":{
+			"says":"It's on the counter. Come round and look.",
+			"exits":[
+				{"say":"I've things that need mending.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"Who are you?", "to":"about"},
+				{"say":"What's under the mountain?", "to":"below"}
+			]
+		},
+		"about":{
+			"says":"Clan smith. Forty years at this forge, and my mother before me. The iron used to come up out of the mountain by the cartload. Now it comes back on people's backs, bent.",
+			"exits":[
+				{"say":"I've things that need mending.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"What's under the mountain?", "to":"below"}
+			]
+		},
+		"below":{
+			"says":"Things that eat iron. I've had mail come back looking like lace. If you see black stalagmites, keep your sword in its scabbard, and your distance.",
+			"exits":[
+				{"say":"I've things that need mending.", "open":"work", "close":true},
+				// (Their counter's a shop: from next to it, this opens the Inventory there)
+				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who are you?", "to":"about"}
+			]
+		}
+	}
+}
