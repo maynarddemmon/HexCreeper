@@ -20,10 +20,12 @@
                     when (a condition) holds taken as soon as it does. Without a when, a node
                     with objectives is left once they're all done. to is a node's id, or a
                     list of them (the pointer splits; none, [], and it's gone), log text for
-                    the quest log, why it was left, and xp and set as the node's.
+                    the quest log, why it was left, and xp and set as the node's. A node with
+                    no exits is the end of a thread (Maynard, 12-29: it needn't say so): a
+                    pointer reaching it is done with at once. (One to stay at for good has an
+                    exit that never opens, {"when":"false"}.)
         xp, set     what reaching it does: xp to your character, and scratch values set,
                     {"scratch.<name>":expression}, in order.
-        ends        true if a pointer reaching it is done with at once: the end of a thread.
     
     Scratch (Maynard: "a shared scratch space that can hold booleans, numbers, strings") is
     somewhere for the data to keep state of its own: each entry declared, with the value it
@@ -222,17 +224,18 @@
                                 to, log:phrases(exit.log), ...effects(exit)
                             };
                         }),
-                        ...effects(node),
-                        ends:!!node.ends
+                        ...effects(node)
                     });
                 } catch (err) {
                     problems.push(`${file}: node ${id}: ${err.message}: left out`);
                 }
             }
-            // (Exits to those left out go too, and what starts at one)
+            // (Exits to those left out go too, and what starts at one; then, with no exits, a
+            // node's the end of its thread)
             for (const node of made.values()) {
                 node.exits = node.exits.filter(exit => exit.to.every(t => made.has(t)) ||
                     void problems.push(`${node.file}: node ${node.id}: an exit to a node left out is left out too`));
+                node.ends = !node.exits.length;
             }
             nodes = made;
             scratch = declared;
@@ -325,7 +328,7 @@
             if (moved) console.warn('Quests: still moving after', PASSES, 'passes: do some nodes lead round in a circle?');
         },
         
-        /** @private A pointer reaches the node id: it's active (or, one that ends, done
+        /** @private A pointer reaches the node id: it's active (or, one with no exits, done
             with), what it does is done, and it's in the log, and said. One already pointed
             at stays as it is: two pointers there are one. */
         _reachQuest: function(id, scope) {

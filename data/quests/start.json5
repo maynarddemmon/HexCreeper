@@ -28,9 +28,9 @@
 			],
 			"exits":[{"to":"altar_sanctified", "log":"The altar took the blood: it's sanctified.", "xp":50}]
 		},
+		// (No exits: the end of the thread)
 		"altar_sanctified":{
-			"title":"The altar in the Upper Caverns is sanctified",
-			"ends":true
+			"title":"The altar in the Upper Caverns is sanctified"
 		}
 	}
 }

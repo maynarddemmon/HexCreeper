@@ -61,7 +61,8 @@ const GRAPH = {
                 exits:[{when:'quests.left.done && quests.first.count == 1', to:'join', log:'Both hands.'}]
             },
             join:{title:'Joined', xp:5, exits:[{when:'scratch.steps >= 4', to:'end'}, {when:'scratch.steps < 0', to:[]}]},
-            end:{title:'The end', ends:true, set:{'scratch.told':'false'}}
+            // (No exits: the end)
+            end:{title:'The end', set:{'scratch.told':'false'}}
         }
     }
 };
@@ -71,7 +72,7 @@ test.describe('a graph of the test\'s own', () => {
         await startGame(page);
     });
     
-    test('pointers move along exits as their conditions come to hold: a node with no title waits unseen, one splits in two, two join in one, and one ends', async ({page}) => {
+    test('pointers move along exits as their conditions come to hold: a node with no title waits unseen, one splits in two, two join in one, and one with no exits is the end', async ({page}) => {
         expect(await playWith(page, GRAPH)).toEqual([]);
         // The start node, reached as the game starts: nothing to show
         expect(await state(page)).toMatchObject({titles:[], nodes:{wait:'true false 1', first:'false false 0'}, log:[], said:[], xp:0});
@@ -183,7 +184,9 @@ test.describe('a graph of the test\'s own', () => {
             // starts, and a new entry
             const {right:_, ...nodes} = graph.test.nodes;
             nodes.first = {...nodes.first, exits:[{when:'scratch.told', to:'left'}]};
-            hc.quests.define({test:{scratch:{told:false, steps:0, fresh:7}, start:['wait', 'extra'], nodes:{...nodes, extra:{title:'An extra'}}}});
+            // (One to stay at for good: an exit that never opens)
+            hc.quests.define({test:{scratch:{told:false, steps:0, fresh:7}, start:['wait', 'extra'],
+                nodes:{...nodes, extra:{title:'An extra', exits:[{when:'false', to:[]}]}}}});
             g.importFromObj(JSON.parse(JSON.stringify(data)));
             out.changed = [look(), Object.keys(g.questNodes)];
             // A game saved before there were quests: as a new game's
