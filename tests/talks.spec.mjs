@@ -386,6 +386,50 @@ test('who\'s speaking is said the first time each does, and when it\'s another o
     ]);
 });
 
+test('what\'s said over again straight after is shown once, as it was last said (Maynard, 12-30): not what another of yours said, nor what something came of', async ({page}) => {
+    await playWith(page);
+    const r = await page.evaluate(() => {
+        // What's shown of the lines said, each 'npc: ', 'pc: ' (pc2, another of yours) or
+        // 'note: ' and its text; a turn on after a '|'; and this conversation's from a *
+        const shown = (...said) => {
+            const lines = [], out = [];
+            let at = 1, from = Infinity;
+            for (const s of said) {
+                if (s === '|') {
+                    at++;
+                    continue;
+                }
+                const [, now, by, two, text] = /^(\*?)(npc|pc|note)(2?): (.*)$/.exec(s);
+                if (now) from = lines.length;
+                lines.push({by, pc:two ? 2 : 1, name:by === 'npc' ? 'Zem' : two ? 'Bo' : 'Karl', text, at});
+            }
+            hc.talkLines(lines, (text, {textColor}) => out.push((['var(--core)', 'var(--ink)'].includes(textColor) ? '*' : '') + text), from);
+            return out;
+        };
+        return [
+            shown('pc: Found it?', 'npc: Blood.', 'pc: Yes.', 'pc: Again?', 'npc: Blood.', 'pc: Yes.', 'pc: Again?', 'npc: Blood.', 'pc: Yes.', 'pc: Again?', 'npc: Blood.', 'pc: Yes.'),
+            // (The last time's kept, on its day; and it's still so with more said since)
+            shown('npc: Hello.', 'pc: Where?', 'npc: There.', '|', '*pc: Where?', 'npc: There.'),
+            shown('npc: Hello.', 'pc: Where?', 'npc: There.', 'pc: Where?', 'npc: There.', 'npc: You\'re back.'),
+            // (Not till it's all been said again; and the answer to one thing, though it's the
+            // same as to another, stays with it)
+            shown('pc: Found it?', 'npc: Blood.', 'pc: Yes.', '|', 'pc: Again?', 'npc: Blood.', 'pc: Yes.', '|', '*pc: Again?', 'npc: Blood.'),
+            shown('pc: Found it?', 'npc: Blood.', 'pc: Yes.', '|', 'pc: Again?', 'npc: Blood.', 'pc: Yes.', '|', '*pc: Again?', 'npc: Blood.', 'pc: Yes.'),
+            shown('pc: Where?', 'npc: There.', 'pc2: Where?', 'npc: There.'),
+            shown('pc: Here.', 'npc: Thanks.', 'note: You give: gold coin', 'pc: Here.', 'npc: Thanks.', 'note: You give: gold coin')
+        ];
+    });
+    expect(r).toEqual([
+        ['Day 1.001', 'Karl: Found it?', 'Zem: Blood.', 'Yes.', 'Again?', 'Blood.', 'Yes.'],
+        ['Day 1.001', 'Zem: Hello.', 'Day 1.002', '*Karl: Where?', '*There.'],
+        ['Day 1.001', 'Zem: Hello.', 'Karl: Where?', 'There.', 'You\'re back.'],
+        ['Day 1.001', 'Karl: Found it?', 'Zem: Blood.', 'Yes.', 'Day 1.002', 'Again?', 'Blood.', 'Yes.', 'Day 1.003', '*Again?', '*Blood.'],
+        ['Day 1.001', 'Karl: Found it?', 'Zem: Blood.', 'Yes.', 'Day 1.003', '*Again?', '*Blood.', '*Yes.'],
+        ['Day 1.001', 'Karl: Where?', 'Zem: There.', 'Bo: Where?', 'There.'],
+        ['Day 1.001', 'Karl: Here.', 'Zem: Thanks.', 'You give: gold coin', 'Here.', 'Thanks.', 'You give: gold coin']
+    ]);
+});
+
 test('in the conversation, what can\'t be said is off, with why, its number\'s key too; a check says how likely it is; and what came of what\'s said is under it, in small, there and in the Personae tab, and after a load', async ({page}) => {
     await playWith(page, HIRED, TRADER);
     await page.evaluate(() => {

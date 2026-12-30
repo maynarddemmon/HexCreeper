@@ -10,19 +10,50 @@
         } = pkg,
         
         WIDTH = pkg.TalkDialog.WIDTH,
-        MOST_KEYS = 9; // what you can say that has a key: its number
+        MOST_KEYS = 9, // what you can say that has a key: its number
+        
+        /*  Whether the last n of lines ([{line}]) are the n before them over again: the same
+            things said, by and to the same, and none of them a note (something came of it each
+            time). Each n are of one turn, as talking takes no time: else they'd be the end of
+            one conversation and the start of the next. */
+        isRepeat = (lines, n) => {
+            const at = lines.at(-1).line.at, was = lines.at(-1 - n).line.at;
+            for (let i = 1; i <= n; i++) {
+                const a = lines.at(-i).line, b = lines.at(-i - n).line;
+                if (a.by === 'note' || a.by !== b.by || a.pc !== b.pc || a.text !== b.text || a.at !== at || b.at !== was) return false;
+            }
+            return true;
+        },
+        
+        /*  Lines ([{line}]) without what was said over again straight after, a line or a whole
+            back and forth: only the last time it was is kept (Maynard, 12-30: "There's no
+            benefit to seeing the same back and forth more than once"). */
+        withoutRepeats = lines => {
+            const out = [];
+            for (const line of lines) {
+                out.push(line);
+                for (let n = 1; 2*n <= out.length; n++) {
+                    if (isRepeat(out, n)) {
+                        out.splice(-2*n, n);
+                        break;
+                    }
+                }
+            }
+            return out;
+        };
     
     /*  What's been said (lines: a transcript's, see Talks.js), in order, for whatever shows it:
         calls add(text, attrs, line) for each, each turn's after its day (which has no line),
         your own in the accent color; muted, what came of it (the notes), and the first from,
         those of conversations before, theirs and your own (Maynard, 12-30). Who's speaking is
         said only the first time, "to establish who is saying what" (Maynard), and when it's
-        another of yours than it was. */
+        another of yours than it was. What was said over again is there once (see
+        withoutRepeats). */
     pkg.talkLines = (lines, add, from = 0) => {
         const small = {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted},
             spoke = {}; // by ('npc' or 'pc') -> whose the last line was
         let day = null;
-        lines.forEach((line, i) => {
+        for (const {line, old} of withoutRepeats(lines.map((line, i) => ({line, old:i < from})))) {
             const when = pkg.dayText(line.at);
             if (when !== day) {
                 day = when;
@@ -34,11 +65,11 @@
                 const {by, name, text} = line,
                     [now, before] = by === 'pc' ? [colorAccent, colorAccentMuted] : [colorText, colorTextMuted];
                 add(spoke[by] === name ? text : i18n('talk-line', name || i18n('talk-you'), text), {
-                    fontSize:fontSizeMedium, textColor:i < from ? before : now
+                    fontSize:fontSizeMedium, textColor:old ? before : now
                 }, line);
                 spoke[by] = name;
             }
-        });
+        }
     };
     
     /*  A conversation with somebody who has something to say (Maynard, 12-29: see
