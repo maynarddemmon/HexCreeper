@@ -24,6 +24,7 @@
 | `turn`, `day`, `gold`, `kills`, `piecesLost`, `followersJoined`, `goldFound` | The game's |
 | `on(map)` | Whether your character's on that map |
 | `seen(map, name)` | Whether you've seen what's named on a map: a level bridge or a teleporter by its id, or a place. Without fog, whatever's there |
+| `distance(map, name)` | How many hexes your character is from it (the nearest cell of it), as the crow flies, seen or not: `distance('town', 'cave_mouth') <= 5`. In a conversation, the one talking. Infinity if there's nothing by that name, or its map isn't in play |
 | `offered(map, place, liquid)` | mL of a liquid poured on the fixture at a place |
 | `sanctified(map, place)` | Whether the altar at a place is |
 | `carried(kind)` | How many of an item kind your pieces carry |
@@ -37,6 +38,6 @@
   - **The info panel** lists the titles of the active nodes under the map's name, after "Quests" (`InfoPanel`'s `QuestBtn`s; titles only: Maynard). One clicked opens the Quests tab.
   - **The Quests tab** of the character sheet (Maynard; Q there, Shift+Q on the board, Quests in a piece's menu; `SheetPages.js`'s `QuestsPage`), the same whoever's selected: each active node with its text and its objectives, ✓ or ○; then the log, newest first, so you can see what led to what.
   - **The combat log** says a node reached that has a title (*New quest: …*) and why one was left (its exit's `log`).
-- **The first thread** (`data/quests/start.json5`): in the town, **Hear the old man out** (it shows *You awake from a deep sleep…*, then opens the conversation with Zem: see [Talks](talks.md)), till he's asked you (`scratch.zem_asked`); **Find the cave north of town** (Maynard's example; its words the town's old goal's), 25 XP once the cave mouth's seen; **Tell Zem what you found** (his "Report back to NPC X"), 25 XP once you have (`scratch.zem_told`); **Find the altar in the Upper Caverns**, 25 XP; then **Sanctify the altar in the Upper Caverns**, with how much blood is on it, 50 XP. A game begun on another map has no quests.
+- **The first thread** (`data/quests/start.json5`): in the town, **Hear the old man out** (it shows *You awake from a deep sleep…*, then opens the conversation with Zem: see [Talks](talks.md)), till he's asked you (`scratch.zem_asked`); **Find the cave north of town** (Maynard's example; its words the town's old goal's), 25 XP once your character's within 5 hexes of the cave mouth (Maynard, 12-30: it was as soon as it was seen); **Tell Zem what you found** (his "Report back to NPC X"), 25 XP once you have (`scratch.zem_told`); **Find the altar in the Upper Caverns**, 25 XP; then **Sanctify the altar in the Upper Caverns**, with how much blood is on it, 50 XP. A game begun on another map has no quests.
 - **The tests** play with no quests (`tests/helpers.mjs` serves an empty file for each), unless they ask for the real data; those of quests define their own graph (`hc.quests.define`).
 - **To come**: more for a condition to ask (named enemies killed, maps entered).

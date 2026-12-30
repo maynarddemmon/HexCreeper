@@ -281,10 +281,11 @@ test.describe('a graph of the test\'s own', () => {
                 ask('turn'), ask('day'), ask('gold') >= 12, ask('kills + piecesLost + followersJoined + goldFound'),
                 ask('party.size'), ask('party.level'), ask('pc.level') === c.level, ask("carried('vial')") - had, ask("carried('nothing')"),
                 ask("on('endless')"), ask("on('town')"), ask("seen('town', 'cave_mouth')"), ask("seen('endless', 'nowhere')"),
+                ask("distance('town', 'cave_mouth')"), ask("distance('endless', 'nowhere') <= 5"),
                 ask("offered('endless', 'nowhere', 'blood')"), ask("sanctified('endless', 'nowhere')"), ask('max(min(3, 9), abs(-2))')
             ];
         });
-        expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, 0, false, 3]);
+        expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, Infinity, false, 0, false, 3]);
     });
     
     test('the info panel lists the titles of what you\'re doing; one clicked, Shift+Q or the menu\'s Quests opens the sheet\'s Quests tab: each with its text and objectives, then the log, newest first; Q there closes it', async ({page}) => {
@@ -346,19 +347,27 @@ test.describe('the game\'s own quests', () => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);
             const g = hc.app.game, out = {start:g.questTitles()},
-                xp = g.getPlayerCore().xp,
-                see = b => b.cells.forEach(c => g.gameMap.seenCells.add(g.key(c.x, c.y)));
+                c = g.getPlayerCore(),
+                xp = c.xp,
+                mouth = g.gameMap.bridges.byId.get('cave_mouth'),
+                // Your character on open ground n hexes from the cave mouth
+                stand = n => {
+                    const to = hc.hex.disk(mouth.cells[0].x, mouth.cells[0].y, n + 1).find(({x, y}) =>
+                        Math.min(...mouth.cells.map(q => hc.hexDist(q, {x, y}))) === n && g.isOpen(x, y) && !g.fixtureAt(x, y) && !g.pieceAt(x, y));
+                    g.gameMap.board.delete(g.key(c.x, c.y));
+                    [c.x, c.y] = [to.x, to.y];
+                    g.placed(c);
+                    g.settleQuests();
+                    return g.questTitles();
+                };
             // (What's said to Zem sets these: see talks.spec.mjs)
             g.scratch.zem_asked = true;
             g.settleQuests();
             out.asked = [g.questTitles(), g.activeQuests()[0].text];
-            // (The undercroft's stair isn't it)
-            see(g.gameMap.bridges.byId.get('undercroft'));
-            g.settleQuests();
-            out.stair = g.questTitles();
-            see(g.gameMap.bridges.byId.get('cave_mouth'));
-            g.settleQuests();
-            out.cave = [g.questTitles(), g.getPlayerCore().xp > xp];
+            // Seen from further off it isn't found: from within 5 hexes it is
+            mouth.cells.forEach(q => g.gameMap.seenCells.add(g.key(q.x, q.y)));
+            out.off = stand(6);
+            out.near = [stand(5), c.xp > xp];
             g.scratch.zem_told = true;
             g.settleQuests();
             out.told = [g.questTitles(), g.questLog.map(e => [e.node, e.why])];
@@ -367,8 +376,8 @@ test.describe('the game\'s own quests', () => {
         expect(r.start).toEqual(['Hear the old man out']);
         expect(r.asked[0]).toEqual(['Find the cave north of town']);
         expect(r.asked[1]).toMatch(/Far north of town/);
-        expect(r.stair).toEqual(['Find the cave north of town']);
-        expect(r.cave).toEqual([['Tell Zem what you found'], true]);
+        expect(r.off).toEqual(['Find the cave north of town']);
+        expect(r.near).toEqual([['Tell Zem what you found'], true]);
         expect(r.told).toEqual([['Find the altar in the Upper Caverns'], [
             ['awake', 'Zem, an elder of the town, asked you to find the cave.'], ['find_cave', 'You found the cave mouth.'],
             ['report_to_zem', 'Zem told you of a temple under the mountains.'], ['find_altar', '']

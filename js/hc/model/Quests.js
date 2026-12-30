@@ -58,6 +58,8 @@
         on(map)                             whether your character's on that map
         seen(map, name)                     whether you've seen what's named on a map: a level
                                             bridge or a teleporter by its id, or a place
+        distance(map, name)                 how many hexes your character is from it (the nearest
+                                            cell of it): distance('town', 'cave_mouth') <= 5
         offered(map, place, liquid)         mL of it poured on the fixture at a place
         sanctified(map, place)              whether the altar there is
         carried(kind)                       how many of an item kind your pieces carry
@@ -114,14 +116,11 @@
         // in a conversation the one talking), and its arguments
         FUNCTIONS = {
             on:(g, _p, map) => g.getPlayerCore()?.mapId === map,
-            seen:(g, _p, map, name) => {
-                const m = g.maps.get(map),
-                    b = m?.bridges.byId.get(name),
-                    t = m?.teleporters.byId.get(name),
-                    cells = b?.cells?.length ? b.cells : t && t.x !== null ? [t] : [m?.placeOf(name)].filter(Boolean);
-                // (Without fog, what's there is seen)
-                return cells.some(c => !pkg.cfg.VISION.fog || m.seenCells.has(g.key(c.x, c.y)));
-            },
+            // (Without fog, what's there is seen)
+            seen:(g, _p, map, name) => namedOn(g, map, name)
+                .some(c => !pkg.cfg.VISION.fog || g.maps.get(map).seenCells.has(g.key(c.x, c.y))),
+            // (Infinity, if there's nothing by that name, or its map isn't in play)
+            distance:(g, p, map, name) => p ? Math.min(...namedOn(g, map, name).map(c => g.cellDist(p, c))) : Infinity,
             offered:(g, _p, map, place, liquid) => fixtureAt(g, map, place)?.offered?.[liquid] ?? 0,
             sanctified:(g, _p, map, place) => !!fixtureAt(g, map, place)?.state?.sanctified,
             carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
@@ -239,6 +238,13 @@
                     };
                 };
             return {expression, phrases, amount, effects};
+        },
+        
+        // The cells of what's named on a map in play: a level bridge's, or a teleporter's, by its
+        // id, or a place's (see GameMap.placeOf); none if there's nothing by that name.
+        namedOn = (g, map, name) => {
+            const m = g.maps.get(map), b = m?.bridges.byId.get(name), t = m?.teleporters.byId.get(name);
+            return b?.cells?.length ? b.cells : t && t.x !== null ? [t] : [m?.placeOf(name)].filter(Boolean);
         },
         
         // The fixture at a place (see GameMap.placeOf) of a map in play, if any.

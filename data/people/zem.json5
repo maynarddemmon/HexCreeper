@@ -11,51 +11,47 @@
 	"start":"wakes",
 	"nodes":{
 		"wakes":{
-			"says":"Easy, now. You've slept the best part of two days. We found you at the edge of the square with nothing on you to say who you are.",
+			"says":"Easy, now. You've been asleep the better part of two days. The halfling, Tibb, found you at the edge of the square with nothing on you that made claim of your origin.",
 			"exits":[
 				{"say":"Who are you?", "to":"who"},
 				{"say":"Where am I?", "to":"where"}
 			]
 		},
 		"who":{
-			"says":"Zem. I'm one of the elders here, for what that's worth these days. This is my house; you're welcome in it.",
+			"says":"I’m Zem, one of the elders here, for what that's worth these days. This is my house and you’re welcome in it, at least until you’re back on your feet.",
 			"exits":[
-				// (Asked once: been, how often he's got to what he says to it)
 				{"say":"Where is this?", "shown":"!been('where')", "to":"where"},
 				{"say":"What do you want of me?", "to":"ask"}
 			]
 		},
 		"where":{
-			"says":"The town, we call it; there's no other for a long way. The mountains stand all round us, and under them there are caves.",
+			"says":"The village, we call it, though once it was known as Urtheil. There’s no other settlement for a long way. The mountains stand all round us, and under them there are the caves.",
 			"exits":[
 				{"say":"And who are you?", "shown":"!been('who')", "to":"who"},
 				{"say":"What do you want of me?", "to":"ask"}
 			]
 		},
 		"ask":{
-			"says":"Something's coming up out of the cave north of here. Creepers, more of them each week, and worse behind them. Nobody I've sent has come back to tell me what. You're on your feet, and you owe us two days' bed. Find the cave, see what's coming out of it, and come and tell me.",
+			"says":"Something’s been coming up out of the cave north of here. Creepers, more of them each week, and worse behind them. Nobody I've sent has returned to tell me what they found. You're on your feet now, and you owe us two days’ bed. Find the cave, see what’s coming out of it, and come and tell me.",
 			"exits":[
 				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"},
 				{"say":"Why me?", "to":"why"}
 			]
 		},
 		"why":{
-			"says":"Because those who could go already, have. And because whoever left you in our square meant you to be found.",
+			"says":"Because those who could be spared have already gone. And because who or what left you in our square wanted you found. Surely you are meant for some greater purpose.",
 			"exits":[
 				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"}
 			]
 		},
 		"sent":{
-			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first: it's the building north of this one. And take the lantern, there in the corner: it's dark where you're going.",
+			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first. Visit the buildings north of this one. And take the lantern, there in the corner, it's dark where you're going.",
 			"exits":[{"when":"true", "to":"away"}]
 		},
-		// (He says nothing: what there is to say while you're about it)
 		"away":{
 			"exits":[
-				// (Taken by itself once the quest's there: see data/quests/start.json5)
 				{"when":"quests.report_to_zem.active", "to":"back"},
 				{"say":"Where's the cave again?", "to":"sent"},
-				// (Tried once, however it goes)
 				{"say":"Could you spare something for the road?", "shown":"!been('spares') && !been('spares_nothing')",
 					"check":{"skill":"influence", "difficulty":10},
 					"pass":{"to":"spares", "gold":15, "give":[{"kind":"bandage", "count":2}]}, "fail":"spares_nothing"}
@@ -71,9 +67,10 @@
 		},
 		"back":{
 			"says":"You're back, and in one piece. Well?",
-			"exits":[
-				{"say":"I found the cave. Creepers are coming out of a crack in the ground in front of it.", "set":{"scratch.zem_told":true}, "to":"temple"}
-			]
+			"exits":[{
+				"say":"I found the cave. Undead creepers are coming out of a crack in the ground in front of it.",
+				"set":{"scratch.zem_told":true}, "to":"temple"
+			}]
 		},
 		"temple":{
 			"says":"Then it's as I feared, and it starts further down. There's a temple in the upper caverns, white marble, older than the town. Its altar's been left untended, and what's kept at bay by it isn't any more. Find it.",

@@ -377,14 +377,14 @@
 	},
 	"spawnGenerator":{"type":"none"},
 	"enemyAI":{"type":"squad"},
-	// The cave mouth: a level bridge, 2 long, its face south, to the Caverns' entrance, at
-	// the end of a long winding tunnel from their start cavern
 	"bridges":[
-		{"id":"cave_mouth", "at":{"place":"cave_mouth"}, "length":2, "whole":true, "dir":"e", "face":"se", "to":{"map":"caverns_1", "place":"entrance"}},
-		// (Maynard, 12-20: at the foot of the stair by the smithy, behind its door, the undercroft, its
-		// floor -6.9 m up, as the door's)
-		// (Its row "se": a step along the stair, into it, goes through its face's edge that has a
-		// partner: see js/hc/model/Bridges.js)
-		{"id":"undercroft", "at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"w", "to":{"map":"undercroft", "place":"stair"}}
+		{"id":"cave_mouth",
+			"at":{"place":"cave_mouth"}, "length":2, "dir":"e", "face":"se", "whole":true, 
+			"to":{"map":"caverns_1", "place":"entrance"}
+		},
+		{"id":"undercroft",
+			"at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"w",
+			"to":{"map":"undercroft", "place":"stair"}
+		}
 	]
 }
