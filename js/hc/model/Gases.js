@@ -57,27 +57,26 @@
         isShare = v => Number.isFinite(v) && v >= 0 && v <= 1,
         isPoints = v => Number.isFinite(v) && v >= 0;
     
-    /*  The kinds of gas: {id:{name, description, color, murk, blinds, gives, heals, hurts, scales, at, spent,
-        fade, spread, leaves}}:
-        blinds, how much of its murk (below) is in the way of sight (1 if not given; 0, it's
-        only for looks); gives, {effect, turns}, the effect (see Effects.js) it gives each piece
-        in it that breathes, for so many turns from each it's in it (smoke: coughing), or null;
-        flame, {color, radius, strength}, for what's drawn as flames (fire), the light it gives,
-        a cell full of it (or null: it's a cloud); radiates, what a cell full of it does to a
-        piece on each beside it (see Heat.js), or null; above, how much of it there has to be
-        before any drifts off, and only what's over that does (spreadAbove; 0);
-        color, how it's drawn (any CSS color; see RenderGL.build); murk, how hard it is to
-        see through (5 if not given; 0, it's clear): n% of it lets exp(-murk * n / 100) of
-        what's behind it through (see murkOf); heals, HP a
-        turn to each piece in it (0 if not given; a heals map by damage type: see
-        Vitals.healMap), hurts, what it does to each piece in it a turn by damage type
-        (amounts: points, [min, max], "crit" and a save, as any harm: see Harms.js; null if
-        nothing), less its resistance; scales, whether that's what a cell full of it does,
-        less of it as much less (steam: false if not given); at, the least % of it that does
-        any of that (5), and spent, how much of it each time uses up (0); fade and spread,
-        the shares of it a turn that are gone and that drift to the cells round it (0.1
-        and 0.2 if not given); leaves, what comes down of it as it fades: {kind (a loose
-        material's or a fluid's id), ml (for each 1% of it)}, or null. */
+    /*  The kinds of gas: {id:{name, description, color, murk, blinds, gives, heals, hurts,
+        scales, at, spent, fade, spread, leaves}}: blinds, how much of its murk (below) is in
+        the way of sight (1 if not given; 0, it's only for looks); gives, {effect, turns}, the
+        effect (see Effects.js) it gives each piece in it that breathes, for so many turns from
+        each it's in it (smoke: coughing), or null; flame, {color, radius, strength}, for what's
+        drawn as flames (fire), the light it gives, a cell full of it (or null: it's a cloud);
+        radiates, what a cell full of it does to a piece on each beside it (see Heat.js), or
+        null; above, how much of it there has to be before any drifts off, and only what's over
+        that does (spreadAbove; 0); color, how it's drawn (any CSS color; see RenderGL.build);
+        murk, how hard it is to see through (5 if not given; 0, it's clear): n% of it lets
+        exp(-murk * n / 100) of what's behind it through (see murkOf); heals, HP a turn to each
+        piece in it (0 if not given; a heals map by damage type: see Vitals.healMap), hurts,
+        what it does to each piece in it a turn by damage type (amounts: points, [min, max],
+        "crit" and a save, as any harm: see Harms.js; null if nothing), less its resistance;
+        scales, whether that's what a cell full of it does, less of it as much less (steam:
+        false if not given); at, the least % of it that does any of that (5), and spent, how
+        much of it each time uses up (0); fade and spread, the shares of it a turn that are gone
+        and that drift to the cells round it (0.1 and 0.2 if not given); leaves, what comes down
+        of it as it fades: {kind (a loose material's or a fluid's id), ml (for each 1% of it)},
+        or null. */
     pkg.gases = new Subtypes('gas', (e, id, at = pkg.check.problems()) => {
         const own = {
             color:e.color, murk:e.murk ?? 5, blinds:e.blinds ?? 1, gives:e.gives ? {effect:e.gives.effect, turns:e.gives.turns ?? 1} : null, heals:e.heals ?? 0, hurts:e.hurts ?? null, scales:e.scales ?? false,

@@ -102,12 +102,12 @@
         // Winds (see layPuffs, Winds.js; Maynard, 12-23): a steady one's STREAKS a cell, each LONG
         // cells long, crossing it PACE times a second or so, LOW to HIGH m over it, as strong as
         // DENSE; an updraft's RINGS, each rising from DEEP m under where it holds you to OVER m
-        // above, RISE times a second or so, growing as it goes, as strong as BRIGHT; one dying down, or still, DYING
-        // or STILL of that; and its hex, as strong as HEX, or with a mark on it (a step you could
-        // take), MARKED, in the mark's color. A wind that carries you off (a teleporter's look: see
-        // Teleporters.js), SHAFT rings, from the ground to SHAFT_TO m up, SHAFT_WIDE across at the
-        // foot and the top, going UP or DOWN, in those colors. AS, what a puff's light is to say it's a streak, a
-        // ring, or a hex
+        // above, RISE times a second or so, growing as it goes, as strong as BRIGHT; one dying
+        // down, or still, DYING or STILL of that; and its hex, as strong as HEX, or with a mark
+        // on it (a step you could take), MARKED, in the mark's color. A wind that carries you
+        // off (a teleporter's look: see Teleporters.js), SHAFT rings, from the ground to
+        // SHAFT_TO m up, SHAFT_WIDE across at the foot and the top, going UP or DOWN, in those
+        // colors. AS, what a puff's light is to say it's a streak, a ring, or a hex
         WIND = {STREAKS:2, LONG:1.15, PACE:0.55, LOW:0.15, HIGH:1.1, DENSE:0.42, COLOR:[0.9, 0.95, 0.97],
             RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5,
             SHAFT:6, SHAFT_TO:3.4, SHAFT_WIDE:[0.95, 0.6], SHAFT_PACE:0.28, SHAFT_BRIGHT:0.36, UP:[0.72, 0.95, 0.78], DOWN:[0.62, 0.74, 1], AS_STREAK:3, AS_RING:4, AS_HEX:5},

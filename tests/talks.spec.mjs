@@ -1,8 +1,8 @@
 /* global core, bess, smith */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
-    sets scratch values, which move the quests on; and how the game starts, with the elder
-    Zem. */
+    sets scratch values, which move the quests on, and can change hands, minds and quests, or
+    turn on a skill (12-30); and how the game starts, with the elder Zem. */
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, CLOSE, T} from './helpers.mjs';
 
@@ -102,18 +102,18 @@ test('a conversation: what they say as the pointer gets to a node, what you can 
     }, short.toString());
     expect(r.start).toEqual([[['npc: Hello, Tess.'], ['Who are you?', 'Any work?'], 0], ['Hear her out']]);
     expect(r.hidden).toBe(null);
-    expect(r.who).toEqual([{close:false, open:null}, [['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?'], ['Any work?'], 0]]);
-    expect(r.work).toEqual([{close:false, open:null}, ['I will.', 'No.']]);
-    expect(r.will).toEqual([{close:true, open:null}, {asked:true, told:false}, {greeted:0, mood:'glad'}, 'waiting', ['Look about'], true]);
+    expect(r.who).toEqual([{close:false, over:false, open:null}, [['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?'], ['Any work?'], 0]]);
+    expect(r.work).toEqual([{close:false, over:false, open:null}, ['I will.', 'No.']]);
+    expect(r.will).toEqual([{close:true, over:false, open:null}, {asked:true, told:false}, {greeted:0, mood:'glad'}, 'waiting', ['Look about'], true]);
     expect(r.again).toEqual([
         ['npc: Hello, Tess.', 'pc: Who are you?', 'npc: Ada. Level 1, are you?', 'pc: Any work?', 'npc: Look about, and tell me what you see.', 'pc: I will.'],
         ['What was it again?'], 6
     ]);
-    expect(r.what[0]).toEqual({close:false, open:null});
+    expect(r.what[0]).toEqual({close:false, over:false, open:null});
     expect(r.what[1][0].slice(6)).toEqual(['pc: What was it again?', 'npc: Look about, and tell me what you see.']);
     expect(r.report).toEqual([['Tell her'], [['All quiet.'], 9], {by:'npc', pc:expect.any(Number), name:'Ada', text:'Well? I\'m glad you\'re back.', at:3}]);
     // (The quest's last node has no exits: done with)
-    expect(r.told).toEqual([{close:false, open:null}, [], [], 'thanks', 3]);
+    expect(r.told).toEqual([{close:false, over:false, open:null}, [], [], 'thanks', 3]);
 });
 
 test('near enough to talk is next to them, or two hexes off and seeing them; further, or with a wall between, there\'s no conversation', async ({page}) => {
@@ -152,7 +152,18 @@ test('what\'s wrong with a person\'s file is said, and left out: who they are, a
             e:{exits:[{say:'x', to:'nowhere'}]},
             f:{exits:[{when:'true'}]},
             g:{exits:[{say:'x', set:{'npc.nope':1}}]},
-            h:{exits:[{say:'x', shown:'scratch.nope'}]}
+            h:{exits:[{say:'x', shown:'scratch.nope'}]},
+            i:{exits:[{say:'x', take:{nothing:1}}]},
+            j:{exits:[{say:'x', give:['nothing']}]},
+            k:{exits:[{say:'x', check:{skill:'nothing', difficulty:1}, pass:'a', fail:'a'}]},
+            l:{exits:[{say:'x', check:{skill:'influence', difficulty:1}, to:'a'}]},
+            m:{exits:[{say:'x', shown:'has(\'nothing\') || trait(\'nothing\')'}]},
+            n:{exits:[{say:'x', shown:'been(\'nowhere\')'}]},
+            o:{exits:[{when:'true', shown:'true', to:'a'}]},
+            p:{exits:[{say:'x', quest:'nothing'}]},
+            q:{exits:[{say:'x', message:'Hi.'}]},
+            r:{exits:[{say:'x', take:{water:5}}]},
+            s:{exits:[{say:'x', check:{skill:'influence', difficulty:1}, pass:{gold:1}, fail:'a'}]}
         }},
         nobody:{name:'No', nodes:{a:{}}},
         lost:{...good, start:'gone', nodes:{a:{}}},
@@ -162,12 +173,135 @@ test('what\'s wrong with a person\'s file is said, and left out: who they are, a
         .toEqual([['bo'], ['a'], 1, {n:1}]);
     for (const part of [/bo: scratch talks should be/, /node b: nothing is called npc\.missing/, /node c: an exit has a say/, /node d: an exit has a say/,
         /node e: an exit goes to nowhere/, /node f: an exit with a when needs a to/, /node g: npc\.nope isn't a scratch entry/, /node h: nothing is called scratch\.nope/,
+        /node i: take should be/, /node j: there's no item nothing/, /node k: an exit's check should be/, /node l: an exit with a check or a do leads to its pass/,
+        /node m: there's no item nothing/, /node n: there's no node nowhere/, /node o: an exit with a when has no shown/, /node p: quest should be/,
+        /node q: message and talk are a quest's/, /node r: take should be/, /node s: an exit's pass and fail are each a node/,
         /nobody should be/, /lost should be/, /Bad Id should be/]) {
         expect(problems.filter(p => part.test(p)).length, String(part)).toBe(1);
     }
     // (And a's two exits to nodes left out)
     expect(problems.filter(p => /node a: an exit to a node left out/.test(p)).length).toBe(2);
-    expect(problems.length).toBe(13);
+    expect(problems.length).toBe(24);
+});
+
+// A person whose talk is all what comes of it (see the next few)
+const TRADER = {
+    ada:{
+        name:'Ada', species:'human', background:'hermit', level:2, at:{map:'endless', place:'nowhere'},
+        start:'deal',
+        nodes:{
+            deal:{
+                says:['Well?', {text:'Back again.', shown:'been(\'deal\') > 1'}],
+                exits:[
+                    {say:'Here\'s {5 * 2} gold.', gold:'-5 * 2', attitude:2, to:'paid'},
+                    {say:'Take these.', take:{rock:2}, give:[{kind:'gold_coin', count:3}, 'dart'], to:'paid'},
+                    {say:'Work?', shown:'npc.attitude > 0', quest:'hired', attitude:'-npc.attitude', to:'deal'},
+                    {say:'Trust me.', available:'been(\'paid\') > 0', why:'She\'s met you {npc.talks} time.', to:'deal'},
+                    {say:'Go on.', check:{skill:'influence', difficulty:'scratch.hard'}, gold:-1,
+                        pass:{to:'won', gold:7, attitude:1}, fail:{to:'lost', attitude:-1}},
+                    {say:'Look, a lock.', check:{skill:'lockpicking', difficulty:0}, pass:'won', fail:'lost'}
+                ]
+            },
+            paid:{says:'That\'ll do.', exits:[{say:'So.', to:'deal'}]},
+            won:{says:'All right.', exits:[{when:'has(\'gold_coin\') > 0', gold:1, to:'paid'}]},
+            lost:{says:'No.', exits:[{say:'So.', to:'deal'}]}
+        }
+    }
+};
+const HIRED = {q:{scratch:{hard:0}, start:[], nodes:{hired:{title:'Work for her', gold:4, exits:[{when:'false', to:[]}]}}}};
+
+test('what\'s said can change hands, minds and quests (Maynard, 12-30): gold and things given and taken, what they think of you, a quest\'s node pointed at; what came of it is in the transcript, after their answer, and the log', async ({page}) => {
+    expect(await playWith(page, HIRED, TRADER)).toEqual([]);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ada = g.personaPiece('ada'), out = {},
+            gold = () => g.countOf(c, 'gold_coin'), rocks = () => g.countOf(c, 'rock'),
+            say = text => {
+                const from = g.talks.ada.transcript.length, logged = g.combatLog.length,
+                    did = g.playerSay(c, ada, g.talkView(c, ada).options.find(o => o.say === text).index);
+                return [did && g.talks.ada.transcript.slice(from).map(l => l.by + ': ' + l.text),
+                    g.combatLog.slice(logged).map(e => hc.logText.logEntry(e))];
+            };
+        c.inventory = {items:[]};
+        g.giveItem(c, g.makeItem('gold_coin', 12));
+        g.playerTalk(c, ada);
+        // Paid: hers, and she thinks the better of you
+        out.pay = [say('Here\'s 10 gold.'), gold(), g.talks.ada.attitude];
+        say('So.');
+        // Not enough left; two rocks short
+        out.short = g.talkView(c, ada).options.map(o => [o.say, o.why]);
+        out.cant = [g.playerSay(c, ada, 0), g.playerSay(c, ada, 1), gold(), g.talks.ada.node];
+        // Traded: those packed go before those in hand
+        const pack = g.makeItem('backpack'), held = g.makeItem('rock', 3);
+        c.inventory.items.unshift(Object.assign(held, {held:true}), pack);
+        g.addItem(pack, g.makeItem('rock', 1));
+        out.trade = [say('Take these.'), gold(), rocks(), pack.inventory.items.length, held.count];
+        say('So.');
+        // Work: a quest's node reached, with what it does; and she thinks no more of you
+        out.work = [say('Work?'), g.questTitles(), gold(), g.talks.ada.attitude, g.talkView(c, ada).options.map(o => o.say)];
+        return out;
+    });
+    expect(r.pay).toEqual([[
+        ['pc: Here\'s 10 gold.', 'npc: That\'ll do.', 'note: You give: 10 gold coins', 'note: Ada thinks the better of you.'], ['Tess gives Ada 10 gold coins.']
+    ], 2, 2]);
+    expect(r.short).toEqual([
+        ['Here\'s 10 gold.', 'Needs 10 gold coins'], ['Take these.', 'Needs 2 rocks'], ['Work?', null], ['Trust me.', null],
+        ['Go on.', null], ['Look, a lock.', 'You can\'t use Lockpicking']
+    ]);
+    expect(r.cant).toEqual([null, null, 2, 'deal']);
+    expect(r.trade).toEqual([[
+        ['pc: Take these.', 'npc: That\'ll do.', 'note: You give: 2 rocks', 'note: You get: 3 gold coins, dart'],
+        ['Tess gives Ada 2 rocks.', 'Tess gets 3 gold coins, dart from Ada.']
+    ], 5, 2, 0, 2]);
+    expect(r.work).toEqual([[
+        ['pc: Work?', 'npc: Well? Back again.', 'note: Ada thinks the worse of you.'], ['Tess gets 4 gold coins.', 'New quest: Work for her.']
+    ], ['Work for her'], 9, 0, ['Here\'s 10 gold.', 'Take these.', 'Trust me.', 'Go on.', 'Look, a lock.']]);
+});
+
+test('what\'s said can be a check of a skill (Maynard, 12-30): how likely shows as it\'s offered, it\'s rolled as it\'s said, and leads by how it went, earning the skill XP; a condition can ask what you carry, and where they\'ve been; what isn\'t available says why', async ({page}) => {
+    await playWith(page, HIRED, TRADER);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ada = g.personaPiece('ada'), out = {},
+            offered = text => g.talkView(c, ada).options.find(o => o.say === text),
+            say = text => {
+                const from = g.talks.ada.transcript.length, logged = g.combatLog.length, xp = c.skills.influence?.xp ?? 0;
+                g.playerSay(c, ada, offered(text).index);
+                return [g.talks.ada.transcript.slice(from).map(l => l.by + ': ' + l.text),
+                    g.combatLog.slice(logged).map(e => hc.logText.logEntry(e))[0], (c.skills.influence?.xp ?? 0) > xp];
+            };
+        c.inventory = {items:[]};
+        g.giveItem(c, g.makeItem('gold_coin', 12));
+        // (She likes nobody the better for who they are)
+        c.traits = [];
+        g.playerTalk(c, ada);
+        const chance = offered('Go on.').check.chance;
+        g.scratch.hard = 1000;
+        out.offered = [offered('Go on.').check, chance === g.checkChance(c, 'influence', 0), offered('Look, a lock.').check.skill, offered('Take these.').check];
+        out.trust = offered('Trust me.').why;
+        g.scratch.hard = 0;
+        g.combatRoll = () => 0;
+        out.pass = [say('Go on.'), g.countOf(c, 'gold_coin'), g.talks.ada.attitude, g.talks.ada.node];
+        g.playerSay(c, ada, 0); // (So.)
+        out.trusted = offered('Trust me.').why;
+        g.combatRoll = () => 0.999;
+        out.fail = [say('Go on.'), g.countOf(c, 'gold_coin'), g.talks.ada.attitude, g.talks.ada.node];
+        out.chance = chance;
+        // (What the character talking has, and can do)
+        const read = src => hc.expr.compile(src, hc.quests.NAMES, hc.quests.FUNCTION_NAMES)(g.questScope({}, c));
+        out.read = ['has(\'gold_coin\')', 'has(\'rock\')', 'skill(\'influence\')', 'trait(\'lucky\')'].map(read);
+        out.skill = g.skillValue(c, 'influence');
+        return out;
+    });
+    expect(r.offered).toEqual([{skill:'Influence', chance:5}, true, 'Lockpicking', null]);
+    expect(r.trust).toBe('She\'s met you 1 time.');
+    expect(r.trusted).toBe(null);
+    expect(r.pass).toEqual([[[
+        'pc: Go on.', `note: Influence: it works (1 vs ${r.chance}%).`, 'npc: All right.', 'note: You give: gold coin', 'note: You get: 7 gold coins',
+        'note: Ada thinks the better of you.', 'npc: That\'ll do.', 'note: You get: gold coin'
+    ], 'Tess gives Ada gold coin.', true], 19, 1, 'paid']);
+    expect(r.fail).toEqual([[[
+        'pc: Go on.', `note: Influence: it doesn't work (100 vs ${r.chance}%).`, 'npc: No.', 'note: You give: gold coin', 'note: Ada thinks the worse of you.'
+    ], 'Tess gives Ada gold coin.', true], 18, 0, 'lost']);
+    expect(r.read).toEqual([18, 0, r.skill, false]);
 });
 
 test('a game keeps where each person\'s pointer is, their scratch and everything said; and the person, who\'s put at their place once its map\'s in play', async ({page}) => {
@@ -186,7 +320,7 @@ test('a game keeps where each person\'s pointer is, their scratch and everything
         return [data.talks, [back.x, back.y, back.persona], talk.lines.length, talk.from, talk.options.map(o => o.say), g.allPiecesOf('person').length - before];
     });
     expect(r[0]).toEqual({ada:{
-        node:'waiting', scratch:{greeted:1, mood:'glad'}, talks:1, attitude:0, askedAt:null, joined:false,
+        node:'waiting', scratch:{greeted:1, mood:'glad'}, talks:1, been:{hello:1, work:1, waiting:1}, attitude:0, askedAt:null, joined:false,
         transcript:[
             {by:'npc', pc:expect.any(Number), name:'Ada', text:'Hello, Tess.', at:1},
             {by:'pc', pc:expect.any(Number), name:'Tess', text:'Any work?', at:1},
@@ -230,6 +364,39 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     expect((await lines()).length).toBe(8);
     await button(page, CLOSE).click();
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+});
+
+test('in the conversation, what can\'t be said is off, with why, its number\'s key too; a check says how likely it is; and what came of what\'s said is under it, in small, there and in the Personae tab, and after a load', async ({page}) => {
+    await playWith(page, HIRED, TRADER);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore();
+        c.inventory = {items:[]};
+        g.giveItem(c, g.makeItem('gold_coin', 11));
+    });
+    const options = page.locator('[data-say]').filter({visible:true}),
+        lines = () => page.locator('.myt-ConverseDialog .myt-PlainText:not(.hc-Btn)').filter({visible:true}).allTextContents();
+    await page.keyboard.press('d'); // (east: into her)
+    const chance = await page.evaluate(() => hc.app.game.checkChance(hc.app.game.getPlayerCore(), 'influence', 0));
+    await expect(options).toHaveText([
+        '1. Here\'s 10 gold.', '2. Take these. (Needs 2 rocks)', '3. Trust me. (She\'s met you 1 time.)', `4. Go on. (Influence, ${chance}%)`,
+        '5. Look, a lock. (You can\'t use Lockpicking)'
+    ]);
+    expect(await options.evaluateAll(els => els.map(el => el.classList.contains('disabled')))).toEqual([false, true, true, false, true]);
+    await options.nth(1).click({force:true});
+    await page.keyboard.press('3');
+    expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Well?']);
+    await page.keyboard.press('1');
+    const said = ['Tess: Here\'s 10 gold.', 'Ada: That\'ll do.', 'You give: 10 gold coins', 'Ada thinks the better of you.'];
+    await expect.poll(lines).toEqual(['Ada', 'Day 1.001', 'Ada: Well?', ...said]);
+    await button(page, CLOSE).click();
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        hc.view.draw();
+    });
+    await page.keyboard.press('h');
+    await page.keyboard.press('p');
+    await expect(page.locator('[data-said]').filter({visible:true})).toHaveText(['Ada: Well?', ...said]);
 });
 
 test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talked to, and what was said in its conversations, not the rest of yours\'', async ({page}) => {
@@ -358,8 +525,8 @@ test.describe(OWN, () => {
         expect(r.old).toEqual([1, true, true]);
         expect(r.options).toEqual(['I\'ve things that need mending.', 'What have you to sell?', 'Who are you?', 'What\'s under the mountain?']);
         expect(r.says).toMatch(/^Hargrim\./);
-        expect(r.about).toEqual([{close:false, open:null}, ['I\'ve things that need mending.', 'What have you to sell?', 'What\'s under the mountain?']]);
-        expect(r.opens).toEqual([{close:true, open:'work'}, {close:true, open:'shop'}]);
+        expect(r.about).toEqual([{close:false, over:false, open:null}, ['I\'ve things that need mending.', 'What have you to sell?', 'What\'s under the mountain?']]);
+        expect(r.opens).toEqual([{close:true, over:false, open:'work'}, {close:true, over:false, open:'shop'}]);
         // A step into him is his conversation; asked, his work opens, and from that the Inventory's his counter's
         await page.evaluate(() => hc.app.stepInto(core, smith.x, smith.y));
         await page.locator('[data-say]').filter({visible:true, hasText:'I\'ve things that need mending.'}).click();
@@ -400,7 +567,7 @@ test.describe(OWN, () => {
             done(out);
         })));
         expect(r).toMatchObject({bars:1, boards:0, who:['Bess', true], buys:['food', 'drink'], food:true, drink:true});
-        expect(r.far).toEqual([['What\'s to eat and drink?', 'Who\'s looking for work?'], {close:false, open:null}, 'It\'s all on the bar. Come up to it and see.']);
+        expect(r.far).toEqual([['What\'s to eat and drink?', 'Who\'s looking for work?'], {close:false, over:false, open:null}, 'It\'s all on the bar. Come up to it and see.']);
         expect(r.about).toEqual([6, expect.stringMatching(/^A hunter\./)]);
         expect(r.near).toEqual([true, ['What\'s to eat and drink?', 'Who\'s looking for work?']]);
         // Asked from there: the conversation closes, and the Inventory opens at the bar
@@ -453,13 +620,42 @@ test.describe(OWN, () => {
         await expect(page.getByText(/^You awake from a deep sleep/).filter({visible:true})).toBeVisible();
         await page.keyboard.press('Enter');
         await expect(page.locator('[data-say]').filter({visible:true})).toHaveText(['1. Who are you?', '2. Where am I?']);
-        for (const say of ['Who are you?', 'What do you want of me?', 'I\'ll find it.']) {
+        // (Enter again doesn't close it, with something to say)
+        await page.keyboard.press('Enter');
+        // By the keyboard: Tab to what's to be said, and Enter says it, but doesn't then close it
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Tab');
+        await page.keyboard.press('Enter');
+        await expect(page.getByText(/^Zem: The town, we call it/).filter({visible:true})).toBeVisible();
+        await page.keyboard.press('Enter');
+        expect(problems.pageErrors).toEqual([]);
+        for (const say of ['And who are you?', 'What do you want of me?', 'I\'ll find it.']) {
             await page.locator('[data-say]').filter({hasText:say}).click();
         }
+        // (Where it is, and the lantern: there to be read, till it's closed)
+        await expect(page.getByText(/^Zem: North-west of the square.*take the lantern/).filter({visible:true})).toBeVisible();
+        await expect(page.locator('[data-say]').filter({visible:true})).toHaveText([
+            '1. Where\'s the cave again?', /^2\. Could you spare something for the road\? \(Influence, \d+%\)$/
+        ]);
+        await page.keyboard.press('Escape');
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
-        expect(await page.evaluate(() => hc.app.game.talks.zem.transcript.at(-1).text)).toMatch(/take the lantern/);
         expect(await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => e.why)]))
             .toEqual([['Find the cave north of town'], ['Zem, an elder of the town, asked you to find the cave.', '']]);
         await expect(page.getByText(T('log-quest', 'Find the cave north of town'))).toBeVisible();
+    });
+    
+    test('sent off to find the cave, you can ask Zem for something for the road (12-30): an Influence check, once; gold and bandages if it works', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done([0, 0.999].map(roll => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = g.getPlayerCore(), zem = g.personaPiece('zem'), options = () => g.talkView(c, zem).options.map(o => o.say),
+                say = text => g.playerSay(c, zem, g.talkView(c, zem).options.find(o => o.say === text).index),
+                had = () => [g.countOf(c, 'gold_coin'), g.countOf(c, 'bandage')], before = had();
+            g.combatRoll = () => roll;
+            g.playerTalk(c, zem);
+            for (const text of ['Where am I?', 'And who are you?', 'What do you want of me?', 'I\'ll find it.', 'Could you spare something for the road?']) say(text);
+            return [had().map((n, i) => n - before[i]), options(), g.talks.zem.node, g.talks.zem.been.who];
+        })))));
+        expect(r).toEqual([[[15, 2], ['Where\'s the cave again?'], 'away', 1], [[0, 0], ['Where\'s the cave again?'], 'away', 1]]);
     });
 });

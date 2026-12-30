@@ -35,8 +35,8 @@
     Healing that heals critical wounds: First Aid (one wound at a time, of a type its
     item treats: see SkillUses.js; a critical success makes a critical wound a wound, a
     fumble a wound critical, or a critical one worse: see setCritical, worsenWound) and
-    holy water (its heals' "crit": see ItemKinds.js, Damage.isAmount); nothing else. A lower max (drink, say) never kills a piece: it keeps a hundredth of a
-    point, at least (see syncHp). */
+    holy water (its heals' "crit": see ItemKinds.js, Damage.isAmount); nothing else. A lower max
+    (drink, say) never kills a piece: it keeps a hundredth of a point, at least (see syncHp). */
 (pkg => {
     'use strict';
     

@@ -2,18 +2,18 @@
     
     A piece of yours repairs something it carries that's worn (anywhere in what it carries,
     equipped or not: playerRepair, for the repairCost rule's action points), with the
-    skill for it (repairSkillOf): Leatherworking for what's of leather (Maynard, 12-28), Weaponsmithing for a weapon, Armorsmithing for armor or a
-    shield, Tinkering for a digging tool, and all the rest (Maynard, 12-23: a lantern, a
-    flask, a ring, a pack); only if it can use that skill (Maynard, 12-20:
-    they can't be used untrained, see skills.json5; untrained, it isn't offered it: see
-    InventoryControl). A try is a check (see SkillUses.skillCheck)
-    against the repair's difficulty: the next condition up's (items.json5's
-    itemConditions' repair), and on a success it's at that condition's least (fair 60 to
-    good 75; poor 30 to fair 50). Away from a workshop, each try uses up a repair kit for
-    the skill (an item whose kind's repairKit it is: a weaponsmith's kit...), and it goes
-    only as far as good; next to a workshop (a fixture whose workshop has the skill: a
-    forge), it needs no kit, and goes all the way: from broken, and up to perfect (the
-    conditions whose repair says workshop). Only a success earns XP. Logged, and shown. */
+    skill for it (repairSkillOf): Leatherworking for what's of leather (Maynard, 12-28),
+    Weaponsmithing for a weapon, Armorsmithing for armor or a shield, Tinkering for a digging
+    tool, and all the rest (Maynard, 12-23: a lantern, a flask, a ring, a pack); only if it can
+    use that skill (Maynard, 12-20: they can't be used untrained, see skills.json5; untrained,
+    it isn't offered it: see InventoryControl). A try is a check (see SkillUses.skillCheck)
+    against the repair's difficulty: the next condition up's (items.json5's itemConditions'
+    repair), and on a success it's at that condition's least (fair 60 to good 75; poor 30 to
+    fair 50). Away from a workshop, each try uses up a repair kit for the skill (an item whose
+    kind's repairKit it is: a weaponsmith's kit...), and it goes only as far as good; next to a
+    workshop (a fixture whose workshop has the skill: a forge), it needs no kit, and goes all
+    the way: from broken, and up to perfect (the conditions whose repair says workshop). Only a
+    success earns XP. Logged, and shown. */
 (pkg => {
     'use strict';
     
@@ -82,8 +82,10 @@
         
         /*  Why piece p can't repair item id (see above): '' if it can, else 'over',
             'player', 'missing', 'unworn' (it doesn't wear), 'whole' (it's as good as it
-            gets), 'untrained' (it can't use the skill for it: Maynard, 12-20), 'workshop' (the next condition takes a workshop, and there's none next to
-            it, nor has it a trait to do without: see Traits.js, masterly), 'nokit' (no kit for it, and no workshop) or 'ap'. */
+            gets), 'untrained' (it can't use the skill for it: Maynard, 12-20), 'workshop' (the
+            next condition takes a workshop, and there's none next to it, nor has it a trait to
+            do without: see Traits.js, masterly), 'nokit' (no kit for it, and no workshop) or
+            'ap'. */
         repairProblem: function(p, id) {
             const it = p?.owner === 'player' ? this.findItem(p, id)?.item : null,
                 odds = this.repairOdds(p, id);
@@ -97,7 +99,8 @@
             skill (see repairOdds); on a success, it's at the next condition's least. Away
             from a workshop, a kit is used up either way (but failing, with a trait for it: see
             Traits.js, thrifty). A weapon brought to perfect may be keen (hones: see
-            Durability.keenDamage). Only a success earns XP. Logged, and shown. Returns whether it tried. */
+            Durability.keenDamage). Only a success earns XP. Logged, and shown. Returns whether
+            it tried. */
         playerRepair: function(p, id) {
             return this.doAction(p, !this.repairProblem(p, id), () => this.repairCost(p), () => {
                 const {item} = this.findItem(p, id),

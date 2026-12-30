@@ -3,9 +3,8 @@
     
     /*  The board's modes: what the selected piece is choosing a cell (or a piece) for on
         the board, one at a time (V.mode: {id, ...its own}, or null: see View.js), started
-        from the piece's menu (see App.js: menuItems) or Throw, and
-        ended by Esc, by a click, or by another starting. Each is here by its id, with what
-        it does:
+        from the piece's menu (see Menus.js: items) or Throw, and ended by Esc, by a click,
+        or by another starting. Each is here by its id, with what it does:
             status(sel, mode)    what the status line says while it's on (see StatusText.js)
             cells(sel, mode)     the cells it can choose, [{x, y}], shown on the board as
                                  moves, the selected piece's own cell under them (see
@@ -13,13 +12,12 @@
             click(sel, c, mode)  a click on cell c: the mode's over first (it may start
                                  another, or go on, as Shovel does); true if the piece did
                                  something (see GameView.afterTurn), else false
-        sel is the selected piece; mode, V.mode as it is (or was, for click). Four are a
-        choice in a menu beside the board rather than of a cell (menu: a click on the board
-        just ends them): what to do to a fixture (useChoice, {x, y}: see App.js,
-        makeActionMenu), what to throw (throwChoice: see makeThrowMenu), which god to
-        pray to (prayChoice: see makePrayMenu; Maynard, 12-20) and which of your pieces to
-        select (partyChoice; Maynard, 12-26), or what one does by itself (orderChoice; 12-29): see
-        App.js, HUD_MENUS.
+        sel is the selected piece; mode, V.mode as it is (or was, for click). Five are a
+        choice in a menu rather than of a cell (menu: a click on the board just ends them;
+        see Menus.js, CHOICES): what to do to a fixture (useChoice, {x, y}), what to throw
+        (throwChoice), which god to pray to (prayChoice; Maynard, 12-20), which of your pieces
+        to select (partyChoice; Maynard, 12-26) and what one does by itself (orderChoice;
+        Maynard, 12-29).
         
         So a new mode is an entry here, a way to start it, and anything it draws of its own
         (see Render.js: a jump's colors and ghost, attack's range and label,
@@ -71,7 +69,7 @@
         },
         
         // Attack: what the selected piece attacks, in reach, or throwing (throwingId: what
-        // it's throwing, see App.js, Throw), shooting, in range. Over a target, how it would
+        // it's throwing, see Menus.js, startThrow), shooting, in range. Over a target, how it would
         // be attacked, how likely to hit, and for how much (see Attacks.js): an enemy, a
         // solid or a fixture (see Attacks.thingAt), or throwing, a cell with nothing in it.
         attack:{
@@ -105,11 +103,8 @@
                 return false;
             }
         },
-        useChoice:{menu:true},
-        throwChoice:{menu:true},
-        prayChoice:{menu:true}, // (which god to pray to: see App.js, Pray)
-        partyChoice:{menu:true}, // (which of your pieces to select: see App.js, HUD_MENUS)
-        orderChoice:{menu:true}, // (what a follower does by itself: likewise)
+        // (Each a choice in a menu: see above, and Menus.js)
+        useChoice:{menu:true}, throwChoice:{menu:true}, prayChoice:{menu:true}, partyChoice:{menu:true}, orderChoice:{menu:true},
         
         // Dig: the ground on the selected piece's cell or next to it (see Digging.js). Over
         // a cell it can dig, how likely it is to hit, what it does, and how much is left of

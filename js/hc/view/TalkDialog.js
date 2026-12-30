@@ -42,8 +42,10 @@
         
         
         // Methods /////////////////////////////////////////////////////////////
-        /** @private Takes everything out of it, to be made again. */
+        /** @private Takes everything out of it, to be made again. (Focus in there goes to the
+            dialog, or it would to its Close, for Enter to press.) */
         _clear: function() {
+            if (this._container.getIDE().contains(document.activeElement)) this.getIDE().focus({preventScroll:true});
             for (const view of [...this._container.getSubviews()]) view.destroy();
         },
         

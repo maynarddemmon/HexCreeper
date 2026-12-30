@@ -18,7 +18,8 @@
     there's a bridge (bridgeTable; bridgeChance % of where one crosses a tube, so long as the
     way from the start to the end takes jumpsMin jumps); and brokenBridges wide ones, three
     across, each with bridges whose middles have fallen in (brokenBridgeTable): out onto
-    what's left of one, and jump. None cuts anything off from one who can jump (see PassagesPlan.planChasms).
+    what's left of one, and jump. None cuts anything off from one who can jump (see
+    PassagesPlan.planChasms).
     
     On the floor: crystals (crystalTable; crystalFrequency per 1000 cells) in its corners;
     patches of a surface (surfaceTable), none of them the only way through; features and

@@ -501,6 +501,34 @@ test('exploring goes out of its way for gold it sees, within exploreDetour steps
     expect(await page.evaluate(() => hc.app.game.groundAt(-4, 0))).toBeFalsy();
 });
 
+test('exploring, it doesn\'t go in and out of sight of a creature generator for ever (12-30), for what lies there, which it doesn\'t collect while the generator\'s in sight: it goes on elsewhere', async ({page}) => {
+    // A tunnel: a generator (which makes nothing) just out of sight to the east, the end of
+    // it, with gold this side of it, and more to see to the west
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), R = g.visionOf(c);
+        hc.cfg.VISION.fog = true;
+        g.tickSpawners = () => {};
+        for (let x = -40; x <= R + 3; x++) {
+            for (const y of [-1, 0, 1]) {
+                if (y || x > R + 1) g.gameMap.terrain.set(g.key(x, y), g.makeWall(x, y, 'boulder'));
+                if (x > -R) g.gameMap.seenCells.add(g.key(x, y));
+            }
+        }
+        g.world.changed();
+        g.gameMap.fixtures.set(g.key(R + 1, 0), g.makeFixture(R + 1, 0, 'creeper_fissure'));
+        g.removeKind(c, 'gold_coin', Infinity);
+        g.addItem(g.groundAt(4, 0, true), g.makeItem('gold_coin', 7), true);
+    });
+    const off = () => page.evaluate(() => hc.hexDist(hc.app.game.getPlayerCore(), {x:0, y:0}));
+    // Off for the gold, it stops as the generator comes into view
+    await page.keyboard.press('o');
+    await expect(status(page, 'Stopped: an enemy came into view.')).toBeVisible({timeout:10000});
+    expect(await off()).toBe(1);
+    // From there it leaves the gold be, and goes on to what's not been seen
+    await page.keyboard.press('o');
+    await expect.poll(off, {timeout:10000}).toBeGreaterThan(12);
+});
+
 // A line of holes across the board at x = 3, all of it seen, the far side of it too, in
 // sight or not; your core alone at (0, 0), with 2 points a turn, a jump exhausting it for 1
 const acrossChasm = (page, {ends = 32} = {}) => page.evaluate(ends => {

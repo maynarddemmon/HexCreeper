@@ -79,12 +79,13 @@
     pkg.expr = {
         /*  Compiles src into a function of a scope, {value(name), call(name, args)}, that
             evaluates it. names and functions are the names it may use. Throws an Error that
-            says what's wrong if src isn't an expression or uses another name. The function's
-            paths are the paths src reads, each a list of names (['scratch', 'told']; a name
-            alone too, ['turn']), for whoever checks them. */
+            says what's wrong if src isn't an expression or uses another name. For whoever checks
+            them, the function has paths, the paths src reads, each a list of names (['scratch',
+            'told']; a name alone too, ['turn']), and calls, the functions it calls, each [its
+            name, its arguments] (a string's what it is, an id say; anything else null). */
         compile: (src, names, functions) => {
             if (typeof src !== 'string') throw new Error('An expression must be a string');
-            const tokens = tokenize(src), paths = [];
+            const tokens = tokenize(src), paths = [], calls = [];
             let pos = 0, scope;
             
             const peek = () => tokens[pos],
@@ -139,11 +140,16 @@
                                 throw new Error(`Unknown function "${t.value}" at ${t.at}`);
                             }
                             pos++;
-                            const args = [];
+                            const args = [], said = [];
                             if (!isOp(')')) {
-                                do args.push(ternary()); while (isOp(',') && ++pos);
+                                do {
+                                    const at = pos;
+                                    args.push(ternary());
+                                    said.push(pos === at + 1 && tokens[at].type === 'str' ? tokens[at].value : null);
+                                } while (isOp(',') && ++pos);
                             }
                             expect(')');
+                            calls.push([t.value, said]);
                             return () => scope.call(t.value, args.map(a => a()));
                         }
                         if (!names.includes(t.value)) {
@@ -180,20 +186,19 @@
                     scope = was;
                 }
             };
-            fn.paths = paths;
-            return fn;
+            return Object.assign(fn, {paths, calls});
         },
         
         /*  Compiles text with expressions in it, each in braces ("{min(n, 50)}/50 mL"), into
             a function of a scope (see compile) that gives the text with what each comes to in
-            its place (a number to one decimal place at most). Its paths are all theirs.
-            Throws as compile does. */
+            its place (a number to one decimal place at most). Its paths and calls are all
+            theirs. Throws as compile does. */
         template: (text, names, functions) => {
             if (typeof text !== 'string') throw new Error('Text must be a string');
             const parts = text.split(/\{([^{}]*)\}/).map((part, i) => i % 2 ? pkg.expr.compile(part, names, functions) : part),
                 shown = v => typeof v === 'number' ? String(Math.round(v * 10) / 10) : String(v),
                 fn = s => parts.map(part => typeof part === 'string' ? part : shown(part(s))).join('');
-            fn.paths = parts.flatMap(part => typeof part === 'string' ? [] : part.paths);
+            for (const what of ['paths', 'calls']) fn[what] = parts.flatMap(part => part[what] ?? []);
             return fn;
         }
     };

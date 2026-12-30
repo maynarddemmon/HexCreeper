@@ -1,7 +1,7 @@
 /*  Signs: the boards on a signpost, or on any kind of fixture that has "signs" (Maynard,
     12-24; a module included in Game). A list, of the kind's own (none: []), or of each
     fixture's (f.signs, from a layout's legend or a map file's "fixtures": see LayoutKit.js
-    and Fixtures.parsePlacedFixtures), each
+    and FixtureKinds.js, parsePlacedFixtures), each
       {"text", "orientation", "height", "color"}
     text         what it says, TEXT_MOST characters at the most (the rest is cut, with a
                  warning);

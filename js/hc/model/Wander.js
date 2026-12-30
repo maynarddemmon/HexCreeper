@@ -27,8 +27,9 @@
     about are in the way, for this, as walls are; your own pieces aren't, nor is anybody
     walking by. (A corner's fine: it's out of
     the way.) One who finds itself in a doorway, on a bridge, next to a door or across
-    the way moves at once, somewhere near if it can. Nobody sets off on a walk with a piece of yours ALOOF hexes or less from them
-    (they don't walk off as you come up to talk), but they shift about all the same.
+    the way moves at once, somewhere near if it can. Nobody sets off on a walk with a piece of
+    yours ALOOF hexes or less from them (they don't walk off as you come up to talk), but they
+    shift about all the same.
     
     What they do goes by the map's seed, who they are and the turn (see Game.rngFor), so a
     game goes the same way again. Only in the maps in play (see Game.liveMaps): while

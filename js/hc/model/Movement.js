@@ -296,10 +296,10 @@
         },
         
         /*  Jumps piece p to (x, y), if it can (jumpCells, with drops if given; an enemy won't
-            land where it could well die: see Risks.riskAt). It lands on the tiles there, and is exhausted for the
-            jumpExhaustion rule's turns more (see Effects.js); dropping more than a step, it
-            takes the fall's damage (see jumpDamage), logged. (Its action is the caller's to
-            spend.) */
+            land where it could well die: see Risks.riskAt). It lands on the tiles there, and is
+            exhausted for the jumpExhaustion rule's turns more (see Effects.js); dropping more
+            than a step, it takes the fall's damage (see jumpDamage), logged. (Its action is the
+            caller's to spend.) */
         jumpPiece: function(p, x, y, drops = false) {
             let done = false;
             const to = this.jumpCells(this.boardView(p.owner !== 'player' ? p : null, true), p.id, false, drops)
@@ -446,17 +446,17 @@
         // ---- Teleporters ----
         /*  Piece p of yours steps into (x, y), if that's a teleporter next to it (see
             Teleporters.js): it goes through, alone (or with what's linked below it and
-            close to it, if the teleporter carries that too; its links stay, however far: Maynard, 12-25), to
-            where it lands, if it has the points for the step
-            (onto the teleporter's floor) and isn't overloaded, and somewhere will do.
-            Returns null if (x, y) isn't a teleporter next to it (a step there is something
-            else), or whether it went (not if it's off: a wall). To another map, that map is
-            made first if it isn't in play yet (see Game.mapFor), and becomes the current
-            one (the piece's: see Game.Maps in play). The map is made round the destination
-            first (see Sight.lookouts), so what's there is known. Kept as teleported, for the
-            view (see takeTeleported). An open altar is one too (Maynard, 12-20: see
-            Prayer.portalAt), for an action, to beside the altar it opens onto, if that's
-            sanctified (else the way's closed, said so: see Prayer.farSanctified). */
+            close to it, if the teleporter carries that too; its links stay, however far:
+            Maynard, 12-25), to where it lands, if it has the points for the step (onto the
+            teleporter's floor) and isn't overloaded, and somewhere will do. Returns null if (x,
+            y) isn't a teleporter next to it (a step there is something else), or whether it
+            went (not if it's off: a wall). To another map, that map is made first if it isn't
+            in play yet (see Game.mapFor), and becomes the current one (the piece's: see
+            Game.Maps in play). The map is made round the destination first (see
+            Sight.lookouts), so what's there is known. Kept as teleported, for the view (see
+            takeTeleported). An open altar is one too (Maynard, 12-20: see Prayer.portalAt), for
+            an action, to beside the altar it opens onto, if that's sanctified (else the way's
+            closed, said so: see Prayer.farSanctified). */
         teleportStep: function(p, x, y) {
             const t = p?.owner === 'player' ? this.teleporterAt(x, y) ?? this.portalAt(x, y) : null,
                 i = t ? this.neighbors(p.x, p.y).findIndex(([nx, ny]) => nx === x && ny === y) : -1;

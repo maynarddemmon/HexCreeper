@@ -31,9 +31,9 @@
     liquid still running or drying: a cell joins when liquid's put on it in play (see
     Terrain.addToMix: poured, bled, left by a fixture) or runs onto it, or the ground next
     to it changes (a wall broken: see settleAround); it leaves once it gives less than
-    SETTLED in a turn and nothing on it dries (or no liquid's left). What a generator lays down still (streams,
-    mud: see Terrain.makeGround, MapCells.setSurface) never runs or dries, and takes in what
-    runs onto it; its pools run, lying level in their basins.
+    SETTLED in a turn and nothing on it dries (or no liquid's left). What a generator lays down
+    still (streams, mud: see Terrain.makeGround, MapCells.setSurface) never runs or dries, and
+    takes in what runs onto it; its pools run, lying level in their basins.
     
     Running water (stage 4c: see claude/terrain-stage4c-running-water.md)
     A map has buffers (GameMap.buffers, from its file's "buffers": {name:{fluid:mL}}, saved

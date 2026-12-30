@@ -120,9 +120,9 @@
             return does ? i18n('status-gas', name, share, does) : i18n('status-gas-only', name, share);
         }), game.chokingAt(x, y) ? i18n('status-choking', Math.round(game.breathableAt(x, y)), Math.round(100 * game.chokingAt(x, y).suffocation) / 100) : ''),
         
-        /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor (see Heat.js), where
-            a piece could stand: what each does a turn, before any resistance, a line each; ''
-            if it's none of them. */
+        /*  How hot it is on cell (x, y), beside lava, how cold, on ice, and how foul, in ichor
+            (see Heat.js), where a piece could stand: what each does a turn, before any
+            resistance, a line each; '' if it's none of them. */
         heatText = (x, y) => statusLines(...(game.isOpen(x, y) ? game.heatOn(x, y) : []).map(h => {
             const n = h.scale * h.times * Object.values(h.hurts).reduce((m, v) => m + pkg.Damage.amountOf(v).max, 0);
             return n > 0 ? i18n('status-' + h.how, h.name, Math.round(n * 100) / 100) : '';

@@ -26,9 +26,9 @@
         a current   one that could sweep it over the brink of a hole (see
                     Swimming.currentOn): lethal
         heat        what a hot liquid beside it does, or ice it's on, or a film of ichor
-                    (see Heat.js): at the turn's end, and kept apart (heat), since it's little enough to go through for a while:
-                    your pieces' routes go round it if that isn't much further (HEAT_STEPS),
-                    and it doesn't stop them, nor followers
+                    (see Heat.js): at the turn's end, and kept apart (heat), since it's little
+                    enough to go through for a while: your pieces' routes go round it if that
+                    isn't much further (HEAT_STEPS), and it doesn't stop them, nor followers
         the wind    a steady one's shove at the turn's end, over a ledge or into a hole; an updraft,
                     which drops what stays on it: lethal (see Winds.windRisk)
         slipping    the chance it slips there (see Prone.slipChanceAt) times what standing
@@ -53,7 +53,7 @@
             Swimming.liquidOn; or null), harms (whether that hurts what's in it), slip (how
             slick it is: see Prone.slipAt), air (whether there's a gas), harm (a harm fixture),
             cuts (whether its surface does), wind (whether there's one, or an updraft), hot
-            (whether what's on it could be: see Heat.heatOn), charged (whether a fixture that
+            (whether there's heat or cold on it: see Heat.heatOn), charged (whether a fixture that
             discharges is near enough)}. As the board is now: each cell's looked at once, till
             what's on the board or in the air changes (see World.version, airs). */
         hazardsAt: function(x, y) {
@@ -70,7 +70,7 @@
                     charged = this.dischargesNear(x, y, d => d.range).length > 0;
                 retval = !(lies || air || harm || wind || cuts || hot || charged) ? null : (harms => ({
                     liquid:lies ? this.liquidOn(x, y) : null, harms, slip:lies ? this.slipAt(x, y) : 0,
-                    air, harm, cuts:!!cuts, wind, hot:hot || harms, charged
+                    air, harm, cuts:!!cuts, wind, hot, charged
                 }))(lies && this.liquidHarms(x, y));
                 c.cells.set(k, retval);
             }
@@ -138,7 +138,8 @@
             }
             const slip = at.slip > 0 ? this.slipChanceAt(p, x, y, at.slip) : 0;
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);
-            const hot = at.hot ? this.heatOn(x, y, p) : [],
+            // (With no heat there, all heatOn has is the foul footing)
+            const hot = at.hot ? this.heatOn(x, y, p) : at.harms ? this.foulOn(x, y, p) : [],
                 heat = hot.length ? this.expectedHarm(p, hot) : 0;
             if (enter + stay + heat >= this.hpOf(p)) lethal = true;
             return enter || stay || heat || ap || lethal ? {enter, stay, heat, ap, lethal} : NONE;
@@ -213,8 +214,8 @@
             lethal to any of them; else its HP (stepping in and ending a turn there) times
             hpSteps, steps an HP is worth (Infinity, if not given: they keep off where it
             would hurt them, as your pieces' Go to and Explore do, halting rather than take
-            damage: Maynard, 12-12; but for its heat, HEAT_STEPS an HP, at the most), and its action points as so many steps (of the first of
-            pieces' action cost). */
+            damage: Maynard, 12-12; but for its heat, HEAT_STEPS an HP, at the most), and its
+            action points as so many steps (of the first of pieces' action cost). */
         riskStepCost: function(pieces, {hpSteps = Infinity} = {}) {
             const risk = this.riskOf(pieces),
                 first = [].concat(pieces)[0],

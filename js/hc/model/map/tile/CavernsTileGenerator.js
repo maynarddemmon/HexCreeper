@@ -581,14 +581,14 @@
             bridges (rows of a bridgeTable kind, rolled from the seed), each straight across
             1 to bridgeSpan cells of a gap (a hole, or a stream's bed or pool with liquid on
             it, with no fixture or piece on it), across it rather than along it where it can
-            (the gap running further another way through its middle), from a bank (open ground that isn't a gap,
-            with no fixture on it) to a bank, each cell's deck from the height of the bank
-            behind it toward the one ahead (see FixtureKinds.js, ramp: the row's ends at its
-            banks' heights, so it rests on both, and its middle between, a ramp's facing its
-            lower end), no lower than the water under it, and no steeper than BRIDGE_STEEP
-            steps a cell; where walking round on dry ground (banks) is furthest, at least
-            BRIDGE_GAIN steps further than across (looked for BRIDGE_WALK steps out), or not
-            found at all; no two within BRIDGE_APART cells of each other.
+            (the gap running further another way through its middle), from a bank (open ground
+            that isn't a gap, with no fixture on it) to a bank, each cell's deck from the height
+            of the bank behind it toward the one ahead (see FixtureKinds.js, ramp: the row's
+            ends at its banks' heights, so it rests on both, and its middle between, a ramp's
+            facing its lower end), no lower than the water under it, and no steeper than
+            BRIDGE_STEEP steps a cell; where walking round on dry ground (banks) is furthest, at
+            least BRIDGE_GAIN steps further than across (looked for BRIDGE_WALK steps out), or
+            not found at all; no two within BRIDGE_APART cells of each other.
             Before those, where a stream's deadly to go into (lava: see CavernsCells.isDeadly;
             Maynard, 12-22), as many as it takes to join up what it, and the holes, cut
             off (see joinParts), as far across as JOIN_SPAN. */
@@ -738,9 +738,9 @@
         
         /*  Joins up the parts dry open ground ([[x, y]]) is in, with the shortest bridges
             that do: spanFrom(x, y, d) is the one from bank (x, y) the way d, {row, x, y (the
-            bank it comes to), low (how many of its banks are)...}, or null; lay(span) lays it, if it still can. Those of
-            JOIN_LEAST cells or more, or with a place; then, if any of them's still apart,
-            by way of smaller ones. */
+            bank it comes to), low (how many of its banks are)...}, or null; lay(span) lays it,
+            if it still can. Those of JOIN_LEAST cells or more, or with a place; then, if any of
+            them's still apart, by way of smaller ones. */
         joinParts: function(dry, spanFrom, lay) {
             const partOf = new Map(dry.map(([x, y]) => [x + ',' + y, -1])), parts = [], links = [];
             for (const [x0, y0] of dry) {
@@ -924,9 +924,10 @@
         // BRIDGE_RAMP, so it can't turn back into that rock; and if what it opens (not that
         // rock or the row) doesn't join its first rows to the cavern, a plain winding one
         // (see CavernsKit.approach) is laid too (Maynard, 12-11: it dead-ended in about half
-        // of games); and should that not join them either, the shortest way that does. Its row's a cell longer than its opening is wide if it's longer (its
-        // twin's whole: see Bridges.js), with rock in front of both its ends then. {x, y, from
-        // ([x, y], its first cell), dir (the way the row runs)}, or null for a junction.
+        // of games); and should that not join them either, the shortest way that does. Its
+        // row's a cell longer than its opening is wide if it's longer (its twin's whole: see
+        // Bridges.js), with rock in front of both its ends then. {x, y, from ([x, y], its first
+        // cell), dir (the way the row runs)}, or null for a junction.
         placeBridge: function(i, j, name, {length, longer = false, face, dir}) {
             const cavern = this.cavern(i, j);
             if (!cavern.size) return null;

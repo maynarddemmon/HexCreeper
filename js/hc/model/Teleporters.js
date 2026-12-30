@@ -17,16 +17,15 @@
     "map", another's; until a place is picked, it goes nowhere); carries: what goes,
     "alone" (the default: the piece goes alone) or "tree" (the piece, and what's linked below
     it that's close to it, keeping its shape as near as each can land: see
-    Movement.teleportStep; Maynard, 12-25: links don't break); switchable: whether a piece of yours next to it can
-    turn it on and off with Use (false by default: always on); on:
-    whether it's on to start with (true by default; only a switchable one can start off).
-    look: what it's like, for how it's drawn and what's said of it: "wind_up" or "wind_down"
-    (Maynard, 12-23, the Wind Caverns: "\"wind\" hexes that carry you up/down a level.
-    Essentially teleporters but with a different look"), or not given, a teleporter.
-    Off, a step into it does nothing (it's still a wall). Its cell is open floor:
-    nothing makes a solid, a hole or a fixture there, and nothing lands there (see
-    GameMap). Only your pieces use them, by a step (not Go to or Explore); to anything
-    else, they're walls. */
+    Movement.teleportStep; Maynard, 12-25: links don't break); switchable: whether a piece of
+    yours next to it can turn it on and off with Use (false by default: always on); on: whether
+    it's on to start with (true by default; only a switchable one can start off). look: what
+    it's like, for how it's drawn and what's said of it: "wind_up" or "wind_down" (Maynard,
+    12-23, the Wind Caverns: "\"wind\" hexes that carry you up/down a level. Essentially
+    teleporters but with a different look"), or not given, a teleporter. Off, a step into it
+    does nothing (it's still a wall). Its cell is open floor: nothing makes a solid, a hole or a
+    fixture there, and nothing lands there (see GameMap). Only your pieces use them, by a step
+    (not Go to or Explore); to anything else, they're walls. */
 (pkg => {
     'use strict';
     

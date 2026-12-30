@@ -313,8 +313,11 @@
         /*  A trait as the data has it, made usable ({type (or null), resistance, armor,
             immunities (by damage type), each or null; ranged: whether any has a range;
             attrs: the bases and adjustments it gives, as the data has them (see above),
-            {} for none; strikes, attack and leap (see above), each or null; what it can do (SUMS, 0 for none, FACTORS, null, and FLAGS); cost (0: it can't be bought), requires; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits: those it gives, a list}), or
-            null if it isn't, saying why in at (a Problems: see Check.js). */
+            {} for none; strikes, attack and leap (see above), each or null; what it can do
+            (SUMS, 0 for none, FACTORS, null, and FLAGS); cost (0: it can't be bought),
+            requires; boon (see Boons.parseBoon), or null; trained, favored: skill ids; traits:
+            those it gives, a list}), or null if it isn't, saying why in at (a Problems: see
+            Check.js). */
         parseTrait = (entry, id, at) => {
             const {resistance, armor, immunities} = entry,
                 attack = entry.attack === undefined ? null : parseAttack(entry.attack),
@@ -668,7 +671,8 @@
         },
         
         /*  What the traits with these ids train and favor, and the species with speciesId, if
-            given (see Characters.js): {trained:Set, favored:Set} of skill ids (favored ones are trained too). */
+            given (see Characters.js): {trained:Set, favored:Set} of skill ids (favored ones are
+            trained too). */
         traitSkills: function(ids, speciesId = null) {
             const trained = new Set(), favored = new Set();
             for (const t of [pkg.species.get(speciesId), ...ids.map(pkg.traitById)]) {
@@ -682,9 +686,9 @@
         },
         
         /*  The traits piece p has as it stands that give field (one of those it does something
-            with as it's done: strikes, fists, eats, corrodes, SUMS, FACTORS or FLAGS, see above), as the data has
-            them: its own, and those lent to it by whoever leads it, near enough (see
-            Boons.js), each once. */
+            with as it's done: strikes, fists, eats, corrodes, SUMS, FACTORS or FLAGS, see
+            above), as the data has them: its own, and those lent to it by whoever leads it,
+            near enough (see Boons.js), each once. */
         traitsWith: function(p, field) {
             const own = this.keptOf(p).with[field] ??= this.traitIds(p).map(pkg.traitById).filter(t => t[field]);
             let lent = null;

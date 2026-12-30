@@ -34,12 +34,12 @@
     point), as whole numbers, so small shares aren't lost.
     
     Stat points: each level up gives a piece the statPointsPerLevel rule's points to
-    spend on its stats (and skill points: see Skills.js) (piece.statPoints: {available, spent}, spent being all it has
-    spent in all); your character starts with the creationPoints rule's (Maynard, 12-18:
-    see Characters.makeCharacter). The character sheet spends them when you like (see
-    spendStatPoints), each point up a stat costing the statCost rule's (see
-    statPointCost: more the further above its base it goes); a stat can only go up by
-    them, never down (but at creation: see Characters.creationCost).
+    spend on its stats (and skill points: see Skills.js) (piece.statPoints: {available, spent},
+    spent being all it has spent in all); your character starts with the creationPoints rule's
+    (Maynard, 12-18: see Characters.makeCharacter). The character sheet spends them when you
+    like (see spendStatPoints), each point up a stat costing the statCost rule's (see
+    statPointCost: more the further above its base it goes); a stat can only go up by them,
+    never down (but at creation: see Characters.creationCost).
     
     What happens is kept in the combat log (Game.combatLog, the entries of the last
     logTurns rule's turns, not saved: Maynard, 12-19; nothing of a piece you can't see,
@@ -47,22 +47,22 @@
     'hit' (a, d, roll, chance, dmg), 'soak' and 'miss' (a, d, roll, chance), 'harm' (d,
     dmg: from a harm tile), 'destroyed' (d, linked: how many linked below it went too),
     'xp' (a, xp: in hundredths, skills: [[id, xp]], what each skill got), 'skill' (a,
-    skill, level: a skill up a level), 'level' (a, level), 'teleport' (a, carried: how many linked below it
-    went with it; see Movement.teleportStep), 'enter-map' (a, map: the name of the map it went into) and
-    'multikill' (count: the kills of one action, when more than
-    one).
-    a and d (attacker, defender) are who they were (see whoOf), so an entry still reads
-    the same once the piece is gone.
+    skill, level: a skill up a level), 'level' (a, level), 'teleport' (a, carried: how many
+    linked below it went with it; see Movement.teleportStep), 'enter-map' (a, map: the name of
+    the map it went into) and 'multikill' (count: the kills of one action, when more than one).
+    a and d (attacker, defender) are who they were (see whoOf), so an entry still reads the same
+    once the piece is gone.
     
     Action points: a piece acts (moves, attacks, swaps, detaches, attaches...) by spending
     them, the actionCost rule's an action (at least MIN_COST; a jump too, but it exhausts
-    the piece; a step onto dear going more: see moveCost), so only with that many. They're kept in hundredths (AP_UNIT a point), as
-    whole numbers, so they add up exactly. At the end of each turn, after the enemies',
-    every piece but an exhausted one (see Effects.js) gets back the apRecovery rule's points, up to its pool, the apPool rule's
-    (but at least a point, and an action, so everything can act). A new piece starts with
-    none (but your core starts a game with an action's). When an enemy first comes into your sight it gets the apInitiative
-    rule's points, how quick it is to notice you and act, and your pieces theirs too (once a
-    turn), up to their pools. The rules are of a piece's level and stats, not rounded. */
+    the piece; a step onto dear going more: see moveCost), so only with that many. They're kept
+    in hundredths (AP_UNIT a point), as whole numbers, so they add up exactly. At the end of
+    each turn, after the enemies', every piece but an exhausted one (see Effects.js) gets back
+    the apRecovery rule's points, up to its pool, the apPool rule's (but at least a point, and
+    an action, so everything can act). A new piece starts with none (but your core starts a game
+    with an action's). When an enemy first comes into your sight it gets the apInitiative rule's
+    points, how quick it is to notice you and act, and your pieces theirs too (once a turn), up
+    to their pools. The rules are of a piece's level and stats, not rounded. */
 (pkg => {
     'use strict';
     
@@ -298,8 +298,9 @@
             // (Each with what the surface it's on adds: see Terrain.surfaceAt; a's accuracy
             // with what standing higher adds, see highGroundAdj, and what being crowded with
             // a reach weapon takes, see Attacks.reachCrowdingAdj, and attacking from prone,
-            // see Prone.proneAttackAdj, or from the water, see Swimming.swimAttackAdj; and d's defense with what being flanked takes, see
-            // flanking, and lying prone adds, see Prone.proneDefenseAdj.)
+            // see Prone.proneAttackAdj, or from the water, see Swimming.swimAttackAdj; and d's
+            // defense with what being flanked takes, see flanking, and lying prone adds, see
+            // Prone.proneDefenseAdj.)
             const [ax, ay] = at?.a ?? [a.x, a.y],
                 [dx, dy] = at?.d ?? [d.x, d.y],
                 accuracy = at?.accuracy ?? this.accuracyOf(a, at?.attack),
@@ -443,9 +444,9 @@
         // ---- What stops damage (see Damage.js) ----
         /*  Piece p's armor against damage type type: its own (its profile's), its
             traits' (see Traits.js), what a shield next to it gives it (see
-            Attacks.sharedShield), what it has equipped (each its own: see Damage.valueOf), and, if that's more than 0, what its
-            skills with what it wears add (see Skills.wornBonuses). Less than 0, it takes
-            more. */
+            Attacks.sharedShield), what it has equipped (each its own: see Damage.valueOf), and,
+            if that's more than 0, what its skills with what it wears add (see
+            Skills.wornBonuses). Less than 0, it takes more. */
         armorFor: function(p, type) {
             // (Each times what its condition multiplies it by, rounded: see Durability.js; and
             // more, the better it's made: see Quality.js)
@@ -539,7 +540,8 @@
         },
         
         /** @private Attacker a's damage parts (with attack, and guard's extra: see
-            damageParts), each times guard's scale (a digging tool's, against what it's for: see guardOf), rounded. */
+            damageParts), each times guard's scale (a digging tool's, against what it's for: see
+            guardOf), rounded. */
         _scaledParts: function(a, attack, guard) {
             const s = guard.scale ?? 1, parts = this.damageParts(a, attack, guard.extra);
             return s === 1 ? parts : parts.map(d => ({
@@ -800,10 +802,10 @@
         },
         
         /*  Attacker a attacks piece d: a hit roll, then damage, less its armor (see above).
-            Another may take it (see guardedBy). With attack (see Attacks.attackOption), as that: reach, a throw or a shot (what's
-            shot lands by d, hit or miss, and what's thrown, hitting it; missing, a throw
-            lands astray: see Attacks.landingOf, spendMissile). Returns the pieces destroyed
-            (see damage), or [] if none. */
+            Another may take it (see guardedBy). With attack (see Attacks.attackOption), as
+            that: reach, a throw or a shot (what's shot lands by d, hit or miss, and what's
+            thrown, hitting it; missing, a throw lands astray: see Attacks.landingOf,
+            spendMissile). Returns the pieces destroyed (see damage), or [] if none. */
         strike: function(a, d, attack) {
             d = this.guardedBy(a, d);
             // (For a follower on the defensive, hit or not: see AutoFight.js)
@@ -886,7 +888,8 @@
         // ---- Levels ----
         // (What earns XP, and gives it: see Skills.js.)
         /*  Piece p goes up a level (or more) while its xp is at the xpToLevel rule's: its
-            stat points, skill points (see Skills.js), trait points (see TraitPoints.js) and max HP with it. */
+            stat points, skill points (see Skills.js), trait points (see TraitPoints.js) and max
+            HP with it. */
         levelUp: function(p) {
             const traitPoints = p.owner === 'player' ? this.traitPoints(p) : null;
             for (let need = this.xpRule('xpToLevel', p); need > 0 && p.xp >= need; need = this.xpRule('xpToLevel', p)) {

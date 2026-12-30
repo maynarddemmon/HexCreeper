@@ -96,7 +96,8 @@
                             name = game.itemLabel(it),
                             // (What's worn on a corpse has to be unequipped before it goes anywhere.)
                             onCorpse = it.equipped && holder !== p && !party,
-                            // (A fluid can't be taken or dropped: it's poured from one flask to another.)
+                            // (A fluid can't be taken or dropped: it's poured from one flask to
+                            // another.)
                             // (Nor is what's worn dropped, or transferred, below: it's unequipped
                             // first; what's in a hand is let go of.)
                             // (Viewing only, none)
@@ -150,7 +151,8 @@
                         const sells = carried && !party && !worn && !kind.fluid && !viewOnly && !!game.shopFor(p, it);
                         if (sells) actions.sell = why(game.sellProblem(p, it.id));
                         return {
-                            // (Its icon before its name: Maynard, 12-16, its type, which is its tooltip)
+                            // (Its icon before its name: Maynard, 12-16, its type, which is its
+                            // tooltip)
                             id:it.id, item:it, name, type:typeName(category), icon:game.inventoryIcon(it), stack:it.count > 1,
                             weight, volume, count:inside?.count ?? null,
                             // (What it carries that its stats are outside what it requires: in red;
@@ -173,7 +175,8 @@
                             autocollect:game.isCollecting(holder, it),
                             // (Worked out only for the card that's open: see RagdollList._actionsOf)
                             crafts:() => !carried || party || viewOnly ? [] : craftsOf(it),
-                            // (The kinds it goes on auto-collecting with none in it, by name: see Collect.js)
+                            // (The kinds it goes on auto-collecting with none in it, by name:
+                            // see Collect.js)
                             collects:game.kindsCollected(it).map(id => ({id, name:pkg.items.get(id).plural})),
                             fluid:kind.fluid || !!kind.inventory?.fluids, actions,
                             // (What wears: how worn, for the name's tooltip; see Durability.js)
@@ -273,7 +276,8 @@
                                 ...most.max > 0 ? [i18n('consume-heals', amount(most, '+'))] : [],
                                 ...Object.entries(hurts ?? {}).map(([t, v]) => [t, pkg.Damage.amountOf(v)]).filter(([, a]) => a.max > 0)
                                     .map(([t, a]) => i18n('consume-hurts', pkg.Damage.namesOf(t).wound, amount(a))),
-                                // (What it may give, and what it cures: Maynard, 12-23, see Ailments.js)
+                                // (What it may give, and what it cures: Maynard, 12-23, see
+                                // Ailments.js)
                                 ...game.dosesIn(kind, game.isLiquid(kind) ? game.liquidDose(kind) : kind.dose).flatMap(([k, doses]) => [
                                     ...game.infectChance(p, k) > 0 ? [i18n('consume-infects',
                                         Math.round(game.infectChance(p, k) * Math.min(1, doses)), pkg.effects.get(k.infects.effect).name.toLowerCase())] : [],

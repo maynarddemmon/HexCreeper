@@ -169,7 +169,8 @@
         
         /*  Whether item b can go in item a's stack (decaying near enough together: see
             Decayable.decayStacks; soaked so they're called the same, their liquid pooled:
-            see Absorbents.js; of the same hide: see Hides.js). (Two liquids mix instead: see addItem.) */
+            see Absorbents.js; of the same hide: see Hides.js). (Two liquids mix instead: see
+            addItem.) */
         stacksWith: function(a, b) {
             return a.kind === b.kind && !this.isLiquid(a) && this.itemKind(a).stack > 1 && a.name === undefined && b.name === undefined && a.hide === b.hide &&
                 !a.equipped && !b.equipped && !a.cooking && !b.cooking && this.decayStacks(a, b) && this.soakAdjective(a) === this.soakAdjective(b);
@@ -406,7 +407,8 @@
                 limits = this.inventoryLimits(holder),
                 there = this.liquidIn(holder);
             let retval = '';
-            // (A liquid's by its main fluid, Maynard, 12-15: blood with a little alcohol in it is blood)
+            // (A liquid's by its main fluid, Maynard, 12-15: blood with a little alcohol in it
+            // is blood)
             const main = this.isLiquid(it) ? this.mainFluid(it) : null,
                 of = main ? pkg.items.get(main) ?? {id:main} : k;
             // (A lamp takes what it burns, and nothing else: Maynard, 12-23, see Lamps.js)
@@ -457,6 +459,29 @@
                 weight:howMany(limits.weight - totals.weight, each),
                 volume:howMany(limits.volume - totals.volume, bulk)
             };
+        },
+        
+        /*  How many of item it holders, each in the last (your piece, its pack, a sack in
+            that: it goes in the sack), have room for by weight and volume: {weight, volume}.
+            One that has it already has room for it, and what's on an item (its pockets) isn't
+            in it. */
+        fitsIn: function(holders, it) {
+            const out = {weight:Infinity, volume:Infinity};
+            holders.forEach((holder, i) => {
+                const within = holders.slice(i + 1);
+                if (this.holdsItem(holder, it) || (holder.kind !== undefined && within[0]?.at)) return;
+                // (Packed once, whatever's in what: see itemVolume)
+                let packed = this.packsItems(holder), share = 1;
+                for (const x of within) {
+                    const packs = this.packsItems(x);
+                    share *= packed && packs ? 1 : this.itemKind(x).inventory?.volumeFactor ?? 1;
+                    packed ||= packs;
+                }
+                const limits = this.inventoryLimits(holder), totals = this.inventoryTotals(holder);
+                out.weight = Math.min(out.weight, howMany(limits.weight - totals.weight, this.itemWeight(it) / it.count));
+                out.volume = Math.min(out.volume, howMany(limits.volume - totals.volume, share * this.itemVolume(it, packed) / it.count));
+            });
+            return out;
         },
         
         /*  Why count of item it (all of it if not given) can't go in holder: '' if it can,
@@ -562,6 +587,17 @@
             return retval;
         },
         
+        /*  The items item it is in, in holder, the outermost first (a pack, then the sack in
+            it), or null if holder hasn't got it. */
+        itemsRound: function(holder, it) {
+            for (const x of holder.inventory?.items ?? []) {
+                if (x === it) return [];
+                const within = this.itemsRound(x, it);
+                if (within) return [x, ...within];
+            }
+            return null;
+        },
+        
         /*  How many items of the kind with id kind holder holds (at any depth): of a
             fluid, how many milliliters of it there are in its liquids. With hide (an id, or
             null for none), only those of it (see Hides.js). */
@@ -584,6 +620,23 @@
             }
             for (const it of holder.inventory?.items ?? []) {
                 if (taken < n) taken += this.removeKind(it, kind, n - taken, by, hide);
+            }
+            return taken;
+        },
+        
+        /*  Takes up to n items of the kind with id kind from piece p, to hand to somebody:
+            those it carries in something first, then those in its hands, or on it. What's in
+            them, but a liquid, p keeps (what it can't carry at its feet). Returns how many it
+            took. */
+        takeFrom: function(p, kind, n) {
+            const found = [];
+            let taken = 0;
+            // (Those in others of the kind before those they're in)
+            this.eachItem(p, (it, holder) => {if (it.kind === kind) found.unshift({it, holder});});
+            for (const {it, holder} of found.sort((a, b) => (a.holder === p) - (b.holder === p))) {
+                const got = taken < n ? this.useUp(p, holder, it, Math.min(n - taken, it.count)) : null;
+                taken += got?.count ?? 0;
+                for (const inner of got?.inventory?.items ?? []) if (!this.isLiquid(inner)) this.giveItem(p, inner);
             }
             return taken;
         },
@@ -831,11 +884,11 @@
         },
         
         /*  What's left of items, what piece p had, now it's dead: each of its plain bags,
-            clothes and gear (what its kind's tatters say, but for one that's well made, of a creature's hide, or has
-            a name) may be broken, what was in it or on it lying loose, and what they come to
-            is left: a rag for all that's cloth, a scrap or more for each that's leather or
-            metal (Maynard, 12-27: fewer things to look through, and scraps to make things of:
-            see Crafts.js). */
+            clothes and gear (what its kind's tatters say, but for one that's well made, of a
+            creature's hide, or has a name) may be broken, what was in it or on it lying loose,
+            and what they come to is left: a rag for all that's cloth, a scrap or more for each
+            that's leather or metal (Maynard, 12-27: fewer things to look through, and scraps to
+            make things of: see Crafts.js). */
         tearUp: function(p, items) {
             const rng = this.rngFor('tatters', p.id), loose = [], left = new Map();
             const empty = it => {

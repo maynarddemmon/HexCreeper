@@ -23,8 +23,9 @@
         };
     
     /*  Shown before a map starts: its description, and the seed its map is made from,
-        filled in with the map's seed or a random one. Start calls onStart(seed). Cancel (or closing it) calls onCancel. When
-        a game is under way, a note says starting will end it. */
+        filled in with the map's seed or a random one. Start calls onStart(seed). Cancel (or
+        closing it) calls onCancel. When a game is under way, a note says starting will end
+        it. */
     pkg.MapBrief = new JS.Class('MapBrief', pkg.ConfirmDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {

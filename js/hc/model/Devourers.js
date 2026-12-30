@@ -8,8 +8,8 @@
     loose, in a corpse, in a sack or whatever else is on the ground (what's in a chest is
     safe). What it eats is what's made of one of its of, materials' ids (environs.json5), or
     "metal", any that's a metal (coins too), or "ore", any that's an ore (counting only the
-    metal in it), and veins of it too, with nothing better about (see Veins.js); not what's liquid, burning (a torch), or about to
-    hatch.
+    metal in it), and veins of it too, with nothing better about (see Veins.js); not what's
+    liquid, burning (a torch), or about to hatch.
     
     It goes by smell, not by sight, so neither walls nor Stealth are any use (see preyOf):
     within smells hexes it knows of what it eats on the ground, and of those of your pieces
@@ -272,12 +272,12 @@
         },
         
         // ---- Where they come from ----
-        /*  Map m has just been made: the nests its file has (its def's nests, a list of {kind, count}, a
-            fixture kind's id: a creature generator, mostly, and how many) stand somewhere in it
-            (Maynard, 12-27: a black stalagmite on every cavern level; 12-28: two): out in the
-            open, so they're in nobody's way, NEST_FAR steps at least from where it's come
-            into, and NEST_APART hexes from each other, or as near that as there is. Returns
-            them. */
+        /*  Map m has just been made: the nests its file has (its def's nests, a list of {kind,
+            count}, a fixture kind's id: a creature generator, mostly, and how many) stand
+            somewhere in it (Maynard, 12-27: a black stalagmite on every cavern level; 12-28:
+            two): out in the open, so they're in nobody's way, NEST_FAR steps at least from
+            where it's come into, and NEST_APART hexes from each other, or as near that as there
+            is. Returns them. */
         placeNests: function(m) {
             const kinds = (m.def?.nests ?? []).flatMap(({kind, count}) => Array(count).fill(kind)), out = [];
             if (!kinds.length) return out;

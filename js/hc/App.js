@@ -10,11 +10,6 @@
         
         centerBtn, // on while the camera's following the selected piece (see follow)
         logShowBtn, // shows the combat log, where it is while it's hidden (see toggleLog)
-        pieceMenu,
-        actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
-        throwMenu = null, // the choice of what to throw (see Throw), while it's open
-        prayMenu = null, // the choice of a god to pray to (see Pray), while it's open
-        hudMenu = null,  // the choice under a button of the info panel's, while it's open (see HUD_MENUS)
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -22,7 +17,6 @@
         persistenceMgr, // The PersistenceManager.
         gameOverShown = false,
         settingsDialog,
-        characterSheet,
         mapsDialog,
         hireDialog,
         converseDialog,
@@ -32,7 +26,8 @@
         upDownSide = 0, // which side W and X go first, 0: left (Q, Z), 1: right (E, C); see stepUpDown
         
         autoPilot,      // your pieces doing things by themselves: Go to, Explore... (see AutoPilot.js)
-        inventory;      // the Inventory's workings, the character sheet's page (see InventoryControl.js)
+        menus,          // the menus beside the board and under the info panel's top line (see Menus.js)
+        characters;     // the character sheet, for a piece or a new game's character (see CharacterControl.js)
     
     const JSClass = JS.Class,
         
@@ -41,7 +36,7 @@
         
         {
             view:V,
-            IconBtn, ToggleIconBtn, WideView, Spacer, maps, InfoPanel, InfoPanel:{pieceName},
+            IconBtn, ToggleIconBtn, WideView, Spacer, maps, InfoPanel,
             dialogUtil:{openConfirmMsgDialog, openAckMsgDialog, openWhenClear, isAnyShowing},
             theme:{
                 spacing, padding,
@@ -50,8 +45,7 @@
             cfg:{
                 DATA_BASE_DIR, HEADER_HEIGHT, GITHUB_URL
             },
-            ICON_SEPARATOR, ICON_CANCEL, STORAGE_KEYS, formatAp, formatWeight, formatDepth,
-            statusText:{statusText, encumbranceWord}, logText:{logEntry, logKind, logName}
+            ICON_SEPARATOR, ICON_CANCEL, STORAGE_KEYS, statusText:{statusText}, logText:{logEntry, logKind}
         } = pkg,
         
         {game, draw} = V,
@@ -76,35 +70,18 @@
             }
         },
         
-        // The last character you created, to start the next from (see createCharacter) //
-        LAST_CHARACTER_KEY = STORAGE_KEYS.character,
-        lastCharacter = () => {
-            try {
-                return JSON.parse(localStorage.getItem(LAST_CHARACTER_KEY) ?? 'null');
-            } catch {
-                return null;
-            }
-        },
         /*  For tests (see tests/helpers.mjs: startGame): with hc.quickStart "true" in
             localStorage, a first visit without a save starts the default map straight away,
             without its brief or creating a character: with the last you created. */
         quickStart = () => {
             try {
-                return localStorage.getItem(STORAGE_KEYS.quickStart) === 'true' && lastCharacter() != null;
+                return localStorage.getItem(STORAGE_KEYS.quickStart) === 'true' && characters.last() != null;
             } catch {
                 return false;
             }
         },
         // The seed a new game in gameMap starts with: the map's, or a random one.
         mapSeed = gameMap => Number.isInteger(gameMap.seed) ? gameMap.seed : pkg.randomSeed(),
-        
-        rememberCharacter = ch => {
-            try {
-                localStorage.setItem(LAST_CHARACTER_KEY, JSON.stringify(ch));
-            } catch {
-                // Ignore.
-            }
-        },
         
         // Shows or hides the combat log (the combatLog preference, so it's kept).
         toggleLog = (on = !pkg.cfg.COMBAT_LOG) => {pkg.settings.set('combatLog', on);},
@@ -115,156 +92,10 @@
         LOG_LINES = 8,          // the combat log's height, at most, in lines (scrolled back for more)
         LOG_LINE_HEIGHT = 16,   // a line of it (see index.html's .hc-log)
         LOG_WIDTH = 360,
-        THROW_MENU_WIDTH = 200, // the menu of what to throw's (room for "(packed)")
         
-        /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
-            Character, Skills, Traits, Inventory, Quests and Personae, a tab each), at tab ('character', 'skills',
-            'traits', 'inventory', 'quests' or 'personae'): with stat points to spend, for levelling; its Inventory at the hex
-            at.hex, if given (see InventoryControl's options). */
-        openCharacter = (p, tab = 'character', at = {}) => {
-            // (The menu closes, if it's open, rather than show behind it.)
-            V.menuOpen = false;
-            draw();
-            characterSheet ??= new pkg.CharacterSheet(appView);
-            // (Titled with its name: Maynard, 12-18, its species on the page)
-            const title = () => logName(game.whoOf(p), true),
-                sheet = characterSheet;
-            sheet.show(p, {
-                tab,
-                title:title(),
-                // (All of yours, in the order Tab goes through them, in every map: Maynard,
-                // 12-26, one chosen is selected on the board too, and shown at the same tab)
-                pieces:() => game.allPiecesOf('player').map(q => ({id:q.id, name:logName(game.whoOf(q), true)})),
-                onPiece:id => {
-                    const q = game.allPiecesOf('player').find(q => String(q.id) === id);
-                    if (!q) return;
-                    selectPiece(q);
-                    openCharacter(q, sheet.getTab());
-                },
-                onDescription:text => {
-                    p.description = text;
-                },
-                // Its name, as it's typed (trimmed): none, if it's left empty, but your core
-                // keeps its own.
-                onName:text => {
-                    const name = text.trim();
-                    if (name) {
-                        p.name = name;
-                    } else if (p.id !== game.playerCoreId) {
-                        delete p.name;
-                    }
-                    sheet.setTitle(title());
-                    draw();
-                },
-                statMax:stat => game.statRange(p, stat)[1],
-                // (What a point up costs climbs: Maynard, 12-18, see Combat.statPointCost)
-                statCost:adds => game.statAddsCost(p, adds),
-                describe:pkg.describePiece,
-                // (What its needs and its load do to its stats: see Needs.statVars)
-                needsStats:q => {
-                    const needs = game.hasNeeds(q) ? game.needsStats(q) : null,
-                        load = game.encumbranceStats(q);
-                    if (!needs && !load) return null;
-                    return Object.fromEntries(pkg.STATS.map(s => [s, (needs?.[s] ?? 0) + (load?.[s] ?? 0)]));
-                },
-                needsWhy:q => i18n('sheet-stat-needs',
-                    [game.needWords(q), encumbranceWord(q)].filter(Boolean).join(', ')),
-                preview:(adds, plan, buys) => game.withSkillPlan(game.withStats(game.withTraitPlan(p, buys), adds), plan),
-                // What it can do with its skill points (see Skills.spendSkillPoints)
-                skills:{
-                    points:() => p.skillPoints.available,
-                    cost:plan => game.planCost(plan),
-                    check:plan => game.skillPlanProblem(p, plan),
-                    slots:() => game.favorSlots(p),
-                    steppable:(id, plan) => !pkg.skills.get(id)?.innate &&
-                        (game.isTrained(p, id) || plan.train.includes(id))
-                },
-                // What it can do with its trait points (see TraitPoints.js)
-                traits:{
-                    points:() => game.traitPoints(p).available,
-                    cost:buys => game.traitPlanCost(buys),
-                    check:buys => game.traitPlanProblem(p, buys),
-                    without:(buys, id) => game.traitPlanWithout(p, buys, id)
-                },
-                // (Its points shown, on its Character, Skills or Traits page: see Skills.seePoints)
-                // (What you're doing, and the log of it, its turns as days: see Quests.js)
-                quests:() => ({
-                    active:game.activeQuests(),
-                    log:game.questLog.map(e => ({...e, when:pkg.dayText(e.at), left:e.left === null ? null : pkg.dayText(e.left)}))
-                }),
-                // (Everybody it's talked to, and what was said: see Talks.js)
-                personae:() => game.talkedWith(p),
-                unseen:page => game.hasUnseenPoints(p, page),
-                onSeen:page => game.seePoints(p, page),
-                onConfirm:(adds, plan, buys) => {
-                    if (Object.keys(adds).length) game.spendStatPoints(p, adds);
-                    game.spendSkillPoints(p, plan);
-                    game.spendTraitPoints(p, buys);
-                    draw();
-                },
-                inventory:inventory.options(p, {hide:() => sheet.hide(), refresh:() => sheet.refreshInventory()}, at)
-            });
-        },
-        
-        /*  The character sheet for creating your character for a new game (in the map
-            gameMap's rules and character block), starting from the last you created. onConfirm(ch) is called
-            with it (and it's remembered for next time); onCancel if you cancel. */
-        createCharacter = (gameMap, onConfirm, onCancel) => {
-            characterSheet ??= new pkg.CharacterSheet(appView);
-            // What fn gives in the rules the new game will have (creation's points and
-            // limits, HP and the rest), rather than the game being played's (the game's,
-            // and its map's, the same: see Game, Maps in play).
-            const rules = pkg.settings.resolveRules(gameMap?.rules ?? {}, 'Creation'),
-                inRules = fn => {
-                    const saved = [game.rules, game.gameMap.rules];
-                    game.rules = game.gameMap.rules = rules;
-                    try {
-                        return fn();
-                    } finally {
-                        [game.rules, game.gameMap.rules] = saved;
-                    }
-                },
-                playable = table => table.list().filter(e => e.playable).map(({id, name}) => ({id, name})),
-                block = game.characterBlock(gameMap),
-                // All the backgrounds a character of a species has, with those picked
-                all = (species, picked) => game.characterBackgrounds({species, backgrounds:picked}, block)
-                    .map(b => b.id);
-            characterSheet.show(null, {
-                create:lastCharacter(),
-                title:i18n('dlg-create-title'),
-                species:playable(pkg.species),
-                // (The picks: what's given isn't to choose.)
-                picks:species => game.characterSlots(species, block).filter(s => !s.fixed).map(({count, choices}) => ({
-                    count, choices:choices.map(id => ({id, name:pkg.backgrounds.get(id).name}))
-                })),
-                // (What it can train and favor: see Characters.creationSkills)
-                skills:(species, picked, train) => game.creationSkills(all(species, picked), train, species),
-                baseline:(species, picked) => game.baselineStats(species, all(species, picked)),
-                range:(species, picked, stat) => inRules(() => game.creationRange(species, all(species, picked), stat)),
-                points:inRules(() => game.creationPoints()),
-                cost:(species, picked, stats) => inRules(() => game.creationCost(species, all(species, picked), stats)),
-                preview:ch => inRules(() => {
-                    const q = game.characterPiece(ch, block);
-                    q.ap = game.apMax(q);
-                    return q;
-                }),
-                describe:(q, what) => inRules(() => pkg.describePiece(q, what)),
-                // (What its backgrounds give it, only to see: Maynard, 12-18, its Inventory)
-                inventory:q => {
-                    const opts = inventory.viewOptions(q);
-                    return {...opts, describe:() => inRules(opts.describe), load:() => inRules(opts.load)};
-                },
-                onConfirm:ch => {
-                    rememberCharacter(ch);
-                    onConfirm(ch);
-                },
-                onCancel
-            });
-        },
-        
-        // Your piece p's Inventory (see InventoryControl.js: Maynard, 12-16, the Ragdoll, its
-        // doll to drag things onto, the list it replaced gone; 12-18, the character sheet's
-        // page; at.hex, the hex to select at first, if not its own)
+        // The character sheet for your piece p, at tab; and its Inventory (see
+        // CharacterControl.js, open), at.hex the hex to select there at first, if not its own
+        openCharacter = (p, tab, at) => characters.open(p, tab, at),
         openInventory = (p, at) => openCharacter(p, 'inventory', at),
         
         // The selected piece starts doing something by itself (see AutoPilot.js: start), or
@@ -310,6 +141,15 @@
             V.again();
         },
         
+        // Saves the game, as it is now. The promise has whether it could (see PersistenceManager).
+        save = async () => {
+            const saving = persistenceMgr.save();
+            updateLastSaved(); // (it can't be saved again for now: see Game.canSave)
+            const saved = await saving;
+            updateLastSaved();
+            return saved;
+        },
+        
         /*  Ends the turn: not while what's moving on the board is still moving (so holding
             Space can't get the board behind the game: with animation off there's none), and
             the selected piece's menu stays open (see update). */
@@ -320,371 +160,6 @@
             gameView.afterTurn();
         },
         
-        /*  What the selected piece's menu offers, in its order: swap,
-            jump, attach, attack and use (which then ask for the cell, or the piece to swap with
-            or attach to), detach, rally, its character sheet, and going places. */
-        menuItems = () => {
-            const sel = () => game.getSelected(),
-                // (Enabled as the game says the piece can, on its turn: see Game.PIECE_ACTIONS)
-                can = id => () => game.canDo(id, sel()),
-                hasOthers = () => game.allPiecesOf('player').length > 1,
-                choose = id => () => {
-                    cancelModes();
-                    V.mode = {id};
-                    draw();
-                };
-            return [
-                {
-                    id:'sheet',
-                    label:() => i18n('btn-sheet'),
-                    // (Lit while it has points to spend, skill points too: Maynard, 12-18;
-                    // 12-20, stat points, only till its Character page has shown them, see
-                    // Skills.hasUnseenPoints)
-                    tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-sheet-points' : 'tip-sheet'),
-                    enabled:() => !!sel(),
-                    attention:() => game.hasUnseenPoints(sel(), 'character'),
-                    run:() => openCharacter(sel())
-                },{
-                    // (Maynard, 12-18: the sheet, at its Skills tab, lit as Character is)
-                    id:'skills',
-                    label:() => i18n('btn-skills'),
-                    // (Skill points or a skill to favor, till its Skills page has shown them)
-                    tip:() => i18n(game.hasPointsToSpend(sel()) ? 'tip-skills-points' : 'tip-skills'),
-                    enabled:() => !!sel(),
-                    attention:() => game.hasUnseenPoints(sel(), 'skills'),
-                    run:() => openCharacter(sel(), 'skills')
-                },{
-                    // (Maynard, 12-27: at its Traits tab, lit while it has trait points it
-                    // hasn't shown)
-                    id:'traits',
-                    label:() => i18n('btn-traits'),
-                    tip:() => i18n(game.hasUnseenPoints(sel(), 'traits') ? 'tip-traits-points' : 'tip-traits'),
-                    enabled:() => !!sel(),
-                    attention:() => game.hasUnseenPoints(sel(), 'traits'),
-                    run:() => openCharacter(sel(), 'traits')
-                },{
-                    id:'inventory',
-                    label:() => i18n('btn-inventory'),
-                    tip:() => i18n('tip-inventory'),
-                    enabled:() => sel()?.owner === 'player',
-                    run:() => openInventory(sel())
-                },{
-                    // (Maynard, 12-29: your character talks to a follower who has something to
-                    // say, near enough: see Talks.talkerOf)
-                    id:'talk',
-                    label:() => i18n('btn-talk'),
-                    tip:() => i18n('tip-talk'),
-                    shown:() => sel()?.owner === 'player' && typeof sel().persona === 'string',
-                    enabled:() => !game.over && !!game.talkerOf(game.getPlayerCore(), sel()),
-                    run:() => converse(game.getPlayerCore(), sel())
-                },{
-                    // (Maynard, 12-29: the sheet, at its Quests tab, the same whoever's selected)
-                    id:'quests',
-                    label:() => i18n('btn-quests'),
-                    tip:() => i18n('tip-quests'),
-                    enabled:() => sel()?.owner === 'player',
-                    run:() => openCharacter(sel(), 'quests')
-                },
-                
-                // Squad Movement
-                {
-                    id:'goto',
-                    label:() => i18n('btn-goto'),
-                    tip:() => i18n('tip-goto'),
-                    enabled:() => !game.over && !!sel(),
-                    run:choose('goto')
-                },{
-                    id:'explore',
-                    label:() => i18n('btn-explore'),
-                    tip:() => i18n('tip-explore'),
-                    enabled:() => !game.over && !!sel(),
-                    run:() => startNav('explore')
-                },
-                
-                // Piece Movement
-                {
-                    id:'swap',
-                    label:() => i18n('btn-swap'),
-                    tip:() => i18n('tip-swap'),
-                    enabled:can('swap'),
-                    run:choose('swap')
-                },{
-                    id:'jump',
-                    label:() => i18n('btn-jump'),
-                    tip:() => i18n('tip-jump'),
-                    enabled:can('jump'),
-                    run:choose('jump')
-                },{
-                    // (Only one with a trait for it: Maynard, 12-27)
-                    id:'tumble',
-                    label:() => i18n('btn-tumble'),
-                    shown:() => !!sel() && game.traitHas(sel(), 'tumbles'),
-                    tip:() => i18n('tip-tumble'),
-                    enabled:can('tumble'),
-                    run:choose('tumble')
-                },
-                
-                // Actions
-                {
-                    id:'attack',
-                    label:() => i18n('btn-attack'),
-                    tip:() => i18n('tip-attack'),
-                    // (With nothing in range, too: its range shows how near they are)
-                    enabled:() => !game.over && sel()?.owner === 'player',
-                    run:choose('attack')
-                },{
-                    id:'throw',
-                    label:() => i18n('btn-throw'),
-                    tip:() => i18n('tip-throw', sel() ? formatAp(game.unpackCost(sel())) : ''),
-                    // (With nothing in range, too: its range shows how near they are; with
-                    // nothing to throw, it says so)
-                    enabled:() => !game.over && sel()?.owner === 'player',
-                    run:() => startThrow(sel())
-                },{
-                    id:'use',
-                    label:() => i18n('btn-use'),
-                    tip:() => i18n('tip-use'),
-                    enabled:can('use'),
-                    run:choose('use')
-                },{
-                    // Its lantern off, or on again (Maynard, 12-26: see Lamps.js), if it wears
-                    // or holds one
-                    id:'lamp',
-                    label:() => {
-                        const it = game.lampOf(sel());
-                        return it ? i18n(it.off ? 'btn-lamp-on' : 'btn-lamp-off', game.itemKind(it).name) : '';
-                    },
-                    tip:() => {
-                        const p = sel(), it = game.lampOf(p), problem = it ? game.lampProblem(p, it.id) : '';
-                        return !it ? '' : (/^lamp-/.test(problem) ? i18n('inv-why-' + problem) + ' ' : '') +
-                            i18n(it.off ? 'tip-lamp-on' : 'tip-lamp-off', game.itemKind(it).name, formatAp(game.transferCost(p)));
-                    },
-                    shown:() => !!game.lampOf(sel()),
-                    enabled:() => {
-                        const p = sel(), it = game.lampOf(p);
-                        return !!it && !game.lampProblem(p, it.id);
-                    },
-                    run:() => {
-                        const p = sel(), it = game.lampOf(p);
-                        if (it && game.playerLamp(p, it.id)) gameView.afterTurn();
-                        draw();
-                    }
-                },{
-                    // Dig, or with a shovel equipped, Shovel: one action (Maynard, 12-12), its
-                    // mode both, a click on what lies loose shovelling it, on bare ground
-                    // digging it (see BoardModes.js, dig)
-                    id:'dig',
-                    label:() => i18n(game.shovelOf(sel()) > 0 ? 'btn-shovel' : 'btn-dig'),
-                    tip:() => game.shovelOf(sel()) > 0 ?
-                        i18n('tip-dig-shovel', formatWeight(game.shovelOf(sel())), formatDepth(pkg.Digging.BLOCK_MM),
-                            formatDepth(pkg.Digging.DEEP_MM)) :
-                        i18n('tip-dig', formatDepth(pkg.Digging.BLOCK_MM), formatDepth(pkg.Digging.DEEP_MM)),
-                    enabled:() => can('dig')() || can('shovel')(),
-                    run:choose('dig')
-                },{
-                    // Pray… (Maynard, 12-20: see Prayer.js), to a god chosen from a menu
-                    // beside the piece (the prayChoice mode: see makePrayMenu)
-                    id:'pray',
-                    label:() => i18n('btn-pray'),
-                    tip:() => {
-                        const p = sel(), why = p && game.prayProblem(p) === 'ap' ? i18n('pray-why-ap') + ' ' : '';
-                        return why + i18n('tip-pray', p ? formatAp(game.prayCost(p)) : '', game.gameMap.rules.prayFocusTurns);
-                    },
-                    enabled:can('pray'),
-                    run:() => {
-                        cancelModes();
-                        V.mode = {id:'prayChoice'};
-                        draw();
-                    }
-                },{
-                    // (Only one with a trait for it, or lent one: Maynard, 12-27)
-                    id:'rally',
-                    label:() => i18n('btn-rally'),
-                    shown:() => !!sel() && game.traitHas(sel(), 'rally'),
-                    tip:() => {
-                        const p = sel();
-                        return p ? i18n('tip-rally',
-                                formatAp(game.rallyCost(p)),
-                                Math.max(0, game.statRule('rallyAmount', p)),
-                                Math.max(1, game.statRule('rallyTurns', p)),
-                                game.rallyRefresh(p)
-                            ) : '';
-                    },
-                    enabled:can('rally'),
-                    run:() => {
-                        if (game.playerRally(sel())) gameView.afterTurn();
-                        draw();
-                    }
-                },{
-                    id:'rest',
-                    label:() => i18n('btn-rest'),
-                    tip:() => {
-                        const p = sel(), problem = p ? game.restProblem(p) : '',
-                            known = ['tired', 'rested', 'resting', 'asleep', 'restless'].includes(problem),
-                            why = known ? i18n('rest-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-rest', game.gameMap.rules.settleTurns, game.gameMap.rules.restTurns);
-                    },
-                    enabled:can('rest'),
-                    run:() => {
-                        // (With all your pieces down now, the turns go by by themselves.)
-                        if (game.playerRest(sel()) && game.allDown()) startNav('down');
-                        draw();
-                    }
-                },{
-                    id:'sleep',
-                    label:() => i18n('btn-sleep'),
-                    tip:() => {
-                        const p = sel(), problem = p ? game.sleepProblem(p) : '',
-                            known = ['asleep', 'rested', 'wakeful'].includes(problem),
-                            why = known ? i18n('sleep-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-sleep', game.gameMap.rules.sleepTurns);
-                    },
-                    enabled:can('sleep'),
-                    run:() => {
-                        // (With all your pieces down now, the turns go by by themselves.)
-                        if (game.playerSleep(sel()) && game.allDown()) startNav('down');
-                        draw();
-                    }
-                },{
-                    // Lay down, or Stand up if it's prone (Maynard, 12-12: see Prone.js)
-                    id:'prone',
-                    label:() => i18n(game.isProne(sel()) ? 'btn-stand-up' : 'btn-lay-down'),
-                    tip:() => {
-                        const p = sel(), prone = game.isProne(p), problem = p ? game.proneProblem(p) : '',
-                            why = ['room', 'deep'].includes(problem) ? i18n('prone-why-' + problem) + ' ' : '';
-                        return why + (prone ? i18n('tip-stand-up', formatAp(game.standUpCost(p))) :
-                            i18n('tip-lay-down', p ? formatAp(game.layDownCost(p)) : ''));
-                    },
-                    enabled:can('prone'),
-                    run:() => {
-                        if (game.playerToggleProne(sel())) gameView.afterTurn();
-                        draw();
-                    }
-                },
-                
-                // Who leads whom (Maynard, 12-25: back with followers to lead, and only once
-                // there's more than one piece of yours)
-                {
-                    id:'attach',
-                    label:() => i18n('btn-attach'),
-                    tip:() => i18n('tip-attach'),
-                    shown:hasOthers,
-                    enabled:can('attach'),
-                    run:choose('attach')
-                },{
-                    id:'detach',
-                    label:() => i18n('btn-detach'),
-                    tip:() => i18n('tip-detach'),
-                    shown:hasOthers,
-                    enabled:can('detach'),
-                    run:() => {
-                        if (game.playerDetach(sel())) gameView.afterTurn();
-                        draw();
-                    }
-                }
-            ].map(it => ({
-                ...it,
-                key:Object.keys(MENU_KEYS).find(k => MENU_KEYS[k] === it.id),
-                // (A piece sleeping can only be looked at: see Needs.js, Sleep.)
-                enabled:SLEEPING_ITEMS.has(it.id) ? it.enabled : () => !game.isSleeping(sel()) && it.enabled()
-            }));
-        },
-        
-        /*  Throw: piece p throws something it carries, to hand or packed (see
-            Attacks.throwables, packedThrowables): what, from a
-            menu beside it if there's more than one (the throwChoice mode: see throwMenu), or
-            if the one is packed and it hasn't the points to get it out (the menu says so),
-            then where, in attack mode (its throwingId: see BoardModes.js), its range shown
-            whether or not there's an enemy in it. With nothing to throw, it says so. */
-        startThrow = p => {
-            const items = p ? game.throwables(p) : [],
-                all = p ? [...items, ...game.packedThrowables(p)] : [];
-            cancelModes();
-            if (all.length === 1 && (items.length || game.canAfford(p, game.throwCost(p, all[0])))) {
-                throwWith(all[0]);
-            } else if (all.length) {
-                V.mode = {id:'throwChoice'};
-            } else {
-                stopNav('throw-nothing');
-            }
-            draw();
-        },
-        throwWith = it => {
-            V.mode = {id:'attack', throwingId:it.id};
-            draw();
-        },
-        
-        /*  The menu of what the selected piece, p, can throw now (see Throw): what's to
-            hand, then what's packed, saying so (Maynard, 12-26), if it has the points. */
-        makeThrowMenu = p => new pkg.PieceMenu(gameView, {
-            width:THROW_MENU_WIDTH,
-            items:[
-                ...game.throwables(p).map(it => ({
-                    label:() => game.itemLabel(it),
-                    tip:() => i18n('tip-throw-item', game.itemName(it), it.count, formatAp(game.throwCost(p, it))),
-                    enabled:() => game.throwables(p).includes(it),
-                    run:() => throwWith(it)
-                })),
-                ...game.packedThrowables(p).map(it => ({
-                    label:() => i18n('throw-packed', game.itemLabel(it)),
-                    tip:() => i18n('tip-throw-packed', game.itemName(it), it.count, formatAp(game.throwCost(p, it)),
-                        game.itemName(game.findItem(p, it.id)?.holder ?? it)), // (its pack)
-                    enabled:() => game.packedThrowables(p).includes(it) && game.canAfford(p, game.throwCost(p, it)),
-                    run:() => throwWith(it)
-                }))
-            ],
-            onPick:() => {V.mode = null;}
-        }),
-        
-        /*  The menu of the gods piece p can pray to (see Pray, and Prayer.prayGods: the
-            altars' by it first), each praying to it. */
-        makePrayMenu = p => new pkg.PieceMenu(gameView, {
-            items:game.prayGods(p).map(id => ({
-                label:() => pkg.gods.get(id).name,
-                tip:() => pkg.prayTip(p, id),
-                enabled:() => game.canPray(p),
-                run:() => {
-                    if (game.playerPray(p, id)) gameView.afterTurn();
-                    draw();
-                }
-            })),
-            onPick:() => {V.mode = null;}
-        }),
-        
-        /*  A menu of what piece p can do at choice ({x, y}: see Use): rouse the piece there,
-            treat a wound of it, pick the lock of the fixture there, harvest it, butcher a corpse
-            there, or the actions it can do to the fixture there, each doing it (see
-            Fixtures.useActions and playerUse). */
-        makeActionMenu = (p, {x, y}) => {
-            // (Each's words as the Inventory's: Maynard, 12-19, see RagdollControl's useWords)
-            return new pkg.PieceMenu(gameView, {
-                items:game.useActions(p, x, y).map(name => ({
-                    label:() => pkg.useWords(p, x, y, name).label,
-                    tip:() => pkg.useWords(p, x, y, name).tip,
-                    enabled:() => game.useActions(p, x, y).includes(name),
-                    run:() => {
-                        if (game.playerUse(p, x, y, name)) gameView.afterTurn();
-                        draw();
-                    }
-                })),
-                onPick:() => {V.mode = null;}
-            });
-        },
-        
-        // Keys for the menu's items, which act on the selected piece.
-        MENU_KEYS = {
-            l:'attach', b:'detach', v:'swap', j:'jump', y:'tumble', f:'attack', u:'use', D:'dig', r:'rally',
-            R:'rest', S:'sleep', L:'prone', P:'pray',
-            // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
-            h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)
-            Q:'quests', // (Q is a step north-west: in the sheet, Q too)
-            m:'talk',
-            i:'inventory', g:'goto', o:'explore', t:'throw', n:'lamp'
-        },
-        
-        // The menu's items a piece sleeping has (see menuItems).
-        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'traits', 'inventory', 'quests']),
-        
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
         
@@ -692,8 +167,8 @@
             a container in the way (a chest), opens it, if it's shut, and the Inventory, at
             its hex (Maynard, 12-16: what's in it selected; see Fixtures.containerStep); or,
             into a font or an altar, the Inventory at its hex, it selected (Maynard, 12-22:
-            see Fixtures.lookStep); or into somebody, talks to them; or into the tavern's board (of a game saved
-            before 12-29), who's for hire. Returns whether it did anything. */
+            see Fixtures.lookStep); or into somebody, talks to them; or into the tavern's board
+            (of a game saved before 12-29), who's for hire. Returns whether it did anything. */
         stepInto = (p, x, y) => {
             // (Somebody to talk to, or the tavern's board: Maynard, 12-26, see People.js and
             // Recruits.js)
@@ -856,64 +331,6 @@
             cancelModes();
         },
         
-        /*  The menus under the info panel's top line, each by the mode it's open in: btn, the
-            button it's under, which opens it or closes it, how wide it is, and items (see
-            PieceMenu.js), what it's now, off:
-                partyChoice  your pieces to select from, in Tab's order, each with its HP
-                             (Maynard, 12-26: see InfoPanel.js, PartyBtn)
-                orderChoice  what the selected piece, a follower, does by itself, or your
-                             character's others all do (Maynard, 12-29: see ordersFor) */
-        HUD_MENUS = {
-            partyChoice:{
-                btn:'partyBtn', width:220,
-                items:() => game.allPiecesOf('player').map(q => ({
-                    label:() => i18n('info-party-piece', pieceName(q), game.hpShown(q), game.maxHpShown(q)),
-                    tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', pieceName(q)),
-                    enabled:() => game.pieces.has(q.id) && q.id !== game.selectedId,
-                    run:() => selectPiece(q)
-                }))
-            },
-            orderChoice:{
-                btn:'orderBtn', width:120,
-                items:() => {
-                    const p = game.getSelected(), {all, now} = ordersFor(p);
-                    return all.map(order => ({
-                        label:() => i18n('order-' + order),
-                        tip:() => i18n('order-tip-' + order),
-                        enabled:() => now() !== order,
-                        run:() => orderTo(p, order)
-                    }));
-                }
-            }
-        },
-        toggleHudMenu = id => {
-            const open = V.mode?.id === id;
-            stopNav('');
-            cancelModes();
-            if (!open) V.mode = {id};
-            draw();
-        },
-        /*  What can be chosen as piece p's order: {all, now()}: a follower's own (pkg.ORDERS);
-            your character's are for all the others, 'all-<order>', or 'all-each', each its own
-            (Maynard, 12-29: see AutoFight.js); none for one that takes none. */
-        ordersFor = p => p?.id === game.playerCoreId ?
-            {all:['each', ...pkg.ORDERS].map(id => 'all-' + id), now:() => 'all-' + (game.partyOrder ?? 'each')} :
-            {all:game.takesOrders(p) ? pkg.ORDERS : [], now:() => game.orderOf(p)},
-        orderTo = (p, order) => {
-            if (p.id === game.playerCoreId) {
-                const id = order.replace('all-', '');
-                game.setPartyOrder(id === 'each' ? null : id);
-            } else {
-                game.setOrder(p, order);
-            }
-            draw();
-        },
-        // The selected piece's next order (Shift+A), if it has one, and there are others
-        nextOrder = () => {
-            const p = game.getSelected(), {all, now} = ordersFor(p);
-            if (all.length && game.allPiecesOf('player').length > 1) orderTo(p, all[(all.indexOf(now()) + 1) % all.length]);
-        },
-        
         // The Center button: following the selected piece (see follow), or not.
         toggleFollow = () => {
             if (V.following()) {
@@ -951,7 +368,7 @@
             appView.buildHdrView(new WideView(appView, {height:HEADER_HEIGHT, pointerEvents:'none'}));
             
             const hudY = HEADER_HEIGHT + padding;
-            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:() => toggleHudMenu('partyChoice'), onOrder:() => toggleHudMenu('orderChoice'),
+            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:() => menus.toggle('partyChoice'), onOrder:() => menus.toggle('orderChoice'),
                 onQuests:() => {
                     const p = game.getSelected()?.owner === 'player' ? game.getSelected() : game.getPlayerCore();
                     if (p) openCharacter(p, 'quests');
@@ -1022,9 +439,13 @@
                 label:i18n('lbl-log'), tooltip:i18n('tip-log'), visible:false
             }, [{doActivated:() => toggleLog(true)}]);
             logShowBtn.addDomClass('hc-log-show');
-            pieceMenu = new pkg.PieceMenu(gameView, {items:menuItems(), onPick:() => {V.menuOpen = false;}});
+            menus = pkg.Menus({
+                app:appView, gameView, infoPanel, openCharacter, converse, selectPiece, startNav, stopNav, cancelModes
+            });
             autoPilot = pkg.AutoPilot({endTurn, cancelModes, afterTurn:() => gameView.afterTurn()});
-            inventory = pkg.InventoryControl({endTurn, afterTurn:() => gameView.afterTurn()});
+            characters = pkg.CharacterControl({
+                app:appView, selectPiece, inventory:pkg.InventoryControl({endTurn, afterTurn:() => gameView.afterTurn()})
+            });
             
             // (A line each for what it is, what it's like, and so on, a long one wrapped:
             // see statusLines; each line right aligned, as the status is, in the HUD's
@@ -1073,13 +494,16 @@
             };
             appView.ready = false;
             persistenceMgr = new pkg.PersistenceManager(game);
-            maps.loadIndex(index => {
+            const opened = persistenceMgr.open();
+            maps.loadIndex(async index => {
+                await opened;
+                updateLastSaved();
                 if (persistenceMgr.hasSave()) {
                     appView.loadSave();
                     whenReady();
                 } else if (index && quickStart()) {
                     maps.loadMap(index.defaultMap, gameMap => {
-                        if (gameMap) appView.startMap(gameMap, mapSeed(gameMap), lastCharacter());
+                        if (gameMap) appView.startMap(gameMap, mapSeed(gameMap), characters.last());
                         whenReady();
                     });
                 } else if (index) {
@@ -1088,7 +512,6 @@
                     whenReady();
                 }
             });
-            updateLastSaved();
             
             V.resize();
             centerOn(false);
@@ -1158,8 +581,6 @@
         /*  Called once per frame, as the board is drawn: updates the header and overlays,
             and offers a new game once the core is destroyed. */
         update: () => {
-            const gameOver = game.over;
-            
             centerBtn.setOn(V.following());
             // (Not till the saveLockout rule's turns have gone by since the last save: see
             // Game.canSave.)
@@ -1171,80 +592,10 @@
                 updateLastSaved();
             }
             
-            // The selected piece's menu, beside it while it's open.
-            const sel = game.getSelected();
-            if (V.menuOpen && (!sel || gameOver)) V.menuOpen = false;
-            pieceMenu.setVisible(V.menuOpen);
-            if (V.menuOpen) {
-                pieceMenu.refresh();
-                pieceMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
-            }
-            // A menu beside the board (see BoardModes.js), with no piece selected or the game
-            // over, is gone
-            if (pkg.boardModes[V.mode?.id]?.menu && (!sel || gameOver)) V.mode = null;
-            // What to do to a fixture, beside it, while that's being chosen (the useChoice
-            // mode: see Use): a menu made for each choice, of the actions the selected piece
-            // can do to it then.
-            const useChoice = V.mode?.id === 'useChoice' ? V.mode : null;
-            if (actionMenu && actionMenu.choice !== useChoice) {
-                actionMenu.destroy();
-                actionMenu = null;
-            }
-            if (useChoice && !actionMenu) {
-                actionMenu = makeActionMenu(sel, useChoice);
-                actionMenu.choice = useChoice;
-            }
-            if (actionMenu) {
-                actionMenu.refresh();
-                actionMenu.placeNear(...V.shownAt(useChoice.x, useChoice.y), V.cam.size);
-                actionMenu.setVisible(true);
-            }
-            // What to throw, beside the selected piece, while that's being chosen (the
-            // throwChoice mode: see Throw)
-            const throwChoice = V.mode?.id === 'throwChoice';
-            if (throwMenu && !throwChoice) {
-                throwMenu.destroy();
-                throwMenu = null;
-            }
-            if (throwChoice && !throwMenu) throwMenu = makeThrowMenu(sel);
-            if (throwMenu) {
-                throwMenu.refresh();
-                throwMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
-                throwMenu.setVisible(true);
-            }
-            // Which god to pray to, likewise (the prayChoice mode: see Pray)
-            const prayChoice = V.mode?.id === 'prayChoice';
-            if (prayMenu && !prayChoice) {
-                prayMenu.destroy();
-                prayMenu = null;
-            }
-            if (prayChoice && !prayMenu) prayMenu = makePrayMenu(sel);
-            if (prayMenu) {
-                prayMenu.refresh();
-                prayMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
-                prayMenu.setVisible(true);
-            }
-            // The choice under a button of the info panel's (see HUD_MENUS), made for this piece
-            const hudChoice = HUD_MENUS[V.mode?.id], hudFor = hudChoice ? V.mode.id + game.selectedId : null;
-            if (hudMenu && hudMenu.madeFor !== hudFor) {
-                hudMenu.destroy();
-                hudMenu = null;
-            }
-            if (hudChoice && !hudMenu) {
-                // (Over the bars: they don't show through)
-                hudMenu = new pkg.PieceMenu(appView, {width:hudChoice.width, bgColor:'var(--bg)', items:hudChoice.items(), onPick:() => {V.mode = null;}});
-                hudMenu.madeFor = hudFor;
-            }
-            if (hudMenu) {
-                const btn = infoPanel[hudChoice.btn];
-                hudMenu.refresh();
-                hudMenu.setX(infoPanel.x + btn.x + InfoPanel.BTN_PAD);
-                hudMenu.setY(infoPanel.y + infoPanel.selected.y + btn.y + btn.height);
-                hudMenu.setVisible(true);
-            }
             // Throwing what's run out (the last of it gone): attack mode ends
             if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;
             
+            menus.update();
             infoPanel.update();
             logTxt.update();
             statusTxt.update();
@@ -1310,14 +661,15 @@
         confirmImport: () => {
             openConfirmMsgDialog(i18n('dlg-import-title'), i18n('dlg-import-msg'), () => {
                 hiddenSaveFileImporter ??= new M.HiddenJSONImporter(appView, null, [{
-                    processJSON: json => {
+                    processJSON: async json => {
                         const problem = persistenceMgr.importRecord(json);
-                        updateLastSaved();
                         if (problem) {
                             openAckMsgDialog(i18n('dlg-import-failed-title'), i18n('dlg-import-failed-msg', problem));
                         } else {
                             afterLoad();
-                            openAckMsgDialog(i18n('dlg-import-succeeded-title'), i18n('dlg-import-succeeded-msg'));
+                            const saved = await save();
+                            openAckMsgDialog(i18n('dlg-import-succeeded-title'),
+                                i18n(saved ? 'dlg-import-succeeded-msg' : 'dlg-import-not-saved-msg'));
                         }
                     },
                     handleJSONParsingError: function(err) {
@@ -1332,9 +684,8 @@
         /*  Asks first, since it replaces any existing save. */
         confirmSave: () => {
             if (!game.canSave()) return;
-            openConfirmMsgDialog(i18n('dlg-save-title'), i18n('dlg-save-msg'), () => {
-                const saved = persistenceMgr.save();
-                updateLastSaved();
+            openConfirmMsgDialog(i18n('dlg-save-title'), i18n('dlg-save-msg'), async () => {
+                const saved = await save();
                 openAckMsgDialog(
                     i18n(saved ? 'dlg-save-succeeded-title' : 'dlg-save-failed-title'),
                     i18n(saved ? 'dlg-save-succeeded-msg' : 'dlg-save-failed-msg')
@@ -1361,7 +712,7 @@
                         underway:!game.over && game.turn > 1,
                         // Then your character (Cancel there goes back to the brief).
                         onStart: seed => {
-                            createCharacter(gameMap, ch => {
+                            characters.create(gameMap, ch => {
                                 appView.startMap(gameMap, seed, ch);
                                 callback?.();
                             }, () => {
@@ -1476,11 +827,11 @@
                 }
                 if (k === 'A') {
                     handled();
-                    nextOrder();
+                    menus.nextOrder();
                     return;
                 }
                 // The selected piece's menu items, by key.
-                const item = MENU_KEYS[k] && menuItems().find(it => it.id === MENU_KEYS[k]);
+                const item = menus.itemFor(k);
                 if (item) {
                     if (item.enabled()) {
                         V.menuOpen = false;
@@ -1494,7 +845,7 @@
                     const delta = {ArrowDown:1, ArrowRight:1, ArrowUp:-1, ArrowLeft:-1, Tab:e.shiftKey ? -1 : 1}[k];
                     if (delta) {
                         handled();
-                        pieceMenu.moveFocus(delta);
+                        menus.moveFocus(delta);
                     }
                     return;
                 }
@@ -1530,7 +881,7 @@
                         handled();
                         V.menuOpen = true;
                         this.update(); // shows it now, so it can take the focus
-                        pieceMenu.moveFocus(1);
+                        menus.moveFocus(1);
                         draw();
                     }
                 } else if (k === ' ' || k === '.' || k === 'Numpad5') {

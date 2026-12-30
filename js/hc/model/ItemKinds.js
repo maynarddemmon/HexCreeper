@@ -14,9 +14,9 @@
         inventory  if things can be put in it: {capacity, weight, volume}, the most it can
                    hold (each without limit if not given); only (Maynard, 12-15): what
                    alone goes in it, ids of categories, subcategories or kinds (a
-                   bandolier's ["flask"]; a liquid by its main fluid), or null for anything; quick: what's in it is to
-                   hand, worn (thrown from it, as from what's carried: a bandolier). One
-                   that holds things doesn't stack.
+                   bandolier's ["flask"]; a liquid by its main fluid), or null for anything;
+                   quick: what's in it is to hand, worn (thrown from it, as from what's carried:
+                   a bandolier). One that holds things doesn't stack.
         parts      what it's made with, that's innate to it (Maynard, 12-15: the pockets
                    of breeches), as an enemy's items: each is in it, equipped into its
                    slots (see Dolls.js), and goes where it goes. What's put in it goes into
@@ -621,9 +621,10 @@
         },
         
         /*  An item kind's equip as the data has it, made usable ({damage (or null),
-            penetration, armor, cost (or null), attacks, skills (or null), grip (or null)}), or undefined if it isn't,
-            saying why in at (a Problems: see Check.js). Where it's equipped is its kind's
-            equipsInto (Maynard, 12-15: its old slot and hands are errors). */
+            penetration, armor, cost (or null), attacks, skills (or null), grip (or null)}), or
+            undefined if it isn't, saying why in at (a Problems: see Check.js). Where it's
+            equipped is its kind's equipsInto (Maynard, 12-15: its old slot and hands are
+            errors). */
         parseEquip = (v, at = check.problems()) => {
             const equip = isObj(v) ? {
                     damage:v.damage ?? null, penetration:v.penetration ?? 0,
@@ -708,14 +709,15 @@
             not given), "durability":n or [min, max] (what wears starts at: see
             Durability.js), "quality":a grade's id, or {id:%} (how well it's made: see
             Quality.js), "enemy":{"count" and "chance"} (Maynard, 12-27: in place of its own
-            for an enemy, in a trait's items: see Characters.giveTraitItems)}, e.g. a full canteen: {"kind":"canteen", "contents":[{"kind":"water",
-            "count":1000}]}; or {"pick":[[when, entry], ...]} (Maynard, 12-12), the first
-            entry (an item id or one of those) whose when, a formula of the stats of the
-            piece it's for (STAT_VARS: "str >= 14"), holds, or that's "*" (always: a
-            container's, which no piece is for, has only those): {pick:[{when (null for
-            "*"), entry}]}; or {"oneOf":[entry, ...]} (Maynard, 12-23: a treasure chest's
-            magic ring, or necklace), one of them, each as likely, with a "chance" too, if
-            it's to be none at times: {oneOf:[entry...], chance}; see rollItems. */
+            for an enemy, in a trait's items: see Characters.giveTraitItems)}, e.g. a full
+            canteen: {"kind":"canteen", "contents":[{"kind":"water", "count":1000}]}; or
+            {"pick":[[when, entry], ...]} (Maynard, 12-12), the first entry (an item id or one
+            of those) whose when, a formula of the stats of the piece it's for (STAT_VARS: "str
+            >= 14"), holds, or that's "*" (always: a container's, which no piece is for, has
+            only those): {pick:[{when (null for "*"), entry}]}; or {"oneOf":[entry, ...]}
+            (Maynard, 12-23: a treasure chest's magic ring, or necklace), one of them, each as
+            likely, with a "chance" too, if it's to be none at times: {oneOf:[entry...],
+            chance}; see rollItems. */
         parseItemList = check.says(v => {
             const countOf = n => Number.isInteger(n) ? [n, n] : n ?? [1, 1],
                 parseEntry = e => typeof e === 'string' ? {kind:e, count:[1, 1], contents:[]} :
@@ -763,9 +765,10 @@
         },
         
         // Whether an inventory as saved makes sense: {items:[...]}, each item {id, kind,
-        // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?, picked?, keen?, special?,
-        // butchered?, off?, cooking?, decayAt?, decayLeft?, remainsOf?, soaked?, durability?, quality?, hide?,
-        // collects?, inventory?}, all the way down.
+        // count, name?, expanded?, equipped?, held?, at?, autocollect?, left?, searched?,
+        // picked?, keen?, special?, butchered?, off?, cooking?, decayAt?, decayLeft?,
+        // remainsOf?, soaked?, durability?, quality?, hide?, collects?, inventory?}, all the
+        // way down.
         isInventory = v => isObj(v) && Array.isArray(v.items) && v.items.every(it => isObj(it) &&
             Number.isInteger(it.id) && typeof it.kind === 'string' &&
             // (A liquid's milliliters needn't be whole: what a puddle had left, say)

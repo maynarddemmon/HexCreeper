@@ -574,8 +574,9 @@
         
         /*  Piece p's HP changes by delta points (with hundredths): healed (see Vitals.heal:
             with heal, its options, crit and treats), or lost, as a wound of type (see
-            Vitals.js: Wounds; a critical one if isCrit), which can kill it. It shows (and a loss hurts it: see
-            Game.hurt) as the whole points shown change (see Vitals.hpShown). */
+            Vitals.js: Wounds; a critical one if isCrit), which can kill it. It shows (and a
+            loss hurts it: see Game.hurt) as the whole points shown change (see
+            Vitals.hpShown). */
         changeHp: function(p, delta, type = DAMAGE_BLUDGEONING, heal = {}, isCrit = false) {
             const d = Math.round(VITAL_UNIT * delta);
             if (d > 0) {

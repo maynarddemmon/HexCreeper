@@ -261,7 +261,12 @@
                 if (away) n.attitude = (n.attitude ?? 0) - PART_AWAY;
             }
             if (n && (!away || home)) {
-                Object.assign(q, {owner:'person', parentId:null});
+                // (Nothing affects people, so what does goes: it wakes, say, or gets up. See
+                // People.js)
+                Object.assign(q, {owner:'person', parentId:null, effects:[]});
+                delete q.order;
+                delete q.trailing;
+                if (this.selectedId === q.id) this.selectedId = this.playerCoreId;
                 if (home) {
                     this.world.board.delete(this.key(q.x, q.y));
                     [q.x, q.y] = home;

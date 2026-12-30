@@ -193,7 +193,7 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - The gold trail is where your character has been. Pointing at anything says what it is.
 
 <span style="font-size:16px;">TALKING</span>
-Step into somebody, or click them, from next to them or two hexes off, to talk. Some have a lot to say: what's been said is all there, whoever of yours said it, and under it what you can say now. Click one, or press its number. They remember where you left off. Talking costs nothing. The character sheet's Personae tab (P in the sheet) has everybody that character has talked to, and what was said.
+Step into somebody, or click them, from next to them or two hexes off, to talk. Some have a lot to say: what's been said is all there, whoever of yours said it, and under it what you can say now. Click one, or press its number. What you can't say yet is dim, with why: you're short of what it takes, say. One with a skill and a percentage after it is a try at that skill, and that's how likely it is to work. They remember where you left off. Talking costs nothing. The character sheet's Personae tab (P in the sheet) has everybody that character has talked to, and what was said.
 
 <span style="font-size:16px;">QUESTS</span>
 What you're doing is listed at the top left, under the map's name. Quests (Shift+Q, or click one) is a tab of the character sheet: each with what it's about and what there is to do, and under them how it came to this, newest first. One thing leads to another, and you can be doing several at once. Nothing's won or lost: the game goes on till your character dies.

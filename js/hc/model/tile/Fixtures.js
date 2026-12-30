@@ -9,9 +9,10 @@
     magnitude, uses, revealedAt, shown}, and hp and state if its kind has them (see
     makeFixture).
     
-    Heals heal your pieces (what the piece doesn't need stays in the heal); harms damage any piece. Only your pieces set them off,
-    by entering their cell: a step, being carried, a jump, a swap or being placed there.
-    (Gold lies on the ground, as anything can: see Items.js, Collect.js.) */
+    Heals heal your pieces (what the piece doesn't need stays in the heal); harms damage any
+    piece. Only your pieces set them off, by entering their cell: a step, being carried, a jump,
+    a swap or being placed there. (Gold lies on the ground, as anything can: see Items.js,
+    Collect.js.) */
 (pkg => {
     'use strict';
     
@@ -170,8 +171,8 @@
         
         // ---- Features: in the way, seen through, broken ----
         
-        /*  What fixture f's kind's prop (moveCost, coverage, cover, defense or stopsGas: a number or a formula of its
-            state and hp) comes to for it now. */
+        /*  What fixture f's kind's prop (moveCost, coverage, cover, defense or stopsGas: a
+            number or a formula of its state and hp) comes to for it now. */
         fixtureValue: function(f, prop) {
             const kind = this.fixtureType(f),
                 v = kind[prop];
@@ -232,12 +233,12 @@
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
             damage roll less its DR (a critical hit's, crit true, its critical part through
-            it: see Combat.hitDamage; and see hurtFixture). Returns whether that broke it (then it's gone:
-            see removeFixture, leaving what its kind breaksInto on the ground there). A
-            creature generator struck by a piece of yours keeps which, and when (f.hitBy,
-            f.hitAt: what it spawns guards it, see Spawners.js); broken by one, that piece
-            earns its destroyXp, by the skill it struck with (as a kill's: see
-            Skills.settleXp), and the log says so. */
+            it: see Combat.hitDamage; and see hurtFixture). Returns whether that broke it (then
+            it's gone: see removeFixture, leaving what its kind breaksInto on the ground there).
+            A creature generator struck by a piece of yours keeps which, and when (f.hitBy,
+            f.hitAt: what it spawns guards it, see Spawners.js); broken by one, that piece earns
+            its destroyXp, by the skill it struck with (as a kill's: see Skills.settleXp), and
+            the log says so. */
         damageFixture: function(f, attacker, attack = null, crit = false) {
             const dmg = this.hitDamage(attacker, attack, crit,
                 this.guardOf(this.fixtureType(f).hardness, attacker, attack, {fixture:true})).total;
@@ -251,7 +252,8 @@
         /*  Fixture f loses dmg HP (what got through its DR; whole), to attacker's attack if
             it's one's (see damageFixture), else to a burst (see Discharges.js), knocking off
             its material's debris (see Terrain.dropDebris: on its cell), and harming what's in
-            it that's softer than it (see Durability.jarInside). Returns whether that broke it. One that goes off (a discharge with a fuse) does, broken. */
+            it that's softer than it (see Durability.jarInside). Returns whether that broke it.
+            One that goes off (a discharge with a fuse) does, broken. */
         hurtFixture: function(f, dmg, attacker = null, attack = null) {
             let broken = false;
             if (dmg > 0) this.rememberFixture(f.x, f.y);
@@ -728,9 +730,9 @@
         fixtureAmount: function(t) {return Math.min(t.magnitude ?? t.pool ?? 0, t.pool ?? Infinity);},
         
         // What fixture t (a heal or a harm) does to piece p, amount times: a harm's split
-        // between its damage types by their shares (see FixtureKinds.js, damage), less the piece's resistance
-        // and armor. Returns how much of it was used (all of it but for a heal: what it
-        // healed).
+        // between its damage types by their shares (see FixtureKinds.js, damage), less the
+        // piece's resistance and armor. Returns how much of it was used (all of it but for a
+        // heal: what it healed).
         fixtureEffect: function(t, p, amount) {
             let used = amount;
             if (t.type === FIXTURE_HEAL) {

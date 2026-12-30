@@ -237,12 +237,13 @@
         // cell between (sightTop). Along an edge the clearer of the cells on either side
         // counts, each taken as a whole: one whose ground is above the line lets nothing
         // through, so a line can't slip between a high cell and an opaque one (a building's
-        // wall and its shut door). The end cells don't count, so walls themselves can be seen. way: the way
-        // from a to b (see Terrain.wayTo: through a bridge, the cells past its face are on
-        // its twin's side). look: how a sees (see lookOf), given by those that ask cell
-        // after cell, with what's worked out for each cell remembered (see
-        // cellsInSight). What's under the sky by day is in it from further (see sunTimes). What's in the air cuts it likewise: from a's own cell on, in each
-        // between, and half of b's; next to it, or with look's clear, it doesn't.
+        // wall and its shut door). The end cells don't count, so walls themselves can be seen.
+        // way: the way from a to b (see Terrain.wayTo: through a bridge, the cells past its
+        // face are on its twin's side). look: how a sees (see lookOf), given by those that ask
+        // cell after cell, with what's worked out for each cell remembered (see cellsInSight).
+        // What's under the sky by day is in it from further (see sunTimes). What's in the air
+        // cuts it likewise: from a's own cell on, in each between, and half of b's; next to it,
+        // or with look's clear, it doesn't.
         canSee: function(a, b, way = this.wayTo(a, b), look = this.lookOf(a)) {
             const dist = way.dist,
                 {cell, eye} = look;

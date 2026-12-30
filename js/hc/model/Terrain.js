@@ -331,7 +331,7 @@
         
         /*  Whether piece p can't step from (ax, ay) to (bx, by): it'd be a climb up onto
             ground that can't be climbed (see climbableAt: a building's walls). Steps
-            (Movement._resolveStep), routes (Navigation.js) and the enemies' (distanceField)
+            (Movement.resolveStep), routes (Navigation.js) and the enemies' (distanceField)
             don't go there; down off it, they may. */
         climbBarred: function(p, ax, ay, bx, by) {
             if (this.climbableAt(bx, by)) return false;
@@ -359,12 +359,12 @@
         },
         
         /*  How piece p's hands reach cell (x, y), from where it stands, or floats (see
-            Swimming.floatOf; or from cell at, as if it were there): 'hand' (its own; or one next to it whose ground is no more
-            than interactOf's up above where it stands, nor more than its down below, or
-            with tall, the meters what's there stands, a piece, any of it, feet to head:
-            whatever it does by hand), 'down' (one next to it lower than that: only to put
-            things down there, or pour; see Reach.reachHolders, pourProblem), or null (one
-            higher than that, or further off). */
+            Swimming.floatOf; or from cell at, as if it were there): 'hand' (its own; or one
+            next to it whose ground is no more than interactOf's up above where it stands, nor
+            more than its down below, or with tall, the meters what's there stands, a piece, any
+            of it, feet to head: whatever it does by hand), 'down' (one next to it lower than
+            that: only to put things down there, or pour; see Reach.reachHolders, pourProblem),
+            or null (one higher than that, or further off). */
         reachOf: function(p, x, y, tall = 0, at = p) {
             if (x === at.x && y === at.y) return 'hand';
             if (!this.adjacent(at, {x, y})) return null;

@@ -267,8 +267,10 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'MapBrief.js').provides('hc.MapBrief').requires(
         'hc.ConfirmDialog','hc.WideView'
     );
+    file(VIEW_ROOT + 'SheetParts.js').provides('hc.sheetParts').requires('hc.WideView','hc.IconBtn','hc.STATS','hc.GridCell','hc.GridRowView','hc.Bar');
+    file(VIEW_ROOT + 'SheetPages.js').provides('hc.QuestsPage','hc.PersonaePage').requires('hc.sheetParts','hc.Btn','hc.Grid');
     file(VIEW_ROOT + 'CharacterSheet.js').provides('hc.CharacterSheet').requires(
-        'hc.ConfirmDialog','hc.WideView','hc.IconBtn','hc.TabBtn','hc.STATS','hc.Grid','hc.GridCell','hc.GridRowView','hc.Bar','hc.Ragdoll'
+        'hc.ConfirmDialog','hc.WideView','hc.TabBtn','hc.STATS','hc.Grid','hc.Ragdoll','hc.sheetParts','hc.QuestsPage','hc.PersonaePage'
     );
     
     // The App's workings, split out of it (see App.js)
@@ -278,12 +280,19 @@ JS.Packages(file => {
         'hc.view','hc.ragdollOptions','hc.ITEM_GOLD','hc.statusText','hc.logText'
     );
     
+    file(CONTROL_ROOT + 'Menus.js').provides('hc.Menus').requires('hc.view','hc.PieceMenu','hc.InfoPanel','hc.ragdollOptions');
+    file(CONTROL_ROOT + 'CharacterControl.js').provides('hc.CharacterControl').requires(
+        'hc.view','hc.CharacterSheet','hc.describePiece','hc.statusText','hc.logText'
+    );
+    
     // Development only: not required by the App (see index.html's ?dev, and tools/sim.mjs).
     file(HC_ROOT + 'dev/Simulate.js').provides('hc.simulate').requires('hc.Game','hc.maps','hc.settings','hc.SpawnGenerator','hc.attrs','hc.hexDist');
     file(HC_ROOT + 'dev/GodMode.js').provides('hc.godMode').requires('hc.Game','hc.bridges','hc.hex');
     
     // Include Everything
     file(HC_ROOT + 'App.js').provides('hc.App').requires(
-        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.HireDialog','hc.ConverseDialog','hc.KeeperDialog','hc.MapBrief','hc.CharacterSheet','hc.describePiece','hc.InfoPanel','hc.PieceMenu','hc.AutoPilot','hc.InventoryControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil','hc.Btn','hc.PersistenceManager'
+        'hc.GameView','hc.SettingsDialog','hc.MapsDialog','hc.HireDialog','hc.ConverseDialog','hc.KeeperDialog','hc.MapBrief','hc.InfoPanel',
+        'hc.AutoPilot','hc.InventoryControl','hc.Menus','hc.CharacterControl','hc.statusText','hc.boardModes','hc.logText','hc.dialogUtil',
+        'hc.Btn','hc.PersistenceManager'
     );
 });

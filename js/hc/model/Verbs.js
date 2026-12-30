@@ -109,8 +109,8 @@
         
         /*  Whether thing (see verbThings) could ever be the role end ('src' or 'tgt') of
             verb for piece p: it's a kind of thing that can be, and, a cell or a fixture as
-            a source, there's liquid there (on its ground; in it) its hands reach (deep enough to drink; a film
-            too thin to only to soak a rag in, or if it has one to say so: see
+            a source, there's liquid there (on its ground; in it) its hands reach (deep enough
+            to drink; a film too thin to only to soak a rag in, or if it has one to say so: see
             Flasks.fluidAt). */
         verbFits: function(p, verb, role, thing) {
             const fits = !!thing && !!VERBS[verb]?.[role]?.includes(thing.kind);

@@ -18,12 +18,12 @@
         tipOf = item => item.tip() + (item.key ? ` (${keyText(item.key, true)})` : '');
     
     /*  A small menu that floats beside the selected piece, listing what can be done on or by
-        it (opened by clicking the piece again, or with Enter: see App). items: [{label(), tip(), enabled(), run()}], and optionally shown() (whether it's there at all),
-        and optionally key (its key, shown after its label and its tooltip: so a tip never
-        names it) and attention() (whether it has something waiting, so it pulses);
-        labels, tooltips, whether each is enabled and wants attention are refreshed every
-        frame, so an item that can't be used shows, disabled. Picking an item calls
-        onPick, then the item's run. */
+        it (opened by clicking the piece again, or with Enter: see App). items: [{label(),
+        tip(), enabled(), run()}], and optionally shown() (whether it's there at all), and
+        optionally key (its key, shown after its label and its tooltip: so a tip never names it)
+        and attention() (whether it has something waiting, so it pulses); labels, tooltips,
+        whether each is enabled and wants attention are refreshed every frame, so an item that
+        can't be used shows, disabled. Picking an item calls onPick, then the item's run. */
     pkg.PieceMenu = new JS.Class('PieceMenu', M.View, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {

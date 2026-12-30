@@ -153,7 +153,8 @@
         
         /*  What piece p would eat or drink for item id (wherever it can get at it): it, or
             if it holds fluids (a flask), what's in it (drinking from it), {item, holder};
-            {item:null} for an empty flask (or one with only ice in it, yet to melt); or null if p can't get at it. */
+            {item:null} for an empty flask (or one with only ice in it, yet to melt); or null if
+            p can't get at it. */
         consumeTarget: function(p, id) {
             const found = this.reachItem(p, id);
             return found && this.itemKind(found.item).inventory?.fluids ?

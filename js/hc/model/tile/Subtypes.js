@@ -1,20 +1,19 @@
-/*  A set of subtypes from the game's data (data/environs.json5, entities.json5): the kinds of a kind of thing (solids,
-    surfaces, fixtures), or the materials solids are made of. Every entry has a
-    name and optionally a description; parse(entry, id, at) makes the rest of it usable, or
-    gives null if it isn't, and the entry is left out with a console error ("Bad <kind>
-    <id>"), saying why if parse said, at being a Problems (see Check.js) to record that
-    in: "Bad item pickaxe: volume: should be a number, at least 0 (it's -1)". Solids.js
-    and Fixtures.js make the sets (and Characters.js and Enemies.js, for characters, enemies
-    and enemy groups).
+/*  A set of subtypes from the game's data (data/environs.json5, entities.json5): the kinds of a
+    kind of thing (solids, surfaces, fixtures), or the materials solids are made of. Every entry
+    has a name and optionally a description; parse(entry, id, at) makes the rest of it usable,
+    or gives null if it isn't, and the entry is left out with a console error ("Bad <kind>
+    <id>"), saying why if parse said, at being a Problems (see Check.js) to record that in: "Bad
+    item pickaxe: volume: should be a number, at least 0 (it's -1)". Solids.js and Fixtures.js
+    make the sets (and Characters.js and Enemies.js, for characters, enemies and enemy groups).
     
     An entry may extend another of the same set: "extends":"<id>" makes it that entry,
     with its own properties over it. Objects (like a profile's stats) merge a property at
     a time, all the way down; a list of traits ("traits": see Traits.js) follows the
     parent's (so "-id" takes one of its away: Maynard, 12-14); anything else (text,
-    numbers, arrays like damage) replaces the parent's. Parents can extend others in turn. It's all worked out once, as the set
-    is defined, so lookups cost nothing more; an entry whose parent isn't there, or is
-    bad, or that's in a loop (a extends b extends a), is left out with an error. Sets made
-    with extendable false (enemy groups) don't do this.
+    numbers, arrays like damage) replaces the parent's. Parents can extend others in turn. It's
+    all worked out once, as the set is defined, so lookups cost nothing more; an entry whose
+    parent isn't there, or is bad, or that's in a loop (a extends b extends a), is left out with
+    an error. Sets made with extendable false (enemy groups) don't do this.
     
     A set can also give each entry a base (baseOf: item kinds, their category's and
     subcategory's: see Items.defineCategories): what it has under all of that, worked out

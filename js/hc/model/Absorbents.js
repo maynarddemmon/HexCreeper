@@ -23,9 +23,10 @@
     leaks out into it (Maynard, 12-29: see steepSoaked): a rag on spilled blood takes it up
     over a few turns, and a bloody one in a stream comes clean.
     
-    Each turn what it's soaked with, lying in none, dries as the ground does, and where the ground does, in
-    the maps in play (see Flow.js: each fluid's evaporates, mm a hundred turns, over its
-    kind's absorbs.area square meters each), what doesn't evaporate (blood, salt) staying. */
+    Each turn what it's soaked with, lying in none, dries as the ground does, and where the
+    ground does, in the maps in play (see Flow.js: each fluid's evaporates, mm a hundred turns,
+    over its kind's absorbs.area square meters each), what doesn't evaporate (blood, salt)
+    staying. */
 (pkg => {
     'use strict';
     

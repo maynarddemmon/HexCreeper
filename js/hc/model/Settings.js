@@ -1,15 +1,16 @@
 /*  Preferences and map rules.
     
     Preferences are the player's, for the whole app (whether pieces' moves are animated,
-    the follow margin, whether the combat log shows), and stand in for hc.cfg's values. They're shown in Settings and saved in
-    the browser (hc.prefs, {id:value}, only those changed from the default).
+    the follow margin, whether the combat log shows), and stand in for hc.cfg's values. They're
+    shown in Settings and saved in the browser (hc.prefs, {id:value}, only those changed from
+    the default).
     
     Map rules are gameplay values, declared here (RULES: each's type and range) with their
     defaults in rules.json5's "rules" (only there: it must have every one), that a map can
     set: its file's "rules", {id:value}. A game has all of them, its map's over the
-    defaults, in game.gameMap.rules. They're never shown to the player. (They're tuned in code, or by a map for
-    some special effect of its own.) What a map's tiles and enemies are like is up to its
-    components' attrs instead (see MapComponent.js).
+    defaults, in game.gameMap.rules. They're never shown to the player. (They're tuned in code,
+    or by a map for some special effect of its own.) What a map's tiles and enemies are like is
+    up to its components' attrs instead (see MapComponent.js).
     
     A formula rule's variables, the names it can use, are declared with it, and only there:
     the code works one out by its id, giving values for them (evaluateRule, and Game.rule
@@ -112,9 +113,9 @@
             id, label:i18n('settings-group-' + id), definitions:PREFERENCES.filter(def => def.group === id)
         })),
         
-        /*  Every map rule (their defaults are rules.json5's: see above). A piece's rank = max(rankBase, 1 + the lower
-            of its two highest-ranked children's) (a missing child counts as 0, so a piece
-            needs two children to rank up). */
+        /*  Every map rule (their defaults are rules.json5's: see above). A piece's rank =
+            max(rankBase, 1 + the lower of its two highest-ranked children's) (a missing child
+            counts as 0, so a piece needs two children to rank up). */
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
             // How far an unaware enemy sees your pieces, of its stats; how likely (in %) it is
@@ -264,8 +265,9 @@
             // Skill checks (see SkillUses.js): the chance (of the skill's value and the task's
             // difficulty), kept from min to max, and the XP a check earns (of those, and
             // whether it succeeded: 1 or 0); First Aid's difficulty (of the wound's amount, and
-            // whether it's critical: 1 or 0) and what it heals, and how much of that (%) without it; how likely (%) a lock pick is
-            // to break, each try (of Lockpicking's level)
+            // whether it's critical: 1 or 0) and what it heals, and how much of that (%)
+            // without it; how likely (%) a lock pick is to break, each try (of Lockpicking's
+            // level)
             rexpr('skillCheck', ['value', 'difficulty']),
             rnum('skillCheckMin', 0, 100),
             rnum('skillCheckMax', 0, 100),
@@ -345,9 +347,10 @@
             rexpr('interactUp', INTERACT_VARS),
             rexpr('interactDown', INTERACT_VARS),
             // Slipping and prone (see Prone.js): the thinnest and the deepest film of liquid
-            // (mm) a step slips on, the chance (%) it does (of the cell's slip, and the piece's stats), how tall
-            // a piece is prone (a share of its height), what it gets back of its recovery
-            // having crawled, and what standing up and lying down cost (action points)
+            // (mm) a step slips on, the chance (%) it does (of the cell's slip, and the piece's
+            // stats), how tall a piece is prone (a share of its height), what it gets back of
+            // its recovery having crawled, and what standing up and lying down cost (action
+            // points)
             rnum('slipMinDepth', 0, 1000, 0.01),
             rnum('slipMaxDepth', 0, 1000, 0.1),
             rexpr('slipChance', [...STAT_VARS, 'slip']),
@@ -465,9 +468,11 @@
             // no more than this times as long as the other (see Decayable.decayStacks).
             rnum('decayStackFactor', 1, 1000, 0.1),
             rnum('corePathLength', 0, 100000), // how many of the core's latest steps the golden path keeps (0: none)
-            // how far apart (hexes) a level bridge and its twin on the same map must be (see Bridges.js)
+            // how far apart (hexes) a level bridge and its twin on the same map must be (see
+            // Bridges.js)
             rnum('bridgeMinSeparation', 1, 1000),
-            // how far out of its way (steps) Explore goes for what it would pick up, and heals (see Navigation.js)
+            // how far out of its way (steps) Explore goes for what it would pick up, and heals
+            // (see Navigation.js)
             rnum('exploreDetour', 0, 50),
             // turns till the game can be saved again (see Game.canSave; 0: no wait)
             rnum('saveLockout', 0, 1000000),

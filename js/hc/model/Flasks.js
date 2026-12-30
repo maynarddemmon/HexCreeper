@@ -63,10 +63,10 @@
         },
         
         /*  The fluids piece p can get at: on its cell and next to it, in reach (see
-            reachesLiquid; a font, Terrain.reachOf), each {ref ('source:x,y'; 'under:x,y', what lies on the ground
-            by a font), x, y, dir (as reachHolders'), surface,
-            shares, ml, shallow, film} (see fluidAt): those deep enough for use ('fill',
-            'drink' or 'soak'). */
+            reachesLiquid; a font, Terrain.reachOf), each {ref ('source:x,y'; 'under:x,y', what
+            lies on the ground by a font), x, y, dir (as reachHolders'), surface, shares, ml,
+            shallow, film} (see fluidAt): those deep enough for use ('fill', 'drink' or
+            'soak'). */
         fluidSources: function(p, use = 'fill') {
             const out = [];
             for (const [dir, [x, y]] of [[-1, [p.x, p.y]], ...this.neighbors(p.x, p.y).map((c, i) => [i, c])]) {

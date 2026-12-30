@@ -218,8 +218,8 @@
         /*  Piece p of yours tries to pick e's pocket (see canPickPocket), for an action: a
             Stealth check, and on a success it has one of the things there are (see pocketsOf),
             any as likely, a whole stack, on the ground under it if it can't carry it; failing,
-            e's band has noticed it, if it hadn't (see alertBand). XP only for a success. Returns whether it
-            tried. */
+            e's band has noticed it, if it hadn't (see alertBand). XP only for a success.
+            Returns whether it tried. */
         playerPickPocket: function(p, e) {
             return this.doAction(p, this.canPickPocket(p, e), null, () => {
                 const {success, roll, chance} = this.skillCheck(p, SKILL_STEALTH, this.pickPocketDifficulty(e), 'success'),

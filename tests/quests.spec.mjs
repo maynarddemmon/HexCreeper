@@ -154,6 +154,12 @@ test.describe('a graph of the test\'s own', () => {
                     bad_set:{title:'x', set:{'turn':'1'}},
                     bad_xp:{title:'x', xp:-1},
                     both:{title:[{text:'x', shown:'true', hidden:'true'}]},
+                    bad_gold:{title:'x', gold:[1]},
+                    bad_give:{title:'x', give:[{kind:'gold_coin', count:-1}]},
+                    no_item:{title:'x', give:['nothing']},
+                    bad_take:{title:'x', take:{gold_coin:0}},
+                    no_kind:{title:'x', exits:[{when:"carried('nothing') > 0", to:'fine'}]},
+                    minds:{title:'x', attitude:1},
                     leads_out:{title:'x', exits:[{when:'true', to:'no_when'}]}
                 }
             },
@@ -164,10 +170,52 @@ test.describe('a graph of the test\'s own', () => {
         for (const part of [/scratch bad name/, /scratch list/, /node Bad should/, /no_when: an exit needs a when/, /no_node: an exit goes to elsewhere/,
             /no_scratch: nothing is called scratch\.missing/, /no_field: nothing is called quests\.fine\.gone/, /no_name: Unknown name "window"/,
             /no_set: scratch\.missing isn't a scratch entry/, /bad_set: turn isn't a scratch entry/, /bad_xp: xp should be/, /both: a phrase has shown or hidden/,
+            /bad_gold: gold should be a number/, /bad_give: give should be a list/, /no_item: there's no item nothing/, /bad_take: take should be/,
+            /no_kind: there's no item nothing/, /minds: attitude and quest are a conversation's/,
             /leads_out: an exit to a node left out/, /start nowhere isn't a node/, /two: scratch ok is declared twice/, /two: node fine is in one too/]) {
             expect(problems.filter(p => part.test(p)).length, String(part)).toBe(1);
         }
-        expect(problems.length).toBe(16);
+        expect(problems.length).toBe(22);
+    });
+    
+    test('reaching a node, or taking an exit, gives your character gold and things, or takes them, as many as it has; what it can\'t carry is at its feet (Maynard, 12-30)', async ({page}) => {
+        const problems = await playWith(page, {q:{
+            scratch:{owed:30}, start:['paid'],
+            nodes:{
+                paid:{title:'Paid', gold:'scratch.owed', give:[{kind:'dart', count:2}], exits:[{when:"has('dart') == 0", to:'heavy', gold:-1000}]},
+                heavy:{title:'Heavy', give:[{kind:'anvil_of_the_test', count:1}]}
+            }
+        }});
+        // (No such thing: the second node's left out, and the exit to it)
+        expect(problems.length).toBe(2);
+        const r = await page.evaluate(() => {
+            const g = hc.app.game, c = g.getPlayerCore(), n = kind => g.countOf(c, kind), out = {},
+                lying = kind => (g.gameMap.ground.get(g.key(c.x, c.y))?.inventory.items ?? []).reduce((n, it) => n + (it.kind === kind ? it.count : 0), 0),
+                logged = () => g.combatLog.splice(0).filter(e => ['given', 'taken'].includes(e.kind)).map(e => hc.logText.logEntry(e));
+            out.paid = [logged(), n('dart') + lying('dart')];
+            // Again, with twenty gold, and more than it can carry
+            hc.quests.define({q:{start:['gone'], nodes:{
+                gone:{exits:[{when:"has('dart') == 0", to:[], gold:-1000, take:{rock:3}, give:[{kind:'plate_armor', count:40}]}]}
+            }}});
+            c.inventory = {items:[]};
+            g.giveItem(c, g.makeItem('gold_coin', 20));
+            g.giveItem(c, g.makeItem('rock', 2));
+            g.settleQuests();
+            out.gone = [logged(), n('gold_coin'), n('rock')];
+            out.left = [n('plate_armor') < 40, n('plate_armor') + lying('plate_armor')];
+            // What's in a thing that's taken is its own still
+            hc.quests.define({q:{start:['handed'], nodes:{handed:{exits:[{when:"has('belt_pouch') > 0", to:[], take:{belt_pouch:1}}]}}}});
+            const pouch = g.makeItem('belt_pouch');
+            pouch.inventory = {items:[g.makeItem('bandage', 3)]};
+            c.inventory = {items:[pouch]};
+            g.settleQuests();
+            out.pouch = [logged(), n('belt_pouch'), n('bandage') + lying('bandage')];
+            return out;
+        });
+        expect(r.paid).toEqual([['Tess gets 30 gold coins, 2 darts.'], 2]);
+        expect(r.gone).toEqual([['Tess parts with 20 gold coins, 2 rocks.', expect.stringMatching(/^Tess gets plate armor/)], 0, 0]);
+        expect(r.left).toEqual([true, 40]);
+        expect(r.pouch).toEqual([['Tess parts with belt pouch.'], 0, 3]);
     });
     
     test('a game keeps the quests\' state, not their graph: saved and loaded; a node or scratch entry that\'s gone is dropped, a new one is as new, and a start not reached is started', async ({page}) => {

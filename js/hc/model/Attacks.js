@@ -37,12 +37,13 @@
     see everything, but don't strike from out of your sight: you see who strikes you).
     
     Accuracy: melee's the meleeAccuracy rule's, thrown's thrownAccuracy, ranged's
-    rangedAccuracy, an innate one's thrownAccuracy, each of the attack's skill (its weapon's, Throwing for an innate one's too, its bow's or
-    sling's: see Skills.attackRule). Damage: melee's the weapon's (or the piece's own) with
-    damageBonus (str), and what its traits add to a strike (Traits.js, strikes); thrown, what's thrown with thrownDamageBonus (str and dex); ranged,
-    the ammo's with rangedDamageBonus (dex); innate, its own, nothing added; each with what the attack's skill
-    adds. Penetration: melee's and thrown's the
-    weapon's (or what's thrown) with penetrationBonus; ranged's the ammo's.
+    rangedAccuracy, an innate one's thrownAccuracy, each of the attack's skill (its weapon's,
+    Throwing for an innate one's too, its bow's or sling's: see Skills.attackRule). Damage:
+    melee's the weapon's (or the piece's own) with damageBonus (str), and what its traits add to
+    a strike (Traits.js, strikes); thrown, what's thrown with thrownDamageBonus (str and dex);
+    ranged, the ammo's with rangedDamageBonus (dex); innate, its own, nothing added; each with
+    what the attack's skill adds. Penetration: melee's and thrown's the weapon's (or what's
+    thrown) with penetrationBonus; ranged's the ammo's.
     
     Which attack: on a target, the weapon's (melee, then ranged); throwing (with an item
     to throw), only that. */
@@ -141,10 +142,10 @@
         
         /*  How piece p would attack d (an enemy, a solid or a fixture, or a cell: where it
             is): {kind ('melee', 'thrown', 'ranged' or 'innate'), dist, adj (what's added to its
-            accuracy: see above), item (what's thrown), ammo ({item, holder}: what's shot), innate (its own
-            attack: see Traits.innateAttacks)},
-            or null if it can't. With throwing (an item it has to throw: see throwables),
-            only a throw of that. kit: see attackKit. */
+            accuracy: see above), item (what's thrown), ammo ({item, holder}: what's shot),
+            innate (its own attack: see Traits.innateAttacks)}, or null if it can't. With
+            throwing (an item it has to throw: see throwables), only a throw of that. kit: see
+            attackKit. */
         attackOption: function(p, d, throwing = null, kit = this.attackKit(p, throwing)) {
             // (Straight, or through a bridge if that's nearer: see Terrain.wayTo)
             const way = this.wayTo(p, d),
@@ -200,9 +201,9 @@
             throwing), meleeHeight (how far up or down it reaches: see meleeHeightReachOf),
             shot and ammo (with what's shot, if it has any), item and thrown
             (throwing: what), innate (given one of its own attacks, only that: see
-            Traits.innateAttacks), throwIncrements, pieceInLine (the rule's; 0 with a trait for it: Traits.js, clearShot), rangePenalty(n)
-            (the rule's, for range increment n, times its traits' farAim)}. Worked out once for many targets (see
-            Game.attackTargets). */
+            Traits.innateAttacks), throwIncrements, pieceInLine (the rule's; 0 with a trait for
+            it: Traits.js, clearShot), rangePenalty(n) (the rule's, for range increment n, times
+            its traits' farAim)}. Worked out once for many targets (see Game.attackTargets). */
         attackKit: function(p, throwing = null, innate = null) {
             const penalties = new Map(), farAim = this.traitTimes(p, 'farAim'),
                 {melee, ranged:shot} = this.weaponAttacks(p),
@@ -388,11 +389,12 @@
         /*  The range of the attack piece p would make past the cells next to it: with
             throwing (an item it has to throw), a throw of that; else a shot, if its weapon
             shoots and it has the ammo, else its weapon's reach if past 1: {kind, close,
-            bands}, or null if it has none (it reaches only the cells next to it). bands: [{from, to}], the distances (inclusive) in
-            each range increment it can attack at, nearest first (one, for a reach); close:
-            {to, blocked} for the distances (from 1) inside its least range, where it's
-            harder (or with blocked, it can't attack at all), or null if there are none.
-            For the board's range lines and tint (see Render.drawRange). */
+            bands}, or null if it has none (it reaches only the cells next to it). bands:
+            [{from, to}], the distances (inclusive) in each range increment it can attack at,
+            nearest first (one, for a reach); close: {to, blocked} for the distances (from 1)
+            inside its least range, where it's harder (or with blocked, it can't attack at all),
+            or null if there are none. For the board's range lines and tint (see
+            Render.drawRange). */
         rangeBands: function(p, throwing = null) {
             const weapon = this.equippedIn(p, 'weapon'),
                 {melee, ranged:shot} = this.isUnusable(p, weapon) ? {} : this.weaponAttacks(p),
@@ -426,13 +428,14 @@
         
         /*  The ways enemy p can attack past the cells next to it, in the order it would use
             them: [{kit (see attackKit), src (what it uses up: 'ammo', a thrown item's id,
-            'weapon', 'innate:' and its trait's id, or null for a reach), count (how many it has: Infinity for a reach),
-            item (what's thrown), weaponThrow (it's its weapon), innate (its own attack),
-            cost (its points, if not an action's), least (the fewest hexes off: 2 if not
-            given), reach (the most)}]: its own attacks that are ready (see Traits.innateReady: cheap, and
-            soon ready again, so first), its weapon's shot (with the ammo for it) or reach, what it has to throw
-            (but what holds things, a flask, unless it's a bomb: see isBomb; Maynard, 12-13: a
-            goblin threw its flask of water), then its weapon thrown (a spear), last. */
+            'weapon', 'innate:' and its trait's id, or null for a reach), count (how many it
+            has: Infinity for a reach), item (what's thrown), weaponThrow (it's its weapon),
+            innate (its own attack), cost (its points, if not an action's), least (the fewest
+            hexes off: 2 if not given), reach (the most)}]: its own attacks that are ready (see
+            Traits.innateReady: cheap, and soon ready again, so first), its weapon's shot (with
+            the ammo for it) or reach, what it has to throw (but what holds things, a flask,
+            unless it's a bomb: see isBomb; Maynard, 12-13: a goblin threw its flask of water),
+            then its weapon thrown (a spear), last. */
         enemyKits: function(p) {
             const out = this.innateAttacks(p).filter(a => this.innateReady(p, a.id)).map(a => {
                     const own = this.attackKit(p, null, a);

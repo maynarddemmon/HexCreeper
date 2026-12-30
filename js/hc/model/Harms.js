@@ -125,18 +125,16 @@
                     byType.set(type, [...byType.get(type) ?? [], {a, k:s.scale * s.times, fails}]);
                 }
             }
-            const guard = this.guardOf(p);
             let total = 0;
             for (const [type, list] of byType) {
-                const g = guard(type),
-                    stop = g.resistance + (armor ? g.armor : 0),
+                const stop = this.resistanceFor(p, type) + (armor ? this.armorFor(p, type) : 0),
                     // (Each value it could come to, and its odds: for one, its own)
                     odds = ({a, k}) => isDice(a) ? this.rollOdds(a.min, a.max).map((v, n) => [n * k, v]) :
                         Array.from({length:SAMPLES}, (_, i) => [(a.min + (a.max - a.min) * (i + 0.5) / SAMPLES) * k, 1 / SAMPLES]),
                     mean = list.length === 1 ?
                         odds(list[0]).reduce((n, [v, o]) => n + Math.max(0, v - stop) * (o ?? 0), 0) * list[0].fails :
                         Math.max(0, list.reduce((n, e) => n + odds(e).reduce((m, [v, o]) => m + v * (o ?? 0), 0) * e.fails, 0) - stop);
-                total += mean * (1 - g.immunity / 100);
+                total += mean * (1 - this.immunityFor(p, type) / 100);
             }
             return total < (this.gameMap.rules.minHarm ?? 0) ? 0 : total;
         }

@@ -8,8 +8,8 @@
     height it's in (all of it, ten times; Maynard, 12-12: a part of a tenth, as much of a
     roll, so a thin film does next to nothing), on each step into it and at the end of
     each turn in it (see immerse), less its resistance; a mix does its fluids' by their
-    shares. What a thrown flask splashes hits those it lands on at once (see splashOn). A cell with such a fluid on it is a harm (see liquidHarms),
-    so routes and the enemies keep off it.
+    shares. What a thrown flask splashes hits those it lands on at once (see splashOn). A cell
+    with such a fluid on it is a harm (see liquidHarms), so routes and the enemies keep off it.
     Above wadeDepth, in a liquid that can be swum (most of it a swimmable fluid: not tar,
     honey, quicksilver or lava), a piece swims: a step there costs the swimCost rule's
     times as much (see wadeFactor), and each step there is a Swimming
@@ -61,7 +61,7 @@
             const off = way.angle - Math.atan2(vy, vx);
             return Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
         },
-        waysAlong = (vx, vy) => [...WAYS].sort((a, b) => offWay(a, vx, vy) - offWay(b, vx, vy)).slice(0, 2);
+        waysAlong = (vx, vy) => WAYS.map(way => [offWay(way, vx, vy), way]).sort(([a], [b]) => a - b).slice(0, 2).map(([, way]) => way);
     
     pkg.Swimming = new JS.Module('Swimming', {
         /*  The fluids lying on (x, y) (not its loose materials: see Terrain.mixAt), {fluids
@@ -69,13 +69,15 @@
             ramp's deck (see FixtureKinds.js, ramp), only what stands over it, so much of each
             (none, under a bridge: a piece on it is out of it). */
         liquidOn: function(x, y) {
-            const fluids = {},
-                // (Its record's mix as it is, not a copy: routes ask this of many cells)
-                t = this.terrainAt(x, y),
-                mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y);
+            // (Its record's mix as it is, not a copy: this is asked of many cells, most of them
+            // with nothing on them)
+            const t = this.terrainAt(x, y), mix = t ? (this.isWallRecord(t) ? null : t.mix) : this.mixAt(x, y);
+            if (!mix) return null;
+            const fluids = {};
             let ml = 0;
-            for (const [part, has] of Object.entries(mix ?? {})) {
-                if (has > TRACE && pkg.items.get(part)?.fluid && !pkg.items.get(part).loose) {
+            for (const part in mix) {
+                const has = mix[part], kind = has > TRACE ? pkg.items.get(part) : null;
+                if (kind?.fluid && !kind.loose) {
                     fluids[part] = has;
                     ml += has;
                 }
@@ -164,8 +166,9 @@
             drowning damage. A step's check is its turn's (swam, till the turn's end: see
             Bodies.tickBodies; saved with it): it doesn't tread too. One with a trait for it
             (Maynard, 12-29: see Traits.js, holdsBreath) takes nothing the first time it fails,
-            each swim (breathSpent, till a turn it ends out of deep water: as swam). Logged. Returns whether it kept
-            afloat (false too if it isn't in over its head: nothing's done). */
+            each swim (breathSpent, till a turn it ends out of deep water: as swam). Logged.
+            Returns whether it kept afloat (false too if it isn't in over its head: nothing's
+            done). */
         swimStep: function(p, tread = false) {
             if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
             const swims = this.canSwimIn(p.x, p.y),

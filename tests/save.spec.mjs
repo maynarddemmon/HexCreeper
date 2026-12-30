@@ -33,9 +33,25 @@ const snapshot = page => page.evaluate(() => {
     };
 });
 
-const saveWithButton = async page => {
+/*  The save the browser has, as the game will find it when it's next opened (see
+    Persistence.js): its record, or null. */
+const savedRecord = page => page.evaluate(async () => {
+    const m = new hc.PersistenceManager(hc.app.game);
+    await m.open();
+    return JSON.parse(m._saved?.text ?? 'null');
+});
+
+// Whether it's in localStorage, not the browser's database
+const isLocal = page => page.evaluate(() => localStorage.getItem('hc.save') !== null);
+
+// The Save button, clicked once it can be (as it's next drawn), and its confirmation's
+const pressSave = async page => {
+    await expect(button(page, T('lbl-save'))).not.toHaveClass(/disabled/);
     await button(page, T('lbl-save')).click();
     await button(page, CONFIRM).click();
+};
+const saveWithButton = async page => {
+    await pressSave(page);
     await expect(page.getByText(T('dlg-save-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
     await button(page, T('btn-acknowledge')).click();
 };
@@ -47,7 +63,8 @@ test('saving with the header button, then reloading, carries on the same game', 
     // Taken after saving: what's in sight is only worked out as the board is drawn, so
     // before then the cells seen may not be up to date yet.
     const before = await snapshot(page);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')).version)).toBe(SAVE_VERSION);
+    expect((await savedRecord(page)).version).toBe(SAVE_VERSION);
+    expect(await isLocal(page)).toBe(false);
     
     await page.reload();
     await waitForGame(page);
@@ -73,8 +90,7 @@ test('Ctrl+S saves as the Save button does, asking first, with no dialog open; t
     await expect(page.getByText(T('dlg-save-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
     await button(page, T('btn-acknowledge')).click();
     await expect(asked).toHaveCount(0);
-    expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('hc.save')).version, hc.app.game.canSave()]))
-        .toEqual([SAVE_VERSION, false]);
+    expect([(await savedRecord(page)).version, await page.evaluate(() => hc.app.game.canSave())]).toEqual([SAVE_VERSION, false]);
     // Till it can be saved again (saveLockout), it does nothing, as the button does
     await page.keyboard.press('ControlOrMeta+s');
     expect(await kept()).toBe(true);
@@ -119,19 +135,31 @@ test('without a save, a reload starts a new game', async ({page}) => {
     expect(await page.evaluate(() => hc.app.game.turn)).toBe(1);
 });
 
-for (const [what, version, kept] of [['of another version is cleared', SAVE_VERSION - 1, false],
+// Has the browser keep a save that's no use: of version, with data that makes no sense
+const keepBad = (page, version) => page.evaluate(version => new Promise((done, failed) => {
+    const opening = indexedDB.open('hexcreeper', 1);
+    opening.onerror = failed;
+    opening.onsuccess = () => {
+        const db = opening.result, all = db.transaction('saves', 'readwrite'),
+            text = JSON.stringify({version, format:'compact', data:{turn:'nope'}});
+        all.objectStore('saves').put({savedAt:'2026-12-30T00:00:00.000Z', text}, 'hc.save');
+        all.oncomplete = () => done();
+        all.onabort = failed;
+        db.close();
+    };
+}), version);
+
+for (const [what, version, stays] of [['of another version is cleared', SAVE_VERSION - 1, false],
     ['that can\'t be applied is kept, to try again', SAVE_VERSION, true]]) {
     test(`a save ${what}, with a message, then the maps are shown`, async ({page}) => {
         await startGame(page);
-        await page.evaluate(version => {
-            localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
-        }, version);
+        await keepBad(page, version);
         await page.reload();
         await waitForGame(page);
         await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
-        await expect(page.getByText(T(kept ? 'dlg-restore-kept-msg' : 'dlg-restore-failed-msg', kept ? T('save-problem-not-applied') :
+        await expect(page.getByText(T(stays ? 'dlg-restore-kept-msg' : 'dlg-restore-failed-msg', stays ? T('save-problem-not-applied') :
             T('save-problem-version', version))).filter({visible:true})).toBeVisible();
-        expect(await page.evaluate(() => [hc.app.game.turn, localStorage.getItem('hc.save') !== null])).toEqual([1, kept]);
+        expect([await page.evaluate(() => hc.app.game.turn), await savedRecord(page) !== null]).toEqual([1, stays]);
         await expect(mapsTitle(page)).toHaveCount(0);
         await button(page, T('btn-acknowledge')).click();
         await expect(mapsTitle(page)).toBeVisible();
@@ -140,13 +168,19 @@ for (const [what, version, kept] of [['of another version is cleared', SAVE_VERS
 
 test('after losing, a last save that can\'t be used shows the maps after the message', async ({page}) => {
     await startGame(page);
-    await saveWithButton(page);
-    await page.evaluate(version => {
-        localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', data:{turn:'nope'}}));
+    // (Kept, it's tried again, as it was when the game was opened)
+    await keepBad(page, SAVE_VERSION);
+    await page.reload();
+    await waitForGame(page);
+    await button(page, T('btn-acknowledge')).click();
+    await expect(mapsTitle(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(mapsTitle(page)).toHaveCount(0);
+    await page.evaluate(() => {
         const g = hc.app.game, e = g.addPiece('core', 'enemy', 50, 50);
         g.damage(g.getPlayerCore(), 99, e);
         hc.view.draw();
-    }, SAVE_VERSION);
+    });
     await button(page, T('btn-load-save')).click();
     await expect(page.getByText(T('dlg-restore-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
     await button(page, T('btn-acknowledge')).click();
@@ -200,7 +234,7 @@ for (const format of ['compact', 'pretty']) {
         await importFile(page, contents);
         await expect(page.getByText(T('dlg-import-succeeded-title'), {exact:true}).filter({visible:true})).toBeVisible();
         expect(await snapshot(page)).toEqual(before);
-        expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hc.save')))).toMatchObject({format:'compact', data:{turn:before.turn}});
+        expect(await savedRecord(page)).toMatchObject({format:'compact', data:{turn:before.turn}});
     });
 }
 
@@ -220,7 +254,7 @@ for (const [what, contents, msg] of [
         await expect(page.getByText(T('dlg-import-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
         await expect(page.getByText(msg, {exact:false})).toBeVisible();
         expect(await snapshot(page)).toEqual(before);
-        expect(await page.evaluate(() => localStorage.getItem('hc.save'))).toBe(null);
+        expect(await savedRecord(page)).toBe(null);
     });
 }
 
@@ -253,11 +287,11 @@ test('once saved, the game can\'t be saved (or exported) again till saveLockout 
 
 test('a save loaded carries its turn, so it can\'t be saved at once; saveLockout 0 never waits', async ({page}) => {
     await startGame(page);
-    const r = await page.evaluate(() => {
+    const r = await page.evaluate(async () => {
         const g = hc.app.game, pm = new hc.PersistenceManager(g, 'hc.test-save'), out = [];
         g.gameMap.rules.saveLockout = 10;
         g.playerWait();
-        out.push(g.canSave(), pm.save(), g.canSave());
+        out.push(g.canSave(), await pm.save(), g.canSave());
         g.lastSaveTurn = null;
         out.push(g.canSave(), pm.restore(), g.canSave(), g.saveTurnsLeft());
         g.gameMap.rules.saveLockout = 0;
@@ -322,29 +356,115 @@ test('a flask with part of a milliliter in it (a font\'s last, or poured from an
     })).toEqual([true, false, false, true, false]);
 });
 
-test('when the last save was is read from it once, not each turn: a big one takes longer to read than a turn does', async ({page}) => {
+test('when the last save was is known without reading it, each turn: a big one takes longer to read than a turn does', async ({page}) => {
     await startGame(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, m = new hc.PersistenceManager(g), key = hc.STORAGE_KEYS.save, {getItem} = Storage.prototype, out = [m.getLastSavedDate()];
+    const r = await page.evaluate(async () => {
+        const g = hc.app.game, m = new hc.PersistenceManager(g), out = [m.getLastSavedDate(), m.hasSave()],
+            again = async () => {
+                const other = new hc.PersistenceManager(g);
+                await other.open();
+                return other.getLastSavedDate()?.toISOString();
+            };
+        out.push(await m.save(), m.hasSave(), await again() === m.getLastSavedDate().toISOString());
+        // (The app's own: each turn, as it's drawn, its Save button says when)
         let reads = 0;
+        const {getItem} = Storage.prototype, {open} = IDBFactory.prototype;
         Storage.prototype.getItem = function(k) {
-            if (k === key) reads++;
+            if (k === hc.STORAGE_KEYS.save) reads++;
             return getItem.call(this, k);
         };
-        m.save();
-        const at = () => JSON.parse(getItem.call(localStorage, key) ?? 'null')?.savedAt ?? null;
-        out.push(m.getLastSavedDate()?.toISOString() === at(), new hc.PersistenceManager(g).getLastSavedDate()?.toISOString() === at());
-        // (The app's own: each turn, as it's drawn, its Save button says when)
-        hc.app.update();
-        reads = 0;
+        IDBFactory.prototype.open = function(...args) {
+            reads++;
+            return open.apply(this, args);
+        };
         for (let i = 0; i < 5; i++) {
             g.playerWait();
             hc.app.update();
         }
         out.push(reads);
-        m.clear();
-        out.push(m.getLastSavedDate());
+        await m.clear();
+        out.push(m.getLastSavedDate(), m.hasSave(), await again());
         return out;
     });
-    expect(r).toEqual([null, true, true, 0, null]);
+    expect(r).toEqual([null, false, true, true, true, 0, null, false, undefined]);
+});
+
+test('a game too big for localStorage is saved, and carried on (Maynard, 12-30: a save that\'s been to every map could outgrow it)', async ({page}) => {
+    await startGame(page);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, mud = g.makeGround(-4, 2, 'mud');
+        // (12 MB of it: the browser allows localStorage 5 or 10)
+        mud.note = 'x'.repeat(12e6);
+        g.gameMap.terrain.set(g.key(-4, 2), mud);
+        try {
+            localStorage.setItem('hc.save', JSON.stringify(g.exportToObj()));
+            return 'fits';
+        } catch (err) {
+            return err.name;
+        }
+    })).toBe('QuotaExceededError');
+    await saveWithButton(page);
+    await page.reload();
+    await waitForGame(page);
+    expect(await page.evaluate(() => hc.app.game.gameMap.terrain.get(hc.app.game.key(-4, 2)).note.length)).toBe(12e6);
+});
+
+test('a save from before 12-30, in localStorage, is carried on; the next is in the browser\'s database, and it\'s gone', async ({page}) => {
+    await startGame(page);
+    await playABit(page);
+    await page.evaluate(() => {hc.app.game.gameMap.rules.saveLockout = 0;});
+    const before = await snapshot(page);
+    await page.evaluate(version => {
+        const g = hc.app.game;
+        localStorage.setItem('hc.save', JSON.stringify({version, format:'compact', savedAt:'2026-12-29T20:00:00.000Z', data:g.exportToObj()}));
+    }, SAVE_VERSION);
+    await page.reload();
+    await waitForGame(page);
+    expect(await snapshot(page)).toEqual(before);
+    await expect(button(page, T('lbl-save'))).toHaveAttribute('title', /Dec 29/);
+    await page.evaluate(() => {hc.app.game.playerWait(); hc.view.draw();});
+    await saveWithButton(page);
+    expect([await isLocal(page), (await savedRecord(page)).data.turn]).toEqual([false, before.turn + 1]);
+});
+
+test('where the browser won\'t have its database used, a game\'s saved in localStorage; where it won\'t have either, it says it couldn\'t be, and it can be tried again at once', async ({page}) => {
+    await startGame(page);
+    await playABit(page);
+    await saveWithButton(page);
+    const refuse = both => page.evaluate(both => {
+        IDBFactory.prototype.open = () => {throw new DOMException('no', 'SecurityError');};
+        if (both) Storage.prototype.setItem = () => {throw new DOMException('no', 'QuotaExceededError');};
+    }, both);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.gameMap.rules.saveLockout = 0;
+        g.playerWait();
+        g.playerWait();
+        hc.view.draw();
+    });
+    await refuse(false);
+    await saveWithButton(page);
+    expect(await isLocal(page)).toBe(true);
+    // The later of the two is the one that's carried on
+    const before = await snapshot(page);
+    await page.reload();
+    await waitForGame(page);
+    expect((await snapshot(page)).turn).toBe(before.turn);
+    
+    await refuse(true);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.playerWait();
+        g.gameMap.rules.saveLockout = 5;
+        g.lastSaveTurn = null;
+        hc.view.draw();
+    });
+    await pressSave(page);
+    await expect(page.getByText(T('dlg-save-failed-msg')).filter({visible:true})).toBeVisible();
+    expect(await page.evaluate(() => hc.app.game.canSave())).toBe(true);
+    await button(page, T('btn-acknowledge')).click();
+    // An import's carried on all the same, saying it isn't saved
+    const text = await page.evaluate(version => JSON.stringify({version, format:'compact', data:hc.app.game.exportToObj()}), SAVE_VERSION);
+    await importFile(page, text);
+    await expect(page.getByText(T('dlg-import-not-saved-msg')).filter({visible:true})).toBeVisible();
 });

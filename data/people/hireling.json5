@@ -26,12 +26,15 @@
 		"terms":{
 			"says":[
 				{"text":"I've nothing to say to you.", "shown":"npc.spurned"},
-				{"text":"You've all the company you can lead. Come back when you can take another.", "shown":"!npc.spurned && party.room == 0"},
+				// (Nobody follows a beginner: see the followersMost rule)
+				{"text":"You've not been at this long, have you? Come back once you've made something of yourself. (Level 4)", "shown":"!npc.spurned && party.room == 0 && party.size == 1"},
+				{"text":"You've all the company you can lead. Come back when you can take another.", "shown":"!npc.spurned && party.room == 0 && party.size > 1"},
 				{"text":"For you? I'd come for nothing.", "shown":"!npc.spurned && party.room > 0 && npc.price == 0"},
 				{"text":"For {npc.price} gold, I'm yours.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0"}
 			],
 			"exits":[
-				{"say":"Here's {npc.price} gold.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0 && pc.gold >= npc.price",
+				{"say":"Here's {npc.price} gold.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0",
+					"available":"pc.gold >= npc.price", "why":"You have {pc.gold}",
 					"do":"hire", "pass":"joined", "fail":"terms"},
 				{"say":"Then come.", "shown":"!npc.spurned && party.room > 0 && npc.price == 0",
 					"do":"hire", "pass":"joined", "fail":"terms"},

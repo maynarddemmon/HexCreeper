@@ -204,10 +204,10 @@
         /*  How squad (its pieces; root, its leader) stands this turn (Maynard, 12-13: fight
             or flight): FLIGHT if its morale breaks, its band (the pieces spawned with it: see
             Generators.spawnGroup; or with none, the squad) down to under morale % of its HP
-            all told (its leader's profile's morale, else its species', or this AI's: see ATTRS), and worse off
-            (a smaller share of its HP) than your pieces within planRange of it are; else
-            FIGHT once it's engaged (it has struck one of your pieces, or been struck, or run
-            out of patience: see takeTurn); else WARY. */
+            all told (its leader's profile's morale, else its species', or this AI's: see
+            ATTRS), and worse off (a smaller share of its HP) than your pieces within planRange
+            of it are; else FIGHT once it's engaged (it has struck one of your pieces, or been
+            struck, or run out of patience: see takeTurn); else WARY. */
         stanceOf: function(root, squad) {
             const g = this.game,
                 // (A piece without a profile of its own is a creeper: see Characters.giveProfile)
@@ -824,13 +824,13 @@
         // Plan a squad's turn. Returns the actions to carry out in order: {id, dx, dy} to
         // step ({id, dx, dy, attack:true} to attack), {id, dx, dy, open:true} to
         // open the door there (see Fixtures.stepAction; the plan's steps after go through
-        // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, leap:[x, y]}, {id, x, y,
-        // ranged:true, item} to strike the player piece at (x, y) past the cells next to it
-        // (throwing item, an item id, if given, or with its own attack, innate, its trait's id: see
-        // Attacks.enemyAttack), or {id,
-        // pick:true} to pick up missiles (see Attacks.enemyPickUp). Each spends the piece's action points
-        // (both pieces', for a swap: see Combat.js), so a piece acts only with the points
-        // for it, and may act more than once.
+        // it), {id, swap} to swap with another squad piece, {id, jump:[x, y]}, {id, leap:[x,
+        // y]}, {id, x, y, ranged:true, item} to strike the player piece at (x, y) past the
+        // cells next to it (throwing item, an item id, if given, or with its own attack,
+        // innate, its trait's id: see Attacks.enemyAttack), or {id, pick:true} to pick up
+        // missiles (see Attacks.enemyPickUp). Each spends the piece's action points (both
+        // pieces', for a swap: see Combat.js), so a piece acts only with the points for it, and
+        // may act more than once.
         //
         // Strikes aren't sure, so a plan keeps the odds of each player piece's HP it has
         // struck (hp, {id:[chance of each HP]}), and a strike is worth the HP it can be
@@ -907,12 +907,25 @@
                 },
                 pAt = new Map(players.map(p => [nk(p.x, p.y), p])),
                 // Whether piece a, at (ax, ay), could reach t at (tx, ty) in melee for their
-                // heights (see Attacks.meleeReaches; how far each piece reaches, once)
+                // heights (see Attacks.meleeReaches; how far each piece reaches, once), and
+                // each of those, once, as many plans have them there: by the pieces, then
+                // where a is and t is from it (not through a bridge, which is further off)
                 heightReach = new Map(),
+                reached = new Map(), // a.id -> t.id -> Map
                 reaches = (a, ax, ay, t, tx, ty) => {
                     let by = heightReach.get(a.id);
-                    if (by === undefined) heightReach.set(a.id, by = this.game.meleeHeightReachOf(a));
-                    return this.game.meleeReaches(a, ax, ay, t, tx, ty, by);
+                    if (by === undefined) {
+                        heightReach.set(a.id, by = this.game.meleeHeightReachOf(a));
+                        reached.set(a.id, new Map());
+                    }
+                    const dx = tx - ax + 8, dy = ty - ay + 8, all = reached.get(a.id);
+                    if (dx < 0 || dx > 15 || dy < 0 || dy > 15) return this.game.meleeReaches(a, ax, ay, t, tx, ty, by);
+                    let ofT = all.get(t.id);
+                    if (!ofT) all.set(t.id, ofT = new Map());
+                    const k = nk(ax, ay) * 256 + dx * 16 + dy;
+                    let retval = ofT.get(k);
+                    if (retval === undefined) ofT.set(k, retval = this.game.meleeReaches(a, ax, ay, t, tx, ty, by));
+                    return retval;
                 },
                 pLine = new Map(players.map(p => {
                     const line = [];
@@ -1254,7 +1267,8 @@
                     return null;
                 },
                 // The most hexes off piece id could strike from in st (not throwing its
-                // weapon, nor with an attack of its own: see shotOn), 1 if none past the cells next to it.
+                // weapon, nor with an attack of its own: see shotOn), 1 if none past the cells
+                // next to it.
                 reachIn = (st, id) => [...usable(st, id), ...bombsLeft(st, id)]
                     .reduce((r, kit) => (kit.weaponThrow || kit.innate ? r : Math.max(r, kit.reach)), 1),
                 // The best expected damage (chance times mean) of piece id's strikes past the

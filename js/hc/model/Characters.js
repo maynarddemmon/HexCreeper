@@ -44,8 +44,8 @@
     For a character, `character`'s "backgrounds" (in entities.json5, or a map's own
     "character", which replaces it: see characterBlock); you pick, in character
     creation. For an enemy, its profile's; picked at random. A pick from fewer than its
-    count gets as many as there are. They're among its traits (see Traits.js), and what each gives is rolled
-    and equipped in turn (see giveTraitItems). Only picked ones show in a
+    count gets as many as there are. They're among its traits (see Traits.js), and what each
+    gives is rolled and equipped in turn (see giveTraitItems). Only picked ones show in a
     character sheet's title.
     
     Your pieces are, until character creation, the first playable species (a human)
@@ -120,14 +120,15 @@
             raw: the entry as the data has it, for creatures with more traits (see
             templateFor),
             corpse:id or undefined, attackSkill:id or null, butchered:{difficulty, items} or
-            null, hide: whose hide it gives, the id of one, or null (see Hides.js), body: an item list, what's in its body: see Bodies.js}, material: what it's
-            made of, a material's id (flesh, if not given: an iron golem's, iron; its hardness
-            is how hard it is to what's thrown at it, see Attacks.hardnessAt), images: the paths
-            of its pictures under SPRITE_DIR, [] for none: see above), or null if it isn't,
-            saying why in at (a Problems: see Check.js). Its height and stats are
-            what its own and its traits' bases and adjustments come to (Maynard, 12-14: see
-            Traits.composeAttrs), with those of more (lists of traits: a creature's from
-            elsewhere, see templateFor) too. */
+            null, hide: whose hide it gives, the id of one, or null (see Hides.js), body: an
+            item list, what's in its body: see Bodies.js}, material: what it's made of, a
+            material's id (flesh, if not given: an iron golem's, iron; its hardness is how hard
+            it is to what's thrown at it, see Attacks.hardnessAt), images: the paths of its
+            pictures under SPRITE_DIR, [] for none: see above), or null if it isn't, saying why
+            in at (a Problems: see Check.js). Its height and stats are what its own and its
+            traits' bases and adjustments come to (Maynard, 12-14: see Traits.composeAttrs),
+            with those of more (lists of traits: a creature's from elsewhere, see templateFor)
+            too. */
         parseSpecies = (entry, id, at = check.problems(), more = []) => {
             const raw = entry;
             // (As the data has it, not again for a creature with more traits)
@@ -648,8 +649,8 @@
             SpawnGenerator.spawnGroup; or a follower of yours: see Follow.addFollower): with
             what a character gets for them: skills (see Skills.levelSkills) and stat points,
             spent on whichever costs least of what it attacks with (dex with a bow or a sling
-            in hand, else str), con and agl, with more besides (points); and its profile's HP and XP up by as much as a character's
-            max HP would be (the maxHp rule's). */
+            in hand, else str), con and agl, with more besides (points); and its profile's HP
+            and XP up by as much as a character's max HP would be (the maxHp rule's). */
         raiseLevel: function(p, n, more = 0) {
             if (!(n > 0 || more > 0)) return;
             // (Its trait points, one of yours', are for you to spend: see TraitPoints.js)

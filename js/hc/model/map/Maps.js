@@ -190,14 +190,13 @@
     pkg.maps = {
         /*  Calls back with the game's data (init.json5 and what it includes),
             {defaultMap, maps:[...], rules, materials, solids, surfaces, surfaceMixes, fixtures,
-            items, species, enemies, enemyGroups, ...}, or null if it couldn't be loaded. It's loaded once,
-            and its rules become the defaults; its materials and solids go to pkg.solids, its
-            surfaces to pkg.surfaces and its surface mixes to pkg.surfaceMix (see Solids.js), its
-            fixtures to pkg.fixtures (see Fixtures.js), its items to pkg.items (see
-            Items.js), its species and backgrounds to
-            pkg.species and pkg.backgrounds (see Characters.js), its skills to pkg.skills (see
-            Skills.js), and its enemies and groups to pkg.enemies and pkg.enemyGroups (see
-            Enemies.js). */
+            items, species, enemies, enemyGroups, ...}, or null if it couldn't be loaded. It's
+            loaded once, and its rules become the defaults; its materials and solids go to
+            pkg.solids, its surfaces to pkg.surfaces and its surface mixes to pkg.surfaceMix
+            (see Solids.js), its fixtures to pkg.fixtures (see Fixtures.js), its items to
+            pkg.items (see Items.js), its species and backgrounds to pkg.species and
+            pkg.backgrounds (see Characters.js), its skills to pkg.skills (see Skills.js), and
+            its enemies and groups to pkg.enemies and pkg.enemyGroups (see Enemies.js). */
         loadIndex: callback => {
             if (index) {
                 callback(index);
@@ -242,7 +241,8 @@
                         pkg.crafts.define(data.crafts);
                         // Items (after the materials they're made of; their categories first, what
                         // they give their kinds): what wears (see Durability.js), how well what's worn
-                        // and wielded is made (see Quality.js), what leather's the hide of (see Hides.js)
+                        // and wielded is made (see Quality.js), what leather's the hide of (see
+                        // Hides.js)
                         say('itemCategories', pkg.Items.defineCategories(data.itemCategories ?? []));
                         pkg.items.define(data.items);
                         say('Durability', pkg.durability.define(data));
@@ -294,9 +294,10 @@
         /*  Calls back with the map, or null if it isn't in init.json5 or its file couldn't
             be loaded. Each map is loaded once. Its linked ({id:map}) are the maps a game in
             it may go to, through teleporters and level bridges to other maps (and altars,
-            Maynard, 12-20: see Prayer.js), and through theirs, and so on (itself too, if one comes back), loaded first: a map one goes to that can't be
-            loaded is left out, with a warning (its teleporters go nowhere). linked isn't
-            enumerable, so it isn't saved or copied with the map. */
+            Maynard, 12-20: see Prayer.js), and through theirs, and so on (itself too, if one
+            comes back), loaded first: a map one goes to that can't be loaded is left out, with
+            a warning (its teleporters go nowhere). linked isn't enumerable, so it isn't saved
+            or copied with the map. */
         loadMap: (id, callback) => {
             pkg.maps.loadOne(id, gameMap => {
                 if (!gameMap) {

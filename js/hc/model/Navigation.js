@@ -88,12 +88,13 @@
             costOf(x, y, nk, fx, fy, fk), nk its key from keysNear(p.x, p.y), from (fx, fy)
             (fk its key; with neither, before any climb), worked out once for each cell
             (and the climb from there, if you've seen both: see Terrain.stepCost; a cell you
-            haven't seen may be anything): its moveCost (see Game.moveCostAt, and Prone.gripCost: in crampons) for a cell
-            you've seen that's open, that wouldn't hurt p (see Risks.riskStepCost: what it
-            would cost in action points added), and no piece on it (SWARM_COST times that if
-            one of p's side is, PERSON_COST steps more if a person is and past is true), or a door
-            a step would open (a step more, for opening it); UNSEEN_COST for one you haven't
-            seen, if unseen is true; 0 for one it can't go on. @private */
+            haven't seen may be anything): its moveCost (see Game.moveCostAt, and
+            Prone.gripCost: in crampons) for a cell you've seen that's open, that wouldn't hurt
+            p (see Risks.riskStepCost: what it would cost in action points added), and no piece
+            on it (SWARM_COST times that if one of p's side is, PERSON_COST steps more if a
+            person is and past is true), or a door a step would open (a step more, for opening
+            it); UNSEEN_COST for one you haven't seen, if unseen is true; 0 for one it can't go
+            on. @private */
         _stepCosts: function(p, unseen, past = false) {
             const height = this.heightOf(p),
                 grip = this.gripOf(p), sure = this.traitHas(p, 'roughGround'), swims = this.traitHas(p, 'swims'),
@@ -189,11 +190,11 @@
         },
         
         /*  A route for piece p to where it explores next, through cells you've seen: a detour,
-            if there's one within the exploreDetour rule's steps (see detoursFor); else to
-            the nearest that's next to one you haven't (where there's more to see), jumping
-            only with nothing left to walk to; or null. */
-        exploreRoute: function(p) {
-            const goals = this.detoursFor(p);
+            if there's one within the exploreDetour rule's steps (see detoursFor: wary, not for
+            what it would collect); else to the nearest that's next to one you haven't (where
+            there's more to see), jumping only with nothing left to walk to; or null. */
+        exploreRoute: function(p, wary = false) {
+            const goals = this.detoursFor(p, wary);
             return goals.size && this.searchRoute(p, (x, y) => goals.has(this.key(x, y)), false, this.gameMap.rules.exploreDetour) ||
                 this.walkOrJump(p, this._isEdge(), false);
         },
@@ -202,10 +203,11 @@
             (their keys): on or next to ground you've seen with something it would collect
             (see _collectOn; next to it, only what it would be in reach of from there: see
             Swimming.lyingInReach), but with an enemy in sight, when nothing's collected (see
-            Collect.canCollect: it'd go to and fro by it for ever); or a heal tile you know of,
-            with something left in it, that would heal somebody hurt: p itself, or, if it
-            heals round it too, one of its swarm (its whole tree) near it. */
-        detoursFor: function(p) {
+            Collect.canCollect: it'd go to and fro by it for ever), nor wary (one was a few
+            steps ago: see AutoPilot.js); or a heal tile you know of, with something left in
+            it, that would heal somebody hurt: p itself, or, if it heals round it too, one of
+            its swarm (its whole tree) near it. */
+        detoursFor: function(p, wary = false) {
             const reach = this.gameMap.rules.exploreDetour ?? 0,
                 goals = new Set();
             if (reach > 0) {
@@ -221,7 +223,7 @@
                         goals.add(this.key(f.x, f.y));
                     }
                 }
-                const stacks = this.enemyInSight() ? [] : this.collectingStacks(p);
+                const stacks = wary || this.enemyInSight() ? [] : this.collectingStacks(p);
                 for (const g of stacks.length ? this.gameMap.ground.values() : []) {
                     if (near(g) && this.hasSeen(this.key(g.x, g.y)) && this._collectOn(p, g, stacks)) {
                         for (const [x, y] of [[g.x, g.y], ...this.neighbors(g.x, g.y)]) {

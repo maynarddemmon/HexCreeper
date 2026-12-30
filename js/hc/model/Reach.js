@@ -169,8 +169,9 @@
             (or at that), 'there' (that's where it is; to p, something p carries already),
             'ap' (not the points), or why it doesn't fit (see addProblem:
             'loop' for into itself; 'weight' too, if it would take the piece of yours that
-            would carry it past the most it can: see carrierRoom). With worn, what p wears
-            itself can go (it comes off: see takeOffProblem), not only what's in a hand. */
+            would carry it, or something the holder's in, past the most it can: see roomToCarry).
+            With worn, what p wears itself can go (it comes off: see takeOffProblem), not only
+            what's in a hand. */
         moveProblem: function(p, id, ref, cost, worn = false) {
             const found = p?.owner === 'player' ? this._toMove(p, id, ref) : null,
                 to = found ? this.partFor(this.reachHolder(p, ref), found.item) : null;
@@ -193,7 +194,7 @@
             } else if (ref === 'ground' && this.liftAt(p.x, p.y)) {
                 retval = 'lift'; // (it'd fall: see Winds.js)
             } else {
-                retval = this.addProblem(to, found.item, 1) || (this.carrierRoom(p, found, ref) < 1 ? 'weight' : '');
+                retval = this.addProblem(to, found.item, 1) || this.roomProblem(p, found, ref);
             }
             return retval;
         },
@@ -214,17 +215,27 @@
             return retval;
         },
         
-        /*  How many of the item found (see reachItem) the piece of yours that would carry
-            it, in the holder ref names, has the weight left for (not past its most: see
-            encumbrance), or Infinity if none would, or it carries it already (a container's
-            weight is what's in it too, so that's for what goes into one). */
+        /*  How many of the item found (see reachItem), put in the holder ref names, there's
+            room for by weight and volume ({weight, volume}: see Items.fitsIn) with the piece of
+            yours that would carry it (not past its most: see encumbrance), if one would that
+            doesn't already, and with what that holder's in, if it's an item (a sack's pack, a
+            chest). carrierRoom: how many by either. roomProblem: why there's none, 'weight' or
+            'volume', or ''. */
+        roomToCarry: function(p, found, ref) {
+            const {item} = found, at = typeof ref === 'number' ? this.reachItem(p, ref) : null,
+                carrier = at ? null : this._carrierOf(p, ref),
+                // (In breeches, it goes in a pocket)
+                part = at ? this.partFor(at.item, item) : null;
+            return this.fitsIn(!at ? carrier ? [carrier] : [] :
+                [at.top.holder, ...this.itemsRound(at.top.holder, at.item), at.item, ...part === at.item ? [] : [part]], item);
+        },
         carrierRoom: function(p, found, ref) {
-            const carrier = this._carrierOf(p, ref),
-                from = this.isYours(found.top) ? found.top.holder : null;
-            if (!carrier || carrier === from) return Infinity;
-            const left = this.inventoryLimits(carrier).weight - this.inventoryTotals(carrier).weight,
-                each = this.itemWeight(found.item) / found.item.count;
-            return each > 0 ? Math.floor(left / each + 1e-9) : Infinity;
+            const {weight, volume} = this.roomToCarry(p, found, ref);
+            return Math.min(weight, volume);
+        },
+        roomProblem: function(p, found, ref) {
+            const {weight, volume} = this.roomToCarry(p, found, ref);
+            return weight < 1 ? 'weight' : volume < 1 ? 'volume' : '';
         },
         
         /*  How many of item id piece p could move into the holder ref names (see
@@ -345,7 +356,7 @@
                 retval = 'ap';
             } else {
                 const fits = found.holder === place.at.holder ? null : this.fitsByLimit(place.at.holder, it);
-                retval = fits?.weight < 1 || this.carrierRoom(p, found, place.ref) < 1 ? 'weight' : fits?.volume < 1 ? 'volume' : '';
+                retval = fits?.weight < 1 ? 'weight' : fits?.volume < 1 ? 'volume' : this.roomProblem(p, found, place.ref);
             }
             return retval;
         },

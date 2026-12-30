@@ -8,8 +8,6 @@
 	"background":"hermit",
 	"level":9,
 	"at":{"map":"town", "place":"zem"},
-	// (What he's already told you, so he isn't asked again)
-	"scratch":{"told_who":false, "told_where":false},
 	"start":"wakes",
 	"nodes":{
 		"wakes":{
@@ -22,37 +20,54 @@
 		"who":{
 			"says":"Zem. I'm one of the elders here, for what that's worth these days. This is my house; you're welcome in it.",
 			"exits":[
-				{"say":"Where is this?", "shown":"!npc.told_where", "set":{"npc.told_who":true}, "to":"where"},
-				{"say":"What do you want of me?", "set":{"npc.told_who":true}, "to":"ask"}
+				// (Asked once: been, how often he's got to what he says to it)
+				{"say":"Where is this?", "shown":"!been('where')", "to":"where"},
+				{"say":"What do you want of me?", "to":"ask"}
 			]
 		},
 		"where":{
 			"says":"The town, we call it; there's no other for a long way. The mountains stand all round us, and under them there are caves.",
 			"exits":[
-				{"say":"And who are you?", "shown":"!npc.told_who", "set":{"npc.told_where":true}, "to":"who"},
-				{"say":"What do you want of me?", "set":{"npc.told_where":true}, "to":"ask"}
+				{"say":"And who are you?", "shown":"!been('who')", "to":"who"},
+				{"say":"What do you want of me?", "to":"ask"}
 			]
 		},
 		"ask":{
 			"says":"Something's coming up out of the cave north of here. Creepers, more of them each week, and worse behind them. Nobody I've sent has come back to tell me what. You're on your feet, and you owe us two days' bed. Find the cave, see what's coming out of it, and come and tell me.",
 			"exits":[
-				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent", "close":true},
+				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"},
 				{"say":"Why me?", "to":"why"}
 			]
 		},
 		"why":{
 			"says":"Because those who could go already, have. And because whoever left you in our square meant you to be found.",
 			"exits":[
-				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent", "close":true}
+				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"}
 			]
 		},
 		"sent":{
 			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first: it's the building north of this one. And take the lantern, there in the corner: it's dark where you're going.",
+			"exits":[{"when":"true", "to":"away"}]
+		},
+		// (He says nothing: what there is to say while you're about it)
+		"away":{
 			"exits":[
 				// (Taken by itself once the quest's there: see data/quests/start.json5)
 				{"when":"quests.report_to_zem.active", "to":"back"},
-				{"say":"Where's the cave again?", "to":"sent"}
+				{"say":"Where's the cave again?", "to":"sent"},
+				// (Tried once, however it goes)
+				{"say":"Could you spare something for the road?", "shown":"!been('spares') && !been('spares_nothing')",
+					"check":{"skill":"influence", "difficulty":10},
+					"pass":{"to":"spares", "gold":15, "give":[{"kind":"bandage", "count":2}]}, "fail":"spares_nothing"}
 			]
+		},
+		"spares":{
+			"says":"I'm not a rich man. But I'd sooner you came back than not. Here.",
+			"exits":[{"when":"true", "to":"away"}]
+		},
+		"spares_nothing":{
+			"says":"I've spared you a bed, my broth, and two nights' sleep. You've your health, and that's more than the last one had.",
+			"exits":[{"when":"true", "to":"away"}]
 		},
 		"back":{
 			"says":"You're back, and in one piece. Well?",

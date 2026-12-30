@@ -252,9 +252,9 @@
             }
         },
         
-        /*  Piece p gets the skills its species (Maynard, 12-28) and its traits (its backgrounds too: Maynard, 12-14, see
-            Traits.traitSkills) train and favor, and profile's ({trained, favored,
-            skills:{id:levels}}: an enemy's), and nothing else. */
+        /*  Piece p gets the skills its species (Maynard, 12-28) and its traits (its backgrounds
+            too: Maynard, 12-14, see Traits.traitSkills) train and favor, and profile's
+            ({trained, favored, skills:{id:levels}}: an enemy's), and nothing else. */
         giveSkills: function(p, profile) {
             const {trained, favored} = this.traitSkills(this.traitIds(p), p.species);
             p.skills = {};
@@ -336,11 +336,11 @@
         },
         
         /*  Whether piece p (yours) has points for its sheet's page ('character': stat
-            points; 'skills': skill points or a skill to favor; 'traits': trait points) that page hasn't shown it
-            since it went up a level (Maynard, 12-20: Character and Skills each pulse only
-            till then, and its arrow up shows only till then, so it can keep them without
-            being nagged; see seePoints; piece.pointsSeen, {character, skills, traits}, saved:
-            none at a level up, see Combat.levelUp; true, all). */
+            points; 'skills': skill points or a skill to favor; 'traits': trait points) that
+            page hasn't shown it since it went up a level (Maynard, 12-20: Character and Skills
+            each pulse only till then, and its arrow up shows only till then, so it can keep
+            them without being nagged; see seePoints; piece.pointsSeen, {character, skills,
+            traits}, saved: none at a level up, see Combat.levelUp; true, all). */
         hasUnseenPoints: function(p, page) {
             if (!page) return ['character', 'skills', 'traits'].some(t => this.hasUnseenPoints(p, t));
             if (p?.owner !== 'player' || p.pointsSeen === true || p.pointsSeen?.[page]) return false;
@@ -538,9 +538,9 @@
         itemSkill: function(it) {return pkg.subcategorySkill(this.itemKind(it).subcategory);},
         
         /*  The id of the skill piece p attacks with in attack (see Attacks.attackOption; melee
-            if none): Throwing for a throw, or an attack of its own (see Traits.js, attack), else what it attacks with's (see
-            Attacks.attackingWith), or with nothing (or nothing with a skill), its species'
-            attackSkill (Bite, say), or Unarmed. */
+            if none): Throwing for a throw, or an attack of its own (see Traits.js, attack),
+            else what it attacks with's (see Attacks.attackingWith), or with nothing (or nothing
+            with a skill), its species' attackSkill (Bite, say), or Unarmed. */
         attackSkill: function(p, attack) {
             if (attack?.kind === 'thrown' || attack?.kind === 'innate') return SKILL_THROWING;
             const it = this.attackingWith(p, attack),

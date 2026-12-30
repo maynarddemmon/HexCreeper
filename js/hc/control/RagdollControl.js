@@ -325,9 +325,9 @@
             /*  What there is to show (see Ragdoll's open): {doll, hexes, items
                 (by id: see infoOf), holders (by ref: what's in each thing, each section's:
                 {ref, title, items (the ids of what's in it, at the top), open, totals,
-                capacity, note, shop, source, place (things can be put there), party, name (a piece of yours'), gold
-                (what your pieces carry: names in their color), dir (its hex's)}), sources
-                (by ref)}; kept for the targets and drops. */
+                capacity, note, shop, source, place (things can be put there), party, name (a
+                piece of yours'), gold (what your pieces carry: names in their color), dir (its
+                hex's)}), sources (by ref)}; kept for the targets and drops. */
             describe = () => {
                 const sections = opts.describe(),
                     items = new Map(), holders = new Map(), sources = new Map(),
@@ -402,8 +402,8 @@
                 // altar, a font (see Verbs.verbThings): {key ('use:x,y'), dir, x, y, label (its
                 // name), icon, state (in words: "shut, locked", "on", "defiled", "holy water"),
                 // volumeText (how much it holds, if it does), where ("east of you"), title (its
-                // name and which way it is, "Door (north-west)"), section (the ref of the hex's section it's shown
-                // in: a chest's own, else its ground's, else none)}
+                // name and which way it is, "Door (north-west)"), section (the ref of the hex's
+                // section it's shown in: a chest's own, else its ground's, else none)}
                 for (const h of opts.viewOnly ? [] : hexes) {
                     const f = game.fixtureAt(h.x, h.y), kind = f ? game.fixtureType(f) : null,
                         t = game.teleporterAt(h.x, h.y),
@@ -489,13 +489,13 @@
                 in its doll's order: [{path, label (what's written on it: its name, or its one
                 box's), title, row, col, cols (where its
                 doll's layout has it, of how many places in its row: see Dolls.js), parent
-                (the path of the part it's on that's drawn, or null), lost (p has lost it: see Dolls.losePart), boxes:[{ref, id,
-                tag (its name, on its outline: '' if the region's named for it), title}]}];
-                added (the slots what p wears adds: a belt's, to hang things from), each
-                {ref, id, tag, title, anchor (the box it goes after: one its item's in)}, in
-                order; use (what's in each box: ref → item id)}. The doll faces you: of a
-                pair of parts, the right one's boxes go from the outside in, left to right
-                (its kind's slots in order), the left one's the other way. */
+                (the path of the part it's on that's drawn, or null), lost (p has lost it: see
+                Dolls.losePart), boxes:[{ref, id, tag (its name, on its outline: '' if the
+                region's named for it), title}]}]; added (the slots what p wears adds: a belt's,
+                to hang things from), each {ref, id, tag, title, anchor (the box it goes after:
+                one its item's in)}, in order; use (what's in each box: ref → item id)}. The
+                doll faces you: of a pair of parts, the right one's boxes go from the outside
+                in, left to right (its kind's slots in order), the left one's the other way. */
             dollOf = items => {
                 const parts = game.dollParts(p), layout = game.dollLayout(p) ?? [],
                     table = game.slotTable(p), use = game.slotUse(p),
@@ -573,8 +573,8 @@
                 run(count) (does it: no more than count of a stack, if given; returns whether
                 it did), action (for how many: 'drop' or 'transfer', if it asks), ref, how
                 (what it is, for its sentence, Maynard, 12-19, see the verbs' put: 'off',
-                'offGive', 'drop', 'give', 'put')}. What p wears comes off for it, and what it holds is let
-                go of. */
+                'offGive', 'drop', 'give', 'put')}. What p wears comes off for it, and what it
+                holds is let go of. */
             moveTo = (info, ref) => {
                 const {id} = info,
                     // (To a piece of yours, given: Maynard, 12-26, said so)

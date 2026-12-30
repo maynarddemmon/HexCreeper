@@ -22,10 +22,11 @@
     smolder, a heap of wood scraps burns, and a door blazes; and smoke, and ash. What "keeps"
     (wood, cloth, rope, oil), once alight, stays just hot enough to burn till it's gone
     (Maynard, 12-23: the last of a broken table's wood was left), unless water, no air or a
-    gust puts it out; the rest (leather, flesh, fungus) needs enough of a fire under it. What metal there is wears
-    in it, more the hotter (Maynard: "metal will lose durability each turn it is in the
-    fire"); stone, glass and the like don't. In one over MELTS %, as only lava is, what's worn to
-    nothing has melted, and is gone, and of what stacks (coins, darts), one a turn.
+    gust puts it out; the rest (leather, flesh, fungus) needs enough of a fire under it. What
+    metal there is wears in it, more the hotter (Maynard: "metal will lose durability each turn
+    it is in the fire"); stone, glass and the like don't. In one over MELTS %, as only lava is,
+    what's worn to nothing has melted, and is gone, and of what stacks (coins, darts), one a
+    turn.
     
     Wood may leave charcoal (Maynard, 12-28: "a chance to be left behind in any wood fire"):
     what's burned through leaves its leaves' item, by its chance (%) for each kg of it, or part
@@ -168,7 +169,8 @@
         
         /*  A turn of what's burning in the current map (see above), from how hot it is now.
             Returns the fire and smoke it makes, [[x, y, gas id, %]], and what's to be set light
-            to, or kept alight, [[x, y, burns, by how hot a fire]], for once what's in the air has stirred: {made, lit}. */
+            to, or kept alight, [[x, y, burns, by how hot a fire]], for once what's in the air
+            has stirred: {made, lit}. */
         burnFires: function() {
             const m = this.gameMap, made = [], lit = [], at = new Map();
             for (const c of m.own(this.world.gases)) if (c.parts[FIRE] > 0) at.set(this.key(c.x, c.y), c);
@@ -298,8 +300,8 @@
             }
         },
         
-        /** @private n of item it, on the ground of (x, y), are burned up (or as text says): what was in it is left
-            there; of a corpse, its bones. */
+        /** @private n of item it, on the ground of (x, y), are burned up (or as text says):
+            what was in it is left there; of a corpse, its bones. */
         _burnUp: function(x, y, it, n, text = 'fx-burnt') {
             const ground = this.groundAt(x, y, true), kind = this.itemKind(it), into = pkg.items.get(kind.decay?.into);
             if (kind.category === 'remains' && into && !into.fluid) {

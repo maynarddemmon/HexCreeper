@@ -1,10 +1,10 @@
 /*  Heat, cold, foul footing and sharp footing (a module included in Game; Maynard, 12-22).
     Heat is what a hot liquid, or a fire (Maynard, 12-23: see Fires.js; a gas that radiates, for
-    how much of it there is), does to a piece beside it, not in it. A fluid that radiates (data/items.json5: lava) hurts a piece at
-    each turn's end for each cell of it on the six round the piece's, and for its own, if
-    it's on a bridge over some: enough of it to cover the cell, its level no more than
-    REACH above or below where the piece stands. A piece in what hurts (see
-    Swimming.liquidHarms) has that to bear, not this.
+    how much of it there is), does to a piece beside it, not in it. A fluid that radiates
+    (data/items.json5: lava) hurts a piece at each turn's end for each cell of it on the six
+    round the piece's, and for its own, if it's on a bridge over some: enough of it to cover the
+    cell, its level no more than REACH above or below where the piece stands. A piece in what
+    hurts (see Swimming.liquidHarms) has that to bear, not this.
     Cold is what a surface that hurts (data/environs.json5: ice, a frozen stream; not
     frost) does to a piece on it, not beside it, nor on a bridge over it.
     Foul footing is what a film of a liquid too thin to wade in does to a piece on it: a
@@ -48,7 +48,7 @@
             roll)}], one for each fluid that radiates there, the surface there if it hurts,
             and each fluid with a touch; none, []. */
         heatOn: function(x, y, p = null) {
-            const foul = this._foulOn(x, y, p);
+            const foul = this.foulOn(x, y, p);
             // (In a liquid that hurts, deeper than a film: that's what it has to bear)
             if (!foul.length && this.liquidHarms(x, y)) return NONE;
             let out = NONE, at = null;
@@ -109,8 +109,8 @@
             this.dealHarm(p, harm);
         },
         
-        /** @private The foul footing on cell (x, y), as heatOn gives it. */
-        _foulOn: function(x, y, p) {
+        /*  The foul footing on cell (x, y), as heatOn gives it. */
+        foulOn: function(x, y, p) {
             const liquid = this.liquidOn(x, y);
             if (!liquid || !this.liquidHarms(x, y)) return NONE;
             const all = pkg.Parts.total(liquid.fluids),
@@ -124,9 +124,9 @@
             }).filter(h => h?.times > 0);
         },
         
-        /*  Piece p takes the heat, cold and foul footing on its cell (see above), at a turn's end. Logged, unless
-            it's too little to (see Harms.harmParts: the minHarm rule). Returns the HP it
-            took, and adds them to heatTaken (see AutoPilot). */
+        /*  Piece p takes the heat, cold and foul footing on its cell (see above), at a turn's
+            end. Logged, unless it's too little to (see Harms.harmParts: the minHarm rule).
+            Returns the HP it took, and adds them to heatTaken (see AutoPilot). */
         feelHeat: function(p) {
             const heat = this.pieces.has(p.id) && !this.over ? this.heatOn(p.x, p.y, p) : NONE;
             if (!heat.length) return 0;

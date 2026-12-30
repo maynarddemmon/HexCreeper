@@ -25,10 +25,11 @@
     rolls them, the same for both sides (see resolve), the face one of the six a row can
     have. Its dir, which may be given with a face, is the way its row runs from its place
     (a face fits two: "se" is out of the south side of an "e" row and the east side of an
-    "ne" row); if not given, it's the first of "ne", "e", "se" its face fits. A map's cells (from) are from its own cell (0, 0); in play, a bridge's are
-    where they are in the world (see GameMap.js, World), every map's side by side, so one
-    to another map is joined to its twin there (see join) and works as one on the same map
-    does: the functions below take the world's bridges (see World.bridges).
+    "ne" row); if not given, it's the first of "ne", "e", "se" its face fits. A map's cells
+    (from) are from its own cell (0, 0); in play, a bridge's are where they are in the world
+    (see GameMap.js, World), every map's side by side, so one to another map is joined to its
+    twin there (see join) and works as one on the same map does: the functions below take the
+    world's bridges (see World.bridges).
     
     Hex rows are staggered, so the faces' edges meet half a cell apart: one edge at one
     end of each face has no partner, and is wall (so the end cells show 1 edge of the

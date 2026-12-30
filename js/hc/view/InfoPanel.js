@@ -76,11 +76,11 @@
         }),
         
         /*  The turn, in the info panel, which ends it (Maynard, 12-13: it was End Turn in
-            the header): "Day 1.345 Dusk" (Maynard, 12-29: see Daytime.js), or "End Turn" while it's under the pointer, pressed or
-            focused (by Tab: a click lets the focus go, so it doesn't stay so till something
-            else is clicked); Enter, or a click, ends the turn (as Space does anywhere).
-            Named End Turn for screen readers (and tests). Not once the game's over. onPress ends
-            it. */
+            the header): "Day 1.345 Dusk" (Maynard, 12-29: see Daytime.js), or "End Turn"
+            while it's under the pointer, pressed or focused (by Tab: a click lets the focus
+            go, so it doesn't stay so till something else is clicked); Enter, or a click, ends
+            the turn (as Space does anywhere). Named End Turn for screen readers (and tests).
+            Not once the game's over. onPress ends it. */
         TurnBtn = new JSClass('TurnBtn', Btn, {
             initNode: function(parent, attrs) {
                 this._press = attrs.onPress;
@@ -141,7 +141,7 @@
         /*  The selected piece's name in the info panel, once you have more than one (Maynard,
             12-26: "an explicit mechanism is needed" to go from one of your party to another,
             besides Tab): a click (onPress) opens the menu of them under it (the partyChoice
-            mode: see App.js, makePartyMenu), or closes it. */
+            mode: see Menus.js), or closes it. */
         PartyBtn = new JSClass('PartyBtn', Btn, {
             initNode: function(parent, attrs) {
                 this._press = attrs.onPress;
@@ -176,10 +176,10 @@
         
         /*  What a follower does by itself (its order: see AutoFight.js), after its name (Maynard,
             12-29: it was Auto, in its menu); after your character's, what they all do: a click
-            (onPress) opens the menu of them under it (the orderChoice mode: see App.js), or
+            (onPress) opens the menu of them under it (the orderChoice mode: see Menus.js), or
             closes it. */
         OrderBtn = new JSClass('OrderBtn', PartyBtn, {
-            /*  Shows order (its words are order-<order>'s: see App.js, ordersFor). */
+            /*  Shows order (its words are order-<order>'s: see Menus.js, ordersFor). */
             setOrder: function(order) {
                 this.setName(i18n('order-' + order));
                 this.setTooltip(i18n('order-tip-' + order) + ' ' + i18n('tip-order'));
@@ -361,19 +361,21 @@
         // Methods /////////////////////////////////////////////////////////////
         update: function() {
             const self = this,
+                {name:mapName, def:mapDef, origin} = game.gameMap,
                 sel = game.getSelected(),
                 party = sel?.owner === 'player' && game.allPiecesOf('player').length > 1,
                 isCore = sel?.id === game.playerCoreId,
                 orders = party && (isCore ? game.allPiecesOf('player').some(p => game.takesOrders(p)) : game.takesOrders(sel)),
                 bars = self.bars;
+            // (Nothing before there's a game: your first character's being made, say)
+            self.setVisible(!!mapDef);
+            if (!mapDef) return;
             self.partyBtn.setVisible(party);
             self.orderBtn.setVisible(orders);
             if (orders) self.orderBtn.setOrder(isCore ? 'all-' + (game.partyOrder ?? 'each') : game.orderOf(sel));
             // (And the wind, when it's rising: see Gusts.js)
-            const {name:mapName, def:mapDef, origin} = game.gameMap,
-                wind = game.windRising(...origin);
-            self.mapInfo.update(!mapDef ? i18n('info-none') : wind === null ? mapName :
-                i18n('info-map-wind', mapName, i18n('way-' + pkg.bridges.DIR_NAMES[wind])));
+            const wind = game.windRising(...origin);
+            self.mapInfo.update(wind === null ? mapName : i18n('info-map-wind', mapName, i18n('way-' + pkg.bridges.DIR_NAMES[wind])));
             // (Each bar not shown now hidden: see HudBar.show)
             const showing = new Set(),
                 show = (bar, ...args) => {

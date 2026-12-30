@@ -95,7 +95,7 @@
         buyProblem: function(p, id) {
             const found = p?.owner === 'player' ? this._stockItem(p, id) : null;
             return this._buyBasics(p, found) || (!this.canAfford(p, this.takeCost(p)) ? 'ap' :
-                this.addProblem(p, found.item, 1) || (this.carrierRoom(p, found, 'piece') < 1 ? 'weight' : ''));
+                this.addProblem(p, found.item, 1) || this.roomProblem(p, found, 'piece'));
         },
         
         /** @private Why piece p can't buy one of what's found in a shop (see _stockItem),

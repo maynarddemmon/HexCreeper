@@ -9,12 +9,13 @@
     either way), workshop (true if it takes a workshop for the skill next to the piece, a
     forge: Maynard, 12-28, Feyrugda; see Repair.workshopNear; or the id of the kind of fixture
     it takes: a tannery), kit (true: or, in place of
-    that, a repair kit for the skill with it, not used up: leather's), from ({item id:how many}: all used up either way), into
-    and spoiled (lists of items, as an enemy's: what it makes, and what's left if it goes
-    wrong), difficulty (of the check: see SkillUses.skillCheck), refines (true: ore or metal at
-    a forge, Maynard, 12-28: only what it's called), tans (true: the same, of a hide)}. A fluid it makes (quicksilver, out of
-    cinnabar) goes into what the piece carries to drink out of that's empty, or has some in it
-    already (see craftRoom); it takes room for all of it.
+    that, a repair kit for the skill with it, not used up: leather's), from ({item id:how many}:
+    all used up either way), into and spoiled (lists of items, as an enemy's: what it makes, and
+    what's left if it goes wrong), difficulty (of the check: see SkillUses.skillCheck), refines
+    (true: ore or metal at a forge, Maynard, 12-28: only what it's called), tans (true: the
+    same, of a hide)}. A fluid it makes (quicksilver, out of cinnabar) goes into what the piece
+    carries to drink out of that's empty, or has some in it already (see craftRoom); it takes
+    room for all of it.
     
     What's made that can be well made (see Quality.js; Maynard, 12-28) is plain on a success,
     and FINE on a critical one (as an attack's: see Combat.critOdds). BEST takes a BEST_OF: a

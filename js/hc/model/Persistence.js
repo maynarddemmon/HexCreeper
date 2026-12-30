@@ -10,13 +10,46 @@
         SAVE_FORMAT_VERSION = 52,
         DEFAULT_STORAGE_KEY = STORAGE_KEYS.save,
         
-        readStorage = key => {
+        // The browser's database (IndexedDB) that saves are kept in, and its store of them, by
+        // storage key, each {savedAt, text (a record, written out)}
+        DATABASE = 'hexcreeper',
+        STORE = 'saves',
+        
+        /*  Has the database's store of saves, opened for mode ('readonly' or 'readwrite'), do
+            what ask(store) asks of it (a request). The promise has what it got, once it's done;
+            it's rejected if it can't be. */
+        askDatabase = (mode, ask) => new Promise((resolve, reject) => {
+            const opening = indexedDB.open(DATABASE, 1);
+            opening.onupgradeneeded = () => {opening.result.createObjectStore(STORE);};
+            opening.onerror = () => {reject(opening.error);};
+            opening.onsuccess = () => {
+                const db = opening.result;
+                try {
+                    const all = db.transaction(STORE, mode), request = ask(all.objectStore(STORE));
+                    all.oncomplete = () => {resolve(request.result);};
+                    all.onabort = () => {reject(all.error);};
+                } catch (err) {
+                    reject(err);
+                }
+                db.close(); // (once that's done)
+            };
+        }),
+        
+        // The save in localStorage, if there's one (see PersistenceManager), as the database's are
+        readLocal = key => {
             try {
-                const txt = localStorage.getItem(key);
-                return txt ? JSON.parse(txt) : null;
+                const text = localStorage.getItem(key);
+                return text ? {savedAt:JSON.parse(text).savedAt, text} : null;
             } catch (err) {
                 console.warn('Unable to read save', key, err);
                 return null;
+            }
+        },
+        clearLocal = key => {
+            try {
+                localStorage.removeItem(key);
+            } catch (err) {
+                console.warn('Unable to clear save', key, err);
             }
         },
         
@@ -50,8 +83,16 @@
             return null;
         };
     
-    /*  Saves a game to localStorage and restores it, as in TimeCorps. The game's state is
-        small, so the whole of it is saved rather than what differs from a new game.
+    /*  Saves a game in the browser and restores it: the whole of it, not what differs from a
+        new one.
+        
+        It's kept in the browser's database (Maynard, 12-30), which has room for it: till then
+        it was in localStorage, whose 5 MB or so is for everything on the site, and a game that
+        has been to every map can take half of that. A save that's still there is loaded, and
+        goes once there's one in the database; and it's where one's kept if the browser won't
+        have its database used. That takes the browser a moment, so open and save are
+        promises; but what the save is (_saved) is kept here as well, so whether there's one,
+        and restoring it, aren't.
         
         A save can also be exported to a file and imported again.
         
@@ -62,34 +103,53 @@
         initialize: function(game, storageKey=DEFAULT_STORAGE_KEY) {
             this.game = game;
             this.storageKey = storageKey;
-            this._savedAt = undefined; // when the last save was, once it's been read (null: there's none)
+            this._saved = null; // the save there is, {savedAt, text}, once it's been read (see open)
         },
         
         
         // Accessors ///////////////////////////////////////////////////////////
-        /*  The Date of the last save, or null if there is no save. (Read from the save only
-            once: it's asked for each turn, and reading a big one takes longer than the turn.) */
+        /*  The Date of the last save, or null if there is no save. */
         getLastSavedDate: function() {
-            if (this._savedAt === undefined) this._savedAt = readStorage(this.storageKey)?.savedAt ?? null;
-            return this._savedAt ? new Date(this._savedAt) : null;
+            const savedAt = this._saved?.savedAt;
+            return savedAt ? new Date(savedAt) : null;
         },
         
-        hasSave: function() {return readStorage(this.storageKey) != null;},
+        hasSave: function() {return !!this._saved;},
         
         
         // Methods /////////////////////////////////////////////////////////////
-        /*  Returns whether it saved. The save carries the turn it was made (see
-            Game.markSaved), whether the game could be saved now or not (see Game.canSave:
-            that's the caller's to check). */
-        save: function() {
-            const was = this.game.markSaved(), at = new Date().toISOString();
+        /*  Reads the save there is, if any: to be done first. (The later, if there's one in
+            both places: the database couldn't be used when it was saved.) */
+        open: async function() {
+            const key = this.storageKey, local = readLocal(key);
+            let kept = null;
             try {
-                localStorage.setItem(this.storageKey, writeRecord(this.game, 'compact', at));
-                this._savedAt = at;
+                kept = await askDatabase('readonly', store => store.get(key));
+            } catch (err) {
+                console.warn('Unable to read save', key, err);
+            }
+            this._saved = local && !(kept?.savedAt > local.savedAt) ? local : kept ?? null;
+        },
+        
+        /*  Saves the game, as it is as this is called. The promise has whether it could. The
+            save carries the turn it was made (see Game.markSaved), whether the game could be
+            saved now or not (see Game.canSave: that's the caller's to check). */
+        save: async function() {
+            const {game, storageKey:key} = this, was = game.markSaved(), savedAt = new Date().toISOString();
+            try {
+                const saved = {savedAt, text:writeRecord(game, 'compact', savedAt)};
+                try {
+                    await askDatabase('readwrite', store => store.put(saved, key));
+                    clearLocal(key);
+                } catch (err) {
+                    console.warn('Unable to save in the database', key, err);
+                    localStorage.setItem(key, saved.text);
+                }
+                this._saved = saved;
                 return true;
             } catch (err) {
                 console.error('Save failed', err);
-                this.game.lastSaveTurn = was;
+                game.lastSaveTurn = was;
                 return false;
             }
         },
@@ -99,19 +159,15 @@
             one that should have been (its data made no sense here) is kept, to be tried
             again, till another's saved over it. */
         restore: function() {
-            const record = readStorage(this.storageKey);
-            let problem = record ? validateRecord(record) : i18n('save-problem-not-save');
-            if (problem) {
-                this.clear();
-            } else {
-                try {
-                    this.game.importFromObj(record.data);
-                } catch (err) {
-                    console.error('Restore failed', err);
-                    problem = i18n('save-problem-not-applied');
-                }
+            let record = null;
+            try {
+                record = JSON.parse(this._saved?.text ?? null);
+            } catch (err) {
+                console.warn('Unable to read save', this.storageKey, err);
             }
-            return problem;
+            const problem = validateRecord(record);
+            if (problem) this.clear();
+            return problem ?? this._goOnFrom(record);
         },
         
         /*  Downloads the game as it is now as a save file, in hc.cfg.EXPORT_FORMAT (compact
@@ -122,30 +178,31 @@
             downloadBlob(new Blob([writeRecord(this.game, format)], {type:'application/json'}), 'hexcreeper-save.json');
         },
         
-        /*  Carries on from a record read from a save file: it replaces the game, and is saved.
-            Returns null on success, otherwise the reason it failed. A record that can't be
-            used leaves the game and the save as they were; if only the saving fails, the game
-            has still been replaced. */
-        importRecord: function(record) {
-            let problem = validateRecord(record);
-            if (!problem) {
-                try {
-                    this.game.importFromObj(record.data);
-                } catch (err) {
-                    console.error('Import failed', err);
-                    problem = i18n('save-problem-not-applied');
-                }
+        /*  Carries on from a record read from a save file: it replaces the game, to be saved
+            next. Returns null, or the reason it can't, the game and the save as they were. */
+        importRecord: function(record) {return validateRecord(record) ?? this._goOnFrom(record);},
+        
+        /** @private The game's what's in record (one that's valid) from now on. Returns null, or
+            the reason it can't be, the game as it was. */
+        _goOnFrom: function(record) {
+            try {
+                this.game.importFromObj(record.data);
+                return null;
+            } catch (err) {
+                console.error('Restore failed', err);
+                return i18n('save-problem-not-applied');
             }
-            if (!problem && !this.save()) problem = i18n('save-problem-storage-blocked');
-            return problem;
         },
         
-        clear: function() {
-            this._savedAt = undefined;
+        /*  Gets rid of the save. The promise is done once it's gone from the browser too. */
+        clear: async function() {
+            const key = this.storageKey;
+            this._saved = null;
+            clearLocal(key);
             try {
-                localStorage.removeItem(this.storageKey);
+                await askDatabase('readwrite', store => store.delete(key));
             } catch (err) {
-                console.warn('Unable to clear save', err);
+                console.warn('Unable to clear save', key, err);
             }
         }
     });

@@ -109,8 +109,8 @@
                 wide = (html, key = null) => rows.push({html, attrs:{'data-in':key}}),
                 title = (text, acts = '', key = null) => wide(`<div class="hc-rag-sech"><h3>${esc(text)}</h3>${acts}</div>`, key);
             if (!hex) return rows;
-            // (Nothing to get at there, or put there: why; its cell under that, if it can be poured onto,
-            // an altar's or a shut door's)
+            // (Nothing to get at there, or put there: why; its cell under that, if it can be
+            // poured onto, an altar's or a shut door's)
             if (!hex.sections.length && !hex.reach) {
                 wide(note(hex.wall ? 'rag-hex-wall' : hex.blocked ? ['rag-hex-blocked', hex.blocked] : 'rag-hex-out'));
             }
@@ -415,11 +415,12 @@
         /** @private The thing info's actions (see InventoryControl's rows): {take (Equip or
             Unequip, or Hold or Put away: Maynard, 12-15; with nowhere to put it away, the
             pack and the hands full, Drop in its place, if it has no Drop of its own; else
-            Take), uses ([Turn off or Turn on (a lamp's), Buy, Sell, Eat or Drink, what's done with it to something else
-            (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19, see _startVerb),
-            Repair]), drop, gives (Give to…, each of your pieces next to it), move (Maynard, 12-15: then where it goes, as dragging it
-            there), collect ([Auto-collect, or for each kind it's out of and goes on collecting, that:
-            Maynard, 12-26])}, each {action, tip, problem, data, text, on}, or null. */
+            Take), uses ([Turn off or Turn on (a lamp's), Buy, Sell, Eat or Drink, what's done
+            with it to something else (Pour…, Fill…, Soak…, Wring out…, Drink: Maynard, 12-19,
+            see _startVerb), Repair]), drop, gives (Give to…, each of your pieces next to it),
+            move (Maynard, 12-15: then where it goes, as dragging it there), collect
+            ([Auto-collect, or for each kind it's out of and goes on collecting, that: Maynard,
+            12-26])}, each {action, tip, problem, data, text, on}, or null. */
         _actionsOf: function(info) {
             const {tips} = this._opts, {id, label, stack, actions:a} = info,
                 one = (action, tip, problem, data = {}, text = i18n('btn-' + action)) => ({action, tip, problem, data, text}),

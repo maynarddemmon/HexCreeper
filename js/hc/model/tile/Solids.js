@@ -5,9 +5,9 @@
     a density (not used yet), an opacity (0-100, default 100: how much it blocks sight,
     and how solid what's made of it is drawn), a color (any CSS color, or a --variable
     from index.html; null if not given: what's made of it is drawn in, a solid's fill and
-    what lies on the ground: see RenderGL.addStands) and its debris: what a blow that damages a solid or fixture made of it knocks off,
-    [{kind (an item kind), perDamage (how many a point of damage, above 0)}] (none if not
-    given: see Terrain.dropDebris).
+    what lies on the ground: see RenderGL.addStands) and its debris: what a blow that damages a
+    solid or fixture made of it knocks off, [{kind (an item kind), perDamage (how many a point
+    of damage, above 0)}] (none if not given: see Terrain.dropDebris).
     
     A solid is what a cell's column is made of, a wall's (see Terrain.js): its
     composition (a material) and its hit points, since how much a wall can take depends
@@ -63,11 +63,12 @@
             v.every(d => isObj(d) && text(d.kind) && pos(d.perDamage)) ?
             v.map(({kind, perDamage}) => ({kind, perDamage})) : null,
         
-        // {id:{name, hardness, density, opacity, color, debris, soaks, organic, burns, metal, description}}: soaks,
-        // the mm of liquid a floor of it soaks up (see Flow.js); organic, whether it's earth,
-        // dust, plants, fungus or flesh (a shovel digs it faster: see ItemKinds.js, tool);
-        // burns, how it burns, or null; metal, whether it's metal, which wears in a fire (see
-        // Fires.js); ore, how much of it is metal, %, if it's an ore (0: it isn't; see Veins.js)
+        // {id:{name, hardness, density, opacity, color, debris, soaks, organic, burns, metal,
+        // description}}: soaks, the mm of liquid a floor of it soaks up (see Flow.js); organic,
+        // whether it's earth, dust, plants, fungus or flesh (a shovel digs it faster: see
+        // ItemKinds.js, tool); burns, how it burns, or null; metal, whether it's metal, which
+        // wears in a fire (see Fires.js); ore, how much of it is metal, %, if it's an ore (0:
+        // it isn't; see Veins.js)
         materials = new Subtypes('material', (m, id, at=pkg.check.problems()) => {
             const debris = parseDebris(m.debris), burns = pkg.parseBurnable(m.burns),
                 ok = at.all(m, [
@@ -88,9 +89,10 @@
             } : null;
         }),
         
-        // {id:{name, composition, hp, digHp, coverage, defense, description, fillColor, borderColor, leaves,
-        // height, climbable}}: height a column's, in meters (above 0; else null: a wall); digHp, each 10 cm
-        // of a floor of it's (dug down: see Digging.js), a quarter of hp if not given
+        // {id:{name, composition, hp, digHp, coverage, defense, description, fillColor,
+        // borderColor, leaves, height, climbable}}: height a column's, in meters (above 0; else
+        // null: a wall); digHp, each 10 cm of a floor of it's (dug down: see Digging.js), a
+        // quarter of hp if not given
         parseSolid = (s, id, at=pkg.check.problems()) => {
             const material = materials.get(s.composition);
             let own = null;
@@ -136,10 +138,11 @@
     // Heat.cutStep); offenseAdj and defenseAdj, what a
     // piece on it adds to its accuracy and its defense (see Combat.hitChance); absorbs,
     // whether what's spilled on it soaks in, drawn as it is, not as its fluids (mud: see
-    // RenderTerrain.spillOf); icy, whether crampons bite in it (see Prone.gripCost); tracks, a loose material a piece walking out of it carries on its
-    // feet along with its liquid, as much again (mud, dirt: see Movement.pickUpTrack), or
-    // null; mix and depth (meters, above 0; else null), a hole's, as above. (A when is
-    // checked once the parts are known: see defineSurfaceMixes.)
+    // RenderTerrain.spillOf); icy, whether crampons bite in it (see Prone.gripCost); tracks, a
+    // loose material a piece walking out of it carries on its feet along with its liquid, as
+    // much again (mud, dirt: see Movement.pickUpTrack), or null; mix and depth (meters, above
+    // 0; else null), a hole's, as above. (A when is checked once the parts are known: see
+    // defineSurfaceMixes.)
     pkg.surfaces = new Subtypes('surface', (f, id, at = pkg.check.problems()) => at.all(f, [
         ['when', optString(f.when) && f.when !== '', 'should be a formula of the parts, if given (not "")'],
         ['fillColor', optString],

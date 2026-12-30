@@ -111,10 +111,10 @@
         },
         
         /*  Piece p puts item it (not anywhere yet) where it carries things (see stowCount):
-            onto the stacks of it it holds (or carries as it is), then into what it carries things in, as many as
-            fit in each, then into its free hands (held), a stack in each; with hold, only
-            the last. Returns how many were left over: with force, none, those carried as
-            they are. */
+            onto the stacks of it it holds (or carries as it is), then into what it carries
+            things in, as many as fit in each, then into its free hands (held), a stack in each;
+            with hold, only the last. Returns how many were left over: with force, none, those
+            carried as they are. */
         stow: function(p, it, {hands = true, avoid = new Set(), force = false, hold = false} = {}) {
             const k = this.itemKind(it),
                 // (n of it, to put somewhere: it, if that's all of it)
@@ -483,7 +483,7 @@
         
         /*  How many points piece p's stats are outside what item it requires (its min and
             max: see statMisfit), all told: what makes using it harder (see
-            Attacks.accuracyOf, Combat.defenseOf). Only for your pieces, for now. */
+            Attacks.accuracyOf, defenseOf). Only for your pieces, for now. */
         misfitOf: function(p, it) {
             return p.owner === 'player' && it ? this.statMisfit(p, it).reduce((n, m) => n + m.by, 0) : 0;
         },

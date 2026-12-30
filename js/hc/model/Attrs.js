@@ -153,10 +153,10 @@
         
         /*  A value the attr can hold, or undefined: booleans must be booleans, choices one of
             the options, tables {option:weight} with whole-number weights from 0 to 1000,
-            exprs formulas that make sense (see compile; a number's taken as one), exprTables a formula or
-            {key:formula} for some of their keys (numbers taken as formulas), numTables
-            {key:n} with each n in their range, tiers lists of tiers (see isTiers), and
-            numbers are rounded (to a whole number of steps) and clamped. */
+            exprs formulas that make sense (see compile; a number's taken as one), exprTables a
+            formula or {key:formula} for some of their keys (numbers taken as formulas),
+            numTables {key:n} with each n in their range, tiers lists of tiers (see isTiers),
+            and numbers are rounded (to a whole number of steps) and clamped. */
         normalize = (def, value) => {
             let retval;
             if (def.type === 'boolean') {

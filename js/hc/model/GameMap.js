@@ -114,8 +114,9 @@
     
     /*  The world: every map in play, side by side (map in slot n has its cell (0, 0) at (n
         * MAP_SPACING, 0)), and what's on every cell, by its key (a number: see Grid.js,
-        cellKey) wherever it is. So a level bridge between two maps is one as between two places on one map (see
-        Bridges.js), and what's across one is there to look up as what's here is.
+        cellKey) wherever it is. So a level bridge between two maps is one as between two places
+        on one map (see Bridges.js), and what's across one is there to look up as what's here
+        is.
             maps        slot -> its map
             terrain     key -> {x, y, solid, top, hp, surface}: what each cell is (see
                         Terrain.js), its map's plain ground where there's none

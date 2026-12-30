@@ -1,7 +1,7 @@
 /*  Your pieces doing things by themselves, a turn at a time, till they're done or
     something happens: Go to and Explore (a piece goes somewhere: see Navigation.js; those
-    it leads come along after it: see Follow.js) and Down (the turns go by while all your pieces are down: settling, resting, nodding off or
-    sleeping: see Needs.js).
+    it leads come along after it: see Follow.js) and Down (the turns go by while all your pieces
+    are down: settling, resting, nodding off or sleeping: see Needs.js).
     Only one at a time: starting one stops the last. Each step comes once the last has
     played (see navStep); it stops, saying why, when it's done or can't go on, when one of
     your pieces is hurt, when an enemy comes into view (but your pieces stay down: you end
@@ -50,9 +50,9 @@
             // it jumps (Maynard, 12-23: see Navigation.js), but not with an enemy in sight: a
             // jump leaves it exhausted, so that's yours to do.
         
-            // The ids of the enemies you can see, near enough to matter (see Stealth.enemiesNear), and of the creature generators (each
-            // "generator:" and its cell's key: Maynard, 12-11, as an enemy, see
-            // Spawners.generatorsInSight).
+            // The ids of the enemies you can see, near enough to matter (see
+            // Stealth.enemiesNear), and of the creature generators (each "generator:" and its
+            // cell's key: Maynard, 12-11, as an enemy, see Spawners.generatorsInSight).
             enemiesInSight = () => new Set([
                 ...game.enemiesNear().map(e => e.id), ...game.generatorsInSight().map(f => GENERATOR + game.key(f.x, f.y))
             ]),
@@ -117,7 +117,7 @@
             
             /*  The way on for piece p, going where nav says: a route, null if there's none
                 (Go to: it's as near as it can get), or 'wait', for somebody to move on. */
-            navRoute = p => nav.kind === 'goto' ? gotoRoute(p) : game.exploreRoute(p),
+            navRoute = p => nav.kind === 'goto' ? gotoRoute(p) : nav.wary && game.exploreRoute(p, true) || game.exploreRoute(p),
             
             /*  Go to's (Maynard, 12-30: "just try to get as close as possible and then stop
                 rather than stopping immediately"): to nav.target, if there's a way, whoever
@@ -185,6 +185,10 @@
                 const p = game.pieces.get(nav.id),
                     turn = game.turn;
                 let stop = '', did = '';
+                // (Nothing's collected with an enemy in sight, or a creature generator. Out of
+                // their sight again, it leaves what lies there be, for as many steps as it would
+                // go for it, with anywhere else to go: or it went in and out of it for ever)
+                if (game.enemyInSight()) nav.wary = game.gameMap.rules.exploreDetour;
                 if (!p || game.over) {
                     stop = game.over ? 'nav-over' : 'nav-lost';
                 } else if (nav.kind === 'down') {
@@ -267,7 +271,7 @@
                 }
                 if (did) {
                     afterTurn();
-                    if (did === 'step' || did === 'jump') nav.waited = nav.held = 0;
+                    if (did === 'step' || did === 'jump') Object.assign(nav, {waited:0, held:0, wary:Math.max(0, nav.wary - 1)});
                     if (nav.kind === 'goto' && p.x === nav.target[0] && p.y === nav.target[1]) {
                         stop = 'nav-arrived';
                     }
@@ -314,7 +318,7 @@
                 if (p && !game.over) {
                     // (ids: those that come along with it, all that's linked below it)
                     nav = {
-                        kind, target, held:0, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
+                        kind, target, held:0, wary:0, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
                         fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
                         timer:null, ids:game.group(p).filter(q => q !== p).map(q => q.id)
                     };

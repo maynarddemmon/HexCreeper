@@ -22,9 +22,9 @@
         /** @private Sizes it all to fit the window: the canvas scaled down to leave the
             areas room beside it, if it has to be (Maynard, 12-16: by the width alone, the
             doll as big as it can be; too high for the window, it scrolls), and what's
-            left of the sheet's width the list's (Maynard, 12-26). Nothing done changes the doll's size, only
-            the window (Maynard, 12-16: its width changing as it was used was disorienting;
-            so what's over it, the top row, is as high whatever's in it). */
+            left of the sheet's width the list's (Maynard, 12-26). Nothing done changes the
+            doll's size, only the window (Maynard, 12-16: its width changing as it was used was
+            disorienting; so what's over it, the top row, is as high whatever's in it). */
         _fit: function() {
             const lay = this._lay,
                 // (Viewing only, no hexes under the doll)

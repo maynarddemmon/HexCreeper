@@ -94,6 +94,11 @@
                 // (Quests: see Quests.js, a node reached, and why one was left, as its exit says)
                 case 'quest': text = i18n('log-quest', e.what); break;
                 case 'quest-left': text = e.text; break;
+                // (What changes hands, from or to somebody or nobody in particular: see
+                // Quests.js; and skills tried in conversation, see Talks.js)
+                case 'taken':
+                case 'given': text = i18n('log-' + e.kind + (e.from ? '' : '-nobody'), a, e.what, e.from); break;
+                case 'talk-check': text = i18n('log-talk-check' + (e.success ? '' : '-fail'), a, skillName(e.skill), e.who, e.roll, e.chance); break;
                 // (Praying and altars: Maynard, 12-20, see Prayer.js)
                 case 'pray': text = i18n('log-pray', a, e.god); break;
                 // (Followers: see Recruits.js)

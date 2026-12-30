@@ -1,6 +1,6 @@
 /*  Saving a game (a module included in Game): the whole game as plain data, to be
     saved or exported (exportToObj), and back (importFromObj); and the save lockout, against
-    save scumming (canSave). Storing it, in localStorage or a file, is Persistence.js's.
+    save scumming (canSave). Storing it, in the browser or a file, is Persistence.js's.
     The game's own state, its pieces (each with the id of its map), and each map in play
     with its state (see GameMap.js), the current one first, and with what's on its cells
     (see World: each where it is in the world, as the pieces are); the map it began in;
@@ -438,7 +438,9 @@
             this.lastSaveTurn = Number.isInteger(o.lastSaveTurn) ? o.lastSaveTurn : null;
             this.partyOrder = pkg.ORDERS.includes(o.partyOrder) ? o.partyOrder : null;
             this.playerCoreId = o.playerCoreId;
-            this.selectedId = o.selectedId;
+            // (Not one that's not yours any more: a game saved before 12-30 could have one you'd
+            // parted with)
+            this.selectedId = this.pieces.get(o.selectedId)?.owner === 'player' ? o.selectedId : this.playerCoreId;
             // (Their vitals' bounds are the rules', so once they're in.)
             for (const p of o.pieces) this.vitalsFromData(this.pieces.get(p.id), p.vitals);
             // (The golden path, as long as its map's rules keep it: see extendCorePath)

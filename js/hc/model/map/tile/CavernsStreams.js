@@ -94,9 +94,10 @@
         /*  Lays stream spec (its index-th: see above), the network's tunnels adj, away from
             the sites banned, and through those avoided only if it has to (none of them its
             trunk, a generator or a sink): {sites (the keys of those it runs through), finish
-            (lays its bed, springs and sinks: see finishStream)}, or null if it can't be laid. Of the trunks it could have, those whose ways from
-            their best generator and to their best sink climb least (within a meter); of
-            the generators and sinks a trunk could have, the half that climb least. */
+            (lays its bed, springs and sinks: see finishStream)}, or null if it can't be laid.
+            Of the trunks it could have, those whose ways from their best generator and to their
+            best sink climb least (within a meter); of the generators and sinks a trunk could
+            have, the half that climb least. */
         layStream: function(spec, index, adj, banned, avoided) {
             const n = this.network,
                 rng = this.game.rngFor('cave-streams', String(index)),
@@ -345,18 +346,18 @@
             downstream: see layStream), with its pools (site key -> the keys of its cells),
             into this.water: cell key -> {top (steps), mix (what's put on it: a surface
             mix's id, or {part:mL}: a liquid's bed has as much of it as lies on level ground,
-            its pools are full), still, pool (whether it's a pool's)}. Along each tunnel its line runs from the level of
-            the site it leaves to that of the one it comes to (see levelOf: falling, see
-            layStream); a bed cell is a carve (a step or two, the tunnel's) below the line at
-            the lowest point whose channel reaches it (with bankSteps, only bankSteps cells
-            in from the bed's edge or more: nearer, so much less, at least a step, so its
-            banks step down to it), and the ground round it, its banks
-            (within a world unit) and out VALLEY past them, is drawn to the line (see
-            this.valley, reliefAt), so it lies in a valley, its banks a carve above it,
-            wherever the ground round it would be. A pool lies a carve below the line where it
-            leaves the pool, its floor poolDepth below that (less toward its edge, see
-            poolDepth), the ground round it at the line. Returns how far down the stream each
-            of its cells is (see steadyFill). */
+            its pools are full), still, pool (whether it's a pool's)}. Along each tunnel its
+            line runs from the level of the site it leaves to that of the one it comes to (see
+            levelOf: falling, see layStream); a bed cell is a carve (a step or two, the
+            tunnel's) below the line at the lowest point whose channel reaches it (with
+            bankSteps, only bankSteps cells in from the bed's edge or more: nearer, so much
+            less, at least a step, so its banks step down to it), and the ground round it, its
+            banks (within a world unit) and out VALLEY past them, is drawn to the line (see
+            this.valley, reliefAt), so it lies in a valley, its banks a carve above it, wherever
+            the ground round it would be. A pool lies a carve below the line where it leaves the
+            pool, its floor poolDepth below that (less toward its edge, see poolDepth), the
+            ground round it at the line. Returns how far down the stream each of its cells is
+            (see steadyFill). */
         bedOf: function(spec, edges, pools, rng) {
             const {tunnelWidthMax} = this.attrs,
                 carve = new Map(edges.map(([, , tk]) => [tk, spec.carve[0] + floor(rng() * (spec.carve[1] - spec.carve[0] + 1))])),

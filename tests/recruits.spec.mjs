@@ -174,6 +174,15 @@ test('stepping into one of them talks to them: what they are and think of you, a
     await expect(page.getByText(/^Attitude: /).filter({visible:true})).toBeVisible();
     await say('Would you come with me?').click();
     await expect(page.getByText(`${name}: For ${price} gold, I'm yours.`, {exact:true})).toBeVisible();
+    // (Short of it, it's offered, but can't be said)
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, had = g.countOf(core, 'gold_coin'),
+            pay = () => g.talkView(core, q).options.find(o => o.say.startsWith('Here')).why;
+        g.setGold(7);
+        const short = pay();
+        g.setGold(had);
+        return [short, pay()];
+    })).toEqual(['You have 7', null]);
     // (It rolls 100: not persuaded, and not to be asked again yet)
     await say('Come for the adventure').click();
     await expect(page.getByText(`${name}: No. And don't ask me that again for a while.`, {exact:true})).toBeVisible();
@@ -182,8 +191,12 @@ test('stepping into one of them talks to them: what they are and think of you, a
     const dearer = await page.evaluate(() => hc.app.game.hirePrice(core, hc.app.game.forHireOf(q).n));
     expect(dearer).toBeGreaterThan(price);
     await say(`Here's ${dearer} gold.`).click();
+    // (Their answer, and nothing more to say)
+    await expect(page.getByText(`${name}: Lead on.`, {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
-    expect(await page.evaluate(() => [q.owner, hc.app.game.talks.dirk.transcript.at(-1).text])).toEqual(['player', 'Lead on.']);
+    expect(await page.evaluate(() => q.owner)).toBe('player');
     await page.evaluate(() => {
         const g = hc.app.game, [x, y] = g.neighbors(board.x, board.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
         g.gameMap.board.delete(g.key(core.x, core.y));
@@ -228,7 +241,7 @@ test('your character can talk to a follower who was for hire, from two hexes off
         return [say('Here\'s'), q.owner, g.talkView(core, q).options.map(o => o.say),
             !!g.talkerOf(core, q), !!g.talkerOf(q, core), !!g.talkerOf(q, other) !== g.nearToTalk(q, other)];
     });
-    expect(hired).toEqual([{close:true, open:null}, 'player', ['It\'s time we parted ways.'], true, false, false]);
+    expect(hired).toEqual([{close:false, over:true, open:null}, 'player', ['It\'s time we parted ways.'], true, false, false]);
     // The follower's menu has Talk (M), which opens it; your character's hasn't
     const talkItem = () => page.evaluate(() => {
         hc.view.draw();
@@ -278,8 +291,32 @@ test('your character can talk to a follower who was for hire, from two hexes off
         return out;
     });
     expect(r.asked).toBe('As you like. You know where to find me.');
-    expect(r.parted).toEqual([{close:true, open:null}, 'person', true, true, 0, false, 'Until next time, then.', true]);
+    expect(r.parted).toEqual([{close:false, over:true, open:null}, 'person', true, true, 0, false, 'Until next time, then.', true]);
     expect(r.away).toEqual(['caverns_1', true, 'person', 'town', true, true, -4, true]);
+});
+
+test('one you part with, selected, isn\'t any more: your character is; nothing affects them any longer, nor do they take orders; and a game saved with one selected loads with your character', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 5, null);
+        const g = hc.app.game, out = {}, core = g.getPlayerCore(), q = g.personaPiece('dirk'),
+            who = () => g.getSelected()?.id === core.id ? 'core' : g.getSelected()?.name;
+        Object.assign(q, {owner:'player', parentId:core.id});
+        g.talks.dirk = {...g.talks.dirk, joined:true, attitude:0, scratch:{}, talks:0, transcript:[]};
+        g.recomputeRanks();
+        g.startSleeping(q);
+        g.setOrder(q, 'fight');
+        g.selectedId = q.id;
+        out.before = [who(), g.isAsleep(q), g.orderOf(q)];
+        out.after = [g.partWith(q), who(), g.pieces.get(q.id) === q, q.owner, g.isDown(q), q.effects, 'order' in q, 'trailing' in q];
+        g.selectedId = q.id;
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        out.loaded = who();
+        done(out);
+    })));
+    expect(r).toEqual({
+        before:['Dirk', true, 'fight'], after:[true, 'core', true, 'person', false, [], false, false], loaded:'core'
+    });
 });
 
 test('a follower\'s name is shown as it was typed, on the board and the character sheet, and what they are past it, however long it is', async ({page}) => {

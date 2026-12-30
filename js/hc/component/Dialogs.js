@@ -348,8 +348,6 @@
         }),
         openAckMsgDialog,
         openWhenClear,
-        // Whether no QueuedDialog is showing.
-        isClear:() => showingQueuedDialogs.size === 0,
         
         /*  Whether any dialog is showing, so the game ignores its keys meanwhile. */
         isAnyShowing: () => showingDialogs.size > 0

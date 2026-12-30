@@ -697,7 +697,8 @@
                 ghost = hoverMove.moves;
             }
             // Where the hovered move lands: harm cells go red, heal cells bright green (a
-            // feature, a door or a bridge, has no color of its own for it); a jump that would hurt (see Movement.jumpDamage), red
+            // feature, a door or a bridge, has no color of its own for it); a jump that would
+            // hurt (see Movement.jumpDamage), red
             if (hoverMove) for (const [, x, y] of hoverMove.moves) {
                 const type = game.fixtureAt(x, y)?.type;
                 if (type && type !== pkg.FIXTURE_FEATURE) fillCell(x, y, '--' + type + '-hover');

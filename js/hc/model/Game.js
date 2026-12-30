@@ -41,7 +41,7 @@
         {I18N:{get:i18n}} = myt,
         
         /*  What a piece of yours can do on the board on its turn, by id: a move (a click or a
-            key), and what the piece menu's items of the same ids do (see App.js, menuItems).
+            key), and what the piece menu's items of the same ids do (see Menus.js, items).
             Each has its check (can: the name of the game's method that says whether piece p
             can now; it enables the menu's item, but for Attack, which is always there to
             show the piece's range) and whether being able to keeps the turn from ending by
@@ -97,7 +97,8 @@
         
         initialize: function() {
             // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, character,
-            // bridges, teleporters, fixtures, safe, light, tint, daylight}: the map to play, set by the App (see GameMap.js)
+            // bridges, teleporters, fixtures, safe, light, tint, daylight}: the map to play,
+            // set by the App (see GameMap.js)
             this.mapDef = null;
             // id -> def: the maps the game may go to (through teleporters to other maps), as
             // Maps.js loads them, set by the App (see Maps.loadMap: linked); mapDef's own
@@ -495,9 +496,10 @@
             } else {
                 // (Who was prone, who crawls and who may slip: see Prone.stepped)
                 const prone = this.proneOf(m.moves);
-                // A climb is a Climbing check (see SkillUses.climbCheck): failing it up, nothing moves (the
-                // step's points are spent all the same); failing it either way, the piece
-                // falls, as far as it got (see SkillUses.fallHeight). It's exhausted, made or not (see Terrain.climbExhaustion).
+                // A climb is a Climbing check (see SkillUses.climbCheck): failing it up,
+                // nothing moves (the step's points are spent all the same); failing it either
+                // way, the piece falls, as far as it got (see SkillUses.fallHeight). It's
+                // exhausted, made or not (see Terrain.climbExhaustion).
                 const climbs = this.climbsOf(m.moves),
                     climb = this.hardestClimb(m.moves),
                     check = climb && this.climbCheck(climb),
@@ -522,7 +524,8 @@
         
         /*  Carries out piece's attack's hits ({attacker, target}, and solid or fixture
             for a tile or a fixture): strikes at pieces (and what's linked below them),
-            damages solids and fixtures. Returns {kills, broken}: pieces destroyed, solids and fixtures broken. */
+            damages solids and fixtures. Returns {kills, broken}: pieces destroyed, solids and
+            fixtures broken. */
         applyHits: function(piece, hits) {
             let kills = 0, broken = 0;
             for (const h of hits) {
@@ -602,10 +605,11 @@
         // Needs.changeHp); returns the list of pieces destroyed (empty if it survived:
         // it's destroyed at its min HP). Destroying a piece also destroys what dies with it
         // (see diesWith: what's linked below it, or nothing, the pieces linked to it let
-        // go), each leaving its remains where it was (see Items.leaveRemains). Killed by attacker, a piece of yours, with skill (the id of
-        // the skill it struck the blow with), that skill earns their kill share (see
-        // Skills.killXp), once the action is over, with the other kills of the action
-        // (see Skills.settleXp); killed by anything else (a harm), no one does.
+        // go), each leaving its remains where it was (see Items.leaveRemains). Killed by
+        // attacker, a piece of yours, with skill (the id of the skill it struck the blow with),
+        // that skill earns their kill share (see Skills.killXp), once the action is over, with
+        // the other kills of the action (see Skills.settleXp); killed by anything else (a
+        // harm), no one does.
         hurt: function(target, shown, attacker, skill = null) {
             this.breakRest(target); // (being hurt ends a rest: see Needs.js)
             this.fx(target.x, target.y, `-${shown}`, '--dmg', {flash:true, bump:attacker ? {from:attacker} : null});
@@ -773,9 +777,10 @@
         },
         
         /*  Piece p attacks (x, y), if it can (see attackTargets; with throwing, by throwing
-            it, for more if it's packed: see Attacks.throwCost), for an action: an enemy (see Combat.strike), a solid or a fixture (see
-            Attacks.strikeThing), or throwing at a cell with nothing to hit, one of what it
-            throws lands there. Returns whether it did. */
+            it, for more if it's packed: see Attacks.throwCost), for an action: an enemy (see
+            Combat.strike), a solid or a fixture (see Attacks.strikeThing), or throwing at a
+            cell with nothing to hit, one of what it throws lands there. Returns whether it
+            did. */
         playerAttack: function(p, x, y, throwing = null) {
             const t = this.attackTargets(p, throwing).find(c => c.x === x && c.y === y),
                 // (Before it's thrown, while it's where it is)

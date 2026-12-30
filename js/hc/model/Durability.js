@@ -7,11 +7,11 @@
     at least): perfect, good, fair, poor, battered, broken. A condition adds its accuracy
     to the attacks it's used in (see Attacks.accuracyOf) and its damage to their damage
     (see Combat.damageParts), multiplies its armor by its armor (see Combat.armorFor),
-    and its kind's value by its value (see Trade.itemValue). It's in the item's name but for the first ("long sword (fair)": see
-    Items.itemName). A broken weapon is an improvised one (items.json5's brokenWeapon:
-    its damage, no penetration, reach or shots, the skill of its subcategory: see
-    weaponOf, Attacks.attackingWith, Skills.attackSkill); a broken digging tool is no
-    longer one (see Combat.toolBonus, Digging.shovelOf).
+    and its kind's value by its value (see Trade.itemValue). It's in the item's name but for the
+    first ("long sword (fair)": see Items.itemName). A broken weapon is an improvised one
+    (items.json5's brokenWeapon: its damage, no penetration, reach or shots, the skill of its
+    subcategory: see weaponOf, Attacks.attackingWith, Skills.attackSkill); a broken digging tool
+    is no longer one (see Combat.toolBonus, Digging.shovelOf).
     
     Each hit with a weapon (what's swung, thrown or shoots: see Attacks.attackingWith) on
     a piece, a wall, a fixture or the ground (see Digging.js), and each blow its armor

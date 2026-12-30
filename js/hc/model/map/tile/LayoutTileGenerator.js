@@ -7,10 +7,10 @@
                 start    true: where a game on it starts, its cell (0, 0), on its one cell
                 stream   its bed is this stream's (see Streams, below), cut below its
                          height (with a hole: the stream runs out into it, what it
-                         swallows going into the stream's buffer); depth, this cell's deepest, in place of the stream's (a
-                         lip where it spills out, a ford); spring, true: a spring of it is
-                         here; drain, true: a drain of it (where it runs out, into its
-                         buffer)
+                         swallows going into the stream's buffer); depth, this cell's deepest,
+                         in place of the stream's (a lip where it spills out, a ford); spring,
+                         true: a spring of it is here; drain, true: a drain of it (where it runs
+                         out, into its buffer)
                 bridge   a deck of this kind (a ramp: see Fixtures.js) is over it, one of
                          a straight row of them from open ground to open ground (see
                          layBridges)
@@ -23,18 +23,19 @@
     "drainRate", "depth", "slope"}] (see parseStreams), each a stream of a liquid (a
     fluid's id) with a buffer of its own (named for it, buffer mL in it at the start: see
     Flow.js, Running water), a spring on each cell of it whose entry has spring putting up
-    to rate mL a turn, and a drain on each whose entry has drain taking up to drainRate. Its bed, the cells whose entries have its stream, is cut below their heights, a
-    cell slope meters deeper for each cell it's further in from its bank (a cell that
-    isn't its: a bank cell's slope deep), to depth at the deepest (a cell's own, if its
-    entry has one). A hole next to it (the chasm) is where it runs out (see Flow.js: what a
-    hole swallows), as is a drain; it's laid full, as it would stand running steadily (see
-    layStream).
+    to rate mL a turn, and a drain on each whose entry has drain taking up to drainRate. Its
+    bed, the cells whose entries have its stream, is cut below their heights, a cell slope
+    meters deeper for each cell it's further in from its bank (a cell that isn't its: a bank
+    cell's slope deep), to depth at the deepest (a cell's own, if its entry has one). A hole
+    next to it (the chasm) is where it runs out (see Flow.js: what a hole swallows), as is a
+    drain; it's laid full, as it would stand running steadily (see layStream).
     The ground round it should stand above the water, so it doesn't spill out: what's
     laid in it is no higher than its lowest bank. Every cell is made at the start, its random
     parts (jitter, chance, a fixture's own rolls) from the seed (its map's: see rngAt), and
     nothing after. So the fixtures its legend lays can be made again from the seed (see
-    laidFixtures), and a save leaves out those that haven't changed (see Saving.js). Its relief (see reliefAt) is each cell's height, what's left where a wall's
-    broken. A place for a level bridge (see Bridges.js) is the first cell of its row. */
+    laidFixtures), and a save leaves out those that haven't changed (see Saving.js). Its relief
+    (see reliefAt) is each cell's height, what's left where a wall's broken. A place for a level
+    bridge (see Bridges.js) is the first cell of its row. */
 (pkg => {
     'use strict';
     
@@ -222,17 +223,17 @@
             its entry says (a drain too), and laid full of its liquid (none of it from its buffer) as it
             would stand running steadily (where it runs out: next to a hole, or at its drains if
             there's none: a drain takes only so much; a branch of it to a drain, as high as
-            where it leaves the rest, a little lower each cell toward the drain), so it starts out as it goes on, rather than its bed
-            all but dry and its springs' water on its way down it for hundreds of turns. Flow
-            (see Flow.js) gives a seventh of each difference in level a turn, and only what's
-            over its hold (its liquid's full), so a stream carrying its springs' water stands
-            higher a cell further up it. Each cell, from where it runs out (those next to a
-            hole, and its drains) up, stands its hold over its bed at the least, and high enough over the cells
-            next to it further down (by how many cells up it is) to give them, a seventh of
-            the difference to each, its share of all its springs' water (shared among the
-            cells as far up it: across it); no higher than its lowest bank (open ground next
-            to it that isn't its). A stream that doesn't run out anywhere is laid with its hold
-            only. */
+            where it leaves the rest, a little lower each cell toward the drain), so it starts
+            out as it goes on, rather than its bed all but dry and its springs' water on its way
+            down it for hundreds of turns. Flow (see Flow.js) gives a seventh of each difference
+            in level a turn, and only what's over its hold (its liquid's full), so a stream
+            carrying its springs' water stands higher a cell further up it. Each cell, from
+            where it runs out (those next to a hole, and its drains) up, stands its hold over
+            its bed at the least, and high enough over the cells next to it further down (by how
+            many cells up it is) to give them, a seventh of the difference to each, its share of
+            all its springs' water (shared among the cells as far up it: across it); no higher
+            than its lowest bank (open ground next to it that isn't its). A stream that doesn't
+            run out anywhere is laid with its hold only. */
         layStream: function(s, list) {
             const cells = this.mapCells,
                 liquid = pkg.items.get(s.liquid),

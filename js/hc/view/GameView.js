@@ -123,11 +123,12 @@
             being chosen as its first click came, or is (busy: a menu, a mode, whose click
             that was, see handleClick), it's already there, or a piece of yours is (a click
             on that selects it, a second its menu), or the first click opened a dialog (it
-            was on somebody near enough to talk to, or a chest); the camera following it if it was before
-            the clicks (follow, its own: they let go of it). Returns whether it went. */
+            was on somebody near enough to talk to, or a chest); the camera following it if
+            it was before the clicks (follow, its own: they let go of it). Returns whether it
+            went. */
         handleDoubleClick: function(c, follow = false, busy = false) {
             const sel = game.getSelected();
-            if (!c || busy || !pkg.dialogUtil.isClear() || game.over || !sel || sel.owner !== 'player' || V.menuOpen || V.mode ||
+            if (!c || busy || pkg.dialogUtil.isAnyShowing() || game.over || !sel || sel.owner !== 'player' || V.menuOpen || V.mode ||
                 (sel.x === c.x && sel.y === c.y) || game.pieceAt(c.x, c.y)?.owner === 'player') return false;
             pkg.app.goTo(c);
             if (follow) V.follow(true);
@@ -205,8 +206,9 @@
                 if (e.button === 0 && !e.shiftKey && !e.altKey) self.handleDoubleClick(cellAt(...eventPos(e)), before.follow, before.busy);
             });
             
-            // Alt down or up redraws what a click would do (see swapAt); losing focus counts as up, as the key up goes elsewhere. (Capture
-            // phase: myt's global key handling stops keys from bubbling up to the window.)
+            // Alt down or up redraws what a click would do (see swapAt); losing focus counts as
+            // up, as the key up goes elsewhere. (Capture phase: myt's global key handling stops
+            // keys from bubbling up to the window.)
             const keyTo = (key, on) => {
                 if (key === 'Alt' && V.alt !== on) {
                     V.alt = on;

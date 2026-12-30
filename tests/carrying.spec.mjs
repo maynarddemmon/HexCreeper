@@ -239,6 +239,39 @@ test('packed only once (Maynard, 12-20): in a backpack, a sack\'s contents count
     expect(r).toEqual([true, 1, 0, true, true, true, true, true, true, true, true]);
 });
 
+test('what goes in a container has to fit in what that\'s in too, by weight and volume: a sack in a pack, a pouch in a pocket; and moved about in there, it does', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, mk = (kind, n) => g.makeItem(kind, n),
+            pack = give('backpack'), sack = mk('large_sack'), ground = g.groundAt(c.x, c.y, true);
+        g.equipAll(c);
+        hc.items.get('large_sack').inventory.weight = Infinity;
+        g.addItem(pack, sack, true);
+        // 10 rocks (3 L) in the sack; the pack with 4 L left: a rock's all of 300 cc there
+        const V = () => g.inventoryTotals(pack).volume, bulk = hc.items.get('rock').volume, weight = hc.items.get('rock').weight;
+        hc.items.get('backpack').inventory = {...hc.items.get('backpack').inventory, volume:V() + 3.5 * bulk, weight:Infinity};
+        const rocks = mk('rock', 10);
+        g.addItem(ground, rocks, true);
+        out.alone = g.fitsByLimit(sack, rocks).volume >= 10;
+        out.count = g.moveCount(c, rocks.id, sack.id);
+        out.did = [g.playerTransfer(c, rocks.id, sack.id), sack.inventory.items[0].count, V() <= hc.items.get('backpack').inventory.volume];
+        out.full = g.transferProblem(c, rocks.id, sack.id);
+        // By weight
+        hc.items.get('backpack').inventory = {...hc.items.get('backpack').inventory, volume:Infinity, weight:g.inventoryTotals(pack).weight + 1.5 * weight};
+        out.heavy = [g.moveCount(c, rocks.id, sack.id).fits, g.playerTransfer(c, rocks.id, sack.id), g.transferProblem(c, rocks.id, sack.id)];
+        // Onto the stack in it, the same; and what's in the pack already goes in the sack as ever
+        out.stack = [g.stackProblem(c, rocks.id, sack.inventory.items[0].id), g.stackCount(c, rocks.id, sack.inventory.items[0].id).fits];
+        const dagger = mk('dagger');
+        g.addItem(pack, dagger, true);
+        out.within = [g.transferProblem(c, dagger.id, sack.id), g.playerTransfer(c, dagger.id, sack.id), where(dagger)];
+        return out;
+    });
+    expect(r).toEqual({
+        alone:true, count:{count:10, fits:3}, did:[true, 3, true], full:'volume', heavy:[1, true, 'weight'], stack:['weight', 0],
+        within:['', true, 'large_sack']
+    });
+});
+
 test('the data: every playable background starts with its clothes and a pack worn, nothing carried as it is; enemies too', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await page.evaluate(() => {

@@ -278,7 +278,8 @@
         },
         
         // Whether cell (x, y) can have a stalagmite or hole: it's in a cavern,
-        // not kept clear, and dry, and not a stream's bank (see isBank), nor a perch (see CavernsPerches.js).
+        // not kept clear, and dry, and not a stream's bank (see isBank), nor a perch (see
+        // CavernsPerches.js).
         isCavernFloor: function(x, y, near) {
             const c = this.cellOf(x, y, near);
             return c.cavern && !c.clear && !c.water && !this.isBank(x, y) && !this.perchAt(x + ',' + y);

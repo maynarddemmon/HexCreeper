@@ -51,6 +51,14 @@
                 }
             },
             
+            /** @overrides
+                What it does may be the end of it (a dialog's, made again after each thing
+                done): then it's not to be drawn. */
+            doActivationKeyUp: function() {
+                this.doActivated();
+                if (!this.destroyed) this.updateUI();
+            },
+            
             /*  Sets the text and resizes to fit it, for buttons whose label changes. */
             setTextAndFit: function(v) {
                 if (this.text !== v) {

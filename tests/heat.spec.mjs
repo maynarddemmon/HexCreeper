@@ -46,11 +46,7 @@ test('lava beside a piece hurts it a little each turn, for each cell of it; not 
         out.deep = [deep.heat, deep.enter > 0];
         // It doesn't count as hurting, but where something might stand for long
         out.hurts = [g.hurtsAt(c, 0, 0), g.hurtsAt(c, 0, 0, true)];
-        const guard = g.guardOf;
-        g.guardOf = function(p) {
-            const of = guard.call(this, p);
-            return type => ({...of(type), resistance:type === 'fire' ? 1 : 0});
-        };
+        g.resistanceFor = (p, type) => type === 'fire' ? 1 : 0;
         out.resists = [heat(0, 0), turn()];
         return out;
     });

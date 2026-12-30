@@ -81,8 +81,8 @@
         /*  The creature generators you know of (see Fixtures.fixtureAt) in your sight (or,
             without fog, those on the current map), but those whose spawn roams free (they
             don't fight for it: see FixtureKinds.js, spawner): each an enemy in sight, for what stops
-            for one, near enough to matter (see Stealth.enemiesNear; Maynard, 12-11): collecting, Go to and Explore (see Collect.js,
-            AutoPilot.js). */
+            for one, near enough to matter (see Stealth.enemiesNear; Maynard, 12-11):
+            collecting, Go to and Explore (see Collect.js, AutoPilot.js). */
         generatorsInSight: function() {
             const sight = this.cellsInSight();
             return (sight ? [...this.maps.values()] : [this.gameMap]).flatMap(m => this.fixturesToTick(m).spawners)

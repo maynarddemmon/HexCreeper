@@ -27,8 +27,9 @@
                    get there, shared by its trained skills, a favored one twice: see
                    Skills.levelSkills)
         items      what it carries in place of what its backgrounds give it, item kind ids
-                   ("dart:8" for 8, "long_sword+fine" for a fine one: see Quality.js), what can be equipped equipped in order (e.g.
-                   ["long_sword", "leather_armor", "iron_helm"]): gear for its level
+                   ("dart:8" for 8, "long_sword+fine" for a fine one: see Quality.js), what can
+                   be equipped equipped in order (e.g. ["long_sword", "leather_armor",
+                   "iron_helm"]): gear for its level
         tiers      challenges to pick a group for each fight from, in the map's
                    challengeTable (e.g. [0, 3, 5]); or
         groups     enemy or group ids to fight (e.g. ["goblin", "goblin_pair"]); if
@@ -55,10 +56,11 @@
     to it with the least HP (a step into it), else makes its best
     attack past the cells next to it (a reach, a shot, or a throw of what it carries but
     hasn't equipped, by expected damage: Attack and Throw), else steps toward the nearest
-    enemy (unless it holds), while it has the points, then the turn ends. It never throws its weapon, picks
-    nothing up and doesn't keep its distance. A better player would do better, so these numbers are on the hard
-    side. The arena: no walls, no spawning, and no levelling in the fight beyond what kills
-    give. Each row also has aiMs: the enemies' turns' time, on average a turn (ms). */
+    enemy (unless it holds), while it has the points, then the turn ends. It never throws its
+    weapon, picks nothing up and doesn't keep its distance. A better player would do better, so
+    these numbers are on the hard side. The arena: no walls, no spawning, and no levelling in
+    the fight beyond what kills give. Each row also has aiMs: the enemies' turns' time, on
+    average a turn (ms). */
 (pkg => {
     'use strict';
     

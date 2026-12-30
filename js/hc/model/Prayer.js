@@ -20,8 +20,8 @@
     under the town, has an altar for each of the caverns' (one per destination: a hub), so
     any two altars, both sanctified, are two steps apart. A sanctified altar glows in its
     god's color, brighter open, and hardly past itself while there's no way through it
-    (Maynard, 12-26: to see which can be opened, in the undercroft); a defiled one a restless, sickly green (its kind's glow: see
-    Fixtures.glowOf; Maynard, 12-22). */
+    (Maynard, 12-26: to see which can be opened, in the undercroft); a defiled one a restless,
+    sickly green (its kind's glow: see Fixtures.glowOf; Maynard, 12-22). */
 (pkg => {
     'use strict';
     
@@ -60,7 +60,7 @@
         /*  Whether fixture f is an altar (see above). */
         isAltar: function(f) {return !!f && !!this.fixtureType(f).portal;},
         
-        /*  The altars you know of next to piece p (in reach: see Reach.inReach). */
+        /*  The altars you know of next to piece p (in reach: see Terrain.inReach). */
         altarsBy: function(p) {
             return this.neighbors(p.x, p.y).map(([x, y]) => this.fixtureAt(x, y))
                 .filter(f => this.isAltar(f) && this.inReach(p, f.x, f.y));

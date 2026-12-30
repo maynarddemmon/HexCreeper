@@ -16,25 +16,32 @@
         objectives  [{name, done}]: things to do there, each shown as done or not: name is
                     text, done a condition. They're only shown: its exits say when it's left
                     (but see when, below).
-        exits       [{when, to, log, xp, set}]: the ways on, tried in order, the first whose
-                    when (a condition) holds taken as soon as it does. Without a when, a node
-                    with objectives is left once they're all done. to is a node's id, or a
-                    list of them (the pointer splits; none, [], and it's gone), log text for
-                    the quest log, why it was left, and xp, set, message and talk as the node's. A node with
-                    no exits is the end of a thread (Maynard, 12-29: it needn't say so): a
-                    pointer reaching it is done with at once. (One to stay at for good has an
-                    exit that never opens, {"when":"false"}.)
-        xp, set     what reaching it does: xp to your character, and scratch values set,
-                    {"scratch.<name>":expression}, in order.
-        message     what reaching it shows, in a dialog: text, or {title, text} (Maynard,
-                    12-29: "start the game with a narrative message").
-        talk        a person's id (see Talks.js): reaching it opens a conversation with them,
-                    your character's, after any message.
+        exits       [{when, to, log}]: the ways on, tried in order, the first whose when (a
+                    condition) holds taken as soon as it does. Without a when, a node with
+                    objectives is left once they're all done. to is a node's id, or a list of
+                    them (the pointer splits; none, [], and it's gone), and log text for the
+                    quest log, why it was left. What a node does as it's reached, an exit can
+                    as it's taken (see below). A node with no exits is the end of a thread
+                    (Maynard, 12-29: it needn't say so): a pointer reaching it is done with at
+                    once. (One to stay at for good has an exit that never opens,
+                    {"when":"false"}.)
+    What reaching a node, or taking an exit, does (to your character; in a conversation, what's
+    said does as much to whoever's talking: see Talks.js), all of it if there's any:
+        xp          XP.
+        gold        gold it's given, or below 0, that's taken: a number, or an expression.
+        give        things it's given: a list of items (see Items.parseItemList); what it
+                    can't carry is at its feet.
+        take        things taken from it: {item id:how many}, as many as it has.
+        set         scratch values set, {"scratch.<name>":expression}, in order.
+        message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
+                    the game with a narrative message").
+        talk        a person's id (see Talks.js): a conversation with them opens, your
+                    character's, after any message.
     
     Scratch (Maynard: "a shared scratch space that can hold booleans, numbers, strings") is
     somewhere for the data to keep state of its own: each entry declared, with the value it
     starts as, in any file's "scratch"; one set of names (start each with what it's about).
-    Conversations are to share it.
+    Conversations share it (see Talks.js).
     
     Text is a string, or a list of phrases joined by spaces, each a string or {text, shown}
     (or hidden: one or the other), there only while its condition holds. A string may have
@@ -54,6 +61,8 @@
         offered(map, place, liquid)         mL of it poured on the fixture at a place
         sanctified(map, place)              whether the altar there is
         carried(kind)                       how many of an item kind your pieces carry
+        has(kind), skill(id), trait(id)     how many of an item kind your character carries, its
+                                            value with a skill, and whether it has a trait
         min, max, abs
     
     They're worked out, for the active nodes only, after everything you do and as each turn
@@ -69,11 +78,12 @@
 (pkg => {
     'use strict';
     
-    const {isObj, XP_UNIT} = pkg,
+    const {isObj, isNatNum, XP_UNIT, ITEM_GOLD} = pkg,
         
         ID = /^[a-z0-9_]+$/,
         SET_KEY = /^(scratch|npc)\.([A-Za-z_]\w*)$/,
         SCRATCH_TYPES = ['boolean', 'number', 'string'], // what a scratch entry can be
+        BEEN = 'been',   // (a conversation's function: see Talks.js)
         
         // How many times over the active nodes' exits are tried in one go (see settleQuests):
         // more than any thread is long at once; past it, the graph is going round in circles.
@@ -100,9 +110,11 @@
             followersJoined:g => g.followersJoined,
             goldFound:g => g.goldFound
         },
+        // The functions one can call: each has the game, the character it's asked of (yours, or
+        // in a conversation the one talking), and its arguments
         FUNCTIONS = {
-            on:(g, map) => g.getPlayerCore()?.mapId === map,
-            seen:(g, map, name) => {
+            on:(g, _p, map) => g.getPlayerCore()?.mapId === map,
+            seen:(g, _p, map, name) => {
                 const m = g.maps.get(map),
                     b = m?.bridges.byId.get(name),
                     t = m?.teleporters.byId.get(name),
@@ -110,19 +122,28 @@
                 // (Without fog, what's there is seen)
                 return cells.some(c => !pkg.cfg.VISION.fog || m.seenCells.has(g.key(c.x, c.y)));
             },
-            offered:(g, map, place, liquid) => fixtureAt(g, map, place)?.offered?.[liquid] ?? 0,
-            sanctified:(g, map, place) => !!fixtureAt(g, map, place)?.state?.sanctified,
-            carried:(g, kind) => g.allPiecesOf('player').reduce((n, p) => n + g.countOf(p, kind), 0),
-            min:(g, ...a) => Math.min(...a),
-            max:(g, ...a) => Math.max(...a),
-            abs:(g, a) => Math.abs(a)
+            offered:(g, _p, map, place, liquid) => fixtureAt(g, map, place)?.offered?.[liquid] ?? 0,
+            sanctified:(g, _p, map, place) => !!fixtureAt(g, map, place)?.state?.sanctified,
+            carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
+            has:(g, p, kind) => p ? g.countOf(p, kind) : 0,
+            skill:(g, p, id) => p ? g.skillValue(p, id) : 0,
+            trait:(g, p, id) => !!p && g.hasTrait(p, id),
+            min:(_g, _p, ...a) => Math.min(...a),
+            max:(_g, _p, ...a) => Math.max(...a),
+            abs:(_g, _p, a) => Math.abs(a)
+        },
+        // What there is for the first argument of those that take the id of something of the
+        // data's, and what it is, if it's written out: one there isn't is a mistake
+        IDS = {
+            carried:[id => pkg.items.get(id), 'item'], has:[id => pkg.items.get(id), 'item'],
+            skill:[id => pkg.skills.get(id), 'skill'], trait:[id => pkg.traitById(id), 'trait']
         },
         // A character, as an expression reads it (pc: yours, or in a conversation the one
         // talking): its name, level, species and first background (their ids), the gold it
         // carries, and its stats
         pcOf = (g, p) => ({
             name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
-            gold:p ? g.countOf(p, pkg.ITEM_GOLD) : 0,
+            gold:p ? g.countOf(p, ITEM_GOLD) : 0,
             ...Object.fromEntries(pkg.STATS.map(s => [s, p?.stats?.[s] ?? 0]))
         }),
         NAMES = Object.keys(VALUES),
@@ -135,19 +156,22 @@
             npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop']
         },
         
-        /*  What compiles the data's conditions (expression), text (phrases) and what a node
-            or an exit does (effects), with what they read checked: scratch entries (declared:
-            {name:value}), nodes (hasNode(id)) and, in a conversation (see Talks.js), the
-            person's own scratch (npc: {name:value}; none, in the quests' graph). Each throws
-            an Error saying what's wrong. */
-        reader = (declared, hasNode, npc = null) => {
-            const names = npc ? [...NAMES, 'npc'] : NAMES,
-                stores = {scratch:declared, ...npc ? {npc} : {}},
+        /*  What compiles the data's conditions (expression), text (phrases), numbers (amount)
+            and what a node or an exit does (effects), with what they name checked: scratch
+            entries (declared: {name:value}), nodes (hasNode(id)), items, skills and traits,
+            and in a conversation (see Talks.js: talking, {scratch, hasNode(id)}; null, in the
+            quests' graph), the person's own scratch and nodes. Each throws an Error saying
+            what's wrong. */
+        reader = (declared, hasNode, talking = null) => {
+            const names = talking ? [...NAMES, 'npc'] : NAMES,
+                functions = talking ? [...FUNCTION_NAMES, BEEN] : FUNCTION_NAMES,
+                ids = talking ? {...IDS, [BEEN]:[talking.hasNode, 'node']} : IDS,
+                stores = {scratch:declared, ...talking ? {npc:talking.scratch} : {}},
                 known = path => {
                     const [root, a, b, ...more] = path;
                     if (root === 'scratch') return a !== undefined && b === undefined && Object.hasOwn(declared, a);
                     if (root === 'npc') {
-                        return a !== undefined && b === undefined && (Object.hasOwn(npc, a) || FIELDS.npc.includes(a));
+                        return a !== undefined && b === undefined && (Object.hasOwn(talking.scratch, a) || FIELDS.npc.includes(a));
                     }
                     if (root === 'quests') return hasNode(a) && FIELDS.quests.includes(b) && !more.length;
                     return FIELDS[root] ? FIELDS[root].includes(a) && b === undefined : a === undefined;
@@ -155,27 +179,53 @@
                 checked = fn => {
                     const bad = fn.paths.find(path => !known(path));
                     if (bad) throw new Error('nothing is called ' + bad.join('.'));
+                    for (const [name, [id]] of fn.calls) {
+                        const [there, what] = ids[name] ?? [];
+                        if (there && typeof id === 'string' && !there(id)) throw new Error(`there's no ${what} ${id}`);
+                    }
                     return fn;
                 },
-                expression = src => checked(pkg.expr.compile(src, names, FUNCTION_NAMES)),
+                expression = src => checked(pkg.expr.compile(src, names, functions)),
                 // Text (see above) as [{text(scope), shown(scope) or null}]
                 phrases = text => [text ?? []].flat().map(phrase => {
                     const {text:words, shown, hidden} = isObj(phrase) ? phrase : {text:phrase};
                     if (shown !== undefined && hidden !== undefined) throw new Error('a phrase has shown or hidden, not both');
                     const when = shown ?? (hidden === undefined ? undefined : '!(' + hidden + ')');
                     return {
-                        text:checked(pkg.expr.template(words, names, FUNCTION_NAMES)),
+                        text:checked(pkg.expr.template(words, names, functions)),
                         shown:when === undefined ? null : expression(typeof when === 'boolean' ? String(when) : when)
                     };
                 }),
-                // What reaching a node or taking an exit does: {xp, set:[[store, name,
-                // value(scope)]], message:{title, text} or null, talk: a person's id or null}
-                effects = ({xp = 0, set = {}, message = null, talk = null}) => {
+                // A number, or an expression that gives one, as a function of a scope: what it
+                // comes to, 0 if that's no number; what's what it is
+                amount = (v, what) => {
+                    if (!(typeof v === 'string' || Number.isFinite(v))) throw new Error(what + ' should be a number, or an expression');
+                    const n = expression(String(v));
+                    return scope => (k => Number.isFinite(k) ? k : 0)(n(scope));
+                },
+                // What reaching a node or taking an exit does (see above, and for attitude and
+                // quest, which only a conversation's does, Talks.js): {xp, gold and attitude (each
+                // (scope) => n), give (a list of items, parsed), take:[[item id, how many]],
+                // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
+                // null, talk: a person's id or null}
+                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null}) => {
+                    const things = pkg.Items.parseItemList(give), [none] = things ? pkg.Items.unknownIn(things) : [],
+                        taken = isObj(take) ? Object.entries(take) : [[]], points = [quest].flat();
                     if (!(Number.isFinite(xp) && xp >= 0)) throw new Error('xp should be a number, 0 or more');
+                    if (!things) throw new Error('give should be ' + pkg.Items.parseItemList.says);
+                    if (none !== undefined) throw new Error('there\'s no item ' + none);
+                    // (Fluids aren't handed over: see Items.takeFrom)
+                    if (!taken.every(([id, n]) => pkg.items.get(id) && !pkg.items.get(id).fluid && isNatNum(n) && n > 0)) {
+                        throw new Error('take should be {an item\'s id (not a fluid\'s):how many}');
+                    }
                     if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
                     if (!(talk === null || typeof talk === 'string')) throw new Error('talk should be a person\'s id');
+                    if (talking ? message !== null || talk !== null : attitude !== 0 || points.length) {
+                        throw new Error(talking ? 'message and talk are a quest\'s' : 'attitude and quest are a conversation\'s');
+                    }
+                    if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
-                        xp,
+                        xp, gold:amount(gold, 'gold'), give:things, take:taken, attitude:amount(attitude, 'attitude'), quest:points,
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];
                             if (!stores[store] || !Object.hasOwn(stores[store], name)) {
@@ -188,7 +238,7 @@
                         talk
                     };
                 };
-            return {expression, phrases, effects};
+            return {expression, phrases, amount, effects};
         },
         
         // The fixture at a place (see GameMap.placeOf) of a map in play, if any.
@@ -306,12 +356,13 @@
             this.prompts = [];
         },
         
-        /*  What an expression of the quests' reads, of the game as it is (see Expr.js); with
-            more ({name:value}: a conversation's npc and pc, see Talks.js), those first. */
-        questScope: function(more = {}) {
+        /*  What an expression of the quests' reads, of the game as it is (see Expr.js), and
+            of piece p (your character); with more ({name:value}: a conversation's npc and pc,
+            and been(node), see Talks.js), those first. */
+        questScope: function(more = {}, p = this.getPlayerCore()) {
             return {
                 value:name => Object.hasOwn(more, name) ? more[name] : VALUES[name](this),
-                call:(name, args) => FUNCTIONS[name](this, ...args)
+                call:(name, args) => Object.hasOwn(more, name) ? more[name](...args) : FUNCTIONS[name](this, p, ...args)
             };
         },
         
@@ -409,11 +460,14 @@
         },
         
         /** @private What reaching a node or taking an exit does (see reader's effects): its
-            xp, to piece to (your character, unless a conversation's: the one talking); its
-            set, into the scratch or a person's own (npc: a conversation's); a message, and
-            a conversation to open, for the view (see prompts). */
-        _questEffects: function({xp, set, message, talk}, scope, to = this.getPlayerCore(), npc = null) {
+            xp, and what it gives and takes (see _goods), to piece to (your character, unless
+            a conversation's: the one talking, to the person called from); its set, into the
+            scratch or a person's own (npc: a conversation's); a message, and a conversation to
+            open, for the view (see prompts). Returns what _goods does. */
+        _questEffects: function(effects, scope, to = this.getPlayerCore(), npc = null, from = null) {
+            const {xp, set, message, talk} = effects;
             if (xp > 0 && to) this.gainXp(to, Math.round(xp * XP_UNIT));
+            const goods = to ? this._goods(effects, scope, to, from) : {taken:[], given:[]};
             for (const [store, name, value] of set) {
                 const v = value(scope);
                 if (SCRATCH_TYPES.includes(typeof v) && !Number.isNaN(v)) {
@@ -426,6 +480,30 @@
                 this.prompts.push({kind:'message', title:this.questText(message.title, scope), text:this.questText(message.text, scope)});
             }
             if (talk) this.prompts.push({kind:'talk', person:talk});
+            return goods;
+        },
+        
+        /** @private What effects (see reader's) take: [[item id, how many]], the gold too, if
+            it's below 0, as scope has it. */
+        _takes: function({gold, take}, scope) {
+            const coins = Math.round(gold(scope));
+            return coins < 0 ? [[ITEM_GOLD, -coins], ...take] : take;
+        },
+        
+        /** @private Piece p loses what effects take (see _takes), as many as it has, and gets
+            the gold (if it's above 0) and the things they give, what it can't carry at its
+            feet: to, and from, the person called from (null: nobody in particular). Logged.
+            Returns {taken, given}: each a list of what, in words. */
+        _goods: function(effects, scope, p, from) {
+            const coins = Math.round(effects.gold(scope)),
+                gets = coins > 0 ? [{kind:ITEM_GOLD, count:[coins, coins], contents:[]}, ...effects.give] : effects.give,
+                taken = this._takes(effects, scope).map(([kind, n]) => ({kind, count:this.takeFrom(p, kind, n)}))
+                    .filter(({count}) => count > 0).map(it => this.itemLabel(it)),
+                given = gets.length ? this.giveRolled(p, gets, () => this.combatRoll()) : [];
+            for (const [kind, what] of [['taken', taken], ['given', given]]) {
+                if (what.length) this.logCombat({kind, a:this.whoOf(p), what:what.join(', '), from});
+            }
+            return {taken, given};
         },
         
         /*  The quests' state as plain data, for a save. */

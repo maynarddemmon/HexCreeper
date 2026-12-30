@@ -132,10 +132,11 @@
             piece there, each piece below on a free cell next to the one it's linked to, and
             each other tree's top piece on the nearest free cell within GROUP_SPREAD of the
             first. A free cell is open, empty, where it wouldn't hurt the piece (see
-            MapCells.hurtsAt: Maynard, 12-12), at least SPAWN_CLEAR from your pieces, and with room for the piece (see MapCells.roomFor). Its pieces
-            carry the enemy's id (piece.enemyId) and a band they share (piece.band, see
-            Game.newBand), are enemyLevels levels higher than their kind's if it has that attr
-            (Maynard, 12-25: see Characters.raiseLevel), and one with pieces below it its group's parentDeath (see
+            MapCells.hurtsAt: Maynard, 12-12), at least SPAWN_CLEAR from your pieces, and with
+            room for the piece (see MapCells.roomFor). Its pieces carry the enemy's id
+            (piece.enemyId) and a band they share (piece.band, see Game.newBand), are
+            enemyLevels levels higher than their kind's if it has that attr (Maynard, 12-25: see
+            Characters.raiseLevel), and one with pieces below it its group's parentDeath (see
             Enemies.js, Game.parentDeathOf). Returns them, or null if it fits at none of the
             spots. */
         spawnGroup: function(id, spots) {

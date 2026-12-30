@@ -62,10 +62,11 @@
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
       along the walls round it, or toward one), "door" (a thin box across its cell along
-      the wall it's in, swung back open, a bar behind it barred), "puddle" (a blob as big as its size, its edge its own), or "crack" (Maynard,
-      12-11: a jagged line across its cell along a rect's line, zig-zagging like an
-      irregular lightning bolt, as thick as its depth in the middle and thinning to points
-      at its ends, each its own, by its cell: see RenderCells.footprintsOf).
+      the wall it's in, swung back open, a bar behind it barred), "puddle" (a blob as big as its
+      size, its edge its own), or "crack" (Maynard, 12-11: a jagged line across its cell along a
+      rect's line, zig-zagging like an irregular lightning bolt, as thick as its depth in the
+      middle and thinning to points at its ends, each its own, by its cell: see
+      RenderCells.footprintsOf).
     - size: how much of its cell its footprint takes (default 0.7: 1, edge to edge); taper,
       how much smaller its top is than its foot (default 0; 1, to a point: a stalagmite);
       a size can be [min, max]: each its own, by how tall it is of its kind's heights (an old
@@ -96,15 +97,15 @@
       not given) isn't 0, if any: color, any CSS color, or "god", its god's (see
       Prayer.js), whose formulas can also use far, whether the altar it opens onto is
       sanctified (Maynard, 12-26; see Prayer.hasWay); radius, how far it reaches (meters: a
-      cell's one across; 2 if not given); strength (0.6 if not given; 1's bright); restless, whether it writhes, reaching out
-      unevenly, in place of a slow swell; steady, whether it does neither (so the board
-      isn't drawn over and over for it); cycle, [least, most] turns (Maynard, 12-23: the
-      Obsidian Passages' crystals): it waxes and wanes, from dark to its full strength and
-      back, over a number of turns between those, each one's its own, from its cell, as is
-      where it starts (see pkg.glowLevel). It pushes back the dark on a dark map (see
-      GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
-      One with a discharge (below) that's spent is dark, its light coming back as it's
-      nearer ready.
+      cell's one across; 2 if not given); strength (0.6 if not given; 1's bright); restless,
+      whether it writhes, reaching out unevenly, in place of a slow swell; steady, whether it
+      does neither (so the board isn't drawn over and over for it); cycle, [least, most] turns
+      (Maynard, 12-23: the Obsidian Passages' crystals): it waxes and wanes, from dark to its
+      full strength and back, over a number of turns between those, each one's its own, from its
+      cell, as is where it starts (see pkg.glowLevel). It pushes back the dark on a dark map
+      (see GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
+      One with a discharge (below) that's spent is dark, its light coming back as it's nearer
+      ready.
     - discharge: what it does to what comes near it (Maynard, 12-23: the Crystal Caverns'
       crystals), {damage, within, range, by, accuracy, cooldown, pours, fuse, color}: see
       Discharges.js. It needs a state "spent" (false), or with a fuse, "lit" and hp.
@@ -150,9 +151,9 @@
       Schedule.js),
       dropping what was there. It can't be got at but by buying (nothing in it taken,
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
-      categories it buys (see items.json5: itemCategories), or subcategories ("material.ore"). specials: a list of items
-      (none, if not given), rolled with its stock, that it shows only to a few
-      (item.special: see Trade.stockFor).
+      categories it buys (see items.json5: itemCategories), or subcategories ("material.ore").
+      specials: a list of items (none, if not given), rolled with its stock, that it shows only
+      to a few (item.special: see Trade.stockFor).
     - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire
       (Maynard, 12-26: see Recruits.js): how many there are in all, here or away, how many
       turns each stays here and stays away, [min, max] each, and the names they're given.
@@ -183,32 +184,30 @@
       gives it, see parsePlacedFixtures).
     - spawner: {"spawns", "spawnRate", "maxSpawned", "maxActive", "spawnDistance",
       "wanderRange", "aggroRange", "protectGenerator", "activeRange", "destroyXp",
-      "xpProgression", "free", "crumbles"}: it's a creature generator (Maynard, 12-11, after Gauntlet's: see
-      LocalizedSpawnGenerator.js), making enemies near it while one of your pieces is near,
-      till it's broken. spawns: an enemy
-      or group id (see Enemies.js), or {id:weight} to pick one from each time, or a list of
-      ids, taken in turn, over and over; spawnRate:
-      the turns between them (default 4), [least, most], rolled each time, or a formula of spawnCount (how many it's made),
-      activeCount (how many of them are alive) and level (your highest piece's level);
-      maxSpawned, the most it makes (default 0: no limit; [least, most], rolled for
-      each); maxActive, the most of them
-      alive at once (default 3; 0, no limit: it waits till one's dead); spawnDistance
-      ([min, max], default [0, 1]): how far from it they come up; wanderRange ([3, 6])
-      and aggroRange ([8, 12]): how far from it each wanders, with none of your pieces to
-      go after, and how far from it one of yours can be for it to go after it (each rolled
-      from the range for each, see Spawners.js); protectGenerator (0 to 100, default 50):
-      how many in a hundred of them guard it (go after what threatens it, however far);
-      activeRange (default 15): how near it one of your pieces has to be for it to make
-      any; destroyXp (default 0), the xp the piece of yours that breaks it gets, if it isn't spent; and
-      xpProgression (default "xp * 0.75 ^ spawnCount"), a formula of xp (what an enemy it
-      spawns is worth, as its kind says: see Characters.js) and spawnCount (how many it
-      made before that one: 0 for the first) for what that one's worth, in xp points (not
-      below 0), so one can't be farmed; and free (default false): it makes them wherever
-      your pieces are on its map, and they roam it (Maynard, 12-27: the Skarumam's; its
-      ranges are nothing to it); and crumbles (default true if it's free, else false):
-      it's gone once it's made its last, else it stands there spent, making no more, and
-      can still be broken (Maynard, 12-28). A step of yours into one in the way attacks it
-      (see Movement.boardView: target), as into an enemy; enemies don't break it (see
+      "xpProgression", "free", "crumbles"}: it's a creature generator (Maynard, 12-11, after
+      Gauntlet's: see LocalizedSpawnGenerator.js), making enemies near it while one of your
+      pieces is near, till it's broken. spawns: an enemy or group id (see Enemies.js), or
+      {id:weight} to pick one from each time, or a list of ids, taken in turn, over and over;
+      spawnRate: the turns between them (default 4), [least, most], rolled each time, or a
+      formula of spawnCount (how many it's made), activeCount (how many of them are alive) and
+      level (your highest piece's level); maxSpawned, the most it makes (default 0: no limit;
+      [least, most], rolled for each); maxActive, the most of them alive at once (default 3; 0,
+      no limit: it waits till one's dead); spawnDistance ([min, max], default [0, 1]): how far
+      from it they come up; wanderRange ([3, 6]) and aggroRange ([8, 12]): how far from it each
+      wanders, with none of your pieces to go after, and how far from it one of yours can be for
+      it to go after it (each rolled from the range for each, see Spawners.js); protectGenerator
+      (0 to 100, default 50): how many in a hundred of them guard it (go after what threatens
+      it, however far); activeRange (default 15): how near it one of your pieces has to be for
+      it to make any; destroyXp (default 0), the xp the piece of yours that breaks it gets, if
+      it isn't spent; and xpProgression (default "xp * 0.75 ^ spawnCount"), a formula of xp
+      (what an enemy it spawns is worth, as its kind says: see Characters.js) and spawnCount
+      (how many it made before that one: 0 for the first) for what that one's worth, in xp
+      points (not below 0), so one can't be farmed; and free (default false): it makes them
+      wherever your pieces are on its map, and they roam it (Maynard, 12-27: the Skarumam's; its
+      ranges are nothing to it); and crumbles (default true if it's free, else false): it's gone
+      once it's made its last, else it stands there spent, making no more, and can still be
+      broken (Maynard, 12-28). A step of yours into one in the way attacks it (see
+      Movement.boardView: target), as into an enemy; enemies don't break it (see
       Terrain.barrierAt).
     - ramp: true for a ramp or a bridge (a ramp whose ends are within a step or so of each
       other; it must be orientable): a deck a piece stands on, over whatever's under it (a

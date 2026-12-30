@@ -242,9 +242,10 @@
             see items.json5, sears; Maynard, 12-23, water poured on it) loses what else is
             liquid there: as much as so much of it can boil away (its boils, mL for each mL of
             it), each fluid in its share, going up as its gas (its boils: water's steam), if it
-            has one, and else burnt away (what burns, oil, in a burst of fire: see Fires.js); what did it cools, to its into. (While a map's being
-            made, no gas: see Flow.settleSpills.) Returns the gases, [[id, %]], for boilAway to
-            put in the air once it's down. */
+            has one, and else burnt away (what burns, oil, in a burst of fire: see Fires.js);
+            what did it cools, to its into. (While a map's being made, no gas: see
+            Flow.settleSpills.) Returns the gases, [[id, %]], for boilAway to put in the air
+            once it's down. */
         sear: function(mix) {
             const hot = Object.keys(mix).find(f => mix[f] > 0 && pkg.items.get(f)?.sears);
             if (!hot) return [];

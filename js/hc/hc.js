@@ -347,8 +347,8 @@
             },
             
             // Fog of war: you see enemies only on cells in sight of one of your pieces: within
-            // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line between the two cell centers not
-            // blocked by walls. Terrain stays shown once seen.
+            // its visionRadius rule's steps (of its stats: see Sight.visionOf), with the line
+            // between the two cell centers not blocked by walls. Terrain stays shown once seen.
             VISION:{
                 fog:true
             }
@@ -367,9 +367,10 @@
         SPRITE_EXT:'.webp',
         
         // What's kept in localStorage, under these keys (shared with TimeCorps on GitHub
-        // Pages, so all start with "hc."): the saved game (see Persistence.js), the
-        // preferences (Settings.js), the last character made, whether the help's been seen,
-        // and, for tests, whether to start straight away (App.js: quickStart)
+        // Pages, so all start with "hc."): the preferences (Settings.js), the last character
+        // made, whether the help's been seen, and, for tests, whether to start straight away
+        // (App.js: quickStart). The saved game's kept in the browser's database, by its key
+        // (see Persistence.js)
         STORAGE_KEYS:{
             save:'hc.save', prefs:'hc.prefs', character:'hc.character', helpSeen:'hc.helpSeen',
             quickStart:'hc.quickStart'

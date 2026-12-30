@@ -35,9 +35,10 @@
             return out;
         },
         
-        // Empty cells one more of your pieces could be put on (see Recruits.js): next to any of your pieces, or with from
-        // given, next to that piece; with room for it, and where it wouldn't hurt it (of
-        // your core's species: see Terrain.roomFor, Risks.hurtsAt; Maynard, 12-12).
+        // Empty cells one more of your pieces could be put on (see Recruits.js): next to any of
+        // your pieces, or with from given, next to that piece; with room for it, and where it
+        // wouldn't hurt it (of your core's species: see Terrain.roomFor, Risks.hurtsAt;
+        // Maynard, 12-12).
         placeCells: function(from = null) {
             const seen = new Set(),
                 out = [],
@@ -58,11 +59,11 @@
         
         // ---- Detach and attach ----
         // A piece can be detached from its parent, however far apart they are (your core too,
-        // which can be linked below another: Maynard, 12-25), or, with no parent, attached to an adjacent piece of yours (in any
-        // group, but not one linked below it, which would make a loop). Either is an
-        // action, for the piece's action points. Ranks change to suit: a detached piece
-        // keeps its own, but what it was linked to may drop. Only player pieces can do
-        // either.
+        // which can be linked below another: Maynard, 12-25), or, with no parent, attached to
+        // an adjacent piece of yours (in any group, but not one linked below it, which would
+        // make a loop). Either is an action, for the piece's action points. Ranks change to
+        // suit: a detached piece keeps its own, but what it was linked to may drop. Only player
+        // pieces can do either.
         canDetach: function(p) {
             return this.canAct(p) && !!p.parentId;
         },
