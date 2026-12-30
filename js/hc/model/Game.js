@@ -116,6 +116,7 @@
             this.agenda = new Map();         // turn -> what's due then (see Schedule.js)
             this.ticked = this.turn;         // the last turn whose agenda's been seen to
             this.nextBand = 1;               // for enemies spawned together (see newBand)
+            this.partyOrder = null;          // what all your followers do, or null, each its own (see AutoFight.js)
             this.pieces = new Map();         // id -> piece, in every map in play (see Maps in play, below)
             this.world = new pkg.World();    // the maps in play, side by side, what's on their cells (GameMap.js)
             this.maps = new Map();           // id -> map in play

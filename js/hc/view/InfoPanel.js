@@ -179,7 +179,7 @@
                 attrs.fontSize = fontSizeMedium;
                 attrs.fontWeight = 'normal';
                 attrs.visible = false;
-                attrs.tooltip = i18n('tip-party');
+                attrs.tooltip ??= i18n('tip-party');
                 this.callSuper(parent, attrs);
                 this.getIDS().pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
                 this.getIDE().setAttribute('aria-haspopup', 'menu');
@@ -198,6 +198,18 @@
             doActivated: function() {
                 this._press();
                 if (this.mouseOver) this.getIDE().blur();
+            }
+        }),
+        
+        /*  What a follower does by itself (its order: see AutoFight.js), after its name (Maynard,
+            12-29: it was Auto, in its menu); after your character's, what they all do: a click
+            (onPress) opens the menu of them under it (the orderChoice mode: see App.js), or
+            closes it. */
+        OrderBtn = new JSClass('OrderBtn', PartyBtn, {
+            /*  Shows order (its words are order-<order>'s: see App.js, ordersFor). */
+            setOrder: function(order) {
+                this.setName(i18n('order-' + order));
+                this.setTooltip(i18n('order-tip-' + order) + ' ' + i18n('tip-order'));
             }
         }),
         
@@ -288,17 +300,19 @@
     
     /*  The info panel, at the board's top left: the selected piece (its name, and the turn; then bars for its AP, HP, thirst, hunger, fatigue, load and XP), the map (its seed
         is in Settings), and the map's goals and penalties with how each stands. onEndTurn() ends
-        the turn, and onParty() opens the menu of your pieces, or closes it: its buttons. */
+        the turn, onParty() opens the menu of your pieces, or closes it, and onOrder() that of what
+        a follower does by itself: its buttons. */
     pkg.InfoPanel = new JSClass('InfoPanel', View, {
         // Class Methods and Attributes ////////////////////////////////////////
-        extend: {VALUE_X:HUD_VALUE_X, pieceName},
+        extend: {VALUE_X:HUD_VALUE_X, BTN_PAD:HUD_BTN_PAD, pieceName},
         
         
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
-            const self = this, {onEndTurn, onParty} = attrs;
+            const self = this, {onEndTurn, onParty, onOrder} = attrs;
             delete attrs.onEndTurn;
             delete attrs.onParty;
+            delete attrs.onOrder;
             attrs.width ??= INFO_WIDTH;
             self.callSuper(parent, attrs);
             
@@ -306,6 +320,7 @@
             
             self.selected = new HudLine(self, {valueColor:colorAccent});
             self.partyBtn = new PartyBtn(self.selected, {x:HUD_VALUE_X - HUD_BTN_PAD, y:-2, onPress:onParty});
+            self.orderBtn = new OrderBtn(self.selected, {y:-2, onPress:onOrder});
             self.turnBtn = new TurnBtn(self.selected, {x:HUD_VALUE_X, y:-2, onPress:onEndTurn});
             
             new View(self, {height:padding/2});
@@ -333,8 +348,12 @@
             const self = this,
                 sel = game.getSelected(),
                 party = sel?.owner === 'player' && game.allPiecesOf('player').length > 1,
+                isCore = sel?.id === game.playerCoreId,
+                orders = party && (isCore ? game.allPiecesOf('player').some(p => game.takesOrders(p)) : game.takesOrders(sel)),
                 bars = self.bars;
             self.partyBtn.setVisible(party);
+            self.orderBtn.setVisible(orders);
+            if (orders) self.orderBtn.setOrder(isCore ? 'all-' + (game.partyOrder ?? 'each') : game.orderOf(sel));
             // (And the wind, when it's rising: see Gusts.js)
             const {name:mapName, def:mapDef, origin} = game.gameMap,
                 wind = game.windRising(...origin);
@@ -389,17 +408,19 @@
             }
             // The turn, after the rest (see TurnBtn), as far along as its text goes (worked
             // out only when it changes, or once the fonts are in)
-            const value = self.selected._value, turnBtn = self.turnBtn;
-            value.setX(party ? self.partyBtn.x + self.partyBtn.width : HUD_VALUE_X);
-            const after = value.text + '|' + value.x + '|' + document.fonts?.status;
+            const value = self.selected._value, {partyBtn, orderBtn, turnBtn} = self,
+                // (As far from what's before it, a button, which has room at its end already)
+                pastBtn = btn => btn.x + btn.width + HUD_TURN_GAP - HUD_BTN_PAD;
             turnBtn.setTurn(game.turn);
             turnBtn.setDisabled(game.over);
+            if (orders) orderBtn.setX(pastBtn(partyBtn));
+            const after = party ? String(pastBtn(orders ? orderBtn : partyBtn)) : value.text + '|' + document.fonts?.status;
             if (self._turnAfter !== after) {
                 self._turnAfter = after;
                 const range = document.createRange();
                 range.selectNodeContents(value.getIDE());
-                // (As far from its name as a button, which has room at its end already)
-                turnBtn.setX(value.x + (party ? HUD_TURN_GAP - HUD_BTN_PAD : value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
+                turnBtn.setX(party ? pastBtn(orders ? orderBtn : partyBtn) :
+                    HUD_VALUE_X + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
             }
             for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
             

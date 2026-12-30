@@ -557,10 +557,12 @@ test('with more than one piece of yours, the name in the info panel opens a menu
         hc.view.draw();
     });
     await expect(party).toHaveText('Tess ▾');
-    // (The turn right after it: its level was between them, till Maynard, 12-29)
-    const [a, b] = [await party.boundingBox(), await turn.boundingBox()];
-    expect(b.x).toBeGreaterThan(a.x + a.width);
-    expect(b.x).toBeLessThan(a.x + a.width + 12);
+    // (Right after it, what the others do by themselves, then the turn: Maynard, 12-29)
+    const [a, o, b] = [await party.boundingBox(), await page.locator('.myt-OrderBtn').boundingBox(), await turn.boundingBox()];
+    for (const [left, right] of [[a, o], [o, b]]) {
+        expect(right.x).toBeGreaterThan(left.x + left.width);
+        expect(right.x).toBeLessThan(left.x + left.width + 12);
+    }
     // Clicked, the menu, under it; again, or Esc, or a click on the board, it closes
     await party.click();
     await expect(choices).toHaveText([/^Tess · HP \d+\/\d+$/, /^Bram · HP/, /^Ana · HP/]);

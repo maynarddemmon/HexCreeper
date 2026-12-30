@@ -31,6 +31,12 @@
             return this.hasNeeds(p) && this.needValue(p, need) < this.needBounds(p, need).max * AUTO_EAT[how] / 100;
         },
         
+        /*  Whether n of a kind does piece p no harm, eaten or drunk: it isn't expected to hurt it
+            or make it ill, nor gets it drunk. */
+        isPlainFare: function(p, kind, n) {
+            return !(this.expectedHarm(p, this.hurtsOf(kind, n)) > 0) && !this.dosesIn(kind, n).some(([k]) => k.absorbed || this.infectChance(p, k) > 0);
+        },
+        
         /*  What piece p would eat or drink by itself (see above), of what it carries, to fill
             by effect ('satiates' or 'quench'): the item (a flask, for what's in it), or null. */
         mealFor: function(p, effect) {
@@ -40,9 +46,8 @@
                 const liquid = this.isLiquid(it), kind = this.consumedAs(it);
                 if (liquid !== (effect === 'quench') || !this.isConsumable(kind)) return;
                 const n = Math.min(this.doseOf(it), it.count), does = this.consumeEffects(p, kind, n);
-                if (!(does[effect] > 0) || this.isHealing(kind) || this.expectedHarm(p, this.hurtsOf(kind, n)) > 0 ||
-                    this.dosesIn(kind, n).some(([k]) => k.absorbed || k.cures?.length || this.infectChance(p, k) > 0 ||
-                        liquid && this.consumeEffects(p, k).quench < 0)) return;
+                if (!(does[effect] > 0) || this.isHealing(kind) || !this.isPlainFare(p, kind, n) ||
+                    this.dosesIn(kind, n).some(([k]) => k.cures?.length || liquid && this.consumeEffects(p, k).quench < 0)) return;
                 found.push({item:liquid ? holder : it, order:liquid ? [it.count] : [kind.cooks ? 1 : 0, it.decayAt ?? Infinity, does[effect]]});
             });
             const before = (a, b) => {

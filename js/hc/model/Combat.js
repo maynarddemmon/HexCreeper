@@ -805,6 +805,8 @@
             (see damage), or [] if none. */
         strike: function(a, d, attack) {
             d = this.guardedBy(a, d);
+            // (For a follower on the defensive, hit or not: see AutoFight.js)
+            if (d.owner === 'player' && a.owner !== 'player') d.attackedOn = this.turn;
             this.strikesFromHiding(a); // (see Stealth.js)
             const roll = rollD100(() => this.combatRoll()),
                 chance = this.hitChance(a, d, attack ? {attack} : null),

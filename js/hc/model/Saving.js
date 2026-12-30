@@ -97,6 +97,7 @@
                     vitals:this.vitalsToData(p)
                 })),
                 lastSaveTurn:this.lastSaveTurn,
+                partyOrder:this.partyOrder,
                 playerCoreId:this.playerCoreId,
                 selectedId:this.selectedId,
                 // Every map in play, the current one first; the map the game began in; and
@@ -450,6 +451,7 @@
             this.mapDefs = structuredClone(o.mapDefs ?? {});
             this.mapDef = byId.get(o.startMap ?? this.gameMap.id)?.def ?? this.mapDefs[o.startMap] ?? this.gameMap.def;
             this.lastSaveTurn = Number.isInteger(o.lastSaveTurn) ? o.lastSaveTurn : null;
+            this.partyOrder = pkg.ORDERS.includes(o.partyOrder) ? o.partyOrder : null;
             this.playerCoreId = o.playerCoreId;
             this.selectedId = o.selectedId;
             // (Their vitals' bounds are the rules', so once they're in.)

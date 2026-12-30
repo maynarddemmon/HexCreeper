@@ -6,8 +6,9 @@
     points, as if you had moved it: the one next below your piece, then the one below that,
     each where the last has made room. Lying prone, it stands up.
     
-    Not while an enemy (or a creature generator) is in sight: then each is yours to move
-    (or fights by itself: see AutoFight.js).
+    Not while an enemy (or a creature generator) is in sight: then each is yours to move. One
+    that fights or defends itself (see AutoFight.js) still comes while none that's in sight has
+    noticed you (Maynard, 12-29).
     
     It comes only once its leader has gone somewhere, and only till it's caught up
     (piece.trailing, saved with it), or till you have it do something: where you move it
@@ -74,6 +75,10 @@
                 !this.isOverloaded(p) && !this.isDown(p);
         },
         
+        /*  Whether what's in sight keeps piece p, that goes with another, from coming along (see
+            above). */
+        isHeldUp: function(p) {return this.orderOf(p) === 'follow' ? this.enemyInSight() : this.foesOf().length > 0;},
+        
         /*  Whether level bridges lead from the map with id from to the one with id to (or it's
             the same), through others or not. */
         bridgedTo: function(from, to) {
@@ -95,7 +100,7 @@
             a leader first, then those below them. Returns whether any did. */
         followLeaders: function() {
             const all = this.allPiecesOf('player');
-            if (this.following || this.over || !all.some(p => this.isBehind(p)) || this.enemyInSight()) return false;
+            if (this.following || this.over || !all.some(p => this.isBehind(p) && !this.isHeldUp(p))) return false;
             let came = false;
             // (Each in its own map: one that's further behind than the maps next to this one
             // isn't in play here)
@@ -109,7 +114,7 @@
                         led = this.goingWith(leader).filter(p => !had.has(p))
                             .sort((a, b) => this.cellDist(a, leader) - this.cellDist(b, leader));
                     for (const p of led) had.add(p);
-                    for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = inOwn(p, () => !this.enemyInSight() && this.follow(p)) || came;
+                    for (const p of led) if (this.isBehind(p) && this.canMove(p)) came = inOwn(p, () => !this.isHeldUp(p) && this.follow(p)) || came;
                     list.push(...led.filter(p => this.pieces.has(p.id)));
                 }
             } finally {

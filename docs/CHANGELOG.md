@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **What a follower does by itself is shown by its name** (Maynard, 12-29), in the info panel, and changed from a menu there: **Following**, **Aggressive** (follow and fight), **Defensive** or **Manual** (it does nothing by itself). By your character's name is what they all do: **Per Follower**, each what it's told, or **All Follow**, **All Aggressive**, **All Defensive** or **All Manual**, till it's set back, or one of them is told something else. It was Auto, in the piece menu, which is gone; Shift+A still goes to the next.
+- **Defensive** is new (Maynard, 12-29): the follower comes along, keeps out of the enemies' reach near its leader as each turn ends, attacks only from where nothing can strike it (shooting, mostly) or if it's attacked, and sees to its own wounds under three quarters of its HP: it rallies, bandages itself (after a fight too), and under half, in a fight, drinks or eats something that heals.
+- **Aggressive and Defensive followers come along** (Maynard, 12-29) with an enemy or a creature generator in sight that hasn't noticed you, where they'd stood still, and go back to their leader once a fight's over.
 - **The info panel's top line is the selected piece's name and the turn** (Maynard, 12-29): its level, and the dots between, are gone. The character sheet has the level.
 - **The turn no longer flickers** under the pointer (Maynard, 12-29), at the end of its text past where End Turn's ends: End Turn takes up as much as the turn it takes the place of.
 - **Ore in the town's mountains** (Maynard, 12-29): 4 to 6 veins of iron, copper, tin, zinc or lead, somewhere else each game, each coming out at the mountains' foot where you can walk to it and running 10 to 20 hexes in. Mined, a vein's a tunnel; the mountain round it can't be broken or climbed, as before.

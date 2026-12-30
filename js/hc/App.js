@@ -14,7 +14,7 @@
         actionMenu = null, // the choice of what to do to a fixture (see Use), while it's open
         throwMenu = null, // the choice of what to throw (see Throw), while it's open
         prayMenu = null, // the choice of a god to pray to (see Pray), while it's open
-        partyMenu = null, // the choice of which of your pieces to select (see InfoPanel.js, PartyBtn), while it's open
+        hudMenu = null,  // the choice under a button of the info panel's, while it's open (see HUD_MENUS)
         saveBtn,
         exportBtn,
         hiddenSaveFileImporter,
@@ -557,18 +557,6 @@
                         if (game.playerDetach(sel())) gameView.afterTurn();
                         draw();
                     }
-                },{
-                    // Its auto-pilot, the next order each time (Maynard, 12-25: see
-                    // AutoFight.js), and what that is on the status line
-                    id:'auto',
-                    label:() => i18n('btn-auto', i18n('auto-' + game.orderOf(sel()))),
-                    tip:() => i18n('tip-auto', i18n('auto-now-' + game.orderOf(sel()))),
-                    shown:() => !!game.guideOf(sel()),
-                    enabled:() => !game.over && !!game.guideOf(sel()),
-                    run:() => {
-                        const p = sel(), {ORDERS} = pkg, next = ORDERS[(ORDERS.indexOf(game.orderOf(p)) + 1) % ORDERS.length];
-                        if (game.setOrder(p, next)) stopNav('auto-now-' + next);
-                    }
                 }
             ].map(it => ({
                 ...it,
@@ -661,7 +649,7 @@
         
         // Keys for the menu's items, which act on the selected piece.
         MENU_KEYS = {
-            l:'attach', b:'detach', A:'auto', v:'swap', j:'jump', y:'tumble', f:'attack', u:'use', D:'dig', r:'rally',
+            l:'attach', b:'detach', v:'swap', j:'jump', y:'tumble', f:'attack', u:'use', D:'dig', r:'rally',
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)
@@ -783,28 +771,62 @@
             cancelModes();
         },
         
-        PARTY_WIDTH = 220,
-        
-        /*  The menu of your pieces to select from, in Tab's order, under the name in the info
-            panel (Maynard, 12-26: see InfoPanel.js, PartyBtn), each with its HP; the one selected,
-            off; and opening it, or closing it. */
-        makePartyMenu = () => new pkg.PieceMenu(appView, {
-            // (Over the bars: they don't show through)
-            width:PARTY_WIDTH, bgColor:'var(--bg)',
-            items:game.allPiecesOf('player').map(q => ({
-                label:() => i18n('info-party-piece', pieceName(q), game.hpShown(q), game.maxHpShown(q)),
-                tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', pieceName(q)),
-                enabled:() => game.pieces.has(q.id) && q.id !== game.selectedId,
-                run:() => selectPiece(q)
-            })),
-            onPick:() => {V.mode = null;}
-        }),
-        toggleParty = () => {
-            const open = V.mode?.id === 'partyChoice';
+        /*  The menus under the info panel's top line, each by the mode it's open in: btn, the
+            button it's under, which opens it or closes it, how wide it is, and items (see
+            PieceMenu.js), what it's now, off:
+                partyChoice  your pieces to select from, in Tab's order, each with its HP
+                             (Maynard, 12-26: see InfoPanel.js, PartyBtn)
+                orderChoice  what the selected piece, a follower, does by itself, or your
+                             character's others all do (Maynard, 12-29: see ordersFor) */
+        HUD_MENUS = {
+            partyChoice:{
+                btn:'partyBtn', width:220,
+                items:() => game.allPiecesOf('player').map(q => ({
+                    label:() => i18n('info-party-piece', pieceName(q), game.hpShown(q), game.maxHpShown(q)),
+                    tip:() => i18n(q.id === game.selectedId ? 'tip-party-selected' : 'tip-party-piece', pieceName(q)),
+                    enabled:() => game.pieces.has(q.id) && q.id !== game.selectedId,
+                    run:() => selectPiece(q)
+                }))
+            },
+            orderChoice:{
+                btn:'orderBtn', width:120,
+                items:() => {
+                    const p = game.getSelected(), {all, now} = ordersFor(p);
+                    return all.map(order => ({
+                        label:() => i18n('order-' + order),
+                        tip:() => i18n('order-tip-' + order),
+                        enabled:() => now() !== order,
+                        run:() => orderTo(p, order)
+                    }));
+                }
+            }
+        },
+        toggleHudMenu = id => {
+            const open = V.mode?.id === id;
             stopNav('');
             cancelModes();
-            if (!open) V.mode = {id:'partyChoice'};
+            if (!open) V.mode = {id};
             draw();
+        },
+        /*  What can be chosen as piece p's order: {all, now()}: a follower's own (pkg.ORDERS);
+            your character's are for all the others, 'all-<order>', or 'all-each', each its own
+            (Maynard, 12-29: see AutoFight.js); none for one that takes none. */
+        ordersFor = p => p?.id === game.playerCoreId ?
+            {all:['each', ...pkg.ORDERS].map(id => 'all-' + id), now:() => 'all-' + (game.partyOrder ?? 'each')} :
+            {all:game.takesOrders(p) ? pkg.ORDERS : [], now:() => game.orderOf(p)},
+        orderTo = (p, order) => {
+            if (p.id === game.playerCoreId) {
+                const id = order.replace('all-', '');
+                game.setPartyOrder(id === 'each' ? null : id);
+            } else {
+                game.setOrder(p, order);
+            }
+            draw();
+        },
+        // The selected piece's next order (Shift+A), if it has one, and there are others
+        nextOrder = () => {
+            const p = game.getSelected(), {all, now} = ordersFor(p);
+            if (all.length && game.allPiecesOf('player').length > 1) orderTo(p, all[(all.indexOf(now()) + 1) % all.length]);
         },
         
         // The Center button: following the selected piece (see follow), or not.
@@ -844,7 +866,7 @@
             appView.buildHdrView(new WideView(appView, {height:HEADER_HEIGHT, pointerEvents:'none'}));
             
             const hudY = HEADER_HEIGHT + padding;
-            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:toggleParty});
+            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:() => toggleHudMenu('partyChoice'), onOrder:() => toggleHudMenu('orderChoice')});
             
             // The combat log, over the board's bottom left: a row an entry, newest at the
             // bottom, its turn, a dot, and what happened, wrapping in its own column, colored
@@ -1113,19 +1135,23 @@
                 prayMenu.placeNear(...V.shownAt(sel.x, sel.y), V.cam.size);
                 prayMenu.setVisible(true);
             }
-            // Which of your pieces to select, under the name in the info panel (the partyChoice
-            // mode: see InfoPanel.js, PartyBtn)
-            const partyChoice = V.mode?.id === 'partyChoice';
-            if (partyMenu && !partyChoice) {
-                partyMenu.destroy();
-                partyMenu = null;
+            // The choice under a button of the info panel's (see HUD_MENUS), made for this piece
+            const hudChoice = HUD_MENUS[V.mode?.id], hudFor = hudChoice ? V.mode.id + game.selectedId : null;
+            if (hudMenu && hudMenu.madeFor !== hudFor) {
+                hudMenu.destroy();
+                hudMenu = null;
             }
-            if (partyChoice && !partyMenu) partyMenu = makePartyMenu();
-            if (partyMenu) {
-                partyMenu.refresh();
-                partyMenu.setX(infoPanel.x + InfoPanel.VALUE_X);
-                partyMenu.setY(infoPanel.y + infoPanel.selected.y + infoPanel.partyBtn.y + infoPanel.partyBtn.height);
-                partyMenu.setVisible(true);
+            if (hudChoice && !hudMenu) {
+                // (Over the bars: they don't show through)
+                hudMenu = new pkg.PieceMenu(appView, {width:hudChoice.width, bgColor:'var(--bg)', items:hudChoice.items(), onPick:() => {V.mode = null;}});
+                hudMenu.madeFor = hudFor;
+            }
+            if (hudMenu) {
+                const btn = infoPanel[hudChoice.btn];
+                hudMenu.refresh();
+                hudMenu.setX(infoPanel.x + btn.x + InfoPanel.BTN_PAD);
+                hudMenu.setY(infoPanel.y + infoPanel.selected.y + btn.y + btn.height);
+                hudMenu.setVisible(true);
             }
             // Throwing what's run out (the last of it gone): attack mode ends
             if (V.mode?.id === 'attack' && V.mode.throwingId != null && !V.throwing()) V.mode = null;
@@ -1364,6 +1390,11 @@
                 if ((k === 'f' && attacking && !throwing) || (k === 't' && throwing)) {
                     handled();
                     cancelModes();
+                    return;
+                }
+                if (k === 'A') {
+                    handled();
+                    nextOrder();
                     return;
                 }
                 // The selected piece's menu items, by key.
