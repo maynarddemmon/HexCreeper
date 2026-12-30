@@ -51,8 +51,9 @@
     conversation opens: how the world moves them on while you're away.
     
     Conditions and text are the quests', which they share the scratch with: that's how what's
-    said moves a quest on, and a quest changes what's said. Here pc is the character talking,
-    as are has(kind), skill(id) and trait(id)'s, and there's also
+    said moves a quest on, and a quest changes what's said. Here pc is the character talking
+    (pc.core: your own, not a follower), as are has(kind), skill(id) and trait(id)'s, and
+    there's also
         npc.<name>      an entry of the person's own scratch
         npc.talks       how many conversations they've had with yours
         npc.name, npc.level

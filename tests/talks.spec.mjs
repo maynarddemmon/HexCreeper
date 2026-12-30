@@ -533,6 +533,45 @@ test.describe(OWN, () => {
     });
     
 
+    test('whatever one for hire\'s been asked, they can be asked to come with you, and once they have, to part; what Tibb\'s asked of finding your character (12-30), only it can', async ({page}) => {
+        await startGame(page, {realData:true});
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = g.getPlayerCore(), stuck = [],
+                folk = hc.personae.ids().map(hc.personae.get).filter(who => who.hire),
+                // The nodes that what can be said at node id of who's leads to, and all those from it on
+                next = (who, id, p = c) => {
+                    g._talkOf(who.id).node = id;
+                    return g.talkView(p, g.personaPiece(who.id)).options.flatMap(({index}) => {
+                        const {to, pass, fail} = who.nodes.get(id).exits[index];
+                        return [to, pass?.to, fail?.to].filter(Boolean);
+                    });
+                },
+                on = (who, id) => {
+                    const all = new Set([id]);
+                    for (const at of all) for (const to of next(who, at)) all.add(to);
+                    return all;
+                };
+            g.raiseLevel(c, 7); // (There's room for followers)
+            for (const who of folk) {
+                const q = g.personaPiece(who.id);
+                // (For hire, then as if yours; nothing asked before, then everything)
+                for (const [owner, start, goal] of [['person', who.start, 'terms'], ['player', 'joined', 'parting']]) {
+                    q.owner = owner;
+                    for (const been of [0, 1]) {
+                        g._talkOf(who.id).been = Object.fromEntries([...who.nodes.keys()].map(id => [id, been]));
+                        for (const id of on(who, start)) if (!on(who, id).has(goal)) stuck.push([who.id, owner, id].join(' '));
+                    }
+                }
+                q.owner = 'person';
+            }
+            const tibb = hc.personae.get('tibb'), other = g.addPiece('core', 'player', c.x + 1, c.y, c.id);
+            g.talks.tibb.been = {};
+            done({n:folk.length, stuck, asks:[c, other].map(p => next(tibb, tibb.start, p).includes('found'))});
+        })));
+        expect(r).toEqual({n:18, stuck:[], asks:[true, false]});
+    });
+    
     test('the barkeep stands by the tavern\'s bar, where the board was: it sells food and drink, opened by asking her from next to it; and she tells you about those for hire', async ({page}) => {
         await startGame(page, {realData:true});
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {

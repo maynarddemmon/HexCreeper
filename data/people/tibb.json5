@@ -1,6 +1,8 @@
 // Tibb, a thief for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
 // particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
-// are and what they say is Claude's draft.
+// are and what they say is Claude's draft. He found your character at the edge of the square
+// (see zem.json5), and took something off it that he's told nobody about: a later quest's to
+// bring out (Maynard, 12-30).
 {
 	"like":"hireling",
 	"name":"Tibb",
@@ -11,7 +13,60 @@
 	"hire":{"level":0},
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
 	"nodes":{
-		"meet":{"says":"I wasn't doing anything."},
-		"about":{"says":"I find things. Sometimes before they're lost. There's a lot lying about under those mountains, I hear."}
+		"meet":{
+			"says":"I wasn't doing anything.",
+			"exits":[
+				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
+				{"say":"Tell me about yourself.", "to":"about"},
+				{"say":"Would you come with me?", "to":"terms"}
+			]
+		},
+		"about":{
+			"says":"I find things. Sometimes before they're lost. There's a lot lying about under those mountains, I hear.",
+			"exits":[
+				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
+				{"say":"Would you come with me?", "to":"terms"}
+			]
+		},
+		"found":{
+			"says":"He said that? Well, I did. It was hardly light, and there you were at the edge of the square, flat on your back. I took you for dead. I ran all the way to his door.",
+			"exits":[
+				{"say":"What were you doing out at that hour?", "to":"early"},
+				{"say":"Was there anything on me?", "to":"nothing"}
+			]
+		},
+		"early":{
+			"says":"Walking about. Seeing what people had left out. Not you, I don't mean. You weren't left out. You were just there.",
+			"exits":[
+				{"say":"Was there anything on me?", "to":"nothing"}
+			]
+		},
+		"nothing":{
+			"says":"No. Not a thing. I looked. To see if you were breathing, I mean, and you were. I told Zem the same. Why, do you remember something?",
+			"exits":[
+				{"say":"No. None of it.", "to":"forgotten"}
+			]
+		},
+		"forgotten":{
+			"says":"None of it? Well. That's hard, that is. But if it does come back to you, what you had on you, say, you'll tell me first, won't you? No need to go bothering Zem.",
+			"exits":[
+				{"say":"You said I had nothing on me.", "to":"denies"},
+				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
+				{"say":"It's time we parted ways.", "shown":"npc.yours", "to":"parting"}
+			]
+		},
+		"denies":{
+			"says":"You hadn't. That's what I'm saying. If it comes back to you that you had nothing, I'd like to be the first to hear it.",
+			"exits":[
+				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
+				{"say":"It's time we parted ways.", "shown":"npc.yours", "to":"parting"}
+			]
+		},
+		"joined":{
+			"exits":[
+				{"say":"Zem says it was you who found me.", "shown":"!been('found')", "to":"found"},
+				{"say":"It's time we parted ways.", "to":"parting"}
+			]
+		}
 	}
 }

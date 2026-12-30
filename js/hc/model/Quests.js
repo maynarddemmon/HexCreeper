@@ -54,6 +54,8 @@
         party.size, party.level, party.room how many are yours, the highest level of them, and
                                             how many more followers you can have
         pc.name, .level, .species, .background, .gold, .str...   your character
+        pc.core                             whether that's who it is: in a conversation, pc is
+                                            whoever of yours is talking (see Talks.js)
         turn, day, gold, kills, piecesLost, followersJoined, goldFound
         on(map)                             whether your character's on that map
         seen(map, name)                     whether you've seen what's named on a map: a level
@@ -138,10 +140,10 @@
             skill:[id => pkg.skills.get(id), 'skill'], trait:[id => pkg.traitById(id), 'trait']
         },
         // A character, as an expression reads it (pc: yours, or in a conversation the one
-        // talking): its name, level, species and first background (their ids), the gold it
-        // carries, and its stats
+        // talking): whether it's your own, not a follower; its name, level, species and first
+        // background (their ids), the gold it carries, and its stats
         pcOf = (g, p) => ({
-            name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
+            core:!!p && p === g.getPlayerCore(), name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
             gold:p ? g.countOf(p, ITEM_GOLD) : 0,
             ...Object.fromEntries(pkg.STATS.map(s => [s, p?.stats?.[s] ?? 0]))
         }),
@@ -150,7 +152,7 @@
         // What a path may go on with after each of the names that are objects: any of a
         // node's, by its id (see pathProblem)
         FIELDS = {
-            party:['size', 'level', 'room'], pc:['name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
+            party:['size', 'level', 'room'], pc:['core', 'name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
             quests:['active', 'done', 'count'],
             npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop']
         },
