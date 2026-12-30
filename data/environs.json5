@@ -12,7 +12,9 @@
 	// how "light" it is (0 to 1), and the light's "tint"; and the "lights" its shadows fall
 	// from, the sun then the moon: "from" and "to" when, the "angle" they fall at as it
 	// rises and as it sets, their "length" while it's low and at its highest (each as
-	// "shadow"'s), and their "strength", of "shadow"'s.
+	// "shadow"'s), and their "strength", of "shadow"'s. "sight" (Maynard, 12-29): by day, what's
+	// there can be seen from so many "times" as far, "from" a turn of the day "to" another,
+	// coming in and going out "over" so many turns at each end.
 	"day":{
 		"turns":1000,
 		"times":[
@@ -30,7 +32,8 @@
 		"lights":[
 			{"from":0, "to":610, "angle":[166, 14], "length":[0.4, 0.14], "strength":1},
 			{"from":610, "to":1000, "angle":[150, 30], "length":[0.3, 0.16], "strength":0.6}
-		]
+		],
+		"sight":{"from":0, "to":620, "times":2, "over":20}
 	},
 	
 	// What the maps are made of: materials, solids, the light, surfaces, fixtures, and

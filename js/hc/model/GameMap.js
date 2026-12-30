@@ -20,7 +20,8 @@
                         "#rrggbb", as [red, green, blue], 0 to 1 each: white if not given
         daylight        its file's "daylight": true, and it's under the sky: lit by the time
                         of day too, its shadows falling from the sun and the moon (see
-                        Daytime.js: Maynard, 12-29): the town
+                        Daytime.js: Maynard, 12-29), and by day seen from
+                        further off (see Sight.sunTimes): the town
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
         localizedSpawnGenerator   what gives its creature generators their turns (see

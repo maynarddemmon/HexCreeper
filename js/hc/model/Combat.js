@@ -266,11 +266,12 @@
             }
         },
         
-        /*  Enemies coming into your sight for the first time (piece.noticed): each gets its
+        /*  Enemies coming into your sight, near enough to matter (see Stealth.enemiesNear), for the
+            first time (piece.noticed): each gets its
             initiative's points, and if any did, your pieces get theirs, once a turn
             (GameMap.initiativeTurn). */
         noticeEnemies: function() {
-            const seen = this.enemiesSeen().filter(e => !e.noticed);
+            const seen = this.enemiesNear().filter(e => !e.noticed);
             for (const e of seen) {
                 e.noticed = true;
                 this.giveAp(e, this.apRule('apInitiative', e));

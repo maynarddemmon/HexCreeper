@@ -147,9 +147,9 @@
             }
         },
         
-        /*  The enemies in your sight that have noticed your pieces: it doesn't start a fight
+        /*  The enemies in your sight, near enough to matter, that have noticed your pieces: it doesn't start a fight
             with those that haven't (see Stealth.js). @private */
-        foesOf: function() {return this.enemiesSeen().filter(e => !this.isUnaware(e));},
+        foesOf: function() {return this.enemiesNear().filter(e => !this.isUnaware(e));},
         
         /*  Piece p does the next thing it would (see above), if it has the points. Returns
             whether it did. @private */

@@ -47,16 +47,12 @@
             // it jumps (Maynard, 12-23: see Navigation.js), but not with an enemy in sight: a
             // jump leaves it exhausted, so that's yours to do.
         
-            // The ids of the enemies you can see, and of the creature generators (each
+            // The ids of the enemies you can see, near enough to matter (see Stealth.enemiesNear), and of the creature generators (each
             // "generator:" and its cell's key: Maynard, 12-11, as an enemy, see
             // Spawners.generatorsInSight).
-            enemiesInSight = () => {
-                const sight = game.cellsInSight();
-                return new Set([
-                    ...game.piecesOf('enemy').filter(e => !game.isLurking(e) && (!sight || sight.has(game.key(e.x, e.y)))).map(e => e.id),
-                    ...game.generatorsInSight().map(f => GENERATOR + game.key(f.x, f.y))
-                ]);
-            },
+            enemiesInSight = () => new Set([
+                ...game.enemiesNear().map(e => e.id), ...game.generatorsInSight().map(f => GENERATOR + game.key(f.x, f.y))
+            ]),
             
             // What an id from enemiesInSight is: the enemy, or the generator.
             seenOf = id => String(id).startsWith(GENERATOR) ?

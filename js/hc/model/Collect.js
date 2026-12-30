@@ -233,9 +233,9 @@
         },
         
         /*  Whether there's an enemy in your sight, or a creature generator (see
-            Spawners.generatorsInSight). */
+            Spawners.generatorsInSight), near enough to matter (see Stealth.enemiesNear). */
         enemyInSight: function() {
-            return this.enemiesSeen().length > 0 || this.generatorsInSight().length > 0;
+            return this.enemiesNear().length > 0 || this.generatorsInSight().length > 0;
         },
         
         /*  Piece p collects what it would next (see nextCollect), for a take's points, if

@@ -176,7 +176,7 @@ JS.Packages(file => {
     file(MODEL_ROOT + 'Recipes.js').provides('hc.Recipes','hc.recipes').requires('hc.Subtypes','hc.check','hc.Cooking');
     file(MODEL_ROOT + 'Crafts.js').provides('hc.Crafts','hc.crafts').requires('hc.hides','hc.Subtypes','hc.check','hc.Items');
     file(MODEL_ROOT + 'Gases.js').provides('hc.Gases','hc.gases').requires('hc.Subtypes','hc.TERRAIN_CELL_AREA','hc.Parts');
-    file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
+    file(MODEL_ROOT + 'Sight.js').provides('hc.Sight').requires('hc.skyOf','hc.cfg','hc.hex','hc.hexDist','hc.STATS','hc.NEEDS');
     file(MODEL_ROOT + 'Links.js').provides('hc.Links').requires('hc.hexDist');
     file(MODEL_ROOT + 'Saving.js').provides('hc.Saving').requires('hc.check','hc.PIECE_TYPES','hc.FIXTURE_TYPES');
     file(MODEL_ROOT + 'Animation.js').provides('hc.Animation').requires('hc.cfg');

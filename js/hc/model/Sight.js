@@ -9,7 +9,10 @@
     opacity as ever; holes don't block it. What's in the air is in the way too, smoke above
     all (Maynard, 12-23: see Gases.airThrough): along the line, round the eyes, and round
     what's looked at, so what's in thick smoke isn't seen but from next to it, nor sees out;
-    where it's only that that hides a cell is known (see isClouded), so the smoke's seen. A line of fire goes over the ground the same
+    where it's only that that hides a cell is known (see isClouded), so the smoke's seen.
+    What's under the sky by day is seen from twice as far (Maynard, 12-29: see sunTimes), by
+    your pieces and enemies alike, in from the dark of a cave too; what's in the cave isn't,
+    from outside. No light but the sun's does that. A line of fire goes over the ground the same
     way, to the middle of what it's aimed at (see lineOfFire). */
 (pkg => {
     'use strict';
@@ -50,7 +53,10 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say, and how high its eyes are)
-                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeOf(p)),
+                // (By day, too, how far the sun lets them see: see sunTimes)
+                sun = this.sunNow(),
+                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeOf(p) +
+                    (sun > 1 ? ':' + sun + ':' + this.sunTimes(p.x, p.y) : '')),
                 {looks, airs} = this.world,
                 sightKey = [looks, airs, ...sigs].join(';');
             if (sightKey !== this._sightKey) {
@@ -88,7 +94,7 @@
         seenFrom: function(p, cell) {
             const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell},
                 murky = this.world.gases.size > 0, cells = [], hidden = [];
-            for (const c of this.cellsNear(p, look.vision)) {
+            for (const c of this.cellsNear(p, this.farthestOf(p))) {
                 if (this.canSee(p, c, c.way, look)) {
                     cells.push(this.key(c.x, c.y));
                 } else if (murky && this.canSee(p, c, c.way, {...look, clear:true})) {
@@ -129,7 +135,7 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.world.looks, this.world.airs,
+                key = [this.world.looks, this.world.airs, this.sunNow(),
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), from:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
@@ -138,7 +144,7 @@
                     direct = sight ? new Set() : null;
                 for (const p of players) {
                     const look = this.lookOf(p);
-                    for (const c of this.cellsNear(p, look.vision)) {
+                    for (const c of this.cellsNear(p, this.farthestOf(p))) {
                         const k = this.key(c.x, c.y),
                             b = c.way.bridge;
                         if (sight && !sight.has(k)) continue;
@@ -204,6 +210,25 @@
             return radius;
         },
         
+        /*  How many times as far off what's under the sky can be seen now (see Daytime.js: 1 at
+            night); and what's on cell (x, y), by that, if its map is (see GameMap: daylight). */
+        sunNow: function() {return pkg.skyOf(this.turn).sees;},
+        sunTimes: function(x, y) {
+            const sun = this.sunNow();
+            return sun > 1 && this.mapAt(x, y)?.daylight ? sun : 1;
+        },
+        
+        /*  How far piece p could see anything from where it is: its vision (see visionOf), or by
+            day, as far as it sees what's under the sky, if it is, or sees out to it through a
+            level bridge. */
+        farthestOf: function(p) {
+            const sun = this.sunNow(), vision = this.visionOf(p);
+            if (!(sun > 1)) return vision;
+            const lit = this.mapAt(p.x, p.y)?.daylight || pkg.bridges.near(this.world.bridges, p).some(({twin, cells}) =>
+                twin && cells.some(c => hexDist(p, c) <= vision) && twin.cells.some(c => this.mapAt(c.x, c.y)?.daylight));
+            return lit ? Math.floor(vision * sun) : vision;
+        },
+        
         // Can piece a see cell b, within its vision radius (see visionOf)? Walls along the line
         // between them shorten the sight past them: what's left of it (the radius less the
         // distance to the wall) is cut to the share the wall lets through (seeThrough).
@@ -216,13 +241,14 @@
         // from a to b (see Terrain.wayTo: through a bridge, the cells past its face are on
         // its twin's side). look: how a sees (see lookOf), given by those that ask cell
         // after cell, with what's worked out for each cell remembered (see
-        // cellsInSight). What's in the air cuts it likewise: from a's own cell on, in each
+        // cellsInSight). What's under the sky by day is in it from further (see sunTimes). What's in the air cuts it likewise: from a's own cell on, in each
         // between, and half of b's; next to it, or with look's clear, it doesn't.
         canSee: function(a, b, way = this.wayTo(a, b), look = this.lookOf(a)) {
             const dist = way.dist,
-                {cell, eye} = look,
-                end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
-            let range = look.vision;
+                {cell, eye} = look;
+            let range = look.vision * this.sunTimes(b.x, b.y);
+            if (range < dist) return false;
+            const end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
             const murky = dist > 1 && !look.clear;
             if (murky) range = 0.5 + (range - 0.5) * (cell(a.x, a.y).air ?? 1);
             for (let i = 1; i < dist && range >= dist; i++) {

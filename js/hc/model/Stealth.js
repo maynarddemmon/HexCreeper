@@ -68,6 +68,14 @@
             return this.piecesOf('enemy').filter(e => !this.isLurking(e) && (!sight || sight.has(this.key(e.x, e.y))));
         },
         
+        /*  Of those, the ones near enough to matter (Maynard, 12-29): within the vision of one of
+            your pieces (see Sight.visionOf), not only seen by daylight, from further off. It's
+            these that stop what your pieces do by themselves (see Collect.enemyInSight). */
+        enemiesNear: function() {return this.enemiesSeen().filter(e => this.isNearYou(e.x, e.y));},
+        isNearYou: function(x, y) {
+            return !(this.sunNow() > 1) || this.piecesOf('player').some(p => this.cellDist(p, {x, y}) <= this.visionOf(p));
+        },
+        
         /*  The piece at (x, y) as far as piece p of yours (any, if not given) knows: none if
             it's lurking. For an enemy p, whichever's there. */
         knownAt: function(x, y, p = null) {
@@ -79,11 +87,11 @@
             see it (asleep, say). */
         spotChance: function(p, e) {
             if (this.isAsleep(p)) return 0;
-            const range = this.perceptionOf(p) * this.traitTimes(e, 'seenFrom'), distance = this.cellDist(p, e);
+            const sun = this.sunTimes(e.x, e.y), range = this.perceptionOf(p) * this.traitTimes(e, 'seenFrom') * sun, distance = this.cellDist(p, e);
             if (distance > range) return 0;
             const stealth = this.skillValue(e, SKILL_STEALTH) + this.traitSum(e, 'lurks'),
                 chance = Math.floor(this.rule('noticeChance', {distance, range, stealth, level:p.level})) || 0;
-            return chance > 0 && this.canSee(p, e, this.wayTo(p, e), {...this.lookOf(p), vision:range}) ? clamp(chance, 0, 100) : 0;
+            return chance > 0 && this.canSee(p, e, this.wayTo(p, e), {...this.lookOf(p), vision:range / sun}) ? clamp(chance, 0, 100) : 0;
         },
         
         /*  Each lurking enemy on the current map, and those it's bridged to, has its roll to be
@@ -146,10 +154,10 @@
             // (One that eats metal goes by smell: see Devourers.js)
             if (this.eatsOf(e)) return this.preyOf(e).includes(p) ? 100 : 0;
             // (Not as far, for one with a trait for it: see Traits.js, seenFrom)
-            const range = this.perceptionOf(e) * this.traitTimes(p, 'seenFrom'), distance = this.cellDist(e, p);
+            const sun = this.sunTimes(p.x, p.y), range = this.perceptionOf(e) * this.traitTimes(p, 'seenFrom') * sun, distance = this.cellDist(e, p);
             if (distance > range || this.mapAt(p.x, p.y)?.safe) return 0;
             const chance = Math.floor(this.rule('noticeChance', {distance, range, stealth:this.skillValue(p, SKILL_STEALTH), level:e.level})) || 0;
-            return chance > 0 && this.canSee(e, p, this.wayTo(e, p), {...this.lookOf(e), vision:range}) ? clamp(chance, 0, 100) : 0;
+            return chance > 0 && this.canSee(e, p, this.wayTo(e, p), {...this.lookOf(e), vision:range / sun}) ? clamp(chance, 0, 100) : 0;
         },
         
         /*  How likely (in %) enemy e's band (see bandWith) is to notice your piece p this
