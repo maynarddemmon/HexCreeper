@@ -187,7 +187,7 @@ test('the town\'s are in its mountains: 4 to 6, each coming out at their foot wh
     test.setTimeout(90000);
     const spec = readData('gamemap/town.json5', {real:true}).veins;
     expect([spec.count, spec.in]).toEqual([[4, 6], 'mountain']);
-    for (const seed of [2, 9]) {
+    for (const seed of [2, 5, 8, 9]) {
         const r = await page.evaluate(seed => new Promise(ok => hc.maps.loadMap('town', def => {
             const lay = g.layVeins;
             let veins = null;
@@ -206,8 +206,10 @@ test('the town\'s are in its mountains: 4 to 6, each coming out at their foot wh
             out.foot = veins.every(v => g.neighbors(...v.cells[0]).some(c => near.has(g.key(...c))));
             out.walls = veins.every(v => v.cells.length >= 10 && v.cells.length <= 20 && v.cells.every(c => g.isWall(...c) && g.terrainAt(...c).solid === v.solid));
             out.drawn = veins.every(v => v.cells.every(([x, y]) => Math.abs(V.heightOf(x, y) - m.reliefAt(x, y) / hc.TERRAIN_STEPS_PER_METER) < 0.01));
-            // (Mined in from its foot, a hex at a time)
-            const {cells} = veins[0], at = g.neighbors(...cells[0]).find(c => near.has(g.key(...c)) && g.isOpen(...c));
+            // (Mined in from its foot, a hex at a time: from the lowest ground by it, which is
+            // what it opens as low as, see Veins.footOf; the rest can be up the slope)
+            const {cells} = veins[0], at = g.neighbors(...cells[0]).filter(c => near.has(g.key(...c)) && g.isOpen(...c))
+                .sort((a, b) => g.standingTop(...a) - g.standingTop(...b))[0];
             g.world.board.delete(g.key(p.x, p.y));
             [p.x, p.y] = at;
             g.world.board.set(g.key(...at), p.id);
