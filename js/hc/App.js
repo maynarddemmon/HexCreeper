@@ -369,6 +369,15 @@
                     enabled:() => sel()?.owner === 'player',
                     run:() => openInventory(sel())
                 },{
+                    // (Maynard, 12-29: your character talks to a follower who has something to
+                    // say, near enough: see Talks.talkerOf)
+                    id:'talk',
+                    label:() => i18n('btn-talk'),
+                    tip:() => i18n('tip-talk'),
+                    shown:() => sel()?.owner === 'player' && typeof sel().persona === 'string',
+                    enabled:() => !game.over && !!game.talkerOf(game.getPlayerCore(), sel()),
+                    run:() => converse(game.getPlayerCore(), sel())
+                },{
                     // (Maynard, 12-29: the sheet, at its Quests tab, the same whoever's selected)
                     id:'quests',
                     label:() => i18n('btn-quests'),
@@ -669,6 +678,7 @@
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)
             Q:'quests', // (Q is a step north-west: in the sheet, Q too)
+            m:'talk',
             i:'inventory', g:'goto', o:'explore', t:'throw', n:'lamp'
         },
         

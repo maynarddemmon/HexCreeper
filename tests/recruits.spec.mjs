@@ -1,4 +1,4 @@
-/* global board, core, q, meet */
+/* global board, core, q, meet, say */
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, T} from './helpers.mjs';
 
@@ -47,6 +47,8 @@ test('the eighteen for hire are each somebody, one of each background, about the
             out = {
                 n:folk().length, names:new Set(folk().map(n => n.name)).size,
                 backgrounds:new Set(folk().map(n => n.backgrounds.at(-1).id)).size,
+                // (Their lanterns off: Maynard, 12-29, the square was much too bright)
+                dark:g.allPiecesOf('person').every(q => q.inventory.items.filter(it => g.itemKind(it).burns).every(it => it.off)),
                 near:folk().every(n => hc.hexDist(n.piece, fire) <= 20), tavern:folk().filter(n => hc.hexDist(n.piece, fire) > 6).length,
                 levels:[]
             },
@@ -61,7 +63,7 @@ test('the eighteen for hire are each somebody, one of each background, about the
         for (const level of [5, 10, 20]) at(level);
         done(out);
     })));
-    expect(r).toMatchObject({n:18, names:18, backgrounds:18, near:true});
+    expect(r).toMatchObject({n:18, names:18, backgrounds:18, near:true, dark:true});
     expect(r.tavern).toBeGreaterThan(5);
     // (At level 1 none's below it; then from 3 under to 2 over; then 12 at most: all of them, in time)
     expect(r.levels).toEqual([[1, 0, 2, 3], [5, -3, 2, 7], [10, -3, 2, 12], [20, -8, -8, 12]]);
@@ -104,7 +106,7 @@ test('what one thinks of you goes by your level next to theirs and how it\'s gon
     expect(r).toEqual({even:[0, 25, 8], below:[2, 35, 4.8], above:[-1, 20, 9.9], failed:[-3, 10, 10.4], charming:[0, 45, 8], done:[-10, 0, 16], devoted:[10, 100, 0]});
 });
 
-test('hiring takes the gold, and no action points, and they join you where they stand, at their level; no more than a quarter of your level of them, nor from afar, nor without the gold, nor one who\'s done with you; one who\'s joined isn\'t put back in town', async ({page}) => {
+test('hiring takes the gold, and no action points, and they join you where they stand, at their level; no more than a quarter of your level of them, nor from afar, nor without the gold, nor one who\'s done with you; one who\'s joined isn\'t put back in town, till you part', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = {};
@@ -125,16 +127,20 @@ test('hiring takes the gold, and no action points, and they join you where they 
         const [m] = meet('brannoc');
         out.second = g.playerHire(core, m);
         out.most = [g.followersMost(), g.hireProblem(core, meet('pell')[0])];
-        out.part = [g.partWith(core), g.partWith(q), g.followers().length];
-        // (Gone for good: not back in town, here or in a game loaded)
+        // (One who's joined isn't put in town again; saved so)
         g.settlePersonae();
         g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        out.gone = [g.personaPiece('dirk'), g.talks.dirk.joined, g.personaPiece('brannoc').owner];
+        out.kept = [g.personaPiece('dirk').owner, g.talks.dirk.joined, g.allPiecesOf('person').filter(o => o.persona === 'dirk').length];
+        // Parted with away from home (the town isn't in play here): gone, thinking the less
+        // of you, to be for hire again once they're back there
+        const d = g.personaPiece('dirk');
+        out.part = [g.partWith(g.getPlayerCore()), g.partWith(d), g.followers().length, g.pieces.has(d.id), g.talks.dirk.joined, g.talks.dirk.attitude];
         return out;
     });
     expect(r).toEqual({
         far:'player', spurned:['spurned', 'spurned'], poor:'gold', hired:true, paid:true, is:['player', true, true, true, 'follow', 0, true],
-        joined:[1, true, ['brannoc', 'pell']], second:true, most:[2, 'many'], part:[false, true, 1], gone:[null, true, 'player']
+        joined:[1, true, ['brannoc', 'pell']], second:true, most:[2, 'many'], kept:['player', true, 0],
+        part:[false, true, 1, false, false, -4]
     });
 });
 
@@ -191,6 +197,86 @@ test('stepping into one of them talks to them: what they are and think of you, a
     await part(false).click();
     await part(true).click();
     expect(await page.evaluate(() => hc.app.game.followers().length)).toBe(0);
+});
+
+test('your character can talk to a follower who was for hire, from two hexes off, to part ways: in town they\'re for hire again where they stand, thinking no less of you; left anywhere else they think 4 less, and are back in town', async ({page}) => {
+    await startGame(page, {realData:true});
+    await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 5, null);
+        const g = hc.app.game, c = window.core = g.getPlayerCore(), q = window.q = g.personaPiece('dirk'),
+            [x, y] = g.neighbors(q.x, q.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
+        g.raiseLevel(c, 7);
+        g.setGold(9000);
+        g.gameMap.board.delete(g.key(c.x, c.y));
+        Object.assign(c, {x, y});
+        g.gameMap.board.set(g.key(x, y), c.id);
+        g.piecesMoved();
+        g.scaleHirelings();
+        g.selectedId = c.id;
+        hc.view.draw();
+        done();
+    })));
+    const hired = await page.evaluate(() => {
+        const g = hc.app.game,
+            say = window.say = text => g.playerSay(core, q, g.talkView(core, q).options.find(o => o.say.startsWith(text)).index);
+        g.playerTalk(core, q);
+        say('Would you come');
+        // Yours: your character talks to them, nobody else of yours
+        return [say('Here\'s'), q.owner, g.talkView(core, q).options.map(o => o.say),
+            !!g.talkerOf(core, q), !!g.talkerOf(q, core), !!g.talkerOf(q, g.personaPiece('brannoc'))];
+    });
+    expect(hired).toEqual([{close:true}, 'player', ['It\'s time we parted ways.'], true, false, false]);
+    // The follower's menu has Talk (M), which opens it; your character's hasn't
+    const talkItem = () => page.evaluate(() => {
+        hc.view.draw();
+        return [...document.querySelectorAll('[role=menuitem]')].filter(e => e.textContent.startsWith('Talk')).map(e => [e.textContent, e.checkVisibility({visibilityProperty:true})]);
+    });
+    await page.keyboard.press('Enter');
+    expect(await talkItem()).toEqual([[T('btn-talk') + ' (M)', false]]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('m');
+    await page.evaluate(() => {
+        hc.app.game.selectedId = q.id;
+        hc.view.draw();
+    });
+    await page.keyboard.press('Enter');
+    expect(await talkItem()).toEqual([[T('btn-talk') + ' (M)', true]]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('m');
+    await expect(page.locator('[data-say]').filter({visible:true})).toHaveText(['1. It\'s time we parted ways.']);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+        hc.app.game.selectedId = core.id;
+        hc.view.draw();
+    });
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, out = {}, level = q.level, at = [q.x, q.y].join();
+        g.playerTalk(core, q);
+        say('It\'s time');
+        out.asked = g.talks.dirk.transcript.at(-1).text;
+        out.parted = [say('Yes.'), q.owner, [q.x, q.y].join() === at, q.level === level, g.talks.dirk.attitude, g.talks.dirk.joined,
+            g.talks.dirk.transcript.at(-1).text, g.folkForHire().some(n => n.id === 'dirk')];
+        // Hired again, and left in the caverns: back in the tavern, the same Dirk
+        g.playerTalk(core, q);
+        say('Would you come with me again');
+        say('Here\'s');
+        const b = g.world.bridges.byId.get('caverns_1/town:cave_mouth'), [cx, cy] = [b.cells[0].x + hc.hex.dirs[b.face[0]][0], b.cells[0].y + hc.hex.dirs[b.face[0]][1]];
+        g.world.board.delete(g.key(q.x, q.y));
+        [q.x, q.y] = [cx, cy];
+        g.world.board.set(g.key(cx, cy), q.id);
+        g.placed(q);
+        // (Your character out of the tavern, so there's room for him in it)
+        g.world.board.delete(g.key(core.x, core.y));
+        [core.x, core.y] = [-2, 5];
+        g.world.board.set(g.key(-2, 5), core.id);
+        g.piecesMoved();
+        const board = [...g.gameMap.fixtures.values()].find(f => f.subtype === 'hiring_board');
+        out.away = [q.mapId, g.partWith(q), q.owner, q.mapId, hc.hexDist(q, board) <= 4, q.level === level, g.talks.dirk.attitude, g.pieces.get(q.id) === q];
+        return out;
+    });
+    expect(r.asked).toBe('As you like. You know where to find me.');
+    expect(r.parted).toEqual([{close:true}, 'person', true, true, 0, false, 'Until next time, then.', true]);
+    expect(r.away).toEqual(['caverns_1', true, 'person', 'town', true, true, -4, true]);
 });
 
 test('a follower\'s name is shown as it was typed, on the board and the character sheet, and what they are past it, however long it is', async ({page}) => {

@@ -24,7 +24,7 @@
                 always. Saying it does what it does (xp, to whoever's talking; set, of
                 "scratch.<name>" or the person's own, "npc.<name>"), moves the pointer to its
                 node to, if it has one, and with close ends the conversation. With a do
-                ("hire" or "persuade": see Recruits.js) it's tried, and the pointer goes to its
+                ("hire", "persuade" or "part": see Recruits.js) it's tried, and the pointer goes to its
                 node pass or fail by how that went. One with a when
                 and no say is taken by itself, the first that holds, as the pointer gets
                 there or a conversation opens: how the world moves them on while you're away.
@@ -39,6 +39,8 @@
                         one talking (see Recruits.attitudeOf), the gold they'd come for, how
                         likely they are to be talked into it (%), how many turns till they
                         can be asked again, and whether they'll have nothing to do with you
+        npc.home, npc.yours   whether they're on the map they're from, and one of your
+                        followers (your character can talk to those: see talkerOf)
     They're worked out as the pointer gets to a node, not kept current (Maynard: "a dialog is
     an immediate thing").
     
@@ -59,9 +61,10 @@
         // What npc has besides a person's scratch entries (see above), and what's kept with
         // them of one for hire (see Recruits.js): not names for those
         RESERVED = [
-            'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'askedAt', 'joined', 'node', 'transcript'
+            'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'askedAt', 'joined', 'node',
+            'transcript'
         ],
-        DOES = ['hire', 'persuade'],
+        DOES = ['hire', 'persuade', 'part'],
         // How many exits are taken by themselves in a row, at most: past it, they lead round
         // in a circle
         HOPS = 20;
@@ -203,14 +206,34 @@
                 const who = pkg.personae.get(id), m = this.maps.get(who.at.map);
                 if (!m || this.talks[id]?.joined || this.personaPiece(id)) continue;
                 this.withMap(m, () => {
-                    const {name, species, background, level, at} = who,
-                        c = at.place !== null ? m.placeOf(at.place) : [...m.own(m.fixtures)].find(f => f.subtype === at.fixture),
-                        spot = !c ? null : at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
-                            this.pieceAt(c.x, c.y) ? null : [c.x, c.y];
+                    const {name, species, background, level} = who, spot = this._personaSpot(who);
                     if (spot) this.addPerson(...spot, {name, species, backgrounds:[background], level}).persona = id;
                 });
             }
             this.scaleHirelings();
+        },
+        
+        /** @private Where person who (as defined) stands (see above: their at), [x, y], if
+            its map's in play, the place or fixture's there, and there's room; else null. */
+        _personaSpot: function(who) {
+            const {at, id} = who, m = this.maps.get(at.map);
+            return !m ? null : this.withMap(m, () => {
+                const c = at.place !== null ? m.placeOf(at.place) : [...m.own(m.fixtures)].find(f => f.subtype === at.fixture);
+                return !c ? null : at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
+                    this.pieceAt(c.x, c.y) ? null : [c.x, c.y];
+            });
+        },
+        
+        /*  Who piece q is to piece p of yours, to talk to: a person with something to say,
+            near enough (see People.personAt); or one of your own who was one, a follower
+            (Maynard, 12-29: "your core piece can start a dialog with any of your
+            hirelings"), near enough to your character, who alone talks to them. As defined,
+            or null. */
+        talkerOf: function(p, q) {
+            if (this.over || !q || typeof q.persona !== 'string') return null;
+            const near = this.isPerson(q) ? this.personAt(p, q.x, q.y) === q :
+                q.owner === 'player' && p?.id === this.playerCoreId && q !== p && this.nearToTalk(p, q);
+            return near ? pkg.personae.get(q.persona) : null;
         },
         
         /** @private Person id's state (see above), made if there's none yet. */
@@ -232,7 +255,9 @@
                 npc:{
                     ...state.scratch, talks:state.talks, name:who.name, level:q?.level ?? who.level, attitude,
                     price:hire ? this.hirePrice(p, hire.n) : 0, chance:hire ? this.persuadeChance(p, hire.n) : 0,
-                    wait:hire ? this.askAgainIn(hire.n) : 0, spurned:!!hire && this.isSpurned(attitude)
+                    wait:hire ? this.askAgainIn(hire.n) : 0, spurned:!!hire && this.isSpurned(attitude),
+                    // (On the map they're from; and one of yours: a follower)
+                    home:!!q && this.mapOf(q).id === who.at.map, yours:q?.owner === 'player'
                 },
                 pc:pkg.quests.pcOf(this, p)
             });
@@ -267,8 +292,8 @@
             time, and moves on if an exit that's taken by itself has come open since. Returns
             the conversation as it stands (see talkView), or null if there's none to have. */
         playerTalk: function(p, q) {
-            const who = this.personaOf(q);
-            if (!who || this.personAt(p, q.x, q.y) !== q) return null;
+            const who = this.talkerOf(p, q);
+            if (!who) return null;
             const state = this._talkOf(who.id), from = state.transcript.length;
             state.talks++;
             if (state.node === null || !who.nodes.has(state.node)) {
@@ -287,7 +312,7 @@
             before), and what p can say now, [{index, say}] (the exits of the node pointed at
             that are shown, index theirs in it), in words. Null if q has nothing to say. */
         talkView: function(p, q, from = 0) {
-            const who = this.personaOf(q), state = who ? this._talkOf(who.id) : null,
+            const who = typeof q?.persona === 'string' ? pkg.personae.get(q.persona) : null, state = who ? this._talkOf(who.id) : null,
                 node = who?.nodes.get(state.node);
             if (!node) return null;
             const scope = this._talkScope(who, state, p);
@@ -306,20 +331,22 @@
             settled after, for what it changed. Returns {close: whether the conversation's
             over}, or null if p can't say that. */
         playerSay: function(p, q, index) {
-            const who = this.personaOf(q), state = who && this.personAt(p, q.x, q.y) === q ? this._talkOf(who.id) : null,
+            const who = this.talkerOf(p, q), state = who ? this._talkOf(who.id) : null,
                 exit = who?.nodes.get(state?.node)?.exits[index],
                 scope = exit ? this._talkScope(who, state, p) : null;
             if (!exit?.say || (exit.shown && !exit.shown(scope))) return null;
             state.transcript.push({by:'pc', pc:p.id, name:p.name ?? '', text:this.questText(exit.say, scope), at:this.turn});
             this._questEffects({...exit, message:null, talk:null}, scope, p, state.scratch);
-            // (One for hire, taken on, or asked to come for nothing: see Recruits.js)
+            // (One for hire, taken on, or asked to come for nothing; or one of yours, parted
+            // with: see Recruits.js)
             const did = exit.do === 'hire' ? this.playerHire(p, q) :
-                    exit.do === 'persuade' ? !!this.playerPersuade(p, q)?.success : null,
+                    exit.do === 'persuade' ? !!this.playerPersuade(p, q)?.success :
+                    exit.do === 'part' ? this.partWith(q) : null,
                 to = did === null ? exit.to : did ? exit.pass : exit.fail;
             if (to !== null) this._talkReach(who, state, p, to);
             this.settleQuests();
-            // (Once they're yours, there's nobody to talk to)
-            return {close:exit.close || !this.isPerson(q)};
+            // (They've joined you, or left: that's that, for now)
+            return {close:exit.close || did === true};
         },
         
         /*  Everybody your piece p has talked with, in the order they first did, each with

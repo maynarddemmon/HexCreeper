@@ -47,7 +47,7 @@
 			]
 		},
 		"sent":{
-			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first: it's the building north of this one.",
+			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first: it's the building north of this one. And take the lantern, there in the corner: it's dark where you're going.",
 			"exits":[
 				// (Taken by itself once the quest's there: see data/quests/start.json5)
 				{"when":"quests.report_to_zem.active", "to":"back"},

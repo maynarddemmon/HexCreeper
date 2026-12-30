@@ -136,6 +136,8 @@ myt.I18N.setDictionary({
 "btn-skills":"Skills",
 "btn-traits":"Traits",
 "btn-quests":"Quests",
+"btn-talk":"Talk",
+"tip-talk":"Your character talks to this follower, from two hexes off at most.",
 "tip-quests":"What you're doing, and what led to it, on the character sheet.",
 "tip-traits":"The selected piece's traits, and those it could buy, on its character sheet.",
 "tip-traits-points":"The selected piece has trait points: open its traits to buy one.",

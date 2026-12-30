@@ -28,7 +28,7 @@
       for persuadeCooldown turns.
     
     Your followers are at most the followersMost rule's, of your character's level. One you
-    part with (partWith) goes for good, with what it carries. */
+    part with (partWith) is for hire again. */
 (pkg => {
     'use strict';
     
@@ -36,6 +36,7 @@
         {ITEM_GOLD, SKILL_HAGGLE, SKILL_INFLUENCE, XP_UNIT, clamp, rollD100} = pkg,
         ATTITUDE_MOST = 10,
         LEVEL_CAP = 12,    // the highest level one for hire gets to without you (Maynard, 12-29)
+        PART_AWAY = 4,     // what one you part with away from home thinks the less of you for it (Maynard, 12-29)
         ROOM = 5,          // how far from a shop's counter its keeper stands, at most
         STEP = 0.5;        // how much higher or lower (m) the next cell of a room can be
     
@@ -240,13 +241,35 @@
             this.piecesMoved();
         },
         
-        /*  Your follower q leaves you for good, with what it carries; those it leads are let
-            go. Returns whether it did (your character can't). */
+        /*  Your follower q leaves you, with what it carries; those it led are let go. One of
+            the people for hire (Maynard, 12-29) is for hire again, as it is: where it stands,
+            parted with on the map it's from; from anywhere else ("you're kinda abandoning
+            them in danger") it thinks PART_AWAY the less of you, and is back where it stands
+            at home (or gone, till it's put there again, if there's nowhere now). Anybody
+            else goes for good. Returns whether it did (your character can't). */
         partWith: function(q) {
             if (this.over || !this.followers().includes(q)) return false;
             for (const c of this.children(q)) c.parentId = null;
             this.logCombat({kind:'part', a:this.whoOf(q)});
-            this.withMap(this.mapOf(q), () => this.removePiece(q));
+            const who = typeof q.persona === 'string' ? pkg.personae.get(q.persona) : null,
+                n = who?.hire ? this._talkOf(who.id) : null,
+                away = n && this.mapOf(q).id !== who.at.map,
+                home = away ? this._personaSpot(who) : null;
+            if (n) {
+                n.joined = false;
+                if (away) n.attitude = (n.attitude ?? 0) - PART_AWAY;
+            }
+            if (n && (!away || home)) {
+                Object.assign(q, {owner:'person', parentId:null});
+                if (home) {
+                    this.world.board.delete(this.key(q.x, q.y));
+                    [q.x, q.y] = home;
+                    this.world.board.set(this.key(q.x, q.y), q.id);
+                    this.placed(q);
+                }
+            } else {
+                this.withMap(this.mapOf(q), () => this.removePiece(q));
+            }
             this.recomputeRanks();
             this.piecesMoved();
             return true;

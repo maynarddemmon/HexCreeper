@@ -14,6 +14,9 @@
 	// It isn't safe (Maynard, 12-11): the creepers come out, and the Caverns' enemies can.
 	// It's under the sky: the time of day lights it (Maynard, 12-29: environs.json5's "day").
 	"daylight":true,
+	// What your character starts without, lying at a place of the map's instead (Maynard,
+	// 12-29: "it is in the corner of the room and Zem encourages you to take it"; see Game.reset)
+	"startDrops":{"lantern":"lantern"},
 	// Veins of ore in the mountains, each coming out at their foot (Maynard, 12-29: see Veins.js)
 	"veins":{"count":[4, 6], "in":"mountain", "kinds":{"iron_vein":3, "copper_vein":2, "tin_vein":2, "zinc_vein":1, "lead_vein":1}},
 	"tileGenerator":{
@@ -74,6 +77,8 @@
 				"s":{"place":"start", "solid":"stone_wall"},
 				// where the elder, Zem, stands, beside you (see data/people/zem.json5)
 				"e":{"place":"zem", "solid":"stone_wall"},
+				// the corner of his house where your lantern is (see "startDrops")
+				"l":{"place":"lantern", "solid":"stone_wall"},
 				// the general store's counter
 				"C":{"solid":"stone_wall", "fixture":"store_counter", "chance":100},
 				// the fire in the middle of the square, that's never let go out
@@ -205,7 +210,7 @@
 				"N N M M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T t # _ _ _ _ _ # # , , , , , , , , , , . . . . t t t t , , f f f f f f f f f f f f f r r q q r T T T f f f G g g M M M M M M M N N",
 				" N N M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T T t # P _ _ _ _ E , . # # V # # . # # V # # . t t t t f Y , f f f f f f f f f f f f , , ^ ^ ~ ^ , T T f f f G g M M M M M M M M N N",
 				"N N M M M M M M g g g G G G G T T f f f f f f f f f T T T T T T T T f # # # # # # . . # _ _ _ # . # _ _ _ # . t t t f f f t , , , , , , f f f f f , , f T r q r T T f f f f G g M M M M M M M M N N",
-				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # s e _ # . t t f f f T t t f , Y f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
+				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # s e l # . t t f f f T t t f , Y f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
 				"N N M M M M M M g g G G G G G G G f f f f f f f t t t . t T T T f f f f T t t t t t . # # # # # . # # # # # . t f T T T T T T T Y , t t f f f f f f f f r q r f f f f G G g g M M M M M M M M M N N",
 				" N N M M M M M g g g G G G G G G T f f f f f f t t . . . t T T T f f T T T T t t t t . . . . . . . . . . . . f t t T T T T T T T t , , , f f f f f f r q q r f f f G G g g g M M M M M M M M M M N N",
 				"N N M M M M M M g g g g G G G G G T T T T T T t . . J . . t T T T T T T T T T f T t t t t t t t t t t t f f f T T T T T T T T T T T T t , Y f f f f f r q r f f f G G g g M M M M M M M M M M M N N",

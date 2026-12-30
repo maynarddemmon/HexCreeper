@@ -156,6 +156,16 @@
             } else {
                 this.giveTraitItems(core); // (as a character of its background would)
             }
+            // (What the map has your character start without, lying at a place of its: its
+            // startDrops, {item kind:place}. Maynard, 12-29: the town's lantern, in a corner
+            // of the elder's house, for you to take)
+            for (const [kind, place] of Object.entries(this.mapDef?.startDrops ?? {})) {
+                const at = this.gameMap.placeOf(place), it = core.inventory.items.find(o => o.kind === kind);
+                if (!at || !it) continue;
+                this.unequip(it);
+                core.inventory.items.splice(core.inventory.items.indexOf(it), 1);
+                this.addItem(this.groundAt(at.x, at.y, true), it, true);
+            }
             this.recomputeRanks();
             this.setHp(core, Infinity);
             core.ap = this.actionCost(core); // so it can act on the first turn

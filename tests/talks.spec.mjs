@@ -68,8 +68,11 @@ const playWith = async (page, quests = QUESTS, people = PEOPLE) => {
 // A conversation as it stands, in short: its lines as "by: text", and what can be said
 const short = talk => talk && [talk.lines.map(l => l.by + ': ' + l.text), talk.options.map(o => o.say), talk.from];
 
-test.beforeEach(async ({page}) => {
-    await startGame(page);
+// (Those of the game's own start it themselves, with the real data: started twice, the
+// first's would still be served)
+const OWN = 'the game\'s own';
+test.beforeEach(async ({page}, info) => {
+    if (!info.titlePath.includes(OWN)) await startGame(page);
 });
 
 test('a conversation: what they say as the pointer gets to a node, what you can say there by its conditions, and what saying it does; the pointer stays put between talks, and the quests move it on', async ({page}) => {
@@ -267,7 +270,7 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
     await expect(page.getByText(T('sheet-personae-none'), {exact:true}).filter({visible:true})).toBeVisible();
 });
 
-test.describe('the game\'s own', () => {
+test.describe(OWN, () => {
     let problems;
     test.beforeEach(async ({page}) => {
         problems = await startGame(page, {realData:true});
@@ -294,12 +297,15 @@ test.describe('the game\'s own', () => {
                 inRoom:[...g.pieces.values()].filter(p => room.has(g.key(p.x, p.y))).length,
                 south:store.y < c.y && Math.abs(store.x + store.y / 2 - c.x - c.y / 2) <= 3 && hc.hexDist(c, store) <= 6,
                 path:g.gameMap.corePath,
-                prompts:g.prompts.map(p => p.kind + ':' + (p.title ?? p.person)), titles:g.questTitles()
+                prompts:g.prompts.map(p => p.kind + ':' + (p.title ?? p.person)), titles:g.questTitles(),
+                // (Your lantern: not on you, but lying in a corner of the room, with its oil)
+                lantern:[g.countOf(c, 'lantern'), ...(at => [room.has(g.key(at.x, at.y)), hc.hexDist(at, c),
+                    (g.groundAt(at.x, at.y)?.inventory.items ?? []).map(it => [it.kind, g.countOf(it, 'oil') > 0])])(g.gameMap.placeOf('lantern'))]
             });
         })));
         expect(r).toEqual({
             zem:['Zem', 1, true], room:6, inRoom:2, south:true, path:[[-2, 5]], prompts:['message:Waking', 'talk:zem'],
-            titles:['Hear the old man out']
+            titles:['Hear the old man out'], lantern:[0, true, 2, [['lantern', true]]]
         });
         // The message, then the conversation (the tests' quick start doesn't show them by itself)
         await page.evaluate(() => hc.app.showPrompts());
@@ -310,6 +316,7 @@ test.describe('the game\'s own', () => {
             await page.locator('[data-say]').filter({hasText:say}).click();
         }
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+        expect(await page.evaluate(() => hc.app.game.talks.zem.transcript.at(-1).text)).toMatch(/take the lantern/);
         expect(await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => e.why)]))
             .toEqual([['Find the cave north of town'], ['Zem, an elder of the town, asked you to find the cave.', '']]);
         await expect(page.getByText(T('log-quest', 'Find the cave north of town'))).toBeVisible();

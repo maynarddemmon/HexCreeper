@@ -27,6 +27,9 @@
         addPerson: function(x, y, who) {
             const q = this.addPiece('core', PERSON, x, y);
             this.makeFollower(q, who);
+            // (Their lanterns off: Maynard, 12-29, "the gathering in the square is much too
+            // bright"; see Lamps.js. One who joins you still has it, to turn on)
+            for (const it of q.inventory?.items ?? []) if (this.itemKind(it).burns) it.off = true;
             return q;
         },
         
@@ -34,9 +37,14 @@
             able to reach them, or within TALK_RANGE and seeing them (Maynard, 12-29: "you only
             need to be within 2 hexes"); or null. */
         personAt: function(p, x, y) {
-            const q = p?.owner === 'player' && !this.over ? this.pieceAt(x, y) : null,
-                dist = this.isPerson(q) ? this.cellDist(p, q) : Infinity;
-            return (dist === 1 ? this.inReach(p, x, y) : dist <= TALK_RANGE && this.canSee(p, q)) ? q : null;
+            const q = p?.owner === 'player' && !this.over ? this.pieceAt(x, y) : null;
+            return this.isPerson(q) && this.nearToTalk(p, q) ? q : null;
+        },
+        
+        /*  Whether piece p is near enough to piece q to talk (see personAt). */
+        nearToTalk: function(p, q) {
+            const dist = this.cellDist(p, q);
+            return dist === 1 ? this.inReach(p, q.x, q.y) : dist <= TALK_RANGE && this.canSee(p, q);
         }
     });
 })(hc);

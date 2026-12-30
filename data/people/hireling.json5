@@ -44,9 +44,32 @@
 				{"say":"Another time.", "to":"meet", "close":true}
 			]
 		},
-		// (They're yours: nobody to talk to any more)
+		// (They're yours. Your character can still talk to them: to part ways, so far.
+		// Maynard, 12-29: in town it costs nothing; anywhere else they think the less of you)
 		"joined":{
-			"says":"Lead on."
+			"says":"Lead on.",
+			"exits":[
+				{"say":"It's time we parted ways.", "to":"parting"}
+			]
+		},
+		"parting":{
+			"says":[
+				{"text":"As you like. You know where to find me.", "shown":"npc.home"},
+				{"text":"Here? You'd leave me to find my own way back from here?", "hidden":"npc.home"}
+			],
+			"exits":[
+				{"say":"Yes. Go well.", "do":"part", "pass":"parted", "fail":"joined"},
+				{"say":"No. Stay with me.", "to":"joined", "close":true}
+			]
+		},
+		"parted":{
+			"says":[
+				{"text":"Until next time, then.", "shown":"npc.home"},
+				{"text":"I'll remember this.", "hidden":"npc.home"}
+			],
+			"exits":[
+				{"say":"Would you come with me again?", "to":"terms"}
+			]
 		}
 	}
 }

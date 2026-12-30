@@ -37,7 +37,7 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>N</b>        Lantern off / on        <b>Shift+A</b>  A follower's orders
 <b>L</b>        Attach (be led)         <b>B</b>        Detach
 <b>Shift+T</b>  Traits                  <b>S</b>        Center on the selected piece
-<b>Shift+Q</b>  Quests
+<b>Shift+Q</b>  Quests                  <b>M</b>        Talk to a follower (your character does)
 <b>K</b>        Combat log              <b>Y</b>        Tumble (with the trait)
 <b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
@@ -81,7 +81,7 @@ From level 4 your character can have followers, one for each 4 levels. They're c
 - Orders: what a follower does by itself is after its name, at the top left. Click it to change it, or press Shift+A, for no action points. Following, it comes along while no enemy is in sight, onto other maps too, but not through teleporters or altars: take it through yourself. Aggressive, it also fights, taking its turn as yours ends, with whatever action points it has left, and stays near its leader. Defensive, it comes along, keeps out of the enemies' reach, attacks only from where nothing can strike it or if it's attacked, and sees to its own wounds if it has bandages or medicine. Those two also come along with an enemy in sight that hasn't noticed you. Manual, it does nothing by itself. You can always command any of them yourself first. By your character's name, the same menu tells all your followers at once (All Aggressive, say); Per Follower goes back to what each was told. With no leader, it goes with your character.
 - Leading: whoever leads another lends it the trait its background starts with, while it's near enough: a soldier's followers can rally, a hermit's need less food and water. It reaches further with more charisma. A follower starts out led by whoever hired it. Detach (B) breaks that, and Attach (L) puts a piece under another next to it, so a follower can lead others, or lead you. The line between them is strong while the leader is near enough to help, and faint when it isn't. The sheet says what each gives and has.
 - Giving them things: stand next to them, and use Give to on a thing's card in the Inventory, or drag it onto their hex. Of a stack, you choose how many. What they've equipped stays theirs: switch to them (the list at the top of the sheet) to give it back.
-- Parting ways: at the board in the tavern. They leave for good, with what they carry.
+- Parting ways: your character talks to the follower (M, with the follower selected, from two hexes off at most) and says so. In town they're for hire again where they stand, and think no less of you. Leave one anywhere else and they think a good deal less of you, and make their own way back.
 
 <span style="font-size:16px;">THE TOWN</span>
 A new game starts here by default, and the caves' altars can bring you back (see The Map).

@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **Parting ways is said to them** (Maynard, 12-29): your character can talk to a follower who was one of those for hire (Talk, M, in the follower's menu), and part with them. In town they're for hire again where they stand; anywhere else they think 4 the less of you, and are back in town. They keep their level and what they carry.
+- **Everybody in town has their lantern off** (Maynard, 12-29: the square was much too bright). One who joins you can turn it on.
+- **Your character starts without its lantern in the town** (Maynard, 12-29): it's in a corner of Zem's house, and he tells you to take it. A map's `startDrops` says what's left lying where.
 - **Those for hire are eighteen people** (Maynard, 12-29), one of each background, each with a name, a file of their own (`data/people/`) and something to say: six in the tavern, the rest by the fire, at the smithy, in the shrine and by the signpost. They're there from the start and stay: nobody comes and goes any more, and there are no new ones. Hiring and persuading are said to them, in their conversation (an exit's `do`), for no action points. A person's file can be `like` a template, and stand `at` a fixture, anywhere `within` so many hexes of it.
 - **Their levels go with yours** (Maynard, 12-29): within 3 of your character's, and never over 12, so later on they have to be helped up. It only goes up.
 - **The character sheet has a Personae tab** (Maynard, 12-29; P in the sheet): everybody the piece has talked to, and what was said in its conversations with them. Another of yours has its own.
