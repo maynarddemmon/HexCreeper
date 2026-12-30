@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-30
 
+- **What was said before is easier to follow** (Maynard, 12-30): in a conversation, your own words from those before it are a muted orange, where they were gray as theirs are; and names are only with the first thing each says (and when another of yours takes over). The Personae tab's lines have their names so too.
 - **A quest or a conversation can ask whether something's been destroyed** (Maynard, 12-30, of the creeper fissure by the cave; see [Quests](design/quests.md)): `destroyed(map, place)`. That fissure has a name now, the town's place `cave_fissure`, which `seen` and `distance` take too; a game begun before hasn't it, so there it always counts as standing. You tell Zem which it is, and he answers to that.
 - **Tibb can be asked about finding you** (Maynard, 12-30: he stole something off your character then, which he's told nobody; a later quest's to bring out). Only your own character can ask, once: `pc.core`, whether it's that that's talking, not a follower.
 - **A quest can ask how near you are to something** (Maynard, 12-30; see [Quests](design/quests.md)): `distance(map, name)`, how many hexes your character is from what's named on a map, named as for `seen`. *Find the cave north of town* is done once you're within 3 hexes of the cave mouth, where it was as soon as you saw it, from 12 to 15 off.

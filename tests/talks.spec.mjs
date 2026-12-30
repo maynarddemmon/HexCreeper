@@ -342,7 +342,7 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     expect(await options()).toEqual(['1. Who are you?', '2. Any work?']);
     await page.locator('[data-say]').filter({hasText:'Who are you?'}).click();
     await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(1);
-    expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada: Ada. Level 1, are you?']);
+    expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada. Level 1, are you?']);
     // Its number's key; then one that ends the conversation
     await page.keyboard.press('1');
     await expect(page.locator('[data-say]').filter({visible:true})).toHaveText(['1. I will.', '2. No.']);
@@ -366,6 +366,26 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
 });
 
+test('who\'s speaking is said the first time each does, and when it\'s another of yours than it was; your own lines are in a color of their own, muted as theirs are in what was said before (Maynard, 12-30)', async ({page}) => {
+    await playWith(page);
+    const r = await page.evaluate(() => {
+        const said = (by, name, text, at = 1) => ({by, name, text, at}), out = [],
+            {colorText, colorTextMuted, colorAccent, colorAccentMuted} = hc.theme,
+            as = {[colorText]:'theirs', [colorTextMuted]:'muted', [colorAccent]:'yours', [colorAccentMuted]:'yours, muted'};
+        hc.talkLines([
+            said('npc', 'Ada', 'Hello.'), said('npc', 'Ada', 'Again.'), said('pc', 'Tess', 'Who are you?'), said('note', '', 'It works.'),
+            said('npc', 'Ada', 'Ada.'), said('pc', 'Tess', 'Any work?'), said('pc', 'Bo', 'And me?', 2), said('npc', 'Ada', 'No.', 2),
+            said('pc', 'Tess', 'Oh.', 3), said('pc', '', 'Well.', 3), said('pc', '', 'Bye.', 3)
+        ], (text, {textColor}) => out.push([text, as[textColor]]), 6);
+        return out;
+    });
+    expect(r).toEqual([
+        ['Day 1.001', 'muted'], ['Ada: Hello.', 'muted'], ['Again.', 'muted'], ['Tess: Who are you?', 'yours, muted'], ['It works.', 'muted'],
+        ['Ada.', 'muted'], ['Any work?', 'yours, muted'], ['Day 1.002', 'muted'], ['Bo: And me?', 'yours'], ['No.', 'theirs'],
+        ['Day 1.003', 'muted'], ['Tess: Oh.', 'yours'], ['You: Well.', 'yours'], ['Bye.', 'yours']
+    ]);
+});
+
 test('in the conversation, what can\'t be said is off, with why, its number\'s key too; a check says how likely it is; and what came of what\'s said is under it, in small, there and in the Personae tab, and after a load', async ({page}) => {
     await playWith(page, HIRED, TRADER);
     await page.evaluate(() => {
@@ -386,7 +406,7 @@ test('in the conversation, what can\'t be said is off, with why, its number\'s k
     await page.keyboard.press('3');
     expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Well?']);
     await page.keyboard.press('1');
-    const said = ['Tess: Here\'s 10 gold.', 'Ada: That\'ll do.', 'You give: 10 gold coins', 'Ada thinks the better of you.'];
+    const said = ['Tess: Here\'s 10 gold.', 'That\'ll do.', 'You give: 10 gold coins', 'Ada thinks the better of you.'];
     await expect.poll(lines).toEqual(['Ada', 'Day 1.001', 'Ada: Well?', ...said]);
     await button(page, CLOSE).click();
     await page.evaluate(() => {
@@ -421,7 +441,7 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
     await page.keyboard.press('p');
     await expect(sheetTab(page, 'personae')).toBeVisible();
     await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['AdaDay 1.001']);
-    expect(await lines()).toEqual(['Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada: Ada. Level 1, are you?']);
+    expect(await lines()).toEqual(['Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada. Level 1, are you?']);
     // Bo's, picked in the sheet: his, a turn later
     await page.locator('.hc-sheet-picker').selectOption({label:'Bo'});
     await expect(sheetTab(page, 'personae')).toBeVisible();
@@ -656,9 +676,9 @@ test.describe(OWN, () => {
         });
         // (He's said what he has at that node, and it's there to be read)
         const spoke = async node => {
-            const [name, at, text] = await page.evaluate(() => [hc.personae.get('zem').name, hc.app.game.talks.zem.node, lastSaid('zem')]);
+            const [at, text] = await page.evaluate(() => [hc.app.game.talks.zem.node, lastSaid('zem')]);
             expect(at).toBe(node);
-            await expect(page.getByText(name + ': ' + text, {exact:true}).filter({visible:true})).toBeVisible();
+            await expect(page.getByText(text).filter({visible:true})).toBeVisible();
         };
         // The message, then the conversation (the tests' quick start doesn't show them by itself)
         await page.evaluate(() => hc.app.showPrompts());

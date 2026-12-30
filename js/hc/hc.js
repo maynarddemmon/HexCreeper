@@ -64,6 +64,7 @@
             colorTextMuted:'var(--muted)',
             colorBtn:'var(--core-dark)',
             colorAccent:'var(--core)',
+            colorAccentMuted:'var(--core-muted)',
             colorSuccess:'var(--gain)',
             colorError:'var(--dmg)'
         },

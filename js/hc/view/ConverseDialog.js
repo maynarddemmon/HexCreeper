@@ -6,7 +6,7 @@
         
         {
             Btn,
-            theme:{padding, colorText, colorTextMuted, colorAccent, fontSizeMedium, fontSizeSmall, fontFamily}
+            theme:{padding, colorText, colorTextMuted, colorAccent, colorAccentMuted, fontSizeMedium, fontSizeSmall, fontFamily}
         } = pkg,
         
         WIDTH = pkg.TalkDialog.WIDTH,
@@ -15,9 +15,12 @@
     /*  What's been said (lines: a transcript's, see Talks.js), in order, for whatever shows it:
         calls add(text, attrs, line) for each, each turn's after its day (which has no line),
         your own in the accent color; muted, what came of it (the notes), and the first from,
-        those of conversations before. */
+        those of conversations before, theirs and your own (Maynard, 12-30). Who's speaking is
+        said only the first time, "to establish who is saying what" (Maynard), and when it's
+        another of yours than it was. */
     pkg.talkLines = (lines, add, from = 0) => {
-        const small = {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted};
+        const small = {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted},
+            spoke = {}; // by ('npc' or 'pc') -> whose the last line was
         let day = null;
         lines.forEach((line, i) => {
             const when = pkg.dayText(line.at);
@@ -28,9 +31,12 @@
             if (line.by === 'note') {
                 add(line.text, small, line);
             } else {
-                add(i18n('talk-line', line.name || i18n('talk-you'), line.text), {
-                    fontSize:fontSizeMedium, textColor:i < from ? colorTextMuted : line.by === 'pc' ? colorAccent : colorText
+                const {by, name, text} = line,
+                    [now, before] = by === 'pc' ? [colorAccent, colorAccentMuted] : [colorText, colorTextMuted];
+                add(spoke[by] === name ? text : i18n('talk-line', name || i18n('talk-you'), text), {
+                    fontSize:fontSizeMedium, textColor:i < from ? before : now
                 }, line);
+                spoke[by] = name;
             }
         });
     };

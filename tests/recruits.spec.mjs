@@ -174,7 +174,7 @@ test('stepping into one of them talks to them: what they are and think of you, a
         await (await sayBtn(page, 'dirk', way)).click();
         const [at, text] = await page.evaluate(() => [hc.app.game.talks.dirk.node, lastSaid('dirk')]);
         expect(at).toBe(node);
-        await expect(page.getByText(name + ': ' + text, {exact:true}).filter({visible:true}).last()).toBeVisible();
+        await expect(page.getByText(text).filter({visible:true}).last()).toBeVisible();
         return text;
     };
     await expect(page.getByText(who, {exact:true}).filter({visible:true})).toBeVisible();
