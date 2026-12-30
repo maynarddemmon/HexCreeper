@@ -1,6 +1,6 @@
-/* global board, core, q, meet, say */
+/* global board, core, q, meet, ways, wayTo, sayTo, lastSaid */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T} from './helpers.mjs';
+import {startGame, clearBoard, sayBtn, readData, T} from './helpers.mjs';
 
 /*  People for hire (Maynard, 12-26; 12-29, each somebody in particular, talked to: see
     js/hc/model/Recruits.js, Talks.js and People.js). Your character, at level 8, with gold,
@@ -169,30 +169,34 @@ test('stepping into one of them talks to them: what they are and think of you, a
     });
     expect(await page.evaluate(() => hc.statusText.statusAt(q.x, q.y))).toContain(T('status-talk'));
     await page.evaluate(() => hc.app.stepInto(core, q.x, q.y));
-    const say = text => page.locator('[data-say]').filter({visible:true, hasText:text});
+    // (What's said, and where that leads; and what they say to it, there to be read)
+    const say = async (way, node) => {
+        await (await sayBtn(page, 'dirk', way)).click();
+        const [at, text] = await page.evaluate(() => [hc.app.game.talks.dirk.node, lastSaid('dirk')]);
+        expect(at).toBe(node);
+        await expect(page.getByText(name + ': ' + text, {exact:true}).filter({visible:true}).last()).toBeVisible();
+        return text;
+    };
     await expect(page.getByText(who, {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText(/^Attitude: /).filter({visible:true})).toBeVisible();
-    await say('Would you come with me?').click();
-    await expect(page.getByText(`${name}: For ${price} gold, I'm yours.`, {exact:true})).toBeVisible();
+    expect(await say('terms', 'terms')).toContain(String(price));
     // (Short of it, it's offered, but can't be said)
     expect(await page.evaluate(() => {
-        const g = hc.app.game, had = g.countOf(core, 'gold_coin'),
-            pay = () => g.talkView(core, q).options.find(o => o.say.startsWith('Here')).why;
+        const g = hc.app.game, had = g.countOf(core, 'gold_coin');
         g.setGold(7);
-        const short = pay();
+        const short = wayTo('dirk', 'hire').why;
         g.setGold(had);
-        return [short, pay()];
-    })).toEqual(['You have 7', null]);
+        return [short, wayTo('dirk', 'hire').why];
+    })).toEqual([expect.stringContaining('7'), null]);
     // (It rolls 100: not persuaded, and not to be asked again yet)
-    await say('Come for the adventure').click();
-    await expect(page.getByText(`${name}: No. And don't ask me that again for a while.`, {exact:true})).toBeVisible();
-    await say('What would it take, then?').click();
-    await expect(say('Come for the adventure')).toHaveCount(0);
-    const dearer = await page.evaluate(() => hc.app.game.hirePrice(core, hc.app.game.forHireOf(q).n));
+    await say('persuade', 'refused');
+    await say('terms', 'terms');
+    expect(await page.evaluate(() => ways('dirk'))).not.toContain('persuade');
+    const [dearer, asked] = await page.evaluate(() => [hc.app.game.hirePrice(core, hc.app.game.forHireOf(q).n), wayTo('dirk', 'hire').say]);
     expect(dearer).toBeGreaterThan(price);
-    await say(`Here's ${dearer} gold.`).click();
+    expect(asked).toContain(String(dearer));
     // (Their answer, and nothing more to say)
-    await expect(page.getByText(`${name}: Lead on.`, {exact:true}).filter({visible:true})).toBeVisible();
+    await say('hire', 'joined');
     await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
@@ -231,17 +235,16 @@ test('your character can talk to a follower who was for hire, from two hexes off
         done();
     })));
     const hired = await page.evaluate(() => {
-        const g = hc.app.game,
-            say = window.say = text => g.playerSay(core, q, g.talkView(core, q).options.find(o => o.say.startsWith(text)).index);
+        const g = hc.app.game;
         g.playerTalk(core, q);
-        say('Would you come');
+        sayTo('dirk', 'terms');
         // Yours: your character talks to them, and they to nobody of yours (to others for
         // hire, as anybody of yours does: from near enough)
         const other = g.personaPiece('brannoc');
-        return [say('Here\'s'), q.owner, g.talkView(core, q).options.map(o => o.say),
+        return [sayTo('dirk', 'hire'), q.owner, ways('dirk'),
             !!g.talkerOf(core, q), !!g.talkerOf(q, core), !!g.talkerOf(q, other) !== g.nearToTalk(q, other)];
     });
-    expect(hired).toEqual([{close:false, over:true, open:null}, 'player', ['It\'s time we parted ways.'], true, false, false]);
+    expect(hired).toEqual([{close:false, over:true, open:null}, 'player', ['parting'], true, false, false]);
     // The follower's menu has Talk (M), which opens it; your character's hasn't
     const talkItem = () => page.evaluate(() => {
         hc.view.draw();
@@ -259,7 +262,8 @@ test('your character can talk to a follower who was for hire, from two hexes off
     expect(await talkItem()).toEqual([[T('btn-talk') + ' (M)', true]]);
     await page.keyboard.press('Escape');
     await page.keyboard.press('m');
-    await expect(page.locator('[data-say]').filter({visible:true})).toHaveText(['1. It\'s time we parted ways.']);
+    await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(1);
+    await expect(await sayBtn(page, 'dirk', 'parting')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.evaluate(() => {
         hc.app.game.selectedId = core.id;
@@ -268,14 +272,14 @@ test('your character can talk to a follower who was for hire, from two hexes off
     const r = await page.evaluate(() => {
         const g = hc.app.game, out = {}, level = q.level, at = [q.x, q.y].join();
         g.playerTalk(core, q);
-        say('It\'s time');
-        out.asked = g.talks.dirk.transcript.at(-1).text;
-        out.parted = [say('Yes.'), q.owner, [q.x, q.y].join() === at, q.level === level, g.talks.dirk.attitude, g.talks.dirk.joined,
-            g.talks.dirk.transcript.at(-1).text, g.folkForHire().some(n => n.id === 'dirk')];
+        sayTo('dirk', 'parting');
+        out.asked = lastSaid('dirk');
+        out.parted = [sayTo('dirk', 'part'), q.owner, [q.x, q.y].join() === at, q.level === level, g.talks.dirk.attitude, g.talks.dirk.joined,
+            lastSaid('dirk'), g.folkForHire().some(n => n.id === 'dirk')];
         // Hired again, and left in the caverns: back in the tavern, the same Dirk
         g.playerTalk(core, q);
-        say('Would you come with me again');
-        say('Here\'s');
+        sayTo('dirk', 'terms');
+        sayTo('dirk', 'hire');
         const b = g.world.bridges.byId.get('caverns_1/town:cave_mouth'), [cx, cy] = [b.cells[0].x + hc.hex.dirs[b.face[0]][0], b.cells[0].y + hc.hex.dirs[b.face[0]][1]];
         g.world.board.delete(g.key(q.x, q.y));
         [q.x, q.y] = [cx, cy];
@@ -290,8 +294,10 @@ test('your character can talk to a follower who was for hire, from two hexes off
         out.away = [q.mapId, g.partWith(q), q.owner, q.mapId, hc.hexDist(q, board) <= 4, q.level === level, g.talks.dirk.attitude, g.pieces.get(q.id) === q];
         return out;
     });
-    expect(r.asked).toBe('As you like. You know where to find me.');
-    expect(r.parted).toEqual([{close:false, over:true, open:null}, 'person', true, true, 0, false, 'Until next time, then.', true]);
+    // (What they say of it in town)
+    const inTown = node => readData('people/hireling.json5', {real:true}).nodes[node].says.find(s => s.shown === 'npc.home').text;
+    expect(r.asked).toBe(inTown('parting'));
+    expect(r.parted).toEqual([{close:false, over:true, open:null}, 'person', true, true, 0, false, inTown('parted'), true]);
     expect(r.away).toEqual(['caverns_1', true, 'person', 'town', true, true, -4, true]);
 });
 

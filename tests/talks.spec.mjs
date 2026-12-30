@@ -1,10 +1,10 @@
-/* global core, bess, smith */
+/* global core, bess, smith, ways, sayTo, lastSaid */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
     sets scratch values, which move the quests on, and can change hands, minds and quests, or
     turn on a skill (12-30); and how the game starts, with the elder Zem. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, CLOSE, T} from './helpers.mjs';
+import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, sayBtn, readData, readName, CLOSE, T} from './helpers.mjs';
 
 const QUESTS = {
     q:{
@@ -501,37 +501,35 @@ test.describe(OWN, () => {
             });
             // (A turn on, there's still one of each: the counters' own keepers aren't put there too)
             g.playerWait();
-            out.still = ['Hargrim', 'Odda', 'Isaura'].map(name => named(name).length);
+            out.still = ['hargrim', 'odda', 'isaura'].map(id => named(hc.personae.get(id).name).length);
             // As in a game saved before 12-29: a keeper with nothing to say is taken as them
             const smith = window.smith = g.personaPiece('hargrim'), was = [smith.id, smith.x, smith.y];
             delete smith.persona;
             g.settlePersonae();
-            out.old = [named('Hargrim').length, g.personaPiece('hargrim')?.id === was[0], smith.x === was[1] && smith.y === was[2]];
+            out.old = [named(smith.name).length, g.personaPiece('hargrim')?.id === was[0], smith.x === was[1] && smith.y === was[2]];
             // Next to him and his counter
             const counter = all.find(x => x.subtype === 'blacksmith_counter');
             put(g.neighbors(counter.x, counter.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && hc.hexDist({x, y}, smith) <= 2));
             g.selectedId = c.id;
             hc.view.draw();
-            const talk = g.playerTalk(c, smith);
-            out.options = talk.options.map(o => o.say);
-            out.says = g.talks.hargrim.transcript.at(-1).text;
-            out.about = [g.playerSay(c, smith, talk.options.find(o => o.say === 'Who are you?').index), g.talkView(c, smith).options.map(o => o.say)];
-            out.opens = ['I\'ve things that need mending.', 'What have you to sell?'].map(say =>
-                g.playerSay(c, smith, g.talkView(c, smith).options.find(o => o.say === say).index));
+            g.playerTalk(c, smith);
+            out.ways = ways('hargrim');
+            out.about = [sayTo('hargrim', 'about'), ways('hargrim')];
+            out.opens = ['work', 'shop'].map(way => sayTo('hargrim', way));
             done(out);
         })));
         expect(r.who).toEqual([[1, 15, true, true, true], [1, 12, true, true, true], [1, 12, true, true, true]]);
         expect(r.still).toEqual([1, 1, 1]);
         expect(r.old).toEqual([1, true, true]);
-        expect(r.options).toEqual(['I\'ve things that need mending.', 'What have you to sell?', 'Who are you?', 'What\'s under the mountain?']);
-        expect(r.says).toMatch(/^Hargrim\./);
-        expect(r.about).toEqual([{close:false, over:false, open:null}, ['I\'ve things that need mending.', 'What have you to sell?', 'What\'s under the mountain?']]);
+        expect(r.ways).toEqual(['work', 'shop', 'about', 'below']);
+        expect(r.about).toEqual([{close:false, over:false, open:null}, ['work', 'shop', 'below']]);
         expect(r.opens).toEqual([{close:true, over:false, open:'work'}, {close:true, over:false, open:'shop'}]);
         // A step into him is his conversation; asked, his work opens, and from that the Inventory's his counter's
         await page.evaluate(() => hc.app.stepInto(core, smith.x, smith.y));
-        await page.locator('[data-say]').filter({visible:true, hasText:'I\'ve things that need mending.'}).click();
+        await (await sayBtn(page, 'hargrim', 'work')).click();
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
-        await expect(page.getByText(T('keeper-says', 'Put it on the anvil, then. Let\'s see what you\'ve done to it.'))).toBeVisible();
+        const {says} = readData('environs.json5', {real:true}).fixtures.blacksmith_counter.keeper;
+        await expect(page.getByText(T('keeper-says', says))).toBeVisible();
     });
     
 
@@ -551,28 +549,30 @@ test.describe(OWN, () => {
                 free = at => g.neighbors(at.x, at.y).filter(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y)),
                 stock = bar.inventory.items.map(it => g.itemKind(it).category + ':' + it.kind + (it.inventory?.items[0] ? '/' + Object.keys(it.inventory.items[0].parts ?? {})[0] : '')),
                 out = {bars:kinds.filter(k => k === 'bar_counter').length, boards:kinds.filter(k => k === 'hiring_board').length,
-                    who:[bess.name, hc.hexDist(bess, bar) <= 2], buys:g.fixtureType(bar).shop.buys,
-                    food:stock.filter(s => s.startsWith('food:')).length > 2, drink:stock.filter(s => /:(flask|canteen)/.test(s)).length >= 4},
-                say = text => g.playerSay(c, bess, g.talkView(c, bess).options.find(o => o.say === text).index);
+                    near:hc.hexDist(bess, bar) <= 2, buys:g.fixtureType(bar).shop.buys,
+                    food:stock.filter(s => s.startsWith('food:')).length > 2, drink:stock.filter(s => /:(flask|canteen)/.test(s)).length >= 4};
             // Next to her but not the bar: asked, she says to come up to it
             put(free(bess).find(([x, y]) => hc.hexDist({x, y}, bar) > 1) ?? free(bess)[0]);
-            out.far = [g.playerTalk(c, bess).options.map(o => o.say), say('What\'s to eat and drink?'), g.talks.barkeep.transcript.at(-1).text];
-            out.about = [say('Who\'s looking for work?'), say('Those in here.'), g.talkView(c, bess).options.length, say('Tell me about Dirk.'),
-                g.talks.barkeep.transcript.at(-1).text, say('Never mind the rest.')].filter(v => typeof v !== 'object');
+            g.playerTalk(c, bess);
+            out.far = [ways('barkeep'), sayTo('barkeep', 'step_up'), g.talks.barkeep.node];
+            for (const way of ['work', 'in_here', 'about_dirk']) sayTo('barkeep', way);
+            out.about = g.talks.barkeep.node;
+            sayTo('barkeep', 'hello');
             // Next to the bar, within two of her
             put(free(bar).find(([x, y]) => hc.hexDist({x, y}, bess) <= 2));
             g.selectedId = c.id;
             hc.view.draw();
-            out.near = [!!g.shopOf(c, hc.personae.get('barkeep')), g.playerTalk(c, bess).options.map(o => o.say)];
+            g.playerTalk(c, bess);
+            out.by = [!!g.shopOf(c, hc.personae.get('barkeep')), ways('barkeep')];
             done(out);
         })));
-        expect(r).toMatchObject({bars:1, boards:0, who:['Bess', true], buys:['food', 'drink'], food:true, drink:true});
-        expect(r.far).toEqual([['What\'s to eat and drink?', 'Who\'s looking for work?'], {close:false, over:false, open:null}, 'It\'s all on the bar. Come up to it and see.']);
-        expect(r.about).toEqual([6, expect.stringMatching(/^A hunter\./)]);
-        expect(r.near).toEqual([true, ['What\'s to eat and drink?', 'Who\'s looking for work?']]);
+        expect(r).toMatchObject({bars:1, boards:0, near:true, buys:['food', 'drink'], food:true, drink:true});
+        expect(r.far).toEqual([['step_up', 'work'], {close:false, over:false, open:null}, 'step_up']);
+        expect(r.about).toBe('about_dirk');
+        expect(r.by).toEqual([true, ['shop', 'work']]);
         // Asked from there: the conversation closes, and the Inventory opens at the bar
         await page.evaluate(() => hc.app.stepInto(core, bess.x, bess.y));
-        await page.locator('[data-say]').filter({visible:true, hasText:'What\'s to eat and drink?'}).click();
+        await (await sayBtn(page, 'barkeep', 'shop')).click();
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
         await expect(sheetTab(page, 'inventory')).toBeVisible();
         await expect(page.getByText(/^Bar/).filter({visible:true}).first()).toBeVisible();
@@ -601,25 +601,34 @@ test.describe(OWN, () => {
                 }
             }
             done({
-                zem:[zem.name, hc.hexDist(c, zem), room.has(g.key(zem.x, zem.y))], room:room.size,
+                zem:[hc.hexDist(c, zem), room.has(g.key(zem.x, zem.y))], room:room.size,
                 inRoom:[...g.pieces.values()].filter(p => room.has(g.key(p.x, p.y))).length,
                 south:store.y < c.y && Math.abs(store.x + store.y / 2 - c.x - c.y / 2) <= 3 && hc.hexDist(c, store) <= 6,
                 path:g.gameMap.corePath,
-                prompts:g.prompts.map(p => p.kind + ':' + (p.title ?? p.person)), titles:g.questTitles(),
+                prompts:g.prompts.map(p => p.person ?? p.kind), quests:g.activeQuests().map(q => q.id),
                 // (Your lantern: not on you, but lying in a corner of the room, with its oil)
                 lantern:[g.countOf(c, 'lantern'), ...(at => [room.has(g.key(at.x, at.y)), hc.hexDist(at, c),
                     (g.groundAt(at.x, at.y)?.inventory.items ?? []).map(it => [it.kind, g.countOf(it, 'oil') > 0])])(g.gameMap.placeOf('lantern'))]
             });
         })));
         expect(r).toEqual({
-            zem:['Zem', 1, true], room:6, inRoom:2, south:true, path:[[-2, 5]], prompts:['message:Waking', 'talk:zem'],
-            titles:['Hear the old man out'], lantern:[0, true, 2, [['lantern', true]]]
+            zem:[1, true], room:6, inRoom:2, south:true, path:[[-2, 5]], prompts:['message', 'zem'],
+            quests:['awake'], lantern:[0, true, 2, [['lantern', true]]]
         });
+        // (He's said what he has at that node, and it's there to be read)
+        const spoke = async node => {
+            const [name, at, text] = await page.evaluate(() => [hc.personae.get('zem').name, hc.app.game.talks.zem.node, lastSaid('zem')]);
+            expect(at).toBe(node);
+            await expect(page.getByText(name + ': ' + text, {exact:true}).filter({visible:true})).toBeVisible();
+        };
         // The message, then the conversation (the tests' quick start doesn't show them by itself)
         await page.evaluate(() => hc.app.showPrompts());
-        await expect(page.getByText(/^You awake from a deep sleep/).filter({visible:true})).toBeVisible();
+        const {message} = readData('quests/start.json5', {real:true}).nodes.awake;
+        await expect(page.getByText(message.text, {exact:true}).filter({visible:true})).toBeVisible();
         await page.keyboard.press('Enter');
-        await expect(page.locator('[data-say]').filter({visible:true})).toHaveText(['1. Who are you?', '2. Where am I?']);
+        await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(2);
+        expect(await page.evaluate(() => ways('zem'))).toEqual(['who', 'where']);
+        await spoke('wakes');
         // (Enter again doesn't close it, with something to say)
         await page.keyboard.press('Enter');
         // By the keyboard: Tab to what's to be said, and Enter says it, but doesn't then close it
@@ -627,35 +636,33 @@ test.describe(OWN, () => {
         await page.keyboard.press('Tab');
         await page.keyboard.press('Tab');
         await page.keyboard.press('Enter');
-        await expect(page.getByText(/^Zem: The town, we call it/).filter({visible:true})).toBeVisible();
+        await spoke('where');
         await page.keyboard.press('Enter');
         expect(problems.pageErrors).toEqual([]);
-        for (const say of ['And who are you?', 'What do you want of me?', 'I\'ll find it.']) {
-            await page.locator('[data-say]').filter({hasText:say}).click();
-        }
-        // (Where it is, and the lantern: there to be read, till it's closed)
-        await expect(page.getByText(/^Zem: North-west of the square.*take the lantern/).filter({visible:true})).toBeVisible();
-        await expect(page.locator('[data-say]').filter({visible:true})).toHaveText([
-            '1. Where\'s the cave again?', /^2\. Could you spare something for the road\? \(Influence, \d+%\)$/
-        ]);
+        for (const way of ['who', 'ask', 'sent']) await (await sayBtn(page, 'zem', way)).click();
+        // (Where it is, and the lantern, which he's said on the way to where he's silent: there
+        // to be read, till it's closed)
+        await spoke('away');
+        expect(await page.evaluate(() => [lastSaid('zem') === hc.app.game.questText(hc.personae.get('zem').nodes.get('sent').says), ways('zem')]))
+            .toEqual([true, ['sent', 'influence']]);
+        await expect(await sayBtn(page, 'zem', 'influence')).toHaveText(new RegExp(`\\(${readName('skills.json5', 'skills', 'influence')}, \\d+%\\)$`));
         await page.keyboard.press('Escape');
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
-        expect(await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => e.why)]))
-            .toEqual([['Find the cave north of town'], ['Zem, an elder of the town, asked you to find the cave.', '']]);
-        await expect(page.getByText(T('log-quest', 'Find the cave north of town'))).toBeVisible();
+        const [titles, log] = await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => [e.node, !!e.why])]);
+        expect(log).toEqual([['awake', true], ['find_cave', false]]);
+        await expect(page.getByText(T('log-quest', titles[0]))).toBeVisible();
     });
     
     test('sent off to find the cave, you can ask Zem for something for the road (12-30): an Influence check, once; gold and bandages if it works', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done([0, 0.999].map(roll => {
             hc.app.startMap(m, 5, null);
-            const g = hc.app.game, c = g.getPlayerCore(), zem = g.personaPiece('zem'), options = () => g.talkView(c, zem).options.map(o => o.say),
-                say = text => g.playerSay(c, zem, g.talkView(c, zem).options.find(o => o.say === text).index),
-                had = () => [g.countOf(c, 'gold_coin'), g.countOf(c, 'bandage')], before = had();
+            const g = hc.app.game, c = g.getPlayerCore(), had = () => [g.countOf(c, 'gold_coin'), g.countOf(c, 'bandage')], before = had();
             g.combatRoll = () => roll;
-            g.playerTalk(c, zem);
-            for (const text of ['Where am I?', 'And who are you?', 'What do you want of me?', 'I\'ll find it.', 'Could you spare something for the road?']) say(text);
-            return [had().map((n, i) => n - before[i]), options(), g.talks.zem.node, g.talks.zem.been.who];
+            g.playerTalk(c, g.personaPiece('zem'));
+            for (const way of ['where', 'who', 'ask', 'sent', 'influence']) sayTo('zem', way);
+            return [had().map((n, i) => n - before[i]), ways('zem'), g.talks.zem.node, g.talks.zem.been.who];
         })))));
-        expect(r).toEqual([[[15, 2], ['Where\'s the cave again?'], 'away', 1], [[0, 0], ['Where\'s the cave again?'], 'away', 1]]);
+        const {gold, give:[bandages]} = readData('people/zem.json5', {real:true}).nodes.away.exits.find(e => e.check).pass;
+        expect(r).toEqual([[[gold, bandages.count], ['sent'], 'away', 1], [[0, 0], ['sent'], 'away', 1]]);
     });
 });

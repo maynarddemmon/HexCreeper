@@ -346,10 +346,9 @@ test.describe('the game\'s own quests', () => {
         expect(await state(page)).toMatchObject({titles:[], log:[], said:[]});
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);
-            const g = hc.app.game, out = {start:g.questTitles()},
-                c = g.getPlayerCore(),
-                xp = c.xp,
+            const g = hc.app.game, c = g.getPlayerCore(), xp = c.xp,
                 mouth = g.gameMap.bridges.byId.get('cave_mouth'),
+                at = () => g.activeQuests().map(q => q.id),
                 // Your character on open ground n hexes from the cave mouth
                 stand = n => {
                     const to = hc.hex.disk(mouth.cells[0].x, mouth.cells[0].y, n + 1).find(({x, y}) =>
@@ -358,30 +357,29 @@ test.describe('the game\'s own quests', () => {
                     [c.x, c.y] = [to.x, to.y];
                     g.placed(c);
                     g.settleQuests();
-                    return g.questTitles();
-                };
+                    return at();
+                },
+                out = {start:at()};
             // (What's said to Zem sets these: see talks.spec.mjs)
             g.scratch.zem_asked = true;
             g.settleQuests();
-            out.asked = [g.questTitles(), g.activeQuests()[0].text];
-            // Seen from further off it isn't found: from within 5 hexes it is
+            out.asked = [at(), g.activeQuests().map(q => !!q.title && !!q.text)];
+            // Seen from a way off it isn't found: it is once your character's close
             mouth.cells.forEach(q => g.gameMap.seenCells.add(g.key(q.x, q.y)));
-            out.off = stand(6);
-            out.near = [stand(5), c.xp > xp];
+            out.off = stand(12);
+            for (let n = 11; n && at()[0] === 'find_cave'; n--) stand(n);
+            out.near = [at(), c.xp > xp];
             g.scratch.zem_told = true;
             g.settleQuests();
-            out.told = [g.questTitles(), g.questLog.map(e => [e.node, e.why])];
+            out.told = [at(), g.questLog.map(e => [e.node, !!e.why])];
             done(out);
         })));
-        expect(r.start).toEqual(['Hear the old man out']);
-        expect(r.asked[0]).toEqual(['Find the cave north of town']);
-        expect(r.asked[1]).toMatch(/Far north of town/);
-        expect(r.off).toEqual(['Find the cave north of town']);
-        expect(r.near).toEqual([['Tell Zem what you found'], true]);
-        expect(r.told).toEqual([['Find the altar in the Upper Caverns'], [
-            ['awake', 'Zem, an elder of the town, asked you to find the cave.'], ['find_cave', 'You found the cave mouth.'],
-            ['report_to_zem', 'Zem told you of a temple under the mountains.'], ['find_altar', '']
-        ]]);
+        expect(r.start).toEqual(['awake']);
+        expect(r.asked).toEqual([['find_cave'], [true]]);
+        expect(r.off).toEqual(['find_cave']);
+        expect(r.near).toEqual([['report_to_zem'], true]);
+        // (Why each was left, but the last)
+        expect(r.told).toEqual([['find_altar'], [['awake', true], ['find_cave', true], ['report_to_zem', true], ['find_altar', false]]]);
     });
     
     test('the altar in the Upper Caverns: found once it\'s seen, then to sanctify, the blood on it counted, and done once it\'s sanctified', async ({page}) => {
@@ -389,11 +387,13 @@ test.describe('the game\'s own quests', () => {
             hc.app.startMap(m, 1, null);
             const g = hc.app.game, map = g.gameMap, cells = map.mapCells, c = g.getPlayerCore(),
                 altar = map.tileGenerator.placeOf('temple/altar'), f = map.fixtures.get(g.key(altar.x, altar.y)),
-                out = {};
+                at = () => g.activeQuests().map(q => q.id), out = {},
+                // What there is to do, as it's told: [whether it says n mL are on it, whether it's done]
+                told = n => g.activeQuests()[0].objectives.map(o => [new RegExp(`\\b${n}\\b`).test(o.name), o.done]);
             // (As if come down from the town)
             g._reachQuest('find_altar', g.questScope());
             g.settleQuests();
-            out.before = g.questTitles();
+            out.before = at();
             // The core onto the dais, beside the altar: it sees it
             const [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [altar.x + dx, altar.y + dy]).find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
             map.board.delete(g.key(c.x, c.y));
@@ -401,7 +401,7 @@ test.describe('the game\'s own quests', () => {
             g.placed(c);
             g.piecesMoved();
             g.settleQuests();
-            out.found = g.activeQuests().map(q => [q.title, q.objectives]);
+            out.found = [at(), told(0)];
             // A vial of blood poured over it, 30 mL; then a rag of 50 more wrung out
             Object.assign(map.rules, {apPool:'10', pourCost:'0.5', wringCost:'0.5'});
             c.ap = g.apMax(c);
@@ -409,20 +409,16 @@ test.describe('the game\'s own quests', () => {
             g.addItem(c, vial, true);
             g.addItem(vial, g.makeLiquid('blood', 30));
             g.playerPour(c, vial.id, altar.x, altar.y);
-            out.part = [g.activeQuests()[0].objectives[0], !!f.state.sanctified];
+            out.part = [told(30), !!f.state.sanctified];
             rag.soaked = {blood:50};
             g.addItem(c, rag, true);
             g.playerWring(c, rag.id, {x:altar.x, y:altar.y});
-            out.done = [g.questTitles(), !!f.state.sanctified, g.questLog.map(e => [e.node, e.why])];
+            out.done = [at(), !!f.state.sanctified, g.questLog.map(e => [e.node, !!e.why])];
             done(out);
         })));
-        expect(r.before).toEqual(['Find the altar in the Upper Caverns']);
-        expect(r.found).toEqual([['Sanctify the altar in the Upper Caverns', [{name:'Blood on the altar: 0/50 mL', done:false}]]]);
-        expect(r.part).toEqual([{name:'Blood on the altar: 30/50 mL', done:false}, false]);
-        expect(r.done).toEqual([[], true, [
-            ['find_altar', 'You found the temple\'s altar.'],
-            ['sanctify_altar', 'The altar took the blood: it\'s sanctified.'],
-            ['altar_sanctified', '']
-        ]]);
+        expect(r.before).toEqual(['find_altar']);
+        expect(r.found).toEqual([['sanctify_altar'], [[true, false]]]);
+        expect(r.part).toEqual([[[true, false]], false]);
+        expect(r.done).toEqual([[], true, [['find_altar', true], ['sanctify_altar', true], ['altar_sanctified', false]]]);
     });
 });

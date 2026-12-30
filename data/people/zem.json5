@@ -52,9 +52,12 @@
 			"exits":[
 				{"when":"quests.report_to_zem.active", "to":"back"},
 				{"say":"Where's the cave again?", "to":"sent"},
-				{"say":"Could you spare something for the road?", "shown":"!been('spares') && !been('spares_nothing')",
+				{
+					"say":"Could you spare something for the road?",
+					"shown":"!been('spares') && !been('spares_nothing')",
 					"check":{"skill":"influence", "difficulty":10},
-					"pass":{"to":"spares", "gold":15, "give":[{"kind":"bandage", "count":2}]}, "fail":"spares_nothing"}
+					"pass":{"to":"spares", "gold":15, "give":[{"kind":"bandage", "count":2}]}, "fail":"spares_nothing"
+				}
 			]
 		},
 		"spares":{

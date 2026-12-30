@@ -308,6 +308,34 @@ const withPlace = page => page.evaluate(() => {
     };
 });
 
+/*  What's said in the game's own conversations is the data's to change, so its tests go by
+    where a thing said leads, not by its words. In the page: ways(id), all your character can
+    say to person id (see Talks.js), each by what it does ('hire', 'persuade', 'part'), what it
+    opens ('shop', 'work'), the skill it's a check of, or else the node it leads to;
+    wayTo(id, way), that one, as talkView gives it; sayTo(id, way), it's said (what playerSay
+    returns); and lastSaid(id), the last thing said in that conversation. */
+const withTalk = page => page.evaluate(() => {
+    const game = () => hc.app.game,
+        options = id => {
+            const {exits} = hc.personae.get(id).nodes.get(game().talks[id].node);
+            return game().talkView(game().getPlayerCore(), game().personaPiece(id)).options.map(o => {
+                const {do:does, open, check, to} = exits[o.index];
+                return {...o, way:does ?? open ?? check?.skill ?? to};
+            });
+        };
+    Object.assign(window, {
+        ways:id => options(id).map(o => o.way),
+        wayTo:(id, way) => options(id).find(o => o.way === way),
+        sayTo:(id, way) => game().playerSay(game().getPlayerCore(), game().personaPiece(id), window.wayTo(id, way).index),
+        lastSaid:id => game().talks[id].transcript.at(-1).text
+    });
+});
+
+/*  The button for what your character can say to person id that goes that way (see withTalk),
+    in the conversation that's open. */
+export const sayBtn = async (page, id, way) =>
+    page.locator(`[data-say="${await page.evaluate(([id, way]) => window.wayTo(id, way).index, [id, way])}"]`).filter({visible:true});
+
 export const waitForGame = async page => {
     const isReady = () => window.hc?.app?.ready && window.hc.app.game.getPlayerCore() != null,
         start = button(page, START),
@@ -327,6 +355,7 @@ export const waitForGame = async page => {
         await page.waitForFunction(isReady, null, {polling:'raf', timeout:50}).catch(() => {});
     }
     await withPlace(page);
+    await withTalk(page);
 };
 
 /*  No animation, and what's left of it (a beat a turn for Go to, Explore, Rest and
