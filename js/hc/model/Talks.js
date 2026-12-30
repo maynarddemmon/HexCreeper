@@ -2,20 +2,23 @@
     claude/dialog-quests-plan.md in the project). Each such person is a file of their own,
     data/people/<id>.json5, listed in init.json5's "people" (see Maps.js):
         {name, species, background, level, at:{map, place or fixture, within}, hire:{level},
-        like, scratch:{name:value}, start, nodes:{id:node}}
+        wanders:{fixture, within}, like, scratch:{name:value}, start, nodes:{id:node}}
     who they are; where they stand: at a place of a map's (see GameMap.placeOf), or by the
     first fixture of a kind it has (or of the first of several kinds), and with within, anywhere that many hexes from there, in
     the same room; for one to hire (see Recruits.js), how their level stands to yours (their
-    own level is then only what they'd be at level 1); a scratch space of their own; and
+    own level is then only what they'd be at level 1); for one who wanders (see Wander.js),
+    how far from the first fixture of a kind (or of the first of several) their map has; a
+    scratch space of their own; and
     what they say: a directed graph of nodes, as the quests' is (see
     Quests.js), with one pointer in it. A conversation shows the node pointed at: what's been
     said, and what you can say now. The pointer stays where it is between conversations, so
     what's been told isn't told again unless an exit leads back to it.
     
     like names a template: a file with "template":true, which is nobody, only scratch and
-    nodes for others to start from (those for hire share what's said to take one on). A
-    person like one has its scratch entries and nodes, with their own over them: a node of
-    the same id has the template's says and exits unless it gives its own.
+    nodes for others to start from (those for hire share what's said to take one on), and
+    maybe wanders. A person like one has its scratch entries and nodes, with their own over
+    them: a node of the same id has the template's says and exits unless it gives its own;
+    and wanders as it does, unless they've their own (null: they don't).
     
     A node:
         says    what they say as the pointer gets there: text (see Quests.js).
@@ -89,12 +92,13 @@
                 // (As the template it's like, with its own over it: see above)
                 const tpl = isObj(own) && own.like !== undefined ? templates[own.like] : null,
                     data = !tpl ? own : {
-                        start:tpl.start, ...own,
+                        start:tpl.start, wanders:tpl.wanders, ...own,
                         scratch:{...tpl.scratch, ...own.scratch},
                         nodes:Object.fromEntries(Object.entries({...tpl.nodes, ...own.nodes})
                             .map(([nid, node]) => [nid, isObj(node) && isObj(tpl.nodes?.[nid]) ? {...tpl.nodes[nid], ...node} : node]))
                     },
-                    {name, species, background, level, at, start, hire = null} = isObj(data) ? data : {},
+                    {name, species, background, level, at, start, hire = null, wanders = null} = isObj(data) ? data : {},
+                    roams = wanders?.fixture === undefined ? [] : [wanders.fixture].flat(),
                     // (The kinds of fixture they stand by: the first the map has)
                     fixtures = at?.fixture === undefined ? [] : [at.fixture].flat(),
                     scratch = {};
@@ -106,9 +110,11 @@
                     !isObj(at) || !text(at.map) || text(at.place) === (fixtures.length > 0) || !fixtures.every(text) ||
                     !(at.within === undefined || (Number.isInteger(at.within) && at.within >= 1)) ||
                     !(hire === null || (isObj(hire) && Number.isInteger(hire.level) && Math.abs(hire.level) <= 3)) ||
+                    !(wanders === null || (isObj(wanders) && roams.length > 0 && roams.every(text) &&
+                        Number.isInteger(wanders.within) && wanders.within >= 1)) ||
                     !isObj(data.nodes) || !Object.hasOwn(data.nodes, start)) {
                     problems.push(id + ' should be {name, species, background, level, at:{map, place or fixture, within},' +
-                        ' hire:{level: -3 to 3}, start (a node\'s id), nodes}: left out');
+                        ' hire:{level: -3 to 3}, wanders:{fixture, within}, start (a node\'s id), nodes}: left out');
                     continue;
                 }
                 for (const [key, value] of Object.entries(isObj(data.scratch) ? data.scratch : {})) {
@@ -175,7 +181,8 @@
                 made.set(id, {
                     id, name, species, background, level, scratch, start, nodes,
                     at:{map:at.map, place:at.place ?? null, fixtures, within:at.within ?? 0},
-                    hire:hire && {level:hire.level}
+                    hire:hire && {level:hire.level},
+                    wanders:wanders && {fixtures:roams, within:wanders.within}
                 });
             }
             personae = made;
@@ -222,17 +229,22 @@
             this.scaleHirelings();
         },
         
-        /** @private Where person who (as defined) stands (see above: their at), [x, y], if
-            its map's in play, the place or fixture's there, and there's room; else null. */
+        /** @private What person who (as defined) stands at or by (see above: their at), the
+            place or fixture, {x, y}, if its map's in play and has it; else null. */
+        _personaAt: function(who) {
+            const {at} = who, m = this.maps.get(at.map),
+                all = m && at.place === null ? [...m.own(m.fixtures)] : [];
+            return !m ? null : (at.place !== null ? m.placeOf(at.place) :
+                at.fixtures.map(kind => all.find(f => f.subtype === kind)).find(Boolean)) ?? null;
+        },
+        
+        /** @private Where person who (as defined) stands (see _personaAt), [x, y], if
+            there's room; else null. */
         _personaSpot: function(who) {
-            const {at, id} = who, m = this.maps.get(at.map);
-            return !m ? null : this.withMap(m, () => {
-                const all = at.place === null ? [...m.own(m.fixtures)] : [],
-                    c = at.place !== null ? m.placeOf(at.place) :
-                        at.fixtures.map(kind => all.find(f => f.subtype === kind)).find(Boolean);
-                return !c ? null : at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
-                    this.pieceAt(c.x, c.y) ? null : [c.x, c.y];
-            });
+            const {at, id} = who, c = this._personaAt(who);
+            return !c ? null : this.withMap(this.maps.get(at.map), () =>
+                at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
+                    this.pieceAt(c.x, c.y) ? null : [c.x, c.y]);
         },
         
         /*  The shop person who (as defined) stands by (a fixture of one of their kinds that's

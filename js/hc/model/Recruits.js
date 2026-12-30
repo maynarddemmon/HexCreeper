@@ -234,6 +234,7 @@
             const {n} = this.forHireOf(q);
             n.joined = true;
             Object.assign(q, {owner:'player', parentId:p.id, ap:0, attitude:n.attitude});
+            delete q.goingTo; // (wherever they were walking to: see Wander.js)
             this.settleCarried(q); // (see Equipment.js)
             this.followersJoined++;
             this.recomputeRanks();

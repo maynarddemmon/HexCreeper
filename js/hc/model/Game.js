@@ -29,6 +29,7 @@
         Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
         Quests.js     the graph of what you're doing, and its pointers
         Talks.js      conversations with people who have something to say
+        Wander.js     people who walk about
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
     The map's tiles, enemies and enemy turns come from its components (its generators,
@@ -77,7 +78,7 @@
             pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
-            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
+            pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Wander, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
             pkg.Traits, pkg.TraitPoints, pkg.Dolls
         ],
@@ -904,6 +905,7 @@
                 this.autoEat();
                 this.autoCollect();
                 this.settleKeepers(); // (the smith: see Keepers.js)
+                this.wander(); // (people who do: see Wander.js)
             });
             this.settlePersonae(); // (see Talks.js)
             this.settleQuests(); // (the game's, not a map's: see Quests.js)

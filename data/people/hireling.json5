@@ -4,6 +4,9 @@
 // persuading are Recruits.js's: the exits' "do". Claude's draft.
 {
 	"template":true,
+	// (Maynard, 12-29: "let them wander within about 20 hexes of the fire in the town square";
+	// see js/hc/model/Wander.js)
+	"wanders":{"fixture":"fire_pit", "within":20},
 	"start":"meet",
 	"nodes":{
 		"meet":{

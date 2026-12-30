@@ -116,7 +116,8 @@
         tracksAfter: function() {this.tracksFrom = Math.max(0, ...this.trackEnds.values());},
         
         // Piece p moved from one cell to another (by a jump, or a step). Nothing to animate
-        // with animation off, or for an enemy that's out of your sight before and after.
+        // with animation off, or for an enemy, or a person (see Wander.js), that's out of
+        // your sight before and after.
         // Through a bridge, it moves out of the twin's face: from where it was, as seen
         // from where it goes. Knocked back by what a missile brings, it goes once that's
         // landed (see flight).
@@ -126,7 +127,7 @@
                 way = this.world.bridges.byId.size ? this.wayTo({x:to[0], y:to[1]}, {x:from[0], y:from[1]}) : null,
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
-            if (ANIM.on && !this.offView && (p.owner !== 'enemy' || !this.isLurking(p) && (this.inSight(...from) || this.inSight(...to)))) {
+            if (ANIM.on && !this.offView && (p.owner === 'player' || !this.isLurking(p) && (this.inSight(...from) || this.inSight(...to)))) {
                 // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
                 this.motions.push({
                     id:p.id, from:start, to, jump, t0:this.actionStart() + this.fxDelay, dur,

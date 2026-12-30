@@ -407,6 +407,12 @@
                 // LocalizedSpawnGenerator.js)
                 if (!isNum(piece.eaten)) delete piece.eaten;
                 if (!pkg.isObj(piece.from) || ![piece.from.x, piece.from.y].every(Number.isInteger)) delete piece.from; else piece.from = {...piece.from};
+                // (Where one who wanders is walking to: see Wander.js)
+                if (Array.isArray(piece.goingTo) && piece.goingTo.length === 2 && piece.goingTo.every(Number.isInteger)) {
+                    piece.goingTo = [...piece.goingTo];
+                } else {
+                    delete piece.goingTo;
+                }
                 if (Array.isArray(piece.heard)) piece.heard = [...piece.heard]; else delete piece.heard; // (see Needs.stirred)
                 if (!pkg.ORDERS.includes(piece.order)) delete piece.order; // (see AutoFight.js)
                 if (!pkg.PARENT_DEATHS.includes(piece.parentDeath)) delete piece.parentDeath;

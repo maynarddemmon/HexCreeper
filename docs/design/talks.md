@@ -5,6 +5,7 @@
   - `at`: where they stand: `{map, place}`, a place of a map's, or `{map, fixture}`, by the first fixture of that kind it has; with `within`, anywhere that many hexes from there in the same room (the floor walked to from it, up to a door: `Recruits._spots`, `_spotFor`). They're put there once the map's in play (`settlePersonae`: as a game starts or loads, and as each turn ends), if there's room.
   - `at`: `{map, place or fixture, within}`: at a place of the map's, or by the first fixture of a kind it has. `fixture` can list kinds, for the first the map has (the barkeep's bar, or in a game saved before it, the board).
   - `hire`: `{level}`, for one to hire: see [Followers](followers.md).
+  - `wanders`: `{fixture, within}`, for one who walks about, no further than `within` hexes from the first fixture of that kind (or the first of several kinds) their map has: see [People](people.md). A template's goes for those like it, unless they have their own (`null`: they stay put).
   - `like`: a template's id. A file with `"template":true` is nobody, only scratch and nodes for others to start from; one like it has those, with its own over them (a node of the same id keeps the template's `says` and `exits` unless it gives its own). Those for hire are all like `hireling`.
   - `scratch`: entries of their own, each with the value it starts as (Maynard: "a per NPC scratch space").
   - `start`: the node their pointer starts at, the first time they're talked to.

@@ -96,7 +96,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | `js/hc/model/` | The game itself. `Game.js` (state, pieces and the turn) includes a module for each of its parts, each with a comment at its top saying what it does. Among them: |
 | | *Moving and seeing:* `Grid.js` (hex geometry), `Terrain.js`, `Movement.js`, `Vaulting.js` (with a pole), `Sight.js`, `Navigation.js` (routes for Go to and Explore), `Bridges.js` and `Teleporters.js` (ways between maps), `Swimming.js`, `Prone.js`, `Knockback.js`, `Daytime.js` (the time of day, and its light) |
 | | *Characters:* `Characters.js`, `Traits.js`, `Skills.js`, `SkillUses.js`, `Needs.js` (thirst, hunger, fatigue), `Vitals.js` (HP and wounds), `Effects.js` |
-| | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js` |
+| | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js`, `Wander.js` (people who walk about) |
 | | *Fighting:* `Combat.js`, `Attacks.js` (reach, throws and shots), `Damage.js`, `Harms.js` |
 | | *Things:* `ItemKinds.js` (what each kind of item has), `Items.js`, `Equipment.js`, `Reach.js` (what's in reach, taking and giving), `Collect.js` (auto-collect), `AutoEat.js`, `Trade.js`, `Durability.js`, `Repair.js`, `Decayable.js`, `Cooking.js`, `Recipes.js` |
 | | *The world:* `Liquids.js`, `Flow.js`, `Gases.js`, `Fires.js`, `Heat.js`, `Winds.js`, `Gusts.js`, `Prayer.js` (gods and altars), `Quests.js` (the graph of what you're doing), `Talks.js` (conversations) |
