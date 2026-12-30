@@ -6,6 +6,7 @@
         MAPS_DIR = DATA_BASE_DIR + 'gamemap/',
         LAYOUTS_DIR = DATA_BASE_DIR + 'layouts/',
         QUESTS_DIR = DATA_BASE_DIR + 'quests/',
+        PEOPLE_DIR = DATA_BASE_DIR + 'people/',
         
         /*  A map file's "tileGenerator", "spawnGenerator" or "enemyAI", {type, ...attrs},
             made usable: {type, attrs}, its attrs cleaned (see MapComponent.cleanAttrs).
@@ -123,6 +124,30 @@
                 }
             });
         };
+    
+    /*  Loads the files init.json5 (data) lists under name (a list of ids: lower case
+        letters, digits and _), each dir + id + '.json5'. Calls back with {id:its data}: one
+        that couldn't be loaded is left out, with a warning. */
+    const loadListed = (data, name, dir, callback) => {
+        const listed = data[name],
+            ids = Array.isArray(listed) ? listed.filter(id => typeof id === 'string' && /^[a-z0-9_]+$/.test(id)) : [],
+            files = {};
+        if (listed !== undefined && ids.length !== listed?.length) {
+            console.warn('init.json5:', name, 'should be a list of ids (lower case letters, digits and _): the rest are left out');
+        }
+        let left = ids.length;
+        if (!left) callback(files);
+        for (const id of ids) {
+            loadJSON5(dir + id + '.json5', file => {
+                if (file) {
+                    files[id] = file;
+                } else {
+                    console.warn(dir + id + '.json5 couldn\'t be loaded: left out');
+                }
+                if (--left === 0) callback(files);
+            });
+        }
+    };
     
     let index = null; // init.json5 and what it includes, once loaded
     const loaded = new Map(), // map id -> map, once loaded
@@ -244,30 +269,18 @@
                         
                         pkg.checkData(data); // (whether all that they name is there: see DataCheck.js)
                         
-                        // The quests' graph (see Quests.js), each file listed its own,
-                        // data/quests/<id>.json5: all of them, before anything's played
-                        const ids = Array.isArray(data.quests) ? data.quests.filter(id => typeof id === 'string' && /^[a-z0-9_]+$/.test(id)) : [],
-                            files = {};
-                        if (data.quests !== undefined && ids.length !== data.quests?.length) {
-                            console.warn('init.json5: quests should be a list of ids (lower case letters, digits and _): the rest are left out');
-                        }
-                        let left = ids.length;
-                        const defined = () => {
-                            say('Quests', pkg.quests.define(files));
-                            index = data;
-                            callback(index);
-                        };
-                        if (!left) defined();
-                        for (const id of ids) {
-                            loadJSON5(QUESTS_DIR + id + '.json5', file => {
-                                if (file) {
-                                    files[id] = file;
-                                } else {
-                                    console.warn('Quests: data/quests/' + id + '.json5 couldn\'t be loaded: left out');
-                                }
-                                if (--left === 0) defined();
+                        // The quests' graph (see Quests.js) and the people with something to
+                        // say (see Talks.js: after it, which their conditions read), each file
+                        // listed its own, data/quests/<id>.json5 and data/people/<id>.json5:
+                        // all of them, before anything's played
+                        loadListed(data, 'quests', QUESTS_DIR, quests => {
+                            say('Quests', pkg.quests.define(quests));
+                            loadListed(data, 'people', PEOPLE_DIR, people => {
+                                say('People', pkg.personae.define(people));
+                                index = data;
+                                callback(index);
                             });
-                        }
+                        });
                         return;
                     }
                     callback(index);

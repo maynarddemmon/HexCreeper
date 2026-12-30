@@ -5,8 +5,9 @@
   - `title`: what it's called. One with no title is never shown or logged: somewhere to wait, or to split and join at.
   - `text`: what it's about.
   - `objectives`: `[{name, done}]`, things to do there, each shown as done or not (`done` is a condition). They're only shown; its exits say when it's left.
-  - `exits`: `[{when, to, log, xp, set}]`, the ways on, tried in order: the first whose `when` holds is taken, as soon as it does. Without a `when`, a node with objectives is left once they're all done. `to` is a node's id or a list of them: with several the pointer splits, with none (`[]`) it's gone. `log` is why it was left, for the quest log and the combat log. `xp` and `set` as the node's. **A node with no exits is the end of a thread** (Maynard, 12-29: it needn't say so): a pointer reaching it is done with at once, and it's in the log. One to stay at for good has an exit that never opens, `{"when":"false"}`.
+  - `exits`: `[{when, to, log, xp, set}]`, the ways on, tried in order: the first whose `when` holds is taken, as soon as it does. Without a `when`, a node with objectives is left once they're all done. `to` is a node's id or a list of them: with several the pointer splits, with none (`[]`) it's gone. `log` is why it was left, for the quest log and the combat log. `xp`, `set`, `message` and `talk` as the node's. **A node with no exits is the end of a thread** (Maynard, 12-29: it needn't say so): a pointer reaching it is done with at once, and it's in the log. One to stay at for good has an exit that never opens, `{"when":"false"}`.
   - `xp`, `set`: what reaching it does: XP to your character, and scratch entries set, `{"scratch.<name>":expression}`, in order, each worked out once.
+  - `message`, `talk` (Maynard, 12-29: "start the game with a narrative message… then auto open the conversation dialog"): `message` is text, or `{title, text}`, shown in a dialog as the node's reached; `talk` is a person's id (see [Talks](talks.md)): your character's conversation with them opens, after any message, if they're near enough.
 - **Start**: a file's `start` lists the nodes a game begins at. A start node a saved game hasn't reached is started when it loads, so a thread added to the data reaches a game under way.
 - **Two pointers on one node are one**: a node is pointed at or it isn't, and reaching one that's active does nothing more.
 - **Scratch** (Maynard: "a shared scratch space that can hold booleans, numbers, strings"): somewhere for the data to keep state of its own. Each entry is declared, with the value it starts as, in any file's `"scratch"`. One set of names, so start each with what it's about. Conversations are to share it: that's how talking to somebody will move a pointer.
@@ -18,7 +19,7 @@
 | `scratch.<name>` | A scratch entry |
 | `quests.<id>.active`, `.done`, `.count` | A node: pointed at now; reached and since left; how many times it's been reached |
 | `party.size`, `party.level` | How many pieces are yours, and the highest level among them |
-| `pc.level` | Your character's level |
+| `pc.name`, `.level`, `.species`, `.background`, `.str`… | Your character: its name, level, species and first background (their ids), and stats |
 | `turn`, `day`, `gold`, `kills`, `piecesLost`, `followersJoined`, `goldFound` | The game's |
 | `on(map)` | Whether your character's on that map |
 | `seen(map, name)` | Whether you've seen what's named on a map: a level bridge or a teleporter by its id, or a place. Without fog, whatever's there |
@@ -34,6 +35,6 @@
   - **The info panel** lists the titles of the active nodes under the map's name, after "Quests" (`InfoPanel`'s `QuestBtn`s; titles only: Maynard). One clicked opens the Quests tab.
   - **The Quests tab** of the character sheet (Maynard; Q there, Shift+Q on the board, Quests in a piece's menu; `CharacterSheet._fillQuests`), the same whoever's selected: each active node with its text and its objectives, ✓ or ○; then the log, newest first, so you can see what led to what.
   - **The combat log** says a node reached that has a title (*New quest: …*) and why one was left (its exit's `log`).
-- **The first thread** (`data/quests/start.json5`): in the town, **Find the cave north of town** (Maynard's example; its words the town's old goal's), 25 XP once the cave mouth's seen; then **Find the altar in the Upper Caverns**, 25 XP; then **Sanctify the altar in the Upper Caverns**, with how much blood is on it, 50 XP. A game begun on another map has no quests.
+- **The first thread** (`data/quests/start.json5`): in the town, **Hear the old man out** (it shows *You awake from a deep sleep…*, then opens the conversation with Zem: see [Talks](talks.md)), till he's asked you (`scratch.zem_asked`); **Find the cave north of town** (Maynard's example; its words the town's old goal's), 25 XP once the cave mouth's seen; **Tell Zem what you found** (his "Report back to NPC X"), 25 XP once you have (`scratch.zem_told`); **Find the altar in the Upper Caverns**, 25 XP; then **Sanctify the altar in the Upper Caverns**, with how much blood is on it, 50 XP. A game begun on another map has no quests.
 - **The tests** play with no quests (`tests/helpers.mjs` serves an empty file for each), unless they ask for the real data; those of quests define their own graph (`hc.quests.define`).
-- **To come**: conversations (each person's own graph, in a file of their own, one pointer in it that stays put between talks; a Personae tab), which set scratch entries and so move these pointers; more for a condition to ask (named enemies killed, maps entered); gold and items as what a node gives.
+- **To come**: more for a condition to ask (named enemies killed, maps entered); gold and items as what a node gives.

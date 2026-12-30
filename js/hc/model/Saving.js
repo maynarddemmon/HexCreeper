@@ -89,6 +89,7 @@
                 followersJoined:this.followersJoined,
                 goldFound:this.goldFound,
                 quests:this.questsToObj(), // (see Quests.js)
+                talks:this.talksToObj(), // (see Talks.js)
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
                     skills:structuredClone(p.skills ?? {}), ...p.traitPoints ? {traitPoints:{...p.traitPoints}} : {}, wounds:structuredClone(p.wounds ?? []),
@@ -381,6 +382,7 @@
             this.followersJoined = isNum(o.followersJoined) ? o.followersJoined : 0; // (since 12-26)
             this.goldFound = o.goldFound;
             this.questsFromObj(o.quests); // (none, in a game saved before 12-29: as a new game's)
+            this.talksFromObj(o.talks);
             this.effects = [];
             this.pendingKills = [];
             this.pendingXp = new Map();
@@ -443,7 +445,9 @@
             // game saved before stepping through a bridge made them, see Movement.applyMoves)
             this.makeBridged();
             this.rebuildSchedule();
-            // (What the data has had added since it was saved is started: see Quests.js)
+            // (What the data has had added since it was saved is started: see Quests.js; and
+            // who it has, there: see Talks.js)
+            this.settlePersonae();
             this.settleQuests();
         },
         

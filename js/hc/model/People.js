@@ -2,6 +2,8 @@
     enemies (their owner's PERSON), standing about, to talk to: the adventurers for hire in the
     town's tavern (see Recruits.js), and who keeps a shop there (see Keepers.js).
     
+    Some have something of their own to say (see Talks.js).
+    
     Nobody fights them, and nothing happens to them, for now: they aren't among a map's
     mapPieces, which is what hazards, winds, needs, effects and the like go by, nor harmed in
     any other way (see Game.damage, Harms.dealHarm); a blow, a shot and the enemies pass them
@@ -9,7 +11,8 @@
 (pkg => {
     'use strict';
     
-    const PERSON = 'person';
+    const PERSON = 'person',
+        TALK_RANGE = 2; // how near one of yours must be to talk to somebody (Maynard, 12-29), in hexes
     
     pkg.People = new JS.Module('People', {
         /*  Whether p (a piece) is a person. */
@@ -27,11 +30,13 @@
             return q;
         },
         
-        /*  The person at (x, y), if piece p of yours is next to it and can reach it, to talk;
-            or null. */
+        /*  The person at (x, y), if piece p of yours is near enough to talk: next to them and
+            able to reach them, or within TALK_RANGE and seeing them (Maynard, 12-29: "you only
+            need to be within 2 hexes"); or null. */
         personAt: function(p, x, y) {
-            const q = p?.owner === 'player' && !this.over && this.adjacent(p, {x, y}) && this.inReach(p, x, y) ? this.pieceAt(x, y) : null;
-            return this.isPerson(q) ? q : null;
+            const q = p?.owner === 'player' && !this.over ? this.pieceAt(x, y) : null,
+                dist = this.isPerson(q) ? this.cellDist(p, q) : Infinity;
+            return (dist === 1 ? this.inReach(p, x, y) : dist <= TALK_RANGE && this.canSee(p, q)) ? q : null;
         }
     });
 })(hc);

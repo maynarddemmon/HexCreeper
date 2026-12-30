@@ -20,12 +20,16 @@
                     when (a condition) holds taken as soon as it does. Without a when, a node
                     with objectives is left once they're all done. to is a node's id, or a
                     list of them (the pointer splits; none, [], and it's gone), log text for
-                    the quest log, why it was left, and xp and set as the node's. A node with
+                    the quest log, why it was left, and xp, set, message and talk as the node's. A node with
                     no exits is the end of a thread (Maynard, 12-29: it needn't say so): a
                     pointer reaching it is done with at once. (One to stay at for good has an
                     exit that never opens, {"when":"false"}.)
         xp, set     what reaching it does: xp to your character, and scratch values set,
                     {"scratch.<name>":expression}, in order.
+        message     what reaching it shows, in a dialog: text, or {title, text} (Maynard,
+                    12-29: "start the game with a narrative message").
+        talk        a person's id (see Talks.js): reaching it opens a conversation with them,
+                    your character's, after any message.
     
     Scratch (Maynard: "a shared scratch space that can hold booleans, numbers, strings") is
     somewhere for the data to keep state of its own: each entry declared, with the value it
@@ -67,7 +71,7 @@
     const {isObj, XP_UNIT} = pkg,
         
         ID = /^[a-z0-9_]+$/,
-        SET_KEY = /^scratch\.([A-Za-z_]\w*)$/,
+        SET_KEY = /^(scratch|npc)\.([A-Za-z_]\w*)$/,
         SCRATCH_TYPES = ['boolean', 'number', 'string'], // what a scratch entry can be
         
         // How many times over the active nodes' exits are tried in one go (see settleQuests):
@@ -82,7 +86,7 @@
                 const mine = g.allPiecesOf('player');
                 return {size:mine.length, level:Math.max(0, ...mine.map(p => p.level ?? 0))};
             },
-            pc:g => ({level:g.getPlayerCore()?.level ?? 0}),
+            pc:g => pcOf(g.getPlayerCore()),
             turn:g => g.turn,
             day:g => pkg.dayOf(g.turn).day,
             gold:g => g.goldHeld(),
@@ -108,11 +112,76 @@
             max:(g, ...a) => Math.max(...a),
             abs:(g, a) => Math.abs(a)
         },
+        // A character, as an expression reads it (pc: yours, or in a conversation the one
+        // talking): its name, level, species and first background (their ids), and stats
+        pcOf = p => ({
+            name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
+            ...Object.fromEntries(pkg.STATS.map(s => [s, p?.stats?.[s] ?? 0]))
+        }),
         NAMES = Object.keys(VALUES),
         FUNCTION_NAMES = Object.keys(FUNCTIONS),
         // What a path may go on with after each of the names that are objects: any of a
         // node's, by its id (see pathProblem)
-        FIELDS = {party:['size', 'level'], pc:['level'], quests:['active', 'done', 'count']},
+        FIELDS = {
+            party:['size', 'level'], pc:['name', 'level', 'species', 'background', ...pkg.STATS],
+            quests:['active', 'done', 'count'], npc:['talks']
+        },
+        
+        /*  What compiles the data's conditions (expression), text (phrases) and what a node
+            or an exit does (effects), with what they read checked: scratch entries (declared:
+            {name:value}), nodes (hasNode(id)) and, in a conversation (see Talks.js), the
+            person's own scratch (npc: {name:value}; none, in the quests' graph). Each throws
+            an Error saying what's wrong. */
+        reader = (declared, hasNode, npc = null) => {
+            const names = npc ? [...NAMES, 'npc'] : NAMES,
+                stores = {scratch:declared, ...npc ? {npc} : {}},
+                known = path => {
+                    const [root, a, b, ...more] = path;
+                    if (root === 'scratch') return a !== undefined && b === undefined && Object.hasOwn(declared, a);
+                    if (root === 'npc') {
+                        return a !== undefined && b === undefined && (Object.hasOwn(npc, a) || FIELDS.npc.includes(a));
+                    }
+                    if (root === 'quests') return hasNode(a) && FIELDS.quests.includes(b) && !more.length;
+                    return FIELDS[root] ? FIELDS[root].includes(a) && b === undefined : a === undefined;
+                },
+                checked = fn => {
+                    const bad = fn.paths.find(path => !known(path));
+                    if (bad) throw new Error('nothing is called ' + bad.join('.'));
+                    return fn;
+                },
+                expression = src => checked(pkg.expr.compile(src, names, FUNCTION_NAMES)),
+                // Text (see above) as [{text(scope), shown(scope) or null}]
+                phrases = text => [text ?? []].flat().map(phrase => {
+                    const {text:words, shown, hidden} = isObj(phrase) ? phrase : {text:phrase};
+                    if (shown !== undefined && hidden !== undefined) throw new Error('a phrase has shown or hidden, not both');
+                    const when = shown ?? (hidden === undefined ? undefined : '!(' + hidden + ')');
+                    return {
+                        text:checked(pkg.expr.template(words, names, FUNCTION_NAMES)),
+                        shown:when === undefined ? null : expression(typeof when === 'boolean' ? String(when) : when)
+                    };
+                }),
+                // What reaching a node or taking an exit does: {xp, set:[[store, name,
+                // value(scope)]], message:{title, text} or null, talk: a person's id or null}
+                effects = ({xp = 0, set = {}, message = null, talk = null}) => {
+                    if (!(Number.isFinite(xp) && xp >= 0)) throw new Error('xp should be a number, 0 or more');
+                    if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
+                    if (!(talk === null || typeof talk === 'string')) throw new Error('talk should be a person\'s id');
+                    return {
+                        xp,
+                        set:Object.entries(set).map(([key, src]) => {
+                            const [, store, name] = SET_KEY.exec(key) ?? [];
+                            if (!stores[store] || !Object.hasOwn(stores[store], name)) {
+                                throw new Error(key + ' isn\'t a scratch entry that\'s declared');
+                            }
+                            return [store, name, expression(typeof src === 'string' ? src : JSON.stringify(src))];
+                        }),
+                        message:message === null ? null :
+                            {title:phrases(message?.title), text:phrases(isObj(message) ? message.text : message)},
+                        talk
+                    };
+                };
+            return {expression, phrases, effects};
+        },
         
         // The fixture at a place (see GameMap.placeOf) of a map in play, if any.
         fixtureAt = (g, map, place) => {
@@ -129,7 +198,7 @@
         scratch = {};       // name -> the value it starts as
     
     pkg.quests = {
-        NAMES, FUNCTION_NAMES,
+        NAMES, FUNCTION_NAMES, SCRATCH_TYPES, reader, pcOf,
         
         /*  Defines the graph from its files' data ({file id:data}: see above). Returns what's
             wrong with it, a list (said by Maps.js): a node with something wrong is left out,
@@ -166,41 +235,7 @@
                 if (data.start !== undefined) begin.push(...[data.start].flat().map(id => ({file, id})));
             }
             
-            // An expression, or text with expressions in it, compiled: what it reads must be there
-            const known = path => {
-                    const [root, a, b, ...more] = path;
-                    if (root === 'scratch') return a !== undefined && b === undefined && Object.hasOwn(declared, a);
-                    if (root === 'quests') return raw.has(a) && FIELDS.quests.includes(b) && !more.length;
-                    return FIELDS[root] ? FIELDS[root].includes(a) && b === undefined : a === undefined;
-                },
-                checked = fn => {
-                    const bad = fn.paths.find(path => !known(path));
-                    if (bad) throw new Error('nothing is called ' + bad.join('.'));
-                    return fn;
-                },
-                expression = src => checked(pkg.expr.compile(src, NAMES, FUNCTION_NAMES)),
-                // Text (see above) as [{text(scope), shown(scope) or null}]
-                phrases = text => [text ?? []].flat().map(phrase => {
-                    const {text:words, shown, hidden} = isObj(phrase) ? phrase : {text:phrase};
-                    if (shown !== undefined && hidden !== undefined) throw new Error('a phrase has shown or hidden, not both');
-                    const when = shown ?? (hidden === undefined ? undefined : '!(' + hidden + ')');
-                    return {
-                        text:checked(pkg.expr.template(words, NAMES, FUNCTION_NAMES)),
-                        shown:when === undefined ? null : expression(typeof when === 'boolean' ? String(when) : when)
-                    };
-                }),
-                // What reaching a node or taking an exit does: {xp, set:[[name, value(scope)]]}
-                effects = ({xp = 0, set = {}}) => {
-                    if (!(Number.isFinite(xp) && xp >= 0)) throw new Error('xp should be a number, 0 or more');
-                    if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
-                    return {xp, set:Object.entries(set).map(([key, src]) => {
-                        const name = SET_KEY.exec(key)?.[1];
-                        if (!name || !Object.hasOwn(declared, name)) {
-                            throw new Error(key + ' isn\'t a scratch entry that\'s declared');
-                        }
-                        return [name, expression(typeof src === 'string' ? src : JSON.stringify(src))];
-                    })};
-                };
+            const {expression, phrases, effects} = reader(declared, id => raw.has(id));
             
             const made = new Map();
             for (const [id, {file, node}] of raw) {
@@ -258,12 +293,16 @@
             this.scratch = pkg.quests.scratch();
             this.questNodes = Object.fromEntries(pkg.quests.ids().map(id => [id, fresh()]));
             this.questLog = [];
+            // What's to be shown since the view last looked: [{kind:'message', title, text}
+            // or {kind:'talk', person}], in order (see _questEffects; App.js shows them)
+            this.prompts = [];
         },
         
-        /*  What an expression of the quests' reads, of the game as it is (see Expr.js). */
-        questScope: function() {
+        /*  What an expression of the quests' reads, of the game as it is (see Expr.js); with
+            more ({name:value}: a conversation's npc and pc, see Talks.js), those first. */
+        questScope: function(more = {}) {
             return {
-                value:name => VALUES[name](this),
+                value:name => Object.hasOwn(more, name) ? more[name] : VALUES[name](this),
                 call:(name, args) => FUNCTIONS[name](this, ...args)
             };
         },
@@ -361,18 +400,24 @@
             this._questEffects(exit, scope);
         },
         
-        /** @private What reaching a node or taking an exit does (its xp and set: see above). */
-        _questEffects: function({xp, set}, scope) {
-            const core = this.getPlayerCore();
-            if (xp > 0 && core) this.gainXp(core, Math.round(xp * XP_UNIT));
-            for (const [name, value] of set) {
+        /** @private What reaching a node or taking an exit does (see reader's effects): its
+            xp, to piece to (your character, unless a conversation's: the one talking); its
+            set, into the scratch or a person's own (npc: a conversation's); a message, and
+            a conversation to open, for the view (see prompts). */
+        _questEffects: function({xp, set, message, talk}, scope, to = this.getPlayerCore(), npc = null) {
+            if (xp > 0 && to) this.gainXp(to, Math.round(xp * XP_UNIT));
+            for (const [store, name, value] of set) {
                 const v = value(scope);
                 if (SCRATCH_TYPES.includes(typeof v) && !Number.isNaN(v)) {
-                    this.scratch[name] = v;
+                    (store === 'npc' ? npc : this.scratch)[name] = v;
                 } else {
-                    console.warn('Quests: scratch.' + name, 'can\'t be set to', v);
+                    console.warn('Quests:', store + '.' + name, 'can\'t be set to', v);
                 }
             }
+            if (message) {
+                this.prompts.push({kind:'message', title:this.questText(message.title, scope), text:this.questText(message.text, scope)});
+            }
+            if (talk) this.prompts.push({kind:'talk', person:talk});
         },
         
         /*  The quests' state as plain data, for a save. */

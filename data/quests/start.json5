@@ -1,19 +1,39 @@
 // The first thread of the game's quests (see js/hc/model/Quests.js and
-// docs/design/quests.md): from the town to the Upper Caverns' altar. Maynard, 12-29: "Go
-// find the cave north of town", then "Go find the altar in the Upper Caverns"; the words
-// about the cave and the temple are the goals' those maps had (Maynard, 12-11 and 12-12).
+// docs/design/quests.md): waking in the town, the elder Zem's errand (see
+// data/people/zem.json5), and the Upper Caverns' altar. Maynard, 12-29: "Go find the cave
+// north of town", "Report back to NPC X", then "Go find the altar in the Upper Caverns";
+// the words about the cave and the temple are the goals' those maps had (Maynard, 12-11
+// and 12-12).
 {
+	// (Set by what's said to Zem)
+	"scratch":{"zem_asked":false, "zem_told":false},
 	"start":["begin"],
 	"nodes":{
 		// (Nothing to do till your character's in the town: a game begun on another map
 		// has no quests)
 		"begin":{
-			"exits":[{"when":"on('town')", "to":"find_cave"}]
+			"exits":[{"when":"on('town')", "to":"awake"}]
+		},
+		// (Maynard, 12-29: how the game starts, in the elder's house, and what he says)
+		"awake":{
+			"title":"Hear the old man out",
+			"text":"You woke in a house you don't know, with an old man watching you.",
+			"message":{
+				"title":"Waking",
+				"text":"You awake from a deep sleep, your head hurts and you can't remember how you arrived here. An old man stands here watching you intently. He speaks..."
+			},
+			"talk":"zem",
+			"exits":[{"when":"scratch.zem_asked", "to":"find_cave", "log":"Zem, an elder of the town, asked you to find the cave."}]
 		},
 		"find_cave":{
 			"title":"Find the cave north of town",
 			"text":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
-			"exits":[{"when":"seen('town', 'cave_mouth')", "to":"find_altar", "log":"You found the cave mouth.", "xp":25}]
+			"exits":[{"when":"seen('town', 'cave_mouth')", "to":"report_to_zem", "log":"You found the cave mouth.", "xp":25}]
+		},
+		"report_to_zem":{
+			"title":"Tell Zem what you found",
+			"text":"Zem wanted to know what's coming out of the cave. He's in his house, south of the general store.",
+			"exits":[{"when":"scratch.zem_told", "to":"find_altar", "log":"Zem told you of a temple under the mountains.", "xp":25}]
 		},
 		"find_altar":{
 			"title":"Find the altar in the Upper Caverns",

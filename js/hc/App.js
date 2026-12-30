@@ -25,6 +25,7 @@
         characterSheet,
         mapsDialog,
         hireDialog,
+        converseDialog,
         keeperDialog,
         mapBrief,
         
@@ -689,6 +690,11 @@
                     gameView.afterTurn();
                     draw();
                 };
+                if (game.personaOf(person)) {
+                    // (Somebody with something to say: Maynard, 12-29, see Talks.js)
+                    converse(p, person);
+                    return true;
+                }
                 if (game.keeperOf(person)) {
                     // (The smith: Maynard, 12-28, see Keepers.js)
                     keeperDialog ??= new pkg.KeeperDialog(appView, {onDone});
@@ -709,6 +715,36 @@
                 });
             }
             return box ?? game.playerAct(p, x, y);
+        },
+        
+        // Your piece p's conversation with person q (see ConverseDialog.js), once no other
+        // dialog's showing; and after each thing said, the board catches up.
+        converse = (p, q) => {
+            converseDialog ??= new pkg.ConverseDialog(appView, {onDone:() => {
+                gameView.afterTurn();
+                draw();
+            }});
+            openWhenClear(() => {
+                converseDialog.showTalk(game, p, q);
+                draw();
+            });
+        },
+        
+        // What the game has to show since it was last asked (see Quests.js: prompts), in
+        // order, each once no dialog's showing: a message, and a conversation your character
+        // (or the selected piece of yours, if it's the one near enough) starts with somebody.
+        showPrompts = () => {
+            for (const prompt of game.prompts.splice(0)) {
+                if (prompt.kind === 'message') {
+                    openAckMsgDialog(prompt.title, prompt.text);
+                } else {
+                    openWhenClear(() => {
+                        const q = game.personaPiece(prompt.person),
+                            p = q && [game.getSelected(), game.getPlayerCore()].find(c => c && game.personAt(c, q.x, q.y) === q);
+                        if (p) converse(p, q);
+                    });
+                }
+            }
         },
         
         // Moves (or attacks with) the selected piece by d, [dx, dy]. Returns whether it did.
@@ -1177,6 +1213,10 @@
             logTxt.update();
             statusTxt.update();
             
+            // (What the quests have to show: not in a test's quick start, see quickStart, which
+            // asks for it itself)
+            if (game.prompts.length && !quickStart()) showPrompts();
+            
             if (game.over && !gameOverShown) {
                 gameOverShown = true;
                 // Use a timeout to give any animations or other gameplay effects a chance to
@@ -1205,6 +1245,7 @@
         goTo: c => {startNav('goto', [c.x, c.y]);},
         
         stepInto: (p, x, y) => stepInto(p, x, y),
+        showPrompts: () => showPrompts(),
         
         newGame: () => {
             stopNav('');

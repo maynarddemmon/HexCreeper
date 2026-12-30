@@ -14,6 +14,7 @@ Each topic is a file in `design/`:
 - [Followers](design/followers.md)
 - [People](design/people.md)
 - [Quests](design/quests.md)
+- [Talks](design/talks.md): conversations with people who have something to say.
 - [Stats and combat](design/combat.md)
 - [Traits, and buying them](design/traits.md)
 - [Stealth: who's noticed whom](design/stealth.md)

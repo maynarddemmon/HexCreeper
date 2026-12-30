@@ -103,12 +103,16 @@ export const startGame = async (page, {autoEat = false, skipHelp = true, realDat
     });
     
     await page.route(url => url.origin !== BASE_URL, route => route.fulfill({status:200, body:''}));
+    // (No quests, and nobody with something to say, unless realData: see Quests.js and
+    // Talks.js. The tests of them define their own, and the rest have nothing reached, said
+    // or given by them.)
     await page.route('**/data/init.json5', route => {
-        if (!AS_TESTED.has('init.json5')) {
-            const text = fs.readFileSync(path.join(ROOT, 'data/init.json5'), 'utf8');
-            AS_TESTED.set('init.json5', text.replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"'));
+        const key = realData ? 'init.json5:real' : 'init.json5';
+        if (!AS_TESTED.has(key)) {
+            const text = fs.readFileSync(path.join(ROOT, 'data/init.json5'), 'utf8').replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"');
+            AS_TESTED.set(key, realData ? text : text.replace(/"(quests|people)":\s*\[[^\]]*\]/g, '"$1":[]'));
         }
-        route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get('init.json5')});
+        route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(key)});
     });
     // The rules and data the tests are written against (see asTested), unless realData.
     // (init.json5 is the route above's; map files aren't these.)
@@ -122,9 +126,6 @@ export const startGame = async (page, {autoEat = false, skipHelp = true, realDat
             }
             route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
         });
-        // No quests (see Quests.js): the tests of them define their own (or play with the real
-        // data), and the rest have nothing reached, said or given by them.
-        await page.route('**/data/quests/*.json5', route => route.fulfill({status:200, contentType:'application/json5', body:'{}'}));
         // The maps as the tests have them: flat, with no relief (see the tile generators'
         // reliefAt), so the tests don't move with it. (A test of relief gives it. A test
         // that serves a map file of its own routes it after this, so its route comes first.)

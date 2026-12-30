@@ -67,8 +67,13 @@
 				"W":{"solid":"stone_wall", "fixture":"town_door", "chance":100, "facing":4},
 				// a building's door, facing north-west, toward the square
 				"V":{"solid":"stone_wall", "fixture":"town_door", "chance":100, "facing":5},
-				// where you start, at the store's counter
+				// the map's cell (0, 0), at the store's counter: where you started, till 12-29
 				"@":{"start":true, "solid":"stone_wall"},
+				// where you start (Maynard, 12-29: its place "start", see Game.reset): in the
+				// elder's house, south of the store
+				"s":{"place":"start", "solid":"stone_wall"},
+				// where the elder, Zem, stands, beside you (see data/people/zem.json5)
+				"e":{"place":"zem", "solid":"stone_wall"},
 				// the general store's counter
 				"C":{"solid":"stone_wall", "fixture":"store_counter", "chance":100},
 				// the fire in the middle of the square, that's never let go out
@@ -200,7 +205,7 @@
 				"N N M M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T t # _ _ _ _ _ # # , , , , , , , , , , . . . . t t t t , , f f f f f f f f f f f f f r r q q r T T T f f f G g g M M M M M M M N N",
 				" N N M M M M M g g g g G G T T T T f f f f f f f f T T T T T T T T t # P _ _ _ _ E , . # # V # # . # # V # # . t t t t f Y , f f f f f f f f f f f f , , ^ ^ ~ ^ , T T f f f G g M M M M M M M M N N",
 				"N N M M M M M M g g g G G G G T T f f f f f f f f f T T T T T T T T f # # # # # # . . # _ _ _ # . # _ _ _ # . t t t f f f t , , , , , , f f f f f , , f T r q r T T f f f f G g M M M M M M M M N N",
-				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # _ _ _ # . t t f f f T t t f , Y f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
+				" N N M M M M M g g g G G G G G G T f f f f f f f t t t t T T T T f f f . . . . . . t . # _ O _ # . # s e _ # . t t f f f T t t f , Y f , , , , , , f f T r q q r f f f f G G g g M M M M M M M M N N",
 				"N N M M M M M M g g G G G G G G G f f f f f f f t t t . t T T T f f f f T t t t t t . # # # # # . # # # # # . t f T T T T T T T Y , t t f f f f f f f f r q r f f f f G G g g M M M M M M M M M N N",
 				" N N M M M M M g g g G G G G G G T f f f f f f t t . . . t T T T f f T T T T t t t t . . . . . . . . . . . . f t t T T T T T T T t , , , f f f f f f r q q r f f f G G g g g M M M M M M M M M M N N",
 				"N N M M M M M M g g g g G G G G G T T T T T T t . . J . . t T T T T T T T T T f T t t t t t t t t t t t f f f T T T T T T T T T T T T t , Y f f f f f r q r f f f G G g g M M M M M M M M M M M N N",

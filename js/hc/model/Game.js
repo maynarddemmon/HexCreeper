@@ -28,6 +28,7 @@
         Trade.js      buying and selling at a shop
         Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
         Quests.js     the graph of what you're doing, and its pointers
+        Talks.js      conversations with people who have something to say
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
     The map's tiles, enemies and enemy turns come from its components (its generators,
@@ -73,7 +74,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
-            pkg.Skills, pkg.SkillUses, pkg.Quests,
+            pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
@@ -132,6 +133,7 @@
             this.pendingKills = [];          // kills of this action, their xp not given yet (see Skills.settleXp)
             this.pendingXp = new Map();      // what your pieces earned this action, not given yet (see Skills.earnXp)
             this.resetQuests();              // scratch, questNodes, questLog (see Quests.js)
+            this.resetTalks();               // talks (see Talks.js)
             this.clearAnimation();
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
@@ -143,7 +145,11 @@
             this.gameMap.stampFixed(this);
             this.gameMap.makeComponents(this);
             this.lastSaveTurn = null;        // the turn the game was last saved or exported, or null (see canSave)
-            const core = this.addPiece('core', 'player', 0, 0);
+            // (Where a game in it starts: its place "start", if it has one, else its cell
+            // (0, 0). Maynard, 12-29: the town's, in the elder's house; its golden path from there)
+            const from = this.gameMap.placeOf('start') ?? {x:0, y:0},
+                core = this.addPiece('core', 'player', from.x, from.y);
+            this.gameMap.corePath = [[from.x, from.y]];
             this.playerCoreId = core.id;
             if (this.character && !this.characterProblem(this.character)) {
                 this.makeCharacter(core, this.character);
@@ -157,6 +163,7 @@
             this._layOut(this.gameMap);
             this.makeBridged();
             this.noticeEnemies();
+            this.settlePersonae(); // (see Talks.js)
             this.settleQuests(); // (see Quests.js)
         },
         
@@ -889,6 +896,7 @@
                 this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.settleKeepers(); // (the smith: see Keepers.js)
             });
+            this.settlePersonae(); // (see Talks.js)
             this.settleQuests(); // (the game's, not a map's: see Quests.js)
             // (Its stats, or its leader's, not what they were, maybe: see Boons.js)
             this.settleBoons();

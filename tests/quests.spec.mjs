@@ -293,26 +293,38 @@ test.describe('the game\'s own quests', () => {
         expect(await page.evaluate(() => [hc.quests.ids().length > 0, hc.quests.start()])).toEqual([true, ['begin']]);
     });
     
-    test('a game begun outside the town has none; in the town, find the cave north of it, then the altar in the Upper Caverns', async ({page}) => {
+    test('a game begun outside the town has none; in the town, hear the elder out, find the cave north of it, tell him, then the altar in the Upper Caverns', async ({page}) => {
         expect(await state(page)).toMatchObject({titles:[], log:[], said:[]});
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);
-            const g = hc.app.game, out = {start:[g.questTitles(), g.activeQuests()[0].text]},
-                xp = g.getPlayerCore().xp;
+            const g = hc.app.game, out = {start:g.questTitles()},
+                xp = g.getPlayerCore().xp,
+                see = b => b.cells.forEach(c => g.gameMap.seenCells.add(g.key(c.x, c.y)));
+            // (What's said to Zem sets these: see talks.spec.mjs)
+            g.scratch.zem_asked = true;
+            g.settleQuests();
+            out.asked = [g.questTitles(), g.activeQuests()[0].text];
             // (The undercroft's stair isn't it)
-            const see = b => b.cells.forEach(c => g.gameMap.seenCells.add(g.key(c.x, c.y)));
             see(g.gameMap.bridges.byId.get('undercroft'));
             g.settleQuests();
             out.stair = g.questTitles();
             see(g.gameMap.bridges.byId.get('cave_mouth'));
             g.settleQuests();
-            out.cave = [g.questTitles(), g.questLog.map(e => [e.node, e.why]), g.getPlayerCore().xp > xp];
+            out.cave = [g.questTitles(), g.getPlayerCore().xp > xp];
+            g.scratch.zem_told = true;
+            g.settleQuests();
+            out.told = [g.questTitles(), g.questLog.map(e => [e.node, e.why])];
             done(out);
         })));
-        expect(r.start[0]).toEqual(['Find the cave north of town']);
-        expect(r.start[1]).toMatch(/Far north of town/);
+        expect(r.start).toEqual(['Hear the old man out']);
+        expect(r.asked[0]).toEqual(['Find the cave north of town']);
+        expect(r.asked[1]).toMatch(/Far north of town/);
         expect(r.stair).toEqual(['Find the cave north of town']);
-        expect(r.cave).toEqual([['Find the altar in the Upper Caverns'], [['find_cave', 'You found the cave mouth.'], ['find_altar', '']], true]);
+        expect(r.cave).toEqual([['Tell Zem what you found'], true]);
+        expect(r.told).toEqual([['Find the altar in the Upper Caverns'], [
+            ['awake', 'Zem, an elder of the town, asked you to find the cave.'], ['find_cave', 'You found the cave mouth.'],
+            ['report_to_zem', 'Zem told you of a temple under the mountains.'], ['find_altar', '']
+        ]]);
     });
     
     test('the altar in the Upper Caverns: found once it\'s seen, then to sanctify, the blood on it counted, and done once it\'s sanctified', async ({page}) => {

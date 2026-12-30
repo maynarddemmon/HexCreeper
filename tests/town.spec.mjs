@@ -103,15 +103,15 @@ test('the town is where a game starts: the default map, and the first a game can
     expect(text).toMatch(/"defaultMap":"town"/);
 });
 
-test('a new game in the town: your core at the general store\'s counter; no enemies, not a safe map, its forge and font', async ({page}) => {
+test('a new game in the town: your core in the house south of the general store (Maynard, 12-29), the map\'s cell (0, 0) still at its counter; no enemies, not a safe map, its forge and font', async ({page}) => {
     const r = await inTown(page, g => {
         const c = g.getPlayerCore(), map = g.gameMap,
-            near = hc.hex.dirs.map(([dx, dy]) => map.mapCells.fixture(c.x + dx, c.y + dy)?.subtype).filter(Boolean),
+            near = hc.hex.dirs.map(([dx, dy]) => map.mapCells.fixture(dx, dy)?.subtype).filter(Boolean),
             kinds = new Set([...map.fixtures.values()].filter(f => map.has(f.x, f.y)).map(f => f.subtype));
-        return {map:map.id, safe:map.safe, near, enemies:g.piecesOf('enemy').filter(e => e.mapId === 'town').length,
+        return {map:map.id, safe:map.safe, near, at:[c.x, c.y], enemies:g.piecesOf('enemy').filter(e => e.mapId === 'town').length,
             forge:kinds.has('forge'), font:kinds.has('font'), trees:kinds.has('tree'), bridge:kinds.has('wooden_bridge')};
     });
-    expect(r).toEqual({map:'town', safe:false, near:['store_counter'], enemies:0, forge:true, font:true, trees:true, bridge:true});
+    expect(r).toEqual({map:'town', safe:false, near:['store_counter'], at:[-2, 5], enemies:0, forge:true, font:true, trees:true, bridge:true});
 });
 
 test('the apothecary, in the building north-east of the general store: its counter, reached from the door; it has the medicine, the store only bandages (Maynard, 12-23)', async ({page}) => {
@@ -188,7 +188,8 @@ test('the tavern, across the square from the store, has its board of adventurers
                 queue.push([nx, ny]);
             }
         }
-        const folk = g.folkAt(f), people = g.allPiecesOf('person');
+        // (Those for hire: not who else is in town, see Talks.js)
+        const folk = g.folkAt(f), people = g.allPiecesOf('person').filter(q => !q.persona);
         return {
             one:boards.length, near:g.cellDist(f, core) < 25, reached:g.neighbors(f.x, f.y).filter(([x, y]) => seen.has(g.key(x, y))).length > 1,
             some:folk.length >= 2, low:folk.every(n => n.level <= 2), none:g.followersMost(),
@@ -486,8 +487,8 @@ test('dirt paths join every building\'s door, the bridges and the cave mouth; th
                 hc.hex.dirs.filter(([dx, dy]) => dirt(t.x + dx, t.y + dy)).length >= 5),
             [mx, my] = [0, 1].map(i => square.reduce((s, t) => s + hc.hex.center(t.x, t.y)[i], 0) / square.length),
             far = ([x, y]) => Math.hypot(hc.hex.center(x, y)[0] - mx, hc.hex.center(x, y)[1] - my),
-            // (Where you start, just inside the store's door)
-            start = g.getPlayerCore(),
+            // (The map's cell (0, 0), just inside the store's door)
+            start = {x:map.origin[0], y:map.origin[1]},
             storeDoor = doors.reduce((a, b) => hc.hex.dist(a, start) <= hc.hex.dist(b, start) ? a : b),
             ontoSquare = square.some(t => hc.hex.dist(t, {x:front(storeDoor)[0], y:front(storeDoor)[1]}) <= 2);
         // (Wall straight through a door's cell, as the door's drawn: either side of it, the
