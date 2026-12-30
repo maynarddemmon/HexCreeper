@@ -249,6 +249,17 @@
             return {close:exit.close};
         },
         
+        /*  Everybody your piece p has talked with, in the order they first did, each with
+            what was said between them: [{id, name, lines}], lines the transcript's (see
+            above) of the conversations p had, not the rest of yours'. */
+        talkedWith: function(p) {
+            return Object.entries(this.talks)
+                .map(([id, state]) => ({id, lines:state.transcript.filter(line => line.pc === p.id).map(line => ({...line}))}))
+                .filter(({lines}) => lines.length)
+                .sort((a, b) => a.lines[0].at - b.lines[0].at)
+                .map(({id, lines}) => ({id, name:pkg.personae.get(id)?.name ?? lines.find(line => line.by === 'npc')?.name ?? id, lines}));
+        },
+        
         /*  The conversations as plain data, for a save. */
         talksToObj: function() {
             return Object.fromEntries(Object.entries(this.talks).map(([id, s]) => [id, {

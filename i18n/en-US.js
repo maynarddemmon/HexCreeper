@@ -1231,6 +1231,8 @@ myt.I18N.setDictionary({
 "tab-traits":"Traits",
 "tab-inventory":"Inventory",
 "tab-quests":"Quests",
+"tab-personae":"Personae",
+"sheet-personae-none":"Hasn't talked to anybody yet.",
 "sheet-quests-active":"What you're doing",
 "sheet-quests-none":"Nothing in particular.",
 "sheet-quests-log":"How it came to this",

@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **The character sheet has a Personae tab** (Maynard, 12-29; P in the sheet): everybody the piece has talked to, and what was said in its conversations with them. Another of yours has its own.
 - **Conversations** (Maynard, 12-29; see [Talks](design/talks.md)): a person can have something of their own to say, a graph of nodes in a file of their own, `data/people/`, with one pointer that stays where it is between talks. The conversation is a dialog: everything said so far, whoever of yours said it, then what you can say now, each a button (and its number's key). What's said sets scratch values, which move the quests on; and a quest changes what's said.
 - **Zem, and how the game starts** (Maynard, 12-29): a game in the town starts in the house south of the general store, an elder's, Zem's, with just you and him in it. It opens with a message (*You awake from a deep sleep…*), then he speaks. He gives you the cave to find; the thread goes on *Tell Zem what you found*, then the altar. A quest's node can show a message and open a conversation (`message`, `talk`). A map's place named `start` is where a game in it starts. A game saved before keeps its old town, without him.
 - **Near enough to talk is two hexes** (Maynard, 12-29), seeing them, or next to them: a click on somebody from there talks to them. The adventurers for hire and the shops' keepers too.

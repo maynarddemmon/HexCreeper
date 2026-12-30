@@ -3,7 +3,7 @@
     sets scratch values, which move the quests on; and how the game starts, with the elder
     Zem. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, cellOnPage, CLOSE, T} from './helpers.mjs';
+import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, CLOSE, T} from './helpers.mjs';
 
 const QUESTS = {
     q:{
@@ -226,6 +226,45 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     expect((await lines()).length).toBe(8);
     await button(page, CLOSE).click();
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+});
+
+test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talked to, and what was said in its conversations, not the rest of yours\'', async ({page}) => {
+    await playWith(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), ada = g.personaPiece('ada'),
+            bo = g.addPiece('core', 'player', 0, 1, c.id);
+        bo.name = 'Bo';
+        g.playerTalk(c, ada);
+        g.playerSay(c, ada, 0); // Who are you?
+        g.playerWait();
+        for (const p of g.piecesOf('enemy')) g.removePiece(p);
+        g.playerTalk(bo, ada);
+        g.playerSay(bo, ada, 0); // Any work?
+        hc.view.draw();
+    });
+    expect(await page.evaluate(() => hc.app.game.talkedWith(hc.app.game.getPlayerCore()).map(w => [w.id, w.name, w.lines.length]))).toEqual([['ada', 'Ada', 3]]);
+    const lines = () => page.locator('[data-said]').filter({visible:true}).allTextContents();
+    // Tess's: nobody on the Character page; P, and hers with Ada
+    await page.keyboard.press('h');
+    await expect(sheetTab(page, 'character')).toBeVisible();
+    await page.keyboard.press('p');
+    await expect(sheetTab(page, 'personae')).toBeVisible();
+    await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['Ada']);
+    expect(await lines()).toEqual(['Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada: Ada. Level 1, are you?']);
+    // Bo's, picked in the sheet: his, a turn later
+    await page.locator('.hc-sheet-picker').selectOption({label:'Bo'});
+    await expect(sheetTab(page, 'personae')).toBeVisible();
+    await expect.poll(lines).toEqual(['Bo: Any work?', 'Ada: Look about, and tell me what you see.']);
+    await expect(page.getByText('Day 1.002', {exact:true}).filter({visible:true})).toBeVisible();
+    // P again closes it; one who's talked to nobody says so
+    await page.keyboard.press('p');
+    await expect(sheetTab(page, 'personae')).toBeHidden();
+    await page.evaluate(() => {
+        hc.app.game.talks = {};
+    });
+    await page.keyboard.press('h');
+    await tabBtn(page, 'personae').click();
+    await expect(page.getByText(T('sheet-personae-none'), {exact:true}).filter({visible:true})).toBeVisible();
 });
 
 test.describe('the game\'s own', () => {

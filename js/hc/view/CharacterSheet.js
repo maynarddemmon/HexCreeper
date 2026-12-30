@@ -11,7 +11,7 @@
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
                 colorPanelHeader, colorText, colorTextMuted, colorSuccess, colorError, colorPanel,
-                colorAccent, colorBtn, fontSizeMedium, fontSizeVeryLarge, fontFamily
+                colorAccent, colorBtn, fontSizeSmall, fontSizeMedium, fontSizeVeryLarge, fontFamily
             },
             cfg:{HEADER_HEIGHT, DIALOG_HEADER_HEIGHT, DIALOG_FOOTER_HEIGHT}
         } = pkg,
@@ -22,10 +22,10 @@
         // it grows to it, and gives it up before being narrower)
         LEFT_MARGIN = 300,
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
-        TABS = ['character', 'skills', 'traits', 'inventory', 'quests'],
-        // (A tab's key: H, K, T, I or Q, see _keyDownCapture)
-        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory', KeyQ:'quests'},
-        QUEST_WIDTH = 640,                     // the Quests page's text, at most: a line to read
+        TABS = ['character', 'skills', 'traits', 'inventory', 'quests', 'personae'],
+        // (A tab's key: H, K, T, I, Q or P, see _keyDownCapture)
+        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory', KeyQ:'quests', KeyP:'personae'},
+        QUEST_WIDTH = 640,                     // the Quests and Personae pages' text, at most: a line to read
         // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
         STATS_WIDTH = 215,                     // the Character page's right half: Stats on its left
         COMBAT_WIDTH = 260,                    // and Combat on its right ("10–20 bludgeoning" fits)
@@ -652,6 +652,11 @@
             self._questsView = new View(self._pages.quests, {width:PAGE_WIDTH});
             new SpacedLayout(self._questsView, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
             
+            // Personae (Maynard, 12-29: see Talks.js): everybody this piece has talked to, and
+            // what was said; made as it's shown (see _fillPersonae)
+            self._personaeView = new View(self._pages.personae, {width:PAGE_WIDTH});
+            new SpacedLayout(self._personaeView, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
+            
             // (Sized to the window as it changes, while it's showing: see _layoutPages)
             self._onResize = () => self._layoutPages();
         },
@@ -760,7 +765,7 @@
             layout.update();
         },
         
-        /*  Shows the tab named ('character', 'skills', 'traits', 'inventory' or 'quests'), its page. */
+        /*  Shows the tab named (one of TABS), its page. */
         selectTab: function(name) {
             const tab = this._tabs[name];
             if (!tab?.visible) return;
@@ -771,7 +776,7 @@
             }
         },
         
-        /*  The tab showing ('character', 'skills', 'traits', 'inventory' or 'quests'). */
+        /*  The tab showing (one of TABS). */
         getTab: function() {return this._tab;},
         
         /*  The Inventory brought up to date, if it's showing (after something's done in it:
@@ -832,8 +837,9 @@
             self._left.setWidth(STATS_WIDTH + extra);
             self._right.setX(STATS_WIDTH + extra);
             self._right.setWidth(COMBAT_WIDTH + extra);
-            for (const v of [self._skillsView, self._traitsView, self._questsView]) v.setWidth(pageWidth);
+            for (const v of [self._skillsView, self._traitsView, self._questsView, self._personaeView]) v.setWidth(pageWidth);
             if (self._tab === 'quests') self._fillQuests(self._modeOpts.quests?.());
+            if (self._tab === 'personae') self._fillPersonae(self._modeOpts.personae?.());
             for (const v of [self._skillGrid, self._traitGrid]) v.setWidth(pageWidth - 2*padding);
             self._ragdoll.fitTo(width, pageHeight);
             self.setContentHeightToFit(room);
@@ -844,7 +850,7 @@
         _show: function(p, opts) {
             const {
                 title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills, traits,
-                inventory, unseen, onSeen, pieces, onPiece, quests
+                inventory, unseen, onSeen, pieces, onPiece, quests, personae
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0 || traits.points() > 0;
@@ -852,7 +858,7 @@
             self._invOpts = inventory ?? null;
             if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription, skills, traits, unseen, onSeen, pieces, onPiece, quests, pieceId:p.id,
+                describe, onConfirm, onName, onDescription, skills, traits, unseen, onSeen, pieces, onPiece, quests, personae, pieceId:p.id,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
@@ -943,8 +949,9 @@
             self._footerFor = null;
             self._setFooter();
             for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
-            // (No quests yet, creating: they're the game's)
+            // (No quests yet, creating, and nobody talked to: they're the game's)
             self._tabs.quests.setVisible(!creating);
+            self._tabs.personae.setVisible(!creating);
             // (Its species, a line of its own but creating, when it's chosen above)
             self._infoRows[0].setVisible(!creating);
             self._skillOrder = null;
@@ -1144,6 +1151,8 @@
                 self._fillTraits(opts.describe(before, 'traits'));
             } else if (self._tab === 'quests') {
                 self._fillQuests(opts.quests?.());
+            } else if (self._tab === 'personae') {
+                self._fillPersonae(opts.personae?.());
             }
             // (Points can be left: Maynard, 12-18, to spend when it likes)
             let ready = self._mode === 'show' || left >= 0;
@@ -1199,6 +1208,36 @@
                         e.why ? i18n('sheet-quest-left', e.left, e.title, e.why) : i18n('sheet-quest-done', e.left, e.title);
                 line(words, {textColor:still ? colorText : colorTextMuted}).getIDE().dataset.questLog = e.node;
             }
+        },
+        
+        /** @private The Personae page (Maynard, 12-29: "review all the NPCs you've talked to
+            and what was said... for the selected character only"), made again: everybody the
+            piece has talked with (people: [{id, name, lines}], see Talks.talkedWith), each
+            under their name, the lines of its conversations with them as the conversation's
+            dialog has them: each turn's under its day, its own in the accent color. */
+        _fillPersonae: function(people = []) {
+            const self = this, view = self._personaeView,
+                width = Math.min(QUEST_WIDTH, view.width - 2*padding),
+                line = (text, attrs) => new PlainText(view, {
+                    x:padding, width, text, whiteSpace:'normal', fontSize:fontSizeMedium, textColor:colorText, ...attrs
+                });
+            for (const sv of [...view.getSubviews()]) sv.destroy();
+            if (!people.length) line(i18n('sheet-personae-none'), {textColor:colorTextMuted});
+            people.forEach(({id, name, lines}, i) => {
+                if (i) new View(view, {height:padding/2});
+                new SheetHead(view, {text:name}).getIDE().dataset.persona = id;
+                let day = null;
+                for (const said of lines) {
+                    const when = pkg.dayText(said.at);
+                    if (when !== day) {
+                        day = when;
+                        line(i18n('talk-day', when), {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted});
+                    }
+                    line(i18n('talk-line', said.name || i18n('talk-you'), said.text), {
+                        textColor:said.by === 'pc' ? colorAccent : colorText
+                    }).getIDE().dataset.said = id;
+                }
+            });
         },
         
         /** @private Levelling, what's left to spend, with what's planned: the skill points, and

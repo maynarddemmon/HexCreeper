@@ -118,8 +118,8 @@
         THROW_MENU_WIDTH = 200, // the menu of what to throw's (room for "(packed)")
         
         /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
-            Character, Skills, Traits, Inventory and Quests, a tab each), at tab ('character', 'skills',
-            'traits', 'inventory' or 'quests'): with stat points to spend, for levelling; its Inventory at the hex
+            Character, Skills, Traits, Inventory, Quests and Personae, a tab each), at tab ('character', 'skills',
+            'traits', 'inventory', 'quests' or 'personae'): with stat points to spend, for levelling; its Inventory at the hex
             at.hex, if given (see InventoryControl's options). */
         openCharacter = (p, tab = 'character', at = {}) => {
             // (The menu closes, if it's open, rather than show behind it.)
@@ -192,6 +192,8 @@
                     active:game.activeQuests(),
                     log:game.questLog.map(e => ({...e, when:pkg.dayText(e.at), left:e.left === null ? null : pkg.dayText(e.left)}))
                 }),
+                // (Everybody it's talked to, and what was said: see Talks.js)
+                personae:() => game.talkedWith(p),
                 unseen:page => game.hasUnseenPoints(p, page),
                 onSeen:page => game.seePoints(p, page),
                 onConfirm:(adds, plan, buys) => {
