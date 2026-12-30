@@ -64,6 +64,8 @@
                                             cell of it): distance('town', 'cave_mouth') <= 5
         offered(map, place, liquid)         mL of it poured on the fixture at a place
         sanctified(map, place)              whether the altar there is
+        destroyed(map, place)               whether the fixture there has been: there's none, or
+                                            only what one leaves (a broken door, a stump)
         carried(kind)                       how many of an item kind your pieces carry
         has(kind), skill(id), trait(id)     how many of an item kind your character carries, its
                                             value with a skill, and whether it has a trait
@@ -125,6 +127,11 @@
             distance:(g, p, map, name) => p ? Math.min(...namedOn(g, map, name).map(c => g.cellDist(p, c))) : Infinity,
             offered:(g, _p, map, place, liquid) => fixtureAt(g, map, place)?.offered?.[liquid] ?? 0,
             sanctified:(g, _p, map, place) => !!fixtureAt(g, map, place)?.state?.sanctified,
+            // (Not if there's no such place, or its map isn't in play)
+            destroyed:(g, _p, map, place) => {
+                const f = fixtureAt(g, map, place);
+                return !!g.maps.get(map)?.placeOf(place) && (!f || pkg.fixtures.list().some(kind => kind.destroyInto === f.subtype));
+            },
             carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
             has:(g, p, kind) => p ? g.countOf(p, kind) : 0,
             skill:(g, p, id) => p ? g.skillValue(p, id) : 0,

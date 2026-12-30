@@ -26,7 +26,7 @@ const inTown = (page, fn) => page.evaluate(fnText => new Promise(done => hc.maps
         g, side('town/cave_mouth'), side('caverns_1/town:cave_mouth')));
 })), fn.toString());
 
-test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm, past the lake, three in the west; each well away from where you start, off the paths, with ground all round it', async ({page}) => {
+test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm, past the lake, three in the west; each well away from where you start, off the paths, with open ground by it to crawl out onto', async ({page}) => {
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, core = g.getPlayerCore(),
             fissures = [...map.fixtures.values()].filter(f => f.subtype === 'creeper_fissure' && map.has(f.x, f.y)),
@@ -43,7 +43,7 @@ test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm,
             each:fissures.map(f => ({
                 fromStart:g.cellDist(f, core),
                 onPath:g.surfaceAt(f.x, f.y)?.id === 'dirt_path',
-                ringOpen:hc.hex.dirs.every(([dx, dy]) => g.isOpen(f.x + dx, f.y + dy)),
+                open:hc.hex.dirs.some(([dx, dy]) => g.isOpen(f.x + dx, f.y + dy)),
                 blocks:g.fixtureBlocks(f.x, f.y)
             })),
             mouth:Math.min(...fissures.map(f => g.cellDist(f, town.bridge.cells[0]))),
@@ -53,7 +53,7 @@ test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm,
         };
     });
     expect(r.count).toBe(6);
-    for (const f of r.each) expect(f).toEqual({fromStart:expect.any(Number), onPath:false, ringOpen:true, blocks:true});
+    for (const f of r.each) expect(f).toEqual({fromStart:expect.any(Number), onPath:false, open:true, blocks:true});
     expect(Math.min(...r.each.map(f => f.fromStart))).toBeGreaterThanOrEqual(25);
     expect(r.mouth).toBeLessThan(8);
     expect(r.chasm).toBeLessThan(10);

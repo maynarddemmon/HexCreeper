@@ -1,4 +1,4 @@
-/* global core, bess, smith, ways, sayTo, lastSaid */
+/* global core, bess, smith, ways, wayTo, sayTo, lastSaid */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
     sets scratch values, which move the quests on, and can change hands, minds and quests, or
@@ -690,6 +690,23 @@ test.describe(OWN, () => {
         const [titles, log] = await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => [e.node, !!e.why])]);
         expect(log).toEqual([['awake', true], ['find_cave', false]]);
         await expect(page.getByText(T('log-quest', titles[0]))).toBeVisible();
+    });
+    
+    test('back from the cave, what you tell Zem goes by whether the fissure there has been destroyed (Maynard, 12-30), and what he says to it', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done([false, true].map(broken => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = g.getPlayerCore(), {x, y} = g.gameMap.placeOf('cave_fissure');
+            if (broken) g.removeFixture(g.gameMap.fixtures.get(g.key(x, y)));
+            g._reachQuest('report_to_zem', g.questScope());
+            g._talkOf('zem').node = 'away';
+            g.playerTalk(c, g.personaPiece('zem'));
+            const told = [ways('zem'), wayTo('zem', 'temple').say];
+            sayTo('zem', 'temple');
+            return [...told, lastSaid('zem'), g.scratch.zem_told];
+        })))));
+        expect(r.map(([ways, , , told]) => [ways, told])).toEqual([[['temple'], true], [['temple'], true]]);
+        expect(r[0][1]).not.toBe(r[1][1]);
+        expect(r[0][2]).not.toBe(r[1][2]);
     });
     
     test('sent off to find the cave, you can ask Zem for something for the road (12-30): an Influence check, once; gold and bandages if it works', async ({page}) => {

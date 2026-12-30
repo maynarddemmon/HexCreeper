@@ -282,10 +282,11 @@ test.describe('a graph of the test\'s own', () => {
                 ask('party.size'), ask('party.level'), ask('pc.level') === c.level, ask("carried('vial')") - had, ask("carried('nothing')"),
                 ask("on('endless')"), ask("on('town')"), ask("seen('town', 'cave_mouth')"), ask("seen('endless', 'nowhere')"),
                 ask("distance('town', 'cave_mouth')"), ask("distance('endless', 'nowhere') <= 5"),
-                ask("offered('endless', 'nowhere', 'blood')"), ask("sanctified('endless', 'nowhere')"), ask('max(min(3, 9), abs(-2))')
+                ask("offered('endless', 'nowhere', 'blood')"), ask("sanctified('endless', 'nowhere')"),
+                ask("destroyed('town', 'cave_fissure')"), ask("destroyed('endless', 'nowhere')"), ask('max(min(3, 9), abs(-2))')
             ];
         });
-        expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, Infinity, false, 0, false, 3]);
+        expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, Infinity, false, 0, false, false, false, 3]);
     });
     
     test('the info panel lists the titles of what you\'re doing; one clicked, Shift+Q or the menu\'s Quests opens the sheet\'s Quests tab: each with its text and objectives, then the log, newest first; Q there closes it', async ({page}) => {
@@ -380,6 +381,23 @@ test.describe('the game\'s own quests', () => {
         expect(r.near).toEqual([['report_to_zem'], true]);
         // (Why each was left, but the last)
         expect(r.told).toEqual([['find_altar'], [['awake', true], ['find_cave', true], ['report_to_zem', true], ['find_altar', false]]]);
+    });
+    
+    test('whether the fixture at a place has been destroyed (Maynard, 12-30: the creeper fissure by the cave mouth): gone, or only what it leaves is there', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, {x, y} = g.gameMap.placeOf('cave_fissure'), at = g.key(x, y), {fixtures} = g.gameMap,
+                there = () => [fixtures.get(at)?.subtype, g.questScope().call('destroyed', ['town', 'cave_fissure'])],
+                out = [there()];
+            g.removeFixture(fixtures.get(at));
+            out.push(there());
+            fixtures.set(at, g.makeFixture(x, y, 'wooden_door'));
+            out.push(there());
+            g.removeFixture(fixtures.get(at));
+            out.push(there());
+            done(out);
+        })));
+        expect(r).toEqual([['creeper_fissure', false], [undefined, true], ['wooden_door', false], ['broken_door', true]]);
     });
     
     test('the altar in the Upper Caverns: found once it\'s seen, then to sanctify, the blood on it counted, and done once it\'s sanctified', async ({page}) => {

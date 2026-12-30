@@ -11,14 +11,14 @@
 	"start":"wakes",
 	"nodes":{
 		"wakes":{
-			"says":"Easy, now. You've been asleep the better part of two days. The halfling, Tibb, found you at the edge of the square with nothing on you that made claim of your origin.",
+			"says":"Easy, now. You’ve been asleep the better part of two days. The halfling, Tibb, found you at the edge of the square with nothing on you that made claim of your origin.",
 			"exits":[
 				{"say":"Who are you?", "to":"who"},
 				{"say":"Where am I?", "to":"where"}
 			]
 		},
 		"who":{
-			"says":"I’m Zem, one of the elders here, for what that's worth these days. This is my house and you’re welcome in it, at least until you’re back on your feet.",
+			"says":"I’m Zem, one of the elders here, for what that’s worth these days. This is my house and you’re welcome in it, at least until you’re back on your feet.",
 			"exits":[
 				{"say":"Where is this?", "shown":"!been('where')", "to":"where"},
 				{"say":"What do you want of me?", "to":"ask"}
@@ -32,26 +32,26 @@
 			]
 		},
 		"ask":{
-			"says":"Something’s been coming up out of the cave north of here. Creepers, more of them each week, and worse behind them. Nobody I've sent has returned to tell me what they found. You're on your feet now, and you owe us two days’ bed. Find the cave, see what’s coming out of it, and come and tell me.",
+			"says":"Something’s been coming up out of the cave north of here. Creepers, more of them each week, and worse behind them. Nobody I’ve sent has returned to tell me what they found. You’re on your feet now, and you owe us two days’ bed. Find the cave, see what’s coming out of it, and come and tell me.",
 			"exits":[
-				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"},
+				{"say":"I’ll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"},
 				{"say":"Why me?", "to":"why"}
 			]
 		},
 		"why":{
 			"says":"Because those who could be spared have already gone. And because who or what left you in our square wanted you found. Surely you are meant for some greater purpose.",
 			"exits":[
-				{"say":"I'll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"}
+				{"say":"I’ll find it.", "set":{"scratch.zem_asked":true}, "to":"sent"}
 			]
 		},
 		"sent":{
-			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first. Visit the buildings north of this one. And take the lantern, there in the corner, it's dark where you're going.",
+			"says":"North-west of the square, up where the mountains close in. The signpost by the bridge points the way. Buy what you need at the store first. Visit the buildings north of this one. And take the lantern, there in the corner, it’s dark where you’re going.",
 			"exits":[{"when":"true", "to":"away"}]
 		},
 		"away":{
 			"exits":[
 				{"when":"quests.report_to_zem.active", "to":"back"},
-				{"say":"Where's the cave again?", "to":"sent"},
+				{"say":"Where’s the cave again?", "to":"sent"},
 				{
 					"say":"Could you spare something for the road?",
 					"shown":"!been('spares') && !been('spares_nothing')",
@@ -61,31 +61,43 @@
 			]
 		},
 		"spares":{
-			"says":"I'm not a rich man. But I'd sooner you came back than not. Here.",
+			"says":"I’m not a rich man. But I’d sooner you came back than not. Here.",
 			"exits":[{"when":"true", "to":"away"}]
 		},
 		"spares_nothing":{
-			"says":"I've spared you a bed, my broth, and two nights' sleep. You've your health, and that's more than the last one had.",
+			"says":"I’ve spared you a bed, my broth, and two nights’ sleep. You’ve your health, and that’s more than the last one had.",
 			"exits":[{"when":"true", "to":"away"}]
 		},
 		"back":{
-			"says":"You're back, and in one piece. Well?",
-			"exits":[{
-				"say":"I found the cave. Undead creepers are coming out of a crack in the ground in front of it.",
-				"set":{"scratch.zem_told":true}, "to":"temple"
-			}]
+			"says":"You’re back, and in one piece. Well?",
+			"exits":[
+				{
+					"say":"I found the cave. Undead creepers are coming out of a crack in the ground in front of it.",
+					"shown":"!destroyed('town', 'cave_fissure')",
+					"set":{"scratch.zem_told":true}, "to":"temple"
+				},
+				{
+					"say":"I found the cave. Undead creepers were coming out of a crack in the ground in front of it, till I collapsed it and sealed it up.",
+					"shown":"destroyed('town', 'cave_fissure')",
+					"set":{"scratch.zem_told":true}, "to":"temple"
+				}
+			]
 		},
 		"temple":{
-			"says":"Then it's as I feared, and it starts further down. There's a temple in the upper caverns, white marble, older than the town. Its altar's been left untended, and what's kept at bay by it isn't any more. Find it.",
+			"says":[
+				{"text":"Then it’s as I feared, and it starts further down.", "shown":"!destroyed('town', 'cave_fissure')"},
+				{"text":"Did you, now? Then we’ll sleep the better for it, and I thank you. But there’ll be others. It starts further down.", "shown":"destroyed('town', 'cave_fissure')"},
+				"There’s a temple in the upper caverns, white marble, older than the town itself. Its altar’s been left untended for generations, and what it once kept at bay isn’t held back anymore. Find it."
+			],
 			"exits":[
-				{"say":"And when I've found it?", "to":"blood"},
-				{"say":"I'll find it.", "to":"waits", "close":true}
+				{"say":"And when I’ve found it?", "to":"blood"},
+				{"say":"I’ll find it.", "to":"waits", "close":true}
 			]
 		},
 		"blood":{
-			"says":"It wants blood: a vial's worth, poured over it. Any blood. Soak a rag in what's spilled and wring it out there, if you've no vial.",
+			"says":"It wants blood: a vial’s worth, poured over it. Any blood will do. Soak a rag in what’s spilled and wring it out there, if you’ve no vial to fill.",
 			"exits":[
-				{"say":"I'll see to it.", "to":"waits", "close":true}
+				{"say":"I’ll see to it.", "to":"waits", "close":true}
 			]
 		},
 		"waits":{
@@ -95,7 +107,7 @@
 			]
 		},
 		"thanks":{
-			"says":"I felt it wake, down there. That's more than any of us has managed in years. Rest, if you like. There'll be more to do."
+			"says":"I felt it wake, down there. That’s more than any of us has managed in years. Rest, if you like. There’ll be more to do."
 		}
 	}
 }

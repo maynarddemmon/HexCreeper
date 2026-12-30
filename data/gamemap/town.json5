@@ -132,7 +132,7 @@
 				// the brook's foot, by the cave mouth: a drain
 				"%":{"stream":"river", "depth":0.4, "drain":true},
 				// a creeper fissure in the rock (the first, below the cave mouth): creepers crawl out of it
-				"K":{"solid":"granite_boulder", "fixture":"creeper_fissure", "chance":100},
+				"K":{"place":"cave_fissure", "solid":"granite_boulder", "fixture":"creeper_fissure", "chance":100},
 				// a creeper fissure in the ground: creepers crawl out of it
 				"J":{"fixture":"creeper_fissure", "chance":100}
 			},
