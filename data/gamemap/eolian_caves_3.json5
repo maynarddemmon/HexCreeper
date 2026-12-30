@@ -79,26 +79,5 @@
 			{"oneOf":[{"kind":"breastplate", "quality":"masterwork"}, {"kind":"leather_armor", "quality":"masterwork"}]},
 			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
 		]}
-	],
-	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
-	// of blood poured on it (see the altar fixture's portal and offerings)
-	"goals":[
-		{
-			"id":"find_altar",
-			"name":"Find the altar of Ourea",
-			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
-			"expression":"altarsFound >= 1",
-			"lockOnSuccess":true,
-			"xp":110
-		},{
-			"id":"sanctify_altar",
-			"name":"Sanctify the altar of Ourea",
-			"after":"find_altar.succeeded",
-			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Ourea, and it opens onto the undercroft, under the town.",
-			"expression":"bloodOffered >= 50",
-			"progress":"{min(bloodOffered, 50)}/50 mL",
-			"lockOnSuccess":true,
-			"xp":220
-		}
 	]
 }

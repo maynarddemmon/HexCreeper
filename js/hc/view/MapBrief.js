@@ -22,9 +22,8 @@
             return /^\d{1,9}$/.test(s) ? Number(s) : null;
         };
     
-    /*  Shown before a map starts: its description, its goals and penalties, the settings
-        it shows (so they can be set first) and the seed its map is made from, filled in with the map's seed or a
-        random one. Start calls onStart(seed). Cancel (or closing it) calls onCancel. When
+    /*  Shown before a map starts: its description, and the seed its map is made from,
+        filled in with the map's seed or a random one. Start calls onStart(seed). Cancel (or closing it) calls onCancel. When
         a game is under way, a note says starting will end it. */
     pkg.MapBrief = new JS.Class('MapBrief', pkg.ConfirmDialog, {
         // Life Cycle //////////////////////////////////////////////////////////
@@ -43,11 +42,6 @@
             
             self._description = new Text(container, {...textAttrs, fontSize:fontSizeMedium, textColor:colorText});
             self._warning = new Text(container, {...textAttrs, text:i18n('brief-abandons'), fontSize:fontSizeSmall, textColor:colorError, fontFamily});
-            
-            // Goals and penalties: a name and description for each, made in show. //
-            self._goalsHeader = new Text(container, {...textAttrs, fontSize:fontSizeSmall, textColor:colorTextMuted, fontFamily});
-            self._goals = new WideView(container);
-            new M.SpacedLayout(self._goals, {axis:'y', spacing:padding/2, collapseParent:true});
             
             // The seed //
             const seedRow = new WideView(container, {height:rowHeight + padding});
@@ -82,21 +76,6 @@
             self._description.setText(gameMap.description ?? '');
             self._description.setVisible(!!gameMap.description);
             self._warning.setVisible(!!underway);
-            
-            // (Not those hidden till others are met or failed: see Goals.showObjectives)
-            const objectives = (gameMap.objectives ?? []).filter(o => !o.after?.length),
-                textAttrs = {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal'};
-            self._goalsHeader.setText(i18n(objectives.length ? 'brief-goals' : 'brief-no-goals'));
-            for (const view of [...self._goals.getSubviews()]) view.destroy();
-            for (const o of objectives) {
-                let label = o.kind === 'goal' ? o.name : i18n('objective-penalty', o.name);
-                if (!o.required) label = i18n('objective-optional', label);
-                new Text(self._goals, {...textAttrs, text:label, fontSize:fontSizeMedium, textColor:colorText, fontWeight:'bold'});
-                if (o.description) {
-                    new Text(self._goals, {...textAttrs, text:o.description, fontSize:fontSizeSmall, textColor:colorTextMuted});
-                }
-            }
-            self._goals.setVisible(objectives.length > 0);
             
             self._seedInput.setValue(String(seed));
             

@@ -128,7 +128,7 @@ test.describe('on a cleared board', () => {
         expect(r).toEqual([500, 1000, 1050, 0, 2550, 0]);
     });
     
-    test('xp for no skill (a goal\'s, what\'s shared along links) goes to the favored skills, equally, or else to Luck', async ({page}) => {
+    test('xp for no skill goes to the favored skills, equally, or else to Luck', async ({page}) => {
         await setup(page, {xpMultiplierFavored:1});
         const r = await page.evaluate(() => {
             const g = hc.app.game, c = g.getPlayerCore(), out = [];

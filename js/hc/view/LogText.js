@@ -101,10 +101,6 @@
                 case 'part': text = i18n('log-part', a); break;
                 case 'altar-open': text = i18n('log-altar-open', e.altar); break;
                 case 'sanctified': text = i18n('log-sanctified', e.altar); break;
-                // (A goal or penalty shown, once what it's after is: see Goals.showObjectives)
-                case 'objective-shown':
-                    text = i18n('log-' + (e.penalty ? 'penalty' : 'goal') + '-shown' + (e.map ? '-elsewhere' : ''), e.what, e.map);
-                    break;
                 case 'treat': {
                     // (Whose wound, and what came of it: see SkillUses.playerTreat)
                     const whose = e.self ? i18n('log-treat-own', e.wound) : i18n('log-treat-other', d, e.wound),

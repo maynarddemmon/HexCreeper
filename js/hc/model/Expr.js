@@ -1,9 +1,9 @@
 (pkg => {
     'use strict';
     
-    /*  A small expression language for map goals: a subset of JS expressions that can only
-        reach the names it's given, so an expression from a file (or an imported save) can't
-        run code.
+    /*  A small expression language for conditions in the data: a subset of JS expressions
+        that can only reach the names it's given, so an expression from a file (or an imported
+        save) can't run code.
         
         Numbers, strings in '' or "" (no escapes: for ids, as a function's argument;
         Maynard, 12-20), true and false, names, calls of named functions, parentheses, and, from

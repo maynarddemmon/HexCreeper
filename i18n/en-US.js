@@ -163,7 +163,6 @@ myt.I18N.setDictionary({
 
 // Info Panel
 "info-map-wind":"$0 · wind rising from the $1",
-"info-goal-elsewhere":"$0: $1",
 "info-party":"$0 ▾",
 "info-party-piece":"$0 · HP $1/$2",
 "tip-party":"Choose which of your party to select. (Tab selects the next.)",
@@ -180,8 +179,6 @@ myt.I18N.setDictionary({
 "info-bar-encumbrance":"Load",
 "info-bar-xp":"XP",
 "info-none":"–",
-"objective-penalty":"Penalty: $0",
-"objective-optional":"$0 (optional)",
 
 // Status
 "status-swap":"Swap: click a ringed piece to swap the selected piece with. Esc cancels.",
@@ -337,8 +334,6 @@ myt.I18N.setDictionary({
 "dlg-map-failed-title":"Map Not Loaded",
 "dlg-map-failed-msg":"The map \"$0\" could not be loaded.",
 "brief-abandons":"Starting abandons the game in progress.",
-"brief-goals":"Goals: achieve every one that isn't optional, while avoiding the penalties.",
-"brief-no-goals":"This map has no goals; play as long as you like.",
 "brief-seed":"Seed",
 "brief-seed-note":"The same seed makes the same map. Leave it empty for a random one.",
 "dlg-save-title":"Save Game",
@@ -359,12 +354,6 @@ myt.I18N.setDictionary({
 "dlg-restore-kept-msg":"Your saved game could not be loaded because $0. It has been kept: it will be tried again next time, unless you save another game over it.",
 "dlg-game-over-title":"Core Destroyed",
 "dlg-game-over-msg":"Gold found: $0\nSurvived $1 turns.",
-"dlg-won-title":"Map Complete",
-"dlg-won-msg":"You completed $0 on Day $1.\nGold found: $2",
-"dlg-lost-title":"Map Failed",
-"dlg-lost-goal-msg":"\"$0\" can no longer be achieved.\nGold found: $1\nSurvived $2 turns.",
-"dlg-lost-penalty-msg":"\"$0\" can no longer be avoided.\nGold found: $1\nSurvived $2 turns.",
-"btn-maps":"Maps",
 
 // Settings
 "settings-game":"This Game",
@@ -380,7 +369,6 @@ myt.I18N.setDictionary({
 "setting-autoDrink":"Auto-drink when thirst is below (%; 0 for never)",
 "setting-combatLog":"Show the combat log",
 "setting-actAtOnce":"Inventory: do an action as soon as it's chosen",
-"setting-otherMapsGoals":"Show the goals of maps the selected piece isn't on",
 "setting-shadows":"Shadows",
 "setting-darkness":"Darkness of the caves (%)",
 "setting-bubbles":"Bubbles on running water",
@@ -646,10 +634,6 @@ myt.I18N.setDictionary({
 "log-pray":"$0 prays to $1.",
 "log-altar-open":"The $0 opens.",
 "log-sanctified":"The $0 is sanctified.",
-"log-goal-shown":"New goal: $0.",
-"log-goal-shown-elsewhere":"New goal in $1: $0.",
-"log-penalty-shown":"New penalty to avoid: $0.",
-"log-penalty-shown-elsewhere":"New penalty to avoid in $1: $0.",
 "log-wind_up":"$0 is carried up a level by the wind.",
 "log-wind_up-carried":"$0 is carried up a level by the wind, with what's linked below it ($1).",
 "log-wind_down":"$0 is carried down a level by the wind.",

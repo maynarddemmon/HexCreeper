@@ -104,26 +104,5 @@
 	// Winds that carry you up or down a level (Maynard, 12-23), each to beside the other end
 	"teleporters":[
 		{"id":"wind_up", "at":{"place":"wind_up"}, "to":{"map":"wind_caverns_2", "teleporter":"wind_down"}, "carries":"tree", "look":"wind_up"}
-	],
-	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
-	// of blood poured on it (see the altar fixture's portal and offerings)
-	"goals":[
-		{
-			"id":"find_altar",
-			"name":"Find the temple of Hastur",
-			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the wind: honey-colored marble, a long nave and four chapels, its altar up the steps at the far end and its hoard behind it. It has its keepers.",
-			"expression":"altarsFound >= 1",
-			"lockOnSuccess":true,
-			"xp":130
-		},{
-			"id":"sanctify_altar",
-			"name":"Sanctify the altar of Hastur",
-			"after":"find_altar.succeeded",
-			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Hastur, and it opens onto the undercroft, under the town.",
-			"expression":"bloodOffered >= 50",
-			"progress":"{min(bloodOffered, 50)}/50 mL",
-			"lockOnSuccess":true,
-			"xp":260
-		}
 	]
 }

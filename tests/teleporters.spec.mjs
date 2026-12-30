@@ -259,7 +259,7 @@ test('a switchable teleporter: Use turns it on and off, for an action; off, it\'
     expect(r.offAgain).toEqual([true, false]);
 });
 
-test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to the ice caverns; a goal', async ({page}) => {
+test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to the ice caverns', async ({page}) => {
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         g.mapDef = m;
@@ -274,7 +274,6 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
             open:g.isOpen(t.x, t.y) === false && (!g.gameMap.terrain.has(k) || g.isGroundRecord(g.gameMap.terrain.get(k))) &&
                 !g.gameMap.fixtures.has(k),
             far:hc.hexDist(t, {x:0, y:0}) > 10,
-            goal:g.getMapObjectives().map(o => [o.name, o.expression, o.ends, o.xp]),
             // (Saved and loaded: there still)
             loaded:(() => {
                 g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
@@ -295,7 +294,6 @@ test('the Lower Caverns map\'s way down: at a place deep in the caverns, off, to
         'undercroft', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3']);
     expect(r.open).toBe(true);
     expect(r.far).toBe(true);
-    expect(r.goal[0]).toEqual(['The Way Down', 'teleportersOn >= 1', false, 25]); // (then its altar's: see temples.spec.mjs)
     expect(r.loaded).toEqual([r.at.x, r.at.y, true]);
 });
 
@@ -318,7 +316,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
         c.ap = 900;
         out.off = g.playerAct(c, down.x, down.y);
         g.playerUse(c, down.x, down.y, 'teleporter-on');
-        out.goal = g.gameMap.objectives[0].value;
+        out.on = down.on;
         out.down = g.playerAct(c, down.x, down.y);
         const ice = g.maps.get('ice_caverns_1'), up = ice?.teleporters.byId.get('way_up');
         out.ice = [g.gameMap.id, c.mapId, !!up && up.x !== null,
@@ -335,7 +333,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
         'crystal_caverns_1', 'crystal_caverns_2', 'crystal_caverns_3', 'eolian_caves_1', 'eolian_caves_2', 'eolian_caves_3', 'fire_caverns_1', 'fire_caverns_2', 'fire_caverns_3', 'ice_caverns_1', 'ice_caverns_2', 'ice_caverns_3', 'obsidian_passages_1', 'obsidian_passages_2', 'obsidian_passages_3',
         'undercroft', 'wind_caverns_1', 'wind_caverns_2', 'wind_caverns_3']);
     expect(r.off).toBe(false);
-    expect(r.goal).toBe(true);
+    expect(r.on).toBe(true);
     expect(r.down).toBe(true);
     expect(r.ice).toEqual(['ice_caverns_1', 'ice_caverns_1', true, true, true]);
     expect(r.up).toBe(true);
@@ -343,7 +341,7 @@ test('down from the lower caverns to the ice caverns and back, by their teleport
     expect(r.back).toEqual(['caverns_2', 'caverns_2', true, ['caverns_1', 'caverns_2', 'caverns_3', 'ice_caverns_1', 'ice_caverns_2']]);
 });
 
-test('in the ice caverns, the info panel shows their name, and Settings the game\'s seed; the lower caverns\' goal only with the preference', async ({page}) => {
+test('in the ice caverns, the info panel shows their name, and Settings the game\'s seed', async ({page}) => {
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_2', m => {
         const g = hc.app.game;
         hc.app.startMap(m, 5, null);
@@ -368,10 +366,6 @@ test('in the ice caverns, the info panel shows their name, and Settings the game
     await button(page, T('tip-settings')).click();
     await expect(page.locator('[data-seed]').filter({visible:true})).toHaveText(String(r[1])); // (the game's, 5)
     await button(page, CLOSE).click();
-    const elsewhere = page.getByText(/^Caverns: .*The Way Down/).filter({visible:true});
-    await expect(elsewhere).toHaveCount(0);
-    await page.evaluate(() => hc.settings.set('otherMapsGoals', true));
-    await expect(elsewhere).toBeVisible();
 });
 
 test('carries "tree": the piece and those linked below it close to it go, keeping their shape; the links stay', async ({page}) => {

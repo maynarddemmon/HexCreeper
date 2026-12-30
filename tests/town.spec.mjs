@@ -26,25 +26,6 @@ const inTown = (page, fn) => page.evaluate(fnText => new Promise(done => hc.maps
         g, side('town/cave_mouth'), side('caverns_1/town:cave_mouth')));
 })), fn.toString());
 
-test('a goal: find the cave entrance (25 xp), met once you\'ve seen the cave mouth, not the undercroft\'s stair (Maynard, 12-20)', async ({page}) => {
-    const r = await inTown(page, (g, town) => {
-        const map = g.gameMap, i = map.def.objectives.findIndex(o => o.name === 'Find the cave entrance'),
-            o = map.def.objectives[i], state = () => ({...map.objectives[i]}),
-            see = b => b.cells.forEach(c => map.seenCells.add(g.key(c.x, c.y)));
-        g.evaluateObjectives();
-        const before = state();
-        see(map.bridges.byId.get('undercroft'));
-        g.evaluateObjectives();
-        const stair = state();
-        see(town.bridge);
-        g.evaluateObjectives();
-        return {kind:o.kind, xp:o.xp, expression:o.expression, description:o.description, before, stair, after:state()};
-    });
-    expect(r).toMatchObject({kind:'goal', xp:25, expression:"bridgeFound('cave_mouth')", before:{value:false, rewarded:false},
-        stair:{value:false, rewarded:false}, after:{value:true, locked:true, rewarded:true}});
-    expect(r.description).toMatch(/north/);
-});
-
 test('six creeper fissures (Maynard, 12-11): below the cave mouth, by the chasm, past the lake, three in the west; each well away from where you start, off the paths, with ground all round it', async ({page}) => {
     const r = await inTown(page, (g, town) => {
         const map = g.gameMap, core = g.getPlayerCore(),

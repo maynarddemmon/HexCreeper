@@ -83,8 +83,6 @@
                 seed:this.seed,
                 rules:{...this.rules}, // (the game's, every map's: see Game.rules)
                 over:this.over,
-                outcome:this.outcome,
-                lostBy:this.lostBy,
                 kills:this.kills,
                 combatRolls:this.combatRolls,
                 piecesLost:this.piecesLost,
@@ -190,8 +188,6 @@
                 currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
-                // (Each objective's state, by its id: see Goals.js)
-                objectives:Object.fromEntries((m.def?.objectives ?? []).map((o, i) => [o.id, {...m.objectives[i]}])),
                 // (What's in its buffers now: see Flow.js, Running water)
                 buffers:Object.fromEntries([...m.buffers].map(([name, b]) => [name, {...b}])),
                 corePath:m.corePath.map(c => [...c]),
@@ -277,18 +273,6 @@
                     (f.offered === undefined || (pkg.isObj(f.offered) &&
                         Object.values(f.offered).every(ml => Number.isFinite(ml) && ml >= 0))))
             ) throw new Error('Malformed game data');
-            const defs = o.def?.objectives ?? [];
-            try {
-                for (const obj of defs) {
-                    if (typeof obj?.id !== 'string' || !(obj.after === undefined || Array.isArray(obj.after))) {
-                        throw new Error('each needs an id, and its after must be a list');
-                    }
-                    pkg.goals.compile(obj.expression);
-                    pkg.goals.compileTemplate(obj.progress ?? '');
-                }
-            } catch (err) {
-                throw new Error('Malformed goal: ' + err.message, {cause:err});
-            }
             const m = new pkg.GameMap(o.def, pkg.bridges.incoming(allDefs, o.def?.id ?? null), world, o.slot, rules);
             m.seed = Number.isInteger(o.seed) ? o.seed : null;
             // (Its components, with what they keep)
@@ -326,13 +310,6 @@
             }
             this.currentsFromObj(o.currents, m, world);
             this.gasesFromObj(o.gases, m, world);
-            m.objectives = defs.map(obj => {
-                const s = pkg.isObj(o.objectives) && typeof obj.id === 'string' ? o.objectives[obj.id] : null;
-                return s ? {
-                    value:!!s.value, locked:!!s.locked, progress:typeof s.progress === 'string' ? s.progress : '',
-                    rewarded:!!s.rewarded, shown:!!s.shown
-                } : pkg.goals.initialState(obj);
-            });
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
             m.gust = Number.isInteger(o.gust?.at) && (o.gust.from === null || pkg.hex.dirs[o.gust.from]) ? {at:o.gust.at, from:o.gust.from} : null;
             for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {
@@ -396,8 +373,6 @@
             this.nextItemId = o.nextItemId;
             this.seed = Number.isInteger(o.seed) ? o.seed : null;
             this.over = !!o.over;
-            this.outcome = this.over ? (o.outcome === 'won' ? 'won' : 'lost') : null;
-            this.lostBy = Number.isInteger(o.lostBy) ? o.lostBy : null;
             this.kills = o.kills;
             this.combatRolls = Number.isInteger(o.combatRolls) ? o.combatRolls : 0;
             this.combatLog = [];

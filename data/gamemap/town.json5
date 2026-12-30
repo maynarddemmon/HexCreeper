@@ -374,16 +374,5 @@
 		// (Its row "se": a step along the stair, into it, goes through its face's edge that has a
 		// partner: see js/hc/model/Bridges.js)
 		{"id":"undercroft", "at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"w", "to":{"map":"undercroft", "place":"stair"}}
-	],
-	// (Maynard, 12-11: found once you've seen it)
-	"goals":[
-		{
-			"id":"find_cave_entrance",
-			"name":"Find the cave entrance",
-			"description":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
-			"expression":"bridgeFound('cave_mouth')",
-			"lockOnSuccess":true,
-			"xp":25
-		}
 	]
 }

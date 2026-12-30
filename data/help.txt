@@ -1,7 +1,7 @@
 You play an adventurer in a town beside the mountains, where a cave leads down into the dark. Explore the caves, fight what lives there, find gold and better gear, and keep yourself fed, watered and rested. Followers can be hired to come with you. If the character you make dies, the game is over.
 
 <span style="font-size:16px;">GETTING STARTED</span>
-A new game starts with a map's brief: what the map is, its goals, and a seed (the same seed lays the map out the same way). Then you create your character:
+A new game starts with a map's brief: what the map is, and a seed (the same seed lays the map out the same way). Then you create your character:
 - A name and a description.
 - A species (human, dwarf, elf, halfling, gnome, half-elf, half-orc...), which sets your stats to start with.
 - A background (urchin, soldier, hunter, thief, sailor...). It gives you your starting gear and trains some skills. Every character is an adventurer too, with a canteen, some food and a rag or two. Acolytes and scholars know First Aid, and bring bandages.
@@ -10,7 +10,7 @@ A new game starts with a map's brief: what the map is, its goals, and a seed (th
 The Inventory tab shows what your character will start with. Confirm, and you're on the map.
 
 <span style="font-size:16px;">THE SCREEN</span>
-- Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on and its goals.
+- Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on.
 - Top right: what's under the pointer (a piece, a wall, the floor and what lies on it), or what the mode you're in asks for.
 - The header: Center (S) keeps the view on the selected piece; then Save, Export, Import, Maps, New game, Settings, and this help.
 - The combat log, at the bottom left, tells what happened, each line after its turn, with each roll and what it needed: fighting in red, XP in green, gold in yellow. Scroll it with the wheel to look back. It only tells what you could see. The ✕ at its top right (pointed at) hides it, leaving a scroll button there to show it again (K does either).
@@ -191,11 +191,10 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Pray (Shift+P) to a god, picked from a list: it takes an action point, and the piece is focusing for 5 turns after, tiring faster. Altars are each a god's, and glow: a sanctified one in its god's color, a defiled one a restless, sickly green. A sanctified one that lights only itself, dimly, has no way through yet: the altar it opens onto is still defiled. A defiled one has to be sanctified first: pour or wring out a vial's worth of blood over it. Then pray to its god next to it, and it opens for 25 to 50 turns (rings turn over it): step into it to come out, alone, by the altar it opens onto, if that one's sanctified too. The altars in the caverns open onto those in the undercroft, under the town (down the stair by the smithy, through the door at its foot), which are sanctified already: so once you've sanctified a cavern's altar, it's a quick way back to town, and down again. Every one of the Caves' maps has an altar to find; in the ice, fire, crystal and wind, it's in a temple, with its keepers.
 - The gold trail is where your character has been. Pointing at anything says what it is.
 
-<span style="font-size:16px;">MAPS, GOALS AND SAVING</span>
+<span style="font-size:16px;">MAPS AND SAVING</span>
 Maps lists the maps a game can start in: the Town (where it begins by default), Endless Play, Open Ground, the Warrens and the Hedge Maze. The rest are reached from the town:
 - Its cave mouth leads down to the Caverns, then the Basalt Caverns, the Obsidian Passages and the Eolian Caves, three maps each, one below another.
 - Off the middle map of each is a branch of three more, with dangers of its own: the Ice, Fire, Crystal and Wind Caverns, in that order.
 - A stair in the town leads down to the undercroft and its altars.
-Most maps have goals, listed at the top left. Some give XP, some only show once another is met, and some open the way on. A goal turns green once it's met, red once it can't be. On some maps meeting every goal wins.
 Save keeps your game, and it carries on from there next time; you can go back to it if your character dies. The game never saves by itself. Once saved (or exported) it can't be again for 250 turns (the tooltip says how long). Export saves to a file, and Import loads one. New game starts over.
-Settings has your preferences: the combat log, other maps' goals, shadows, how dark the caves are, bubbles on running water, metric or imperial units, animation and its speed, and how near the edge the selected piece gets before the view follows it. It also shows the game's seed, to copy and share.
+Settings has your preferences: the combat log, shadows, how dark the caves are, bubbles on running water, metric or imperial units, animation and its speed, and how near the edge the selected piece gets before the view follows it. It also shows the game's seed, to copy and share.

@@ -87,32 +87,27 @@ test.describe('on a cleared board', () => {
         expect(r).toEqual([[[20, true]], 30, [[20, false]], 30, [[30, true]], null, 50]);
     });
     
-    test('the gold your pieces find counts (goldFound): taken from the ground, a corpse or a chest, spent or not; not what one of them left, nor what passes between them; saved; a goal value', async ({page}) => {
+    test('the gold your pieces find counts (goldFound): taken from the ground, a corpse or a chest, spent or not; not what one of them left, nor what passes between them; saved', async ({page}) => {
         const r = await page.evaluate(() => {
             const g = hc.app.game, c = g.getPlayerCore(), out = [],
                 gold = n => g.makeItem('gold_coin', n),
-                coinsIn = holder => holder.inventory.items.find(it => it.kind === 'gold_coin'),
-                goal = () => [g.goldFound, g.gameMap.objectives[0].progress, g.outcome];
-            g.gameMap.def = {...g.gameMap.def, objectives:hc.goals.fromMap({goals:[
-                {id:'finder', name:'Finder', expression:'goldFound >= 18', progress:'{goldFound}/18', ends:true}
-            ]})};
-            g.gameMap.objectives = [{value:false, locked:false, progress:'', shown:true}];
+                coinsIn = holder => holder.inventory.items.find(it => it.kind === 'gold_coin');
             // Off the ground, by hand
             g.addItem(g.groundAt(0, 0, true), gold(4), true);
             g.playerTake(c, coinsIn(g.groundAt(0, 0)).id);
-            out.push(goal());
+            out.push(g.goldFound);
             // What it drops (left, so not picked up again by itself), and takes back, isn't found again
             g.playerDrop(c, coinsIn(c).id, 3);
             out.push(g.countOf(c, 'gold_coin'));
             g.playerTake(c, coinsIn(g.groundAt(0, 0)).id);
-            out.push(goal());
+            out.push(g.goldFound);
             // In a pouch in a corpse: the pouch, and what's in it
             const corpse = g.makeItem('corpse'), pouch = g.makeItem('belt_pouch');
             g.addItem(pouch, gold(6), true);
             g.addItem(corpse, pouch, true);
             g.addItem(g.groundAt(1, 0, true), corpse, true);
             g.playerTake(c, pouch.id);
-            out.push(goal());
+            out.push(g.goldFound);
             // 5 of its 10 spent, it's still found; the rest (in the pouch) given to another of
             // yours isn't found again
             g.removeKind(c, 'gold_coin', 5);
@@ -126,14 +121,14 @@ test.describe('on a cleared board', () => {
             chest.inventory = {items:[gold(8)]};
             g.gameMap.fixtures.set(g.key(-1, 0), chest);
             g.playerTake(c, coinsIn(chest).id);
-            out.push(goal());
+            out.push(g.goldFound);
             const copy = new hc.Game();
             copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
             out.push(copy.goldFound);
             return out;
         });
         expect(r).toEqual([
-            [4, '4/18', null], 1, [4, '4/18', null], [10, '10/18', null], [5, 10], [18, '18/18', 'won'], 18
+            4, 1, 4, 10, [5, 10], 18, 18
         ]);
     });
 });

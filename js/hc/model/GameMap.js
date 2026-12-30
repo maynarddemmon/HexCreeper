@@ -1,5 +1,5 @@
 /*  A map in play: a level of the dungeon. What its file says, def ({id, name, rules,
-    tileGenerator, spawnGenerator, enemyAI, objectives, character, bridges, teleporters,
+    tileGenerator, spawnGenerator, enemyAI, character, bridges, teleporters,
     fixtures, safe, light, tint, daylight}: a
     map as Maps.js loads it, the parts a game keeps; or null, for a game not in one: see
     Game.NO_MAP), and what's in it now, kept with it:
@@ -27,7 +27,6 @@
         localizedSpawnGenerator   what gives its creature generators their turns (see
                         LocalizedSpawnGenerator.js), made with them
         terrain, fixtures, ground, board, seenCells   the world's (see World): every map's
-        objectives      the state of each of its goals and penalties (see Goals.js)
         corePath        the cells your core has been on in it, in order (the golden path:
                         see Game.extendCorePath)
         initiativeTurn  the turn your pieces last got initiative in it (see
@@ -294,7 +293,6 @@
             this.ground = world.ground;
             this.board = world.board;
             this.seenCells = world.seenCells;
-            this.objectives = (def?.objectives ?? []).map(o => pkg.goals.initialState(o));
             this.corePath = [[...this.origin]];
             this.initiativeTurn = null;
             this.gust = null; // when it blows next, and where from: {at, from} (see Gusts.js)

@@ -90,26 +90,5 @@
 			{"oneOf":[{"kind":"long_sword", "quality":"masterwork"}, {"kind":"spear", "quality":"masterwork"}, {"kind":"chain_shirt", "quality":"masterwork"}]},
 			{"kind":"vial", "count":2, "contents":[{"kind":"holy_water", "count":50}]}
 		]}
-	],
-	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
-	// of blood poured on it (see the altar fixture's portal and offerings)
-	"goals":[
-		{
-			"id":"find_altar",
-			"name":"Find the temple of Tiamat",
-			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the fire: black marble veined with gold, a long nave and four chapels, its altar up the steps at the far end and its hoard behind it. It has its keepers.",
-			"expression":"altarsFound >= 1",
-			"lockOnSuccess":true,
-			"xp":85
-		},{
-			"id":"sanctify_altar",
-			"name":"Sanctify the altar of Tiamat",
-			"after":"find_altar.succeeded",
-			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Tiamat, and it opens onto the undercroft, under the town.",
-			"expression":"bloodOffered >= 50",
-			"progress":"{min(bloodOffered, 50)}/50 mL",
-			"lockOnSuccess":true,
-			"xp":170
-		}
 	]
 }

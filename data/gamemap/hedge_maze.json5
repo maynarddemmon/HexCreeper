@@ -22,25 +22,5 @@
 		"clumpSolid":"boulder"
 	},
 	"spawnGenerator":{"type":"proximity"},
-	"enemyAI":{"type":"squad"},
-	"goals":[
-		{
-			"id":"explorer",
-			"name":"Explorer",
-			"description":"Visit 24 chambers.",
-			"ends":true,
-			"expression":"quadsVisited >= 24",
-			"progress":"{quadsVisited}/24 chambers",
-			"lockOnSuccess":true
-		},{
-			"id":"find_treasure",
-			"name":"Find Treasure",
-			"description":"Find 100 gold.",
-			"ends":true,
-			"expression":"goldFound >= 100",
-			"progress":"{goldFound}/100 gold",
-			"lockOnSuccess":true
-		}
-		
-	]
+	"enemyAI":{"type":"squad"}
 }

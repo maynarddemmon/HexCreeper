@@ -27,7 +27,6 @@
         Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
         Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
-        Goals.js      a map's goals and penalties
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
     The map's tiles, enemies and enemy turns come from its components (its generators,
@@ -73,7 +72,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
-            pkg.Skills, pkg.SkillUses, pkg.Goals,
+            pkg.Skills, pkg.SkillUses,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
@@ -94,7 +93,7 @@
         },
         
         initialize: function() {
-            // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, objectives, character,
+            // {id, name, rules, tileGenerator, spawnGenerator, enemyAI, character,
             // bridges, teleporters, fixtures, safe, light, tint, daylight}: the map to play, set by the App (see GameMap.js)
             this.mapDef = null;
             // id -> def: the maps the game may go to (through teleporters to other maps), as
@@ -121,9 +120,7 @@
             this.world = new pkg.World();    // the maps in play, side by side, what's on their cells (GameMap.js)
             this.maps = new Map();           // id -> map in play
             this.mapDepth = 0;               // how many maps withMap is in
-            this.over = false;
-            this.outcome = null;             // once over: 'won' or 'lost'
-            this.lostBy = null;              // when lost: the index of the objective that lost it, or null for the core
+            this.over = false;               // once your character's dead (see hurt)
             this.kills = 0;                  // enemy pieces destroyed
             this.combatRolls = 0;            // rolls made in combat, for the next (see Combat.js)
             this.combatLog = [];             // what happened in combat (see Combat.js; not saved)
@@ -158,7 +155,6 @@
             this._layOut(this.gameMap);
             this.makeBridged();
             this.noticeEnemies();
-            this.evaluateObjectives();
         },
         
         /*  A generator for one part of the map, or one roll in play, seeded from the current
@@ -418,7 +414,7 @@
         
         // The core has moved to (x, y): adds it to its map's golden path, which keeps only
         // the last corePathLength steps (the rule), and always where the core is, or was
-        // last (see Goals.js). A step from another map (from, [x, y]: through a level
+        // last. A step from another map (from, [x, y]: through a level
         // bridge) starts there, so it's drawn through the bridge (see Render.js).
         extendCorePath: function(x, y, from = null) {
             const m = this.mapAt(x, y) ?? this.gameMap,
@@ -615,7 +611,8 @@
                 this.fx(g.x, g.y, '', col, {burst:true, delay:80, piece:{...g}});
             }
             this.fx(target.x, target.y, '', col, {burst:true, piece:{...target}});
-            if (lost.some(g => g.id === this.playerCoreId)) this.endGame('lost');
+            // (Your character's death ends the game: nothing else does)
+            if (lost.some(g => g.id === this.playerCoreId)) this.over = true;
             this.recomputeRanks();
             // (Killing one of the other side gives it points back, with a trait for it: once it has
             // paid for the blow, see Combat.spend; Traits.js, killAp)
@@ -806,7 +803,6 @@
             this.noticeEnemies();
             this.autoEat(); // (see AutoEat.js)
             this.autoCollect(); // (see Collect.js)
-            this.evaluateObjectives();
             if (this.over) return;
             // Auto-end once nothing keeps the turn
             if (!this.keepsTurn()) { this.endPlayerTurn(); return; }
@@ -888,7 +884,6 @@
                 this.autoCollect();
                 this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.settleKeepers(); // (the smith: see Keepers.js)
-                this.evaluateObjectives();
             });
             // (Its stats, or its leader's, not what they were, maybe: see Boons.js)
             this.settleBoons();

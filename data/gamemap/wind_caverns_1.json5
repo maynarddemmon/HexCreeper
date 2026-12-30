@@ -100,26 +100,5 @@
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
 		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"ixea", "to":{"map":"undercroft", "place":"altar_wind_caverns_1"}}
-	],
-	// Its altar's (Maynard, 12-24): found once you've seen it, then sanctified, a vial's worth
-	// of blood poured on it (see the altar fixture's portal and offerings)
-	"goals":[
-		{
-			"id":"find_altar",
-			"name":"Find the temple of Ixea",
-			"description":"Out in the rock, down a winding tunnel off one of the deeper caverns, somebody built a temple in the wind: honey-colored marble, a pillared court round a pool, its altar in the apse at the far end. It has its keepers.",
-			"expression":"altarsFound >= 1",
-			"lockOnSuccess":true,
-			"xp":110
-		},{
-			"id":"sanctify_altar",
-			"name":"Sanctify the altar of Ixea",
-			"after":"find_altar.succeeded",
-			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Ixea, and it opens onto the undercroft, under the town.",
-			"expression":"bloodOffered >= 50",
-			"progress":"{min(bloodOffered, 50)}/50 mL",
-			"lockOnSuccess":true,
-			"xp":220
-		}
 	]
 }

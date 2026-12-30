@@ -1449,9 +1449,8 @@
 			"size":0.5,
 			"holds":{"capacity":250}
 		},
-		// The Upper Caverns' temple's (see data/layouts/temple.json5, and their goals: find
-		// it, and pour blood on it, which it takes in), and one on each map of the caverns
-		// under the town, and in the undercroft (Maynard, 12-20). Blood sanctifies it (a
+		// The Upper Caverns' temple's (see data/layouts/temple.json5), and one on each map of
+		// the caverns under the town, and in the undercroft (Maynard, 12-20). Blood sanctifies it (a
 		// vial's worth); praying to its god then opens it onto another altar for 25 to 50
 		// turns (see js/hc/model/Prayer.js). Each one's god and what it opens onto are its
 		// map's (its file's fixtures).

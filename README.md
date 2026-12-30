@@ -99,7 +99,7 @@ Options: `--map` (caverns), `--level` (1), `--species` (human), `--background` (
 | | *Your party:* `Links.js` (who leads whom, rank), `Boons.js`, `Follow.js`, `AutoFight.js` (followers' orders), `Recruits.js` (adventurers for hire), `People.js` |
 | | *Fighting:* `Combat.js`, `Attacks.js` (reach, throws and shots), `Damage.js`, `Harms.js` |
 | | *Things:* `ItemKinds.js` (what each kind of item has), `Items.js`, `Equipment.js`, `Reach.js` (what's in reach, taking and giving), `Collect.js` (auto-collect), `AutoEat.js`, `Trade.js`, `Durability.js`, `Repair.js`, `Decayable.js`, `Cooking.js`, `Recipes.js` |
-| | *The world:* `Liquids.js`, `Flow.js`, `Gases.js`, `Fires.js`, `Heat.js`, `Winds.js`, `Gusts.js`, `Prayer.js` (gods and altars), `Goals.js` |
+| | *The world:* `Liquids.js`, `Flow.js`, `Gases.js`, `Fires.js`, `Heat.js`, `Winds.js`, `Gusts.js`, `Prayer.js` (gods and altars) |
 | | *Settings and saves:* `Settings.js` (preferences and map rules), `Attrs.js`, `Saving.js` (the game as data, the save lockout), `Persistence.js` (the save, in localStorage or a file) |
 | `js/hc/model/tile/` | What stands on a cell: `Solids.js`, `FixtureKinds.js` (what each kind of fixture has), `Fixtures.js`, and `Subtypes.js` (the data's `extends`) |
 | `js/hc/model/map/` | `Maps.js` (loads the data, `data/init.json5` and what it includes, and map files), `DataCheck.js` (warns of what the data names that isn't there), and what makes a map: `tile/` (its cells: caverns, passages, laid out by hand, endless), `spawn/` (its enemies), `enemy_ai/` (`SquadAI.js` plays the enemies' turn) |

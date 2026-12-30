@@ -107,32 +107,5 @@
 			"id":"c3_bridge_b", "at":{"place":"c3_bridge_b"}, "length":[2, 5],
 			"to":{"map":"caverns_3", "place":"bridge_up_b"}
 		}
-	],
-	"goals":[
-		{
-			"id":"way_down",
-			"name":"The Way Down",
-			"description":"Find the teleporter deep in the caverns, down to the upper ice caverns, and turn it on.",
-			"expression":"teleportersOn >= 1",
-			"progress":"{teleportersFound}/1 found, {teleportersOn}/1 on",
-			"lockOnSuccess":true,
-			"xp":25
-		},{
-			"id":"find_altar",
-			"name":"Find the altar of Charthex",
-			"description":"In one of the deeper caverns, on the bare floor, stands an altar nobody has tended for a long time.",
-			"expression":"altarsFound >= 1",
-			"lockOnSuccess":true,
-			"xp":35
-		},{
-			"id":"sanctify_altar",
-			"name":"Sanctify the altar of Charthex",
-			"after":"find_altar.succeeded",
-			"description":"It's defiled. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar. Pray there after, to Charthex, and it opens onto the undercroft, under the town.",
-			"expression":"bloodOffered >= 50",
-			"progress":"{min(bloodOffered, 50)}/50 mL",
-			"lockOnSuccess":true,
-			"xp":70
-		}
 	]
 }

@@ -224,10 +224,6 @@
                 drink:30
             },
             
-            // Whether the info panel lists the goals of the maps in play the selected piece
-            // isn't on (a preference), as well as its own map's.
-            OTHER_MAPS_GOALS:false,
-            
             // Testing levels: ?testing=true in the page's address. The Maps dialog lists every
             // map, not only those a new game starts in (see data/init.json5: origin), so a
             // map that takes a while to reach can be tried straight away.
@@ -363,8 +359,6 @@
         ICON_CHECKED:'✓',
         ICON_UNCHECKED:'✗',
         ICON_CANCEL:'X',
-        ICON_OPEN:'○',      // a goal not met yet, or a penalty not incurred
-        ICON_ALERT:'!',     // a penalty incurred
         ICON_DIR:'./img/icons/', // the icons (Lucide SVGs) buttons and the board use, by name
         // The pictures drawn on the board (see Sprites.js), by path under SPRITE_DIR, of the
         // SPRITE_EXT kind

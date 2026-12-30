@@ -15,36 +15,5 @@
 		"type":"proximity",
 		"spawnEvery":2
 	},
-	"enemyAI":{"type":"squad"},
-	"goals":[
-		{
-			"id":"far_afield",
-			"name":"Far Afield",
-			"description":"Take your core 30 steps from where it started.",
-			"ends":true,
-			"expression":"coreDist >= 30",
-			"progress":"{coreDist}/30 steps",
-			"lockOnSuccess":true
-		},{
-			"id":"cull",
-			"name":"Cull",
-			"description":"Destroy 40 enemy pieces.",
-			"ends":true,
-			"expression":"kills >= 40",
-			"progress":"{kills}/40 destroyed",
-			"lockOnSuccess":true,
-			"required":false
-		}
-	],
-	"penalties":[
-		{
-			"id":"attrition",
-			"name":"Attrition",
-			"description":"Lose more than 5 pieces.",
-			"ends":true,
-			"expression":"piecesLost > 5",
-			"progress":"{piecesLost}/5 lost",
-			"lockOnSuccess":true
-		}
-	]
+	"enemyAI":{"type":"squad"}
 }

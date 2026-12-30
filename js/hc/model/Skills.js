@@ -51,7 +51,7 @@
     together (piece.xp being what it has towards its next level: see gainXp). What a
     skill earns, it gets times the xpMultiplierUntrained rule's if it's untrained, and the
     xpMultiplierFavored rule's if it's favored; an untrained skill that can't be used
-    untrained earns nothing. XP that's for no skill (a leader's share, a goal's)
+    untrained earns nothing. XP that's for no skill (a leader's share)
     goes to its favored skills, equally, or if it has none, to Luck (SKILL_LUCK).
     
     An enemy's xp (piece.xpValue) is paid in three shares, the xpDamageShare,

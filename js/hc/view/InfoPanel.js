@@ -11,9 +11,8 @@
             theme:{
                 spacing, padding,
                 colorAccent, colorText, colorTextMuted, colorError, colorSuccess,
-                fontSizeSmall, fontSizeMedium, fontFamily
+                fontSizeMedium, fontFamily
             },
-            ICON_CHECKED, ICON_UNCHECKED, ICON_OPEN, ICON_ALERT,
             formatAp, formatXp, clamp, NEEDS, VITAL_UNIT, AP_UNIT,
             statusText:{encumbranceShown}, logText:{logName}
         } = pkg,
@@ -28,18 +27,12 @@
         HUD_TURN_GAP = 10, // between the selected piece's name and the turn's button (see TurnBtn)
         HUD_BTN_PAD = 6,  // the room a button leaves at each side of its text
         
-        // Sets view's text (or its color), if it's changed: setting it costs a layout, and
-        // the info panel's are set each frame (see InfoPanel.update).
+        // Sets view's text, if it's changed: setting it costs a layout, and the info panel's
+        // are set each frame (see InfoPanel.update).
         setText = (view, text) => {
             if (view._textSet !== text) {
                 view._textSet = text;
                 view.setText(text);
-            }
-        },
-        setTextColor = (view, color) => {
-            if (view._colorSet !== color) {
-                view._colorSet = color;
-                view.setTextColor(color);
             }
         },
         
@@ -47,27 +40,6 @@
         // has one, or as linked or not
         pieceName = q => q.id === game.playerCoreId || q.name ? logName(game.whoOf(q), true) :
             i18n(q.parentId ? 'info-linked' : 'info-detached'),
-        
-        // Each objective's mark, by its kind and status (see objectiveLine)
-        OBJECTIVE_MARKS = {
-            goal:{met:ICON_CHECKED, unmet:ICON_OPEN, failed:ICON_UNCHECKED},
-            penalty:{avoided:ICON_OPEN, incurred:ICON_ALERT, failed:ICON_UNCHECKED}
-        },
-        
-        /*  A goal or penalty as a line of the info panel, with its state: [text, color].
-            Good is a goal met or a penalty avoided; bad and locked can't be put right. Good
-            and locked, it's green; bad and locked, red (Maynard, 12-12); bad, a penalty's
-            red too. */
-        objectiveLine = (o, state) => {
-            const good = pkg.goals.isGood(o, state),
-                status = o.kind === 'goal' ? (good ? 'met' : state.locked ? 'failed' : 'unmet') : (good ? 'avoided' : state.locked ? 'failed' : 'incurred');
-            let text = o.kind === 'goal' ? o.name : i18n('objective-penalty', o.name);
-            if (!o.required) text = i18n('objective-optional', text);
-            return [
-                OBJECTIVE_MARKS[o.kind][status] + ' ' + text,
-                good ? state.locked ? colorSuccess : colorText : state.locked || o.kind === 'penalty' ? colorError : colorTextMuted
-            ];
-        },
         
         /*  A line of the info panel: its label, right aligned (so the labels line up at
             their right), and after it its value, left aligned (so the values line up at
@@ -298,10 +270,10 @@
             }
         });
     
-    /*  The info panel, at the board's top left: the selected piece (its name, and the turn; then bars for its AP, HP, thirst, hunger, fatigue, load and XP), the map (its seed
-        is in Settings), and the map's goals and penalties with how each stands. onEndTurn() ends
-        the turn, onParty() opens the menu of your pieces, or closes it, and onOrder() that of what
-        a follower does by itself: its buttons. */
+    /*  The info panel, at the board's top left: the selected piece (its name, and the turn;
+        then bars for its AP, HP, thirst, hunger, fatigue, load and XP), and the map (its seed
+        is in Settings). onEndTurn() ends the turn, onParty() opens the menu of your pieces, or
+        closes it, and onOrder() that of what a follower does by itself: its buttons. */
     pkg.InfoPanel = new JSClass('InfoPanel', View, {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {VALUE_X:HUD_VALUE_X, BTN_PAD:HUD_BTN_PAD, pieceName},
@@ -334,10 +306,6 @@
             new View(self, {height:padding/2});
             
             self.mapInfo = new HudLine(self);
-            
-            new View(self, {height:padding/2});
-            
-            self.goalRows = [];
             
             new M.SpacedLayout(self, {axis:'y', inset:padding/2, spacing, outset:padding/2, collapseParent:true});
         },
@@ -423,48 +391,6 @@
                     HUD_VALUE_X + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
             }
             for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
-            
-            // For each of the map's objectives (the selected piece's map's) that's shown
-            // (see Goals.showObjectives), its name and state, then in small text its
-            // description and progress; then, if the preference says
-            // (hc.cfg.OTHER_MAPS_GOALS), those of the other maps in play, each after its
-            // map's name, muted (see Game.Maps in play). Made again when the maps change,
-            // or which are shown.
-            const maps = [game.gameMap,
-                    ...pkg.cfg.OTHER_MAPS_GOALS ? [...game.maps.values()].filter(m => m !== game.gameMap) : []],
-                entries = maps.flatMap(m => (m.def?.objectives ?? [])
-                    .map((o, i) => ({m, o, state:m.objectives[i]}))).filter(e => e.state.shown),
-                list = entries.map(e => e.o),
-                rowsKey = entries.map(e => e.m.id + '.' + e.o.id).join(';');
-            if (self._rowsFor !== rowsKey) {
-                self._rowsFor = rowsKey;
-                for (const r of self.goalRows) {
-                    r.name.destroy();
-                    r.description.destroy();
-                    r.progress.destroy();
-                }
-                const textAttrs = {x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X};
-                self.goalRows = list.map(o => ({
-                    name:new PlainText(self, {...textAttrs, fontSize:fontSizeMedium, whiteSpace:'nowrap'}),
-                    description:new PlainText(self, {
-                        ...textAttrs, x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X, text:o.description, visible:!!o.description,
-                        fontSize:fontSizeSmall, textColor:colorTextMuted, whiteSpace:'normal'
-                    }),
-                    progress:new PlainText(self, {
-                        ...textAttrs, x:HUD_VALUE_X, width:INFO_WIDTH - HUD_VALUE_X, visible:!!o.progress,
-                        fontSize:fontSizeSmall, fontFamily, textColor:colorText, whiteSpace:'nowrap'
-                    })
-                }));
-            }
-            entries.forEach(({m, o, state}, i) => {
-                const [text, color] = objectiveLine(o, state),
-                    here = m === game.gameMap,
-                    row = self.goalRows[i];
-                setText(row.name, here ? text : i18n('info-goal-elsewhere', m.name ?? '', text));
-                setTextColor(row.name, here ? color : colorTextMuted);
-                setText(row.progress, state.progress);
-                setTextColor(row.progress, here ? colorText : colorTextMuted);
-            });
         }
     });
 })(hc);

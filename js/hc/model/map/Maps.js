@@ -145,7 +145,7 @@
             spawnGenerator: {type, ...attrs}: what makes its enemies, likewise;
             enemyAI: {type, ...attrs}: what plays the enemies' turn, likewise (see
                 EnemyAI.js);
-            goals and penalties, and optionally a seed.
+            and optionally a seed.
         
         The layouts placed at places (see LayoutKit.js and CavernsLayouts.js: a temple, a
         room with traps and treasure...). data/init.json5 lists every one that has a file
@@ -155,10 +155,9 @@
         
         A map, once loaded, is its entry in init.json5 merged with its file:
             {id, name, origin, description, seed, rules:{id:value}, tileGenerator:{type,
-            attrs}, spawnGenerator:{type, attrs}, enemyAI:{type, attrs}, objectives:[...]}
-        where objectives are its goals and penalties (see goals.fromMap). Rules and attrs
-        are only those the file gives, made usable (any that can't be are skipped with a
-        warning). A map whose goals or components can't be used isn't loaded. */
+            attrs}, spawnGenerator:{type, attrs}, enemyAI:{type, attrs}}.
+        Rules and attrs are only those the file gives, made usable (any that can't be are
+        skipped with a warning). A map whose components can't be used isn't loaded. */
     pkg.maps = {
         /*  Calls back with the game's data (init.json5 and what it includes),
             {defaultMap, maps:[...], rules, materials, solids, surfaces, surfaceMixes, fixtures,
@@ -271,8 +270,6 @@
                             // (Not enumerable, so it isn't saved or copied with the map: maps
                             // link to each other)
                             Object.defineProperty(gameMap, 'linked', {value:linked, configurable:true, writable:true});
-                            // (Its goals and theirs after others' on another map: see Goals.js)
-                            for (const problem of pkg.goals.checkAfter({...linked, [gameMap.id]:gameMap})) console.warn(problem);
                             callback(gameMap);
                             return;
                         }
@@ -367,7 +364,6 @@
                     tileGenerator:componentOf(pkg.TileGenerator, data.tileGenerator, where + ' tile generator', layouts),
                     spawnGenerator:componentOf(pkg.SpawnGenerator, data.spawnGenerator, where + ' spawn generator'),
                     enemyAI:componentOf(pkg.EnemyAI, data.enemyAI, where + ' enemy AI'),
-                    objectives:pkg.goals.fromMap(data),
                     bridges:pkg.bridges.parse(data.bridges, where),
                     teleporters:pkg.teleporters.parse(data.teleporters, where),
                     fixtures:pkg.parsePlacedFixtures(data.fixtures, where),

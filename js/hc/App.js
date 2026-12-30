@@ -1166,27 +1166,15 @@
                 // finish (the enemies' moves may still be playing). It's a more appealing UX
                 // this way.
                 setTimeout(() => {
-                    if (game.outcome === 'won') {
-                        openConfirmMsgDialog(
-                            i18n('dlg-won-title'),
-                            i18n('dlg-won-msg', game.gameMap.name, pkg.dayText(game.turn), game.goldFound),
-                            () => {appView.briefNewGame();},
-                            () => {appView.openMaps();},
-                            i18n('btn-play-again'), i18n('btn-maps')
-                        );
-                    } else {
-                        // Lost, to the core being destroyed or to a goal or penalty. With a
-                        // save, closing loads it instead.
-                        const hasSave = persistenceMgr.hasSave(),
-                            by = game.getMapObjectives()[game.lostBy];
-                        openConfirmMsgDialog(
-                            i18n(by ? 'dlg-lost-title' : 'dlg-game-over-title'),
-                            by ? i18n('dlg-lost-' + by.kind + '-msg', by.name, game.goldFound, game.turn) : i18n('dlg-game-over-msg', game.goldFound, game.turn),
-                            () => {appView.briefNewGame();},
-                            hasSave ? () => {appView.loadSave();} : null,
-                            i18n('btn-play-again'), hasSave ? i18n('btn-load-save') : I18N_CLOSE_BTN
-                        );
-                    }
+                    // Your character's dead. With a save, closing loads it instead.
+                    const hasSave = persistenceMgr.hasSave();
+                    openConfirmMsgDialog(
+                        i18n('dlg-game-over-title'),
+                        i18n('dlg-game-over-msg', game.goldFound, game.turn),
+                        () => {appView.briefNewGame();},
+                        hasSave ? () => {appView.loadSave();} : null,
+                        i18n('btn-play-again'), hasSave ? i18n('btn-load-save') : I18N_CLOSE_BTN
+                    );
                 }, 500 + Math.max(0, game.animationEnd() - performance.now()));
             }
         },

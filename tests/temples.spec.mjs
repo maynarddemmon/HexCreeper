@@ -13,16 +13,13 @@ const CAVES = ['ice_caverns', 'fire_caverns', 'crystal_caverns', 'wind_caverns']
     file = id => readData(`gamemap/${id}.json5`, {real:true}),
     SEEDS = (process.env.SEEDS ?? '2,9').split(',').map(Number);
 
-test('each of the Caves\' twenty-four maps has an altar, a god\'s no other has, that opens onto the undercroft\'s of the same god, and that onto it; and a quest to find it, then sanctify it', () => {
+test('each of the Caves\' twenty-four maps has an altar, a god\'s no other has, that opens onto the undercroft\'s of the same god, and that onto it', () => {
     const under = file('undercroft').fixtures.filter(f => f.fixture === 'altar'), gods = [];
     for (const id of maps([...MAIN, ...CAVES])) {
         const map = file(id), altars = map.fixtures.filter(f => f.fixture === 'altar'), [altar] = altars,
             back = under.find(f => f.at.place === altar.to.place);
         expect([id, altars.length, altar.to.map, back?.god, back?.sanctified, back?.to]).toEqual([id, 1, 'undercroft', altar.god, true, {map:id, place:altar.at.place}]);
         gods.push(altar.god);
-        const find = map.goals.find(g => g.id === 'find_altar'), bless = map.goals.find(g => g.after === 'find_altar.succeeded');
-        expect([id, find?.expression, bless?.expression]).toEqual([id, 'altarsFound >= 1', 'bloodOffered >= 50']);
-        expect(bless.xp).toBeGreaterThan(find.xp);
     }
     expect(new Set(gods).size).toBe(24);
     expect(under.length).toBe(24);

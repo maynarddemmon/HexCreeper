@@ -269,7 +269,7 @@
             const spawnAttrs = pkg.SpawnGenerator.make(map.spawnGenerator.type, new pkg.Game(), map.spawnGenerator.attrs).attrs,
                 table = spawnAttrs.challengeTable,
                 // The map's rules and enemy AI, in an open arena (see fight)
-                gameMap = {id:'simulation', name:'Simulation', rules:map.rules, objectives:[],
+                gameMap = {id:'simulation', name:'Simulation', rules:map.rules,
                     tileGenerator:pkg.Game.NO_MAP.tileGenerator, spawnGenerator:pkg.Game.NO_MAP.spawnGenerator,
                     enemyAI:{...map.enemyAI, attrs:{...map.enemyAI.attrs, ...opts.ai}}},
                 rng = pkg.makeRng(opts.seed);

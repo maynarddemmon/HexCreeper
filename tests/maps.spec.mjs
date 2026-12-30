@@ -17,7 +17,7 @@ test('with no save, the default map from init.json5 is played', async ({page}) =
 
 test('the Maps dialog lists the maps a game starts in (origin) and marks the one being played', async ({page}) => {
     await startGame(page);
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
     for (const name of ['The Town', 'Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
@@ -36,7 +36,7 @@ test('testing (?testing=true): the Maps dialog lists every map', async ({page}) 
     await page.goto('/?testing=true');
     await page.waitForFunction(() => window.hc?.app?.game); // (hc may not be there yet)
     expect(await page.evaluate(() => hc.cfg.TESTING)).toBe(true);
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
     for (const name of ['Upper Caverns', 'Caverns', 'Lower Caverns', 'Upper Ice Caverns', 'Ice Caverns', 'Lower Ice Caverns']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
@@ -45,7 +45,7 @@ test('testing (?testing=true): the Maps dialog lists every map', async ({page}) 
 
 test('playing a map starts a new game with its values in effect, and the save keeps them', async ({page}) => {
     await startGame(page);
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play The Warrens').click();
     await pressStart(page);
     await page.waitForFunction(() => hc.app.game.gameMap?.id === 'warrens');
@@ -75,7 +75,7 @@ const seedInput = page => page.getByRole('textbox', {name:T('brief-seed'), exact
 
 test('the brief shows the map\'s description and a seed (no settings), and starts with them', async ({page}) => {
     await startGame(page);
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play Open Ground').click();
     await expect(page.getByText('Open Ground', {exact:true}).filter({visible:true})).toBeVisible();
     await expect(page.getByText('Wide open country with nowhere to hide, and the enemy comes often.').filter({visible:true})).toBeVisible();
@@ -110,7 +110,7 @@ test('the same seed makes the same map; an empty seed makes a random one', async
 test('a map\'s own seed fills in the brief', async ({page}) => {
     await startGame(page);
     await page.route('**/data/gamemap/warrens.json5', route => route.fulfill({status:200, body:'{"seed":777, "tileGenerator":{"type":"proximity"}, "spawnGenerator":{"type":"proximity"}, "enemyAI":{"type":"squad"}}'}));
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(seedInput(page)).toHaveValue('777');
 });
@@ -120,7 +120,7 @@ test('canceling the brief keeps the game, and its map\'s values', async ({page})
     await page.evaluate(() => {hc.app.game.playerWait();});
     const now = () => page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.seed, hc.app.game.turn, hc.app.game.gameMap.tileGenerator.attrs.wallChance, hc.app.game.gameMap.rules.visionRadius]),
         before = await now();
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play The Warrens').click();
     await expect(seedInput(page)).toBeVisible();
     expect(await now()).toEqual(before); // nothing of the brief's map is in effect till it starts
@@ -130,13 +130,13 @@ test('canceling the brief keeps the game, and its map\'s values', async ({page})
 
 test('switching maps mid-game warns in the brief; values the new map doesn\'t set go back', async ({page}) => {
     await startGame(page);
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play The Warrens').click();
     await pressStart(page);
     await page.waitForFunction(() => hc.app.game.gameMap?.id === 'warrens');
     await page.evaluate(() => {hc.app.game.playerWait();});
     
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play Open Ground').click();
     await expect(page.getByText(T('brief-abandons'))).toBeVisible();
     await pressStart(page);
@@ -148,14 +148,14 @@ test('a map file that can\'t be loaded says so and the game carries on', async (
     await startGame(page);
     await page.route('**/data/gamemap/open_ground.json5', route => route.fulfill({status:404, body:''}));
     await page.evaluate(() => {hc.app.game.playerWait();});
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play Open Ground').click();
     await expect(page.getByText(T('dlg-map-failed-title'), {exact:true}).filter({visible:true})).toBeVisible();
     expect(await page.evaluate(() => [hc.app.game.gameMap.id, hc.app.game.turn])).toEqual(['endless', 2]);
 });
 
 const playMap = async (page, name, id) => {
-    await button(page, T('btn-maps')).click();
+    await button(page, T('lbl-maps')).click();
     await button(page, 'Play ' + name).click();
     await pressStart(page);
     await page.waitForFunction(id => hc.app.game.gameMap?.id === id, id);
