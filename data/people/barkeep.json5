@@ -12,19 +12,19 @@
 	"start":"hello",
 	"nodes":{
 		"hello":{
-			"says":"What'll it be?",
+			"says":"What’ll it be?",
 			"exits":[
 				// (The bar's a shop: from next to it, this opens the Inventory there)
-				{"say":"What's to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"What's to eat and drink?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"Who's looking for work?", "to":"work"}
+				{"say":"What’s to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"What’s to eat and drink?", "shown":"!npc.shop", "to":"step_up"},
+				{"say":"Who’s looking for work?", "to":"work"}
 			]
 		},
 		"step_up":{
-			"says":"It's all on the bar. Come up to it and see.",
+			"says":"It’s all on the bar. Come up to it and see.",
 			"exits":[
-				{"say":"What's to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"Who's looking for work?", "to":"work"}
+				{"say":"What’s to eat and drink?", "shown":"npc.shop", "open":"shop", "close":true},
+				{"say":"Who’s looking for work?", "to":"work"}
 			]
 		},
 		"work":{
@@ -81,31 +81,31 @@
 			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_odalys":{
-			"says":"She sings, most nights, and the place is fuller for it. Don't let her show you the trick with the knives.",
+			"says":"She sings, most nights, and the place is fuller for it. Don’t let her show you the trick with the knives.",
 			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_tibb":{
-			"says":"Count your coins before you sit by him, and after. He's never taken a thing in here. That I've seen.",
+			"says":"Count your coins before you sit by him, and after. He’s never taken a thing in here. That I’ve seen.",
 			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_skaga":{
-			"says":"She fought in the pits, a long time, and won. She's never raised a hand in here. Nobody's asked her to twice.",
+			"says":"She fought in the pits, a long time, and won. She’s never raised a hand in here. Nobody’s asked her to twice.",
 			"exits":[{"say":"And the others?", "to":"in_here"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_hroth":{
-			"says":"A reaver, come down in the world, or up, depending how you look at it. I don't have him in here after dark. Loud, but he means most of it.",
+			"says":"A reaver, come down in the world, or up, depending how you look at it. I don’t have him in here after dark. Loud, but he means most of it.",
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_pell":{
-			"says":"Nobody's child, and half wild. Quick as a rat. I leave a bowl out, and it's always empty by morning.",
+			"says":"Nobody’s child, and half wild. Quick as a rat. I leave a bowl out, and it’s always empty by morning.",
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_maren":{
-			"says":"A trader with nothing left to trade. She'll get you a better price than you'd get yourself, I'll say that.",
+			"says":"A trader with nothing left to trade. She’ll get you a better price than you’d get yourself, I’ll say that.",
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_corwen":{
-			"says":"A lord's son, or says so. Carries himself like one. He can use that shield, mind.",
+			"says":"A lord’s son, or says so. Carries himself like one. He can use that shield, mind.",
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_ansel":{
@@ -113,15 +113,15 @@
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_jory":{
-			"says":"A sailor, three weeks' walk from any sea. Never falls over, however much I pour him.",
+			"says":"A sailor, three weeks’ walk from any sea. Never falls over, however much I pour him.",
 			"exits":[{"say":"And the others?", "to":"by_fire"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_dagna":{
-			"says":"A smith of the clans. She's at the forge with Hargrim, when he'll have her there.",
+			"says":"A smith of the clans. She’s at the forge with Hargrim, when he’ll have her there.",
 			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_fenn":{
-			"says":"A gnome who makes things. At the smithy too, getting under Hargrim's feet.",
+			"says":"A gnome who makes things. At the smithy too, getting under Hargrim’s feet.",
 			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_burl":{
@@ -137,11 +137,11 @@
 			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_wren":{
-			"says":"An elf, a warden of the forest that was. By the signpost, mostly. You won't hear her coming.",
+			"says":"An elf, a warden of the forest that was. By the signpost, mostly. You won’t hear her coming.",
 			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
 		},
 		"about_garran":{
-			"says":"A hermit, down from the lake for salt. He says he's not staying. He's said so for a month.",
+			"says":"A hermit, down from the lake for salt. He says he’s not staying. He’s said so for a month.",
 			"exits":[{"say":"And the others?", "to":"the_rest"}, {"say":"Never mind the rest.", "to":"hello"}]
 		}
 	}

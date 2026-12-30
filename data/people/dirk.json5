@@ -11,7 +11,7 @@
 	"hire":{"level":1},
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
 	"nodes":{
-		"meet":{"says":"You've the look of somebody going north."},
+		"meet":{"says":"You’ve the look of somebody going north."},
 		"about":{"says":"Twenty years hunting these hills, till the creepers came up out of the ground and the game went. Now I hunt them."}
 	}
 }

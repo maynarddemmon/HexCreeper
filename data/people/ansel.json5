@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"fire_pit", "within":6},
 	"nodes":{
 		"meet":{"says":"Morning. Or whatever it is."},
-		"about":{"says":"The fields are the wrong side of the river now, with those things about. I can carry, and I don't tire."}
+		"about":{"says":"The fields are the wrong side of the river now, with those things about. I can carry, and I don’t tire."}
 	}
 }

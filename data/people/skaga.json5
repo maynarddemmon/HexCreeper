@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
 	"nodes":{
 		"meet":{"says":"You want something, or are you only looking?"},
-		"about":{"says":"Eleven years in the pits, and I walked out on my own feet. I don't need a sword to hurt somebody."}
+		"about":{"says":"Eleven years in the pits, and I walked out on my own feet. I don’t need a sword to hurt somebody."}
 	}
 }

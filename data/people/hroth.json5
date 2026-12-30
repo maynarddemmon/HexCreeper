@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"fire_pit", "within":6},
 	"nodes":{
 		"meet":{"says":"Hah! Somebody with some life in them."},
-		"about":{"says":"I've burned better towns than this one. I don't any more. Mostly. Show me something worth hitting."}
+		"about":{"says":"I’ve burned better towns than this one. I don’t any more. Mostly. Show me something worth hitting."}
 	}
 }

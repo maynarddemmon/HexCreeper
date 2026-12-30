@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"forge", "within":4},
 	"nodes":{
 		"meet":{"says":"Mind the sparks."},
-		"about":{"says":"I was Hargrim's apprentice, a long time ago and a long way from here. I know where armor's thin."}
+		"about":{"says":"I was Hargrim’s apprentice, a long time ago and a long way from here. I know where armor’s thin."}
 	}
 }

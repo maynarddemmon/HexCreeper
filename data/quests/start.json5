@@ -12,10 +12,10 @@
 		},
 		"awake":{
 			"title":"Hear the old man out",
-			"text":"You woke in a house you don't know, with an old man watching you.",
+			"text":"You woke in a house you don’t know, with an old man watching you.",
 			"message":{
 				"title":"Waking",
-				"text":"You awake from a deep sleep, your head hurts and you can't remember how you arrived here. An old man stands here watching you intently. He speaks..."
+				"text":"You awake from a deep sleep, your head hurts and you can’t remember how you arrived here. An old man stands here watching you intently. He speaks..."
 			},
 			"talk":"zem",
 			"exits":[{
@@ -33,7 +33,7 @@
 		},
 		"report_to_zem":{
 			"title":"Tell Zem what you found",
-			"text":"Zem wanted to know what's coming out of the cave. He's in his house, south of the general store.",
+			"text":"Zem wanted to know what’s coming out of the cave. He’s in his house, south of the general store.",
 			"exits":[{
 				"when":"scratch.zem_told", "to":"find_altar",
 				"log":"Zem told you of a temple under the mountains.", "xp":25
@@ -44,19 +44,19 @@
 			"text":"Far from where the cave comes in, down a short tunnel off one of the deeper caverns, stands a temple of white marble. Its keepers are still there. Find its altar.",
 			"exits":[{
 				"when":"seen('caverns_1', 'temple/altar')", "to":"sanctify_altar",
-				"log":"You found the temple's altar.", "xp":25
+				"log":"You found the temple’s altar.", "xp":25
 			}]
 		},
 		"sanctify_altar":{
 			"title":"Sanctify the altar in the Upper Caverns",
-			"text":"The temple's altar thirsts. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar.",
+			"text":"The temple’s altar thirsts. Pour blood on it, a vial’s worth at least: soak a rag in what’s spilled, and wring it out into a vial, or over the altar.",
 			"objectives":[{
 				"name":"Blood on the altar: {min(offered('caverns_1', 'temple/altar', 'blood'), 50)}/50 mL",
 				"done":"sanctified('caverns_1', 'temple/altar')"
 			}],
 			"exits":[{
 				"to":"altar_sanctified",
-				"log":"The altar took the blood: it's sanctified.", "xp":50
+				"log":"The altar took the blood: it’s sanctified.", "xp":50
 			}]
 		},
 		"altar_sanctified":{

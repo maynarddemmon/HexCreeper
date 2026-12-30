@@ -11,7 +11,7 @@
 	"hire":{"level":0},
 	"at":{"map":"town", "fixture":"signpost", "within":5},
 	"nodes":{
-		"meet":{"says":"You're going under, then."},
-		"about":{"says":"Thirty years at the face. There's ore in those mountains nobody's touched, and I've a pick that wants work."}
+		"meet":{"says":"You’re going under, then."},
+		"about":{"says":"Thirty years at the face. There’s ore in those mountains nobody’s touched, and I’ve a pick that wants work."}
 	}
 }

@@ -14,38 +14,38 @@
 		"hello":{
 			"says":"Odda. Hides in, leather out. What is it?",
 			"exits":[
-				{"say":"I've leather to mend, or hides to work.", "open":"work", "close":true},
+				{"say":"I’ve leather to mend, or hides to work.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
 				{"say":"Who are you?", "to":"about"},
-				{"say":"What's worth bringing you?", "to":"hides"}
+				{"say":"What’s worth bringing you?", "to":"hides"}
 			]
 		},
 		"step_up":{
-			"says":"It's all on the counter. Come and see.",
+			"says":"It’s all on the counter. Come and see.",
 			"exits":[
-				{"say":"I've leather to mend, or hides to work.", "open":"work", "close":true},
+				{"say":"I’ve leather to mend, or hides to work.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"Who are you?", "to":"about"},
-				{"say":"What's worth bringing you?", "to":"hides"}
+				{"say":"What’s worth bringing you?", "to":"hides"}
 			]
 		},
 		"about":{
 			"says":"I hunted the high woods till there was more to be made of what other people killed. Now I tan it, cut it and stitch it, and I sleep indoors.",
 			"exits":[
-				{"say":"I've leather to mend, or hides to work.", "open":"work", "close":true},
+				{"say":"I’ve leather to mend, or hides to work.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"What's worth bringing you?", "to":"hides"}
+				{"say":"What’s worth bringing you?", "to":"hides"}
 			]
 		},
 		"hides":{
-			"says":"Anything with a skin on it. Bring it raw and I'll tan it, and cut you boots or a coat of it. Some hides from down there turn more than a blade: I'll tell you what each is good for before you pay.",
+			"says":"Anything with a skin on it. Bring it raw and I’ll tan it, and cut you boots or a coat of it. Some hides from down there turn more than a blade: I’ll tell you what each is good for before you pay.",
 			"exits":[
-				{"say":"I've leather to mend, or hides to work.", "open":"work", "close":true},
+				{"say":"I’ve leather to mend, or hides to work.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},

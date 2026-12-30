@@ -1138,7 +1138,7 @@
 			// Weaponsmithing's, Armorsmithing's or Tinkering's to mend: not leather
 			"keeper":{
 				"name":"Hargrim", "species":"dwarf", "background":"clan_smith", "level":15,
-				"says":"Put it on the anvil, then. Let's see what you've done to it.",
+				"says":"Put it on the anvil, then. Let’s see what you’ve done to it.",
 				"does":"Repairs weapons, armor and other metal things, for gold.",
 				"mends":["weaponsmithing", "armorsmithing", "tinkering"]
 			},
@@ -1303,7 +1303,7 @@
 			// The apothecary (Maynard, 12-28), who makes medicine of what you bring, for a price
 			"keeper":{
 				"name":"Isaura", "species":"half_elf", "background":"acolyte", "level":12,
-				"says":"Bring me the leaf and I'll do the rest. Don't lick anything.",
+				"says":"Bring me the leaf and I’ll do the rest. Don’t lick anything.",
 				"does":"Makes medicine of what you bring, for gold.",
 				"makes":[
 					{"name":"vial of wormwood tonic", "takes":"a sprig of wormwood, fresh or dried", "with":["wormwood", "dried_wormwood"],

@@ -11,7 +11,7 @@
 	"hire":{"level":-2},
 	"at":{"map":"town", "fixture":"forge", "within":4},
 	"nodes":{
-		"meet":{"says":"Careful, that's not finished."},
+		"meet":{"says":"Careful, that’s not finished."},
 		"about":{"says":"I make things, and I mend things, and what I carry lasts twice as long as what you do."}
 	}
 }

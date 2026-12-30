@@ -11,7 +11,7 @@
 	"hire":{"level":2},
 	"at":{"map":"town", "fixture":"signpost", "within":5},
 	"nodes":{
-		"meet":{"says":"I came down for salt. I'm not staying."},
+		"meet":{"says":"I came down for salt. I’m not staying."},
 		"about":{"says":"Fifteen winters alone, up past the lake. You learn what you can do without. Most of it, as it turns out."}
 	}
 }

@@ -11,7 +11,7 @@
 	"hire":{"level":-1},
 	"at":{"map":"town", "fixture":"fire_pit", "within":6},
 	"nodes":{
-		"meet":{"says":"Long way from the sea, aren't we?"},
-		"about":{"says":"Twelve years before the mast. I've kept my feet in worse than anything a cave's got."}
+		"meet":{"says":"Long way from the sea, aren’t we?"},
+		"about":{"says":"Twelve years before the mast. I’ve kept my feet in worse than anything a cave’s got."}
 	}
 }

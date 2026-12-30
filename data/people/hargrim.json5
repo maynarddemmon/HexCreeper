@@ -13,40 +13,40 @@
 	"start":"hello",
 	"nodes":{
 		"hello":{
-			"says":"Hargrim. If it's metal and it's broken, it's mine to mend. What do you want?",
+			"says":"Hargrim. If it’s metal and it’s broken, it’s mine to mend. What do you want?",
 			"exits":[
-				{"say":"I've things that need mending.", "open":"work", "close":true},
+				{"say":"I’ve things that need mending.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
 				{"say":"Who are you?", "to":"about"},
-				{"say":"What's under the mountain?", "to":"below"}
+				{"say":"What’s under the mountain?", "to":"below"}
 			]
 		},
 		"step_up":{
-			"says":"It's on the counter. Come round and look.",
+			"says":"It’s on the counter. Come round and look.",
 			"exits":[
-				{"say":"I've things that need mending.", "open":"work", "close":true},
+				{"say":"I’ve things that need mending.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"Who are you?", "to":"about"},
-				{"say":"What's under the mountain?", "to":"below"}
+				{"say":"What’s under the mountain?", "to":"below"}
 			]
 		},
 		"about":{
-			"says":"Clan smith. Forty years at this forge, and my mother before me. The iron used to come up out of the mountain by the cartload. Now it comes back on people's backs, bent.",
+			"says":"Clan smith. Forty years at this forge, and my mother before me. The iron used to come up out of the mountain by the cartload. Now it comes back on people’s backs, bent.",
 			"exits":[
-				{"say":"I've things that need mending.", "open":"work", "close":true},
+				{"say":"I’ve things that need mending.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"What's under the mountain?", "to":"below"}
+				{"say":"What’s under the mountain?", "to":"below"}
 			]
 		},
 		"below":{
-			"says":"Things that eat iron. I've had mail come back looking like lace. If you see black stalagmites, keep your sword in its scabbard, and your distance.",
+			"says":"Things that eat iron. I’ve had mail come back looking like lace. If you see black stalagmites, keep your sword in its scabbard, and your distance.",
 			"exits":[
-				{"say":"I've things that need mending.", "open":"work", "close":true},
+				{"say":"I’ve things that need mending.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},

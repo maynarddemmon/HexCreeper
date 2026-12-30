@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"font", "within":3},
 	"nodes":{
 		"meet":{"says":"Be welcome here."},
-		"about":{"says":"I keep the font, and I bind what's cut. There are altars under the mountains that nobody tends now."}
+		"about":{"says":"I keep the font, and I bind what’s cut. There are altars under the mountains that nobody tends now."}
 	}
 }

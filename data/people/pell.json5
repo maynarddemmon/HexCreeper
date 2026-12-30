@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"fire_pit", "within":6},
 	"nodes":{
 		"meet":{"says":"Got anything to eat?"},
-		"about":{"says":"I look after myself. Have done since I can remember. I'm quick, and I don't eat much."}
+		"about":{"says":"I look after myself. Have done since I can remember. I’m quick, and I don’t eat much."}
 	}
 }

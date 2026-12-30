@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"font", "within":3},
 	"nodes":{
 		"meet":{"says":"Hm? Oh. Yes?"},
-		"about":{"says":"I came to read what's carved in the temple below. Nobody will take me down there. Would you?"}
+		"about":{"says":"I came to read what’s carved in the temple below. Nobody will take me down there. Would you?"}
 	}
 }

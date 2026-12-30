@@ -14,7 +14,7 @@
 		"hello":{
 			"says":"Isaura. I keep the remedies. Are you hurt, or only curious?",
 			"exits":[
-				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
@@ -23,9 +23,9 @@
 			]
 		},
 		"step_up":{
-			"says":"What's made is on the counter. Come closer.",
+			"says":"What’s made is on the counter. Come closer.",
 			"exits":[
-				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"Who are you?", "to":"about"},
@@ -33,9 +33,9 @@
 			]
 		},
 		"about":{
-			"says":"I served at the shrine, when there was more to serve. Now I boil leaves. It's much the same work: people come in frightened, and go out less so.",
+			"says":"I served at the shrine, when there was more to serve. Now I boil leaves. It’s much the same work: people come in frightened, and go out less so.",
 			"exits":[
-				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
@@ -43,9 +43,9 @@
 			]
 		},
 		"gather":{
-			"says":"Wormwood, for the tonic: grey-green, in patches, and it keeps dried. Crawler stalks, two to a draught. And any rag you find: I'll make bandages of it.",
+			"says":"Wormwood, for the tonic: grey-green, in patches, and it keeps dried. Crawler stalks, two to a draught. And any rag you find: I’ll make bandages of it.",
 			"exits":[
-				{"say":"I've brought things to make medicine of.", "open":"work", "close":true},
+				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
 				// (Their counter's a shop: from next to it, this opens the Inventory there)
 				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
 				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},

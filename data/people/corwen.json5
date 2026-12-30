@@ -12,6 +12,6 @@
 	"at":{"map":"town", "fixture":"fire_pit", "within":6},
 	"nodes":{
 		"meet":{"says":"You may speak."},
-		"about":{"says":"My house held land east of here, once. A name's no use to anybody dead, so I mean to earn another."}
+		"about":{"says":"My house held land east of here, once. A name’s no use to anybody dead, so I mean to earn another."}
 	}
 }

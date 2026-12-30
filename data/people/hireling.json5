@@ -17,7 +17,7 @@
 			]
 		},
 		"about":{
-			"says":"There's not much to tell.",
+			"says":"There’s not much to tell.",
 			"exits":[
 				{"say":"Would you come with me?", "to":"terms"}
 			]
@@ -25,15 +25,15 @@
 		// (What they'd come for, as things stand when it's asked; asked again, it's said again)
 		"terms":{
 			"says":[
-				{"text":"I've nothing to say to you.", "shown":"npc.spurned"},
+				{"text":"I’ve nothing to say to you.", "shown":"npc.spurned"},
 				// (Nobody follows a beginner: see the followersMost rule)
-				{"text":"You've not been at this long, have you? Come back once you've made something of yourself. (Level 4)", "shown":"!npc.spurned && party.room == 0 && party.size == 1"},
-				{"text":"You've all the company you can lead. Come back when you can take another.", "shown":"!npc.spurned && party.room == 0 && party.size > 1"},
-				{"text":"For you? I'd come for nothing.", "shown":"!npc.spurned && party.room > 0 && npc.price == 0"},
-				{"text":"For {npc.price} gold, I'm yours.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0"}
+				{"text":"You’ve not been at this long, have you? Come back once you’ve made something of yourself. (Level 4)", "shown":"!npc.spurned && party.room == 0 && party.size == 1"},
+				{"text":"You’ve all the company you can lead. Come back when you can take another.", "shown":"!npc.spurned && party.room == 0 && party.size > 1"},
+				{"text":"For you? I’d come for nothing.", "shown":"!npc.spurned && party.room > 0 && npc.price == 0"},
+				{"text":"For {npc.price} gold, I’m yours.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0"}
 			],
 			"exits":[
-				{"say":"Here's {npc.price} gold.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0",
+				{"say":"Here’s {npc.price} gold.", "shown":"!npc.spurned && party.room > 0 && npc.price > 0",
 					"available":"pc.gold >= npc.price", "why":"You have {pc.gold}",
 					"do":"hire", "pass":"joined", "fail":"terms"},
 				{"say":"Then come.", "shown":"!npc.spurned && party.room > 0 && npc.price == 0",
@@ -44,7 +44,7 @@
 			]
 		},
 		"refused":{
-			"says":"No. And don't ask me that again for a while.",
+			"says":"No. And don’t ask me that again for a while.",
 			"exits":[
 				{"say":"What would it take, then?", "to":"terms"},
 				{"say":"Another time.", "to":"meet", "close":true}
@@ -55,13 +55,13 @@
 		"joined":{
 			"says":"Lead on.",
 			"exits":[
-				{"say":"It's time we parted ways.", "to":"parting"}
+				{"say":"It’s time we parted ways.", "to":"parting"}
 			]
 		},
 		"parting":{
 			"says":[
 				{"text":"As you like. You know where to find me.", "shown":"npc.home"},
-				{"text":"Here? You'd leave me to find my own way back from here?", "hidden":"npc.home"}
+				{"text":"Here? You’d leave me to find my own way back from here?", "hidden":"npc.home"}
 			],
 			"exits":[
 				{"say":"Yes. Go well.", "do":"part", "pass":"parted", "fail":"joined"},
@@ -71,7 +71,7 @@
 		"parted":{
 			"says":[
 				{"text":"Until next time, then.", "shown":"npc.home"},
-				{"text":"I'll remember this.", "hidden":"npc.home"}
+				{"text":"I’ll remember this.", "hidden":"npc.home"}
 			],
 			"exits":[
 				{"say":"Would you come with me again?", "to":"terms"}

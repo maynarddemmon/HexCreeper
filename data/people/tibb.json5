@@ -14,7 +14,7 @@
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
 	"nodes":{
 		"meet":{
-			"says":"I wasn't doing anything.",
+			"says":"I wasn’t doing anything.",
 			"exits":[
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
 				{"say":"Tell me about yourself.", "to":"about"},
@@ -22,7 +22,7 @@
 			]
 		},
 		"about":{
-			"says":"I find things. Sometimes before they're lost. There's a lot lying about under those mountains, I hear.",
+			"says":"I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
 			"exits":[
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
 				{"say":"Would you come with me?", "to":"terms"}
@@ -36,7 +36,7 @@
 			]
 		},
 		"early":{
-			"says":"Walking about. Seeing what people had left out. Not you, I don't mean. You weren't left out. You were just there.",
+			"says":"Walking about. Seeing what people had left out. Not you, I don’t mean. You weren’t left out. You were just there.",
 			"exits":[
 				{"say":"Was there anything on me?", "to":"nothing"}
 			]
@@ -48,24 +48,24 @@
 			]
 		},
 		"forgotten":{
-			"says":"None of it? Well. That's hard, that is. But if it does come back to you, what you had on you, say, you'll tell me first, won't you? No need to go bothering Zem.",
+			"says":"None of it? Well. That’s hard, that is. But if it does come back to you, what you had on you, say, you’ll tell me first, won’t you? No need to go bothering Zem.",
 			"exits":[
 				{"say":"You said I had nothing on me.", "to":"denies"},
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
-				{"say":"It's time we parted ways.", "shown":"npc.yours", "to":"parting"}
+				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
 			]
 		},
 		"denies":{
-			"says":"You hadn't. That's what I'm saying. If it comes back to you that you had nothing, I'd like to be the first to hear it.",
+			"says":"You hadn’t. That’s what I’m saying. If it comes back to you that you had nothing, I’d like to be the first to hear it.",
 			"exits":[
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
-				{"say":"It's time we parted ways.", "shown":"npc.yours", "to":"parting"}
+				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
 			]
 		},
 		"joined":{
 			"exits":[
 				{"say":"Zem says it was you who found me.", "shown":"!been('found')", "to":"found"},
-				{"say":"It's time we parted ways.", "to":"parting"}
+				{"say":"It’s time we parted ways.", "to":"parting"}
 			]
 		}
 	}
