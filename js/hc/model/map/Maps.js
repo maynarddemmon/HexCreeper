@@ -126,8 +126,8 @@
         };
     
     /*  Loads the files init.json5 (data) lists under name (a list of ids: lower case
-        letters, digits and _), each dir + id + '.json5'. Calls back with {id:its data}: one
-        that couldn't be loaded is left out, with a warning. */
+        letters, digits and _), each dir + id + '.json5'. Calls back with {id:its data}, in
+        the order listed: one that couldn't be loaded is left out, with a warning. */
     const loadListed = (data, name, dir, callback) => {
         const listed = data[name],
             ids = Array.isArray(listed) ? listed.filter(id => typeof id === 'string' && /^[a-z0-9_]+$/.test(id)) : [],
@@ -135,6 +135,9 @@
         if (listed !== undefined && ids.length !== listed?.length) {
             console.warn('init.json5:', name, 'should be a list of ids (lower case letters, digits and _): the rest are left out');
         }
+        // (In the order they're listed, whichever is loaded first: who's put on a map
+        // first stands where another might have)
+        const inOrder = () => Object.fromEntries(ids.filter(id => Object.hasOwn(files, id)).map(id => [id, files[id]]));
         let left = ids.length;
         if (!left) callback(files);
         for (const id of ids) {
@@ -144,7 +147,7 @@
                 } else {
                     console.warn(dir + id + '.json5 couldn\'t be loaded: left out');
                 }
-                if (--left === 0) callback(files);
+                if (--left === 0) callback(inOrder());
             });
         }
     };
