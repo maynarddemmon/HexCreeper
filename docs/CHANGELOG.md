@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-29
 
+- **The Personae tab has a grid** (Maynard, 12-29) of who the piece has talked to, with the turn it met them, on the left; picking one shows what was said with them on the right. Each side scrolls by itself, and the grid sorts by either heading.
 - **A bigger tavern** (Maynard, 12-29): the doubled wall north-west of its door is gone; its north and south walls are a row further out and its west wall two cells further west, still a diamond; and there's a second door, in the north wall, with a path to it. 33 cells of floor and the bar, from 14. The rest of the town is as it was for a seed, but for the trees that stood where it's grown. A game saved before keeps the town it had.
 - **Fixed: somebody standing across the way wasn't always seen to be** (`Wander._acrossWay`): two cells next to each other round them counted as joined though there's more than a step up between them.
 - **The shops' keepers have something to say** (Maynard, 12-29: the last of hiring and the keepers as conversations): Hargrim, Odda and Isaura each have a file in `data/people/`. A step into one is a conversation: who they are, a word about their trade, and what they do for gold (*I've things that need mending.* opens the dialog there was) or sell (the Inventory, at their counter). An exit's `"open":"work"`; `Keepers.keptBy`, `keeperSpot`. They're by their counters from the start now, not from the first turn's end. In a game saved before, the keeper there is taken as them.

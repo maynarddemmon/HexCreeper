@@ -263,6 +263,7 @@
 	.hc-log-row.gold .text {color:var(--coin);}
 	/* The sheet's skills (see CharacterSheet.js): lighter under the pointer, over whatever they're lit up with */
 	.hc-skill-row:hover {background-image:linear-gradient(#fff1, #fff1);}
+	.hc-persona-row:has(:focus-visible) {box-shadow:inset 0 0 0 2px var(--ink);} /* the Personae grid's, by the keyboard */
 	/* Markup in a grid's heading (Maynard, 12-20: see component/Grid.js, addHtml; the Inventory's, its totals and buttons), on its line, at its right if .right */
 	.hc-grid-html {display:flex; align-items:center; gap:2px; overflow:hidden; white-space:nowrap; font-size:14px;}
 	.hc-grid-html.right {justify-content:flex-end;}

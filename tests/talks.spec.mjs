@@ -253,13 +253,14 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
     await expect(sheetTab(page, 'character')).toBeVisible();
     await page.keyboard.press('p');
     await expect(sheetTab(page, 'personae')).toBeVisible();
-    await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['Ada']);
+    await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['AdaDay 1.001']);
     expect(await lines()).toEqual(['Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada: Ada. Level 1, are you?']);
     // Bo's, picked in the sheet: his, a turn later
     await page.locator('.hc-sheet-picker').selectOption({label:'Bo'});
     await expect(sheetTab(page, 'personae')).toBeVisible();
     await expect.poll(lines).toEqual(['Bo: Any work?', 'Ada: Look about, and tell me what you see.']);
-    await expect(page.getByText('Day 1.002', {exact:true}).filter({visible:true})).toBeVisible();
+    // (The turn he met her, in the grid, and over what was said then)
+    await expect(page.getByText('Day 1.002', {exact:true}).filter({visible:true})).toHaveCount(2);
     // P again closes it; one who's talked to nobody says so
     await page.keyboard.press('p');
     await expect(sheetTab(page, 'personae')).toBeHidden();
@@ -269,6 +270,48 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
     await page.keyboard.press('h');
     await tabBtn(page, 'personae').click();
     await expect(page.getByText(T('sheet-personae-none'), {exact:true}).filter({visible:true})).toBeVisible();
+});
+
+test('the Personae tab\'s grid (Maynard, 12-29): who and the turn met, sorted by either; the one picked, by a click or Enter, has what was said shown beside it, and scrolls alone', async ({page}) => {
+    await playWith(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, pc = g.getPlayerCore().id,
+            said = (at, name, n = 1) => ({transcript:Array.from({length:n}, (_, i) => ({at:at + i, by:'npc', name, pc, text:'I am ' + name + ' ' + i})),
+                node:null, scratch:{}, talks:1});
+        g.talks = {zed:said(5, 'Zed'), cy:said(9, 'Cy', 60), bea:said(20, 'Bea')};
+        for (let i = 0; i < 40; i++) g.talks['p' + i] = said(100 + i, 'P' + i);
+    });
+    await page.keyboard.press('h');
+    await page.keyboard.press('p');
+    const rows = page.locator('[data-persona]').filter({visible:true}),
+        first = async n => (await rows.evaluateAll(els => els.map(el => el.dataset.persona))).slice(0, n),
+        lines = page.locator('[data-said]').filter({visible:true}),
+        picked = () => page.locator('[data-persona]:has([aria-pressed="true"])').evaluateAll(els => els.map(el => el.dataset.persona));
+    await expect(rows).toHaveCount(43);
+    expect(await first(3)).toEqual(['zed', 'cy', 'bea']);
+    await expect(rows.nth(1)).toHaveText('CyDay 1.009');
+    expect(await picked()).toEqual(['zed']);
+    await expect(lines).toHaveText(['Zed: I am Zed 0']);
+    // Cy's, long: opened at its latest, the page itself not scrolled
+    await rows.nth(1).click();
+    expect(await picked()).toEqual(['cy']);
+    await expect(lines).toHaveCount(60);
+    await expect(lines.last()).toBeInViewport();
+    await expect(lines.first()).not.toBeInViewport();
+    await expect(rows.first()).toBeInViewport();
+    // By the keyboard
+    await rows.nth(2).getByRole('button').press('Enter');
+    await expect(lines).toHaveText(['Bea: I am Bea 0']);
+    // By name, then the other way: who's picked stays so
+    const sort = id => page.locator(`[data-sort="${id}"]`).filter({visible:true});
+    await sort('name').click();
+    expect(await first(2)).toEqual(['bea', 'cy']);
+    await sort('name').click();
+    expect(await first(1)).toEqual(['zed']);
+    expect(await picked()).toEqual(['bea']);
+    // The last of them can be scrolled to
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.last()).toBeInViewport();
 });
 
 test.describe(OWN, () => {

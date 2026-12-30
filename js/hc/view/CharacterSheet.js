@@ -26,6 +26,14 @@
         // (A tab's key: H, K, T, I, Q or P, see _keyDownCapture)
         TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory', KeyQ:'quests', KeyP:'personae'},
         QUEST_WIDTH = 640,                     // the Quests and Personae pages' text, at most: a line to read
+        // The Personae grid's columns (Maynard, 12-29: "a grid on the left with name and turn
+        // met"), each sorting by its heading, and how two people sort by each, ascending
+        PERSONAE_WIDTH = 300,
+        PERSONAE_COLUMNS = [{id:'name', width:140, flex:1}, {id:'met', width:120}],
+        PERSONAE_BY = {
+            name:(a, b) => a.name.localeCompare(b.name),
+            met:(a, b) => a.met - b.met
+        },
         // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
         STATS_WIDTH = 215,                     // the Character page's right half: Stats on its left
         COMBAT_WIDTH = 260,                    // and Combat on its right ("10–20 bludgeoning" fits)
@@ -391,6 +399,50 @@
             }
         }),
         
+        /*  A row of the Personae grid, for who ({id, name, met (the turn)}): a button all
+            across it (for the keyboard too) calls onPick(id). Its element has data-persona
+            (their id). */
+        PersonaRow = new JSClass('PersonaRow', GridRowView, {
+            initNode: function(parent, attrs) {
+                const self = this,
+                    {who, stripe, onPick} = attrs;
+                delete attrs.who;
+                delete attrs.stripe;
+                delete attrs.onPick;
+                
+                self.callSuper(parent, attrs);
+                
+                self.addDomClass('hc-skill-row');
+                self.addDomClass('hc-persona-row');
+                self.getIDE().dataset.persona = who.id;
+                self._stripe = stripe;
+                self._texts = [['name', who.name], ['met', i18n('talk-day', pkg.dayText(who.met))]].map(([col, words]) =>
+                    self.cell(col, new GridCell(self, {height:ROW_HEIGHT})).addText(CELL_PAD, pkg.escapeHtml(words)));
+                const cover = self._cover = new pkg.Btn(self, {buttonType:'plain', text:''}, [
+                    {doActivated:() => onPick(who.id)}
+                ]);
+                cover.setWidth(self.width);
+                cover.setHeight(ROW_HEIGHT);
+                cover.getIDS().borderRadius = '0';
+                // (The row lights as it's pointed at: a button's own shade would dim one picked)
+                cover.getIDS().background = 'transparent';
+                cover.getIDE().setAttribute('aria-label', who.name);
+                self.select(false);
+            },
+            
+            /*  Shows whether they're the one picked. */
+            select: function(on) {
+                this.setBgColor(on ? 'var(--rag-sel)' : this._stripe);
+                for (const text of this._texts) text.setTextColor(on ? 'var(--rag-part-ink)' : colorText);
+                this._cover.getIDE().setAttribute('aria-pressed', String(on));
+            },
+            
+            setWidth: function(v) {
+                this.callSuper(v);
+                this._cover?.setWidth(this.width);
+            }
+        }),
+        
         /*  A line of the sheet with a label and a control (an input, a text area or a
             drop-down list), for creating a character. */
         InputRow = new JSClass('InputRow', WideView, {
@@ -652,10 +704,31 @@
             self._questsView = new View(self._pages.quests, {width:PAGE_WIDTH});
             new SpacedLayout(self._questsView, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
             
-            // Personae (Maynard, 12-29: see Talks.js): everybody this piece has talked to, and
-            // what was said; made as it's shown (see _fillPersonae)
-            self._personaeView = new View(self._pages.personae, {width:PAGE_WIDTH});
-            new SpacedLayout(self._personaeView, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
+            // Personae (Maynard, 12-29: see Talks.js): on the left, a grid of everybody this
+            // piece has talked to; on its right, what was said with the one picked in it, each
+            // scrolled by itself (see _fillPersonae). Or, with nobody, a note.
+            const personae = self._personaeView = new View(self._pages.personae, {width:PAGE_WIDTH});
+            self._personaeNote = new PlainText(personae, {
+                x:padding, y:padding, text:i18n('sheet-personae-none'), fontSize:fontSizeMedium, textColor:colorTextMuted, visible:false
+            });
+            self._personaeGrid = new Grid(personae, {
+                x:padding, y:padding, width:PERSONAE_WIDTH, height:ROW_HEIGHT, overflow:'hidden',
+                columns:PERSONAE_COLUMNS.map(col => {
+                    const label = i18n('sheet-personae-col-' + col.id);
+                    return {...col, label, tip:i18n('tip-inv-sort', label)};
+                }),
+                onSort:id => self.sortPersonaeBy(id)
+            });
+            self._personaeGrid.content.getIDS().overflowY = 'auto';
+            self._saidScroll = new View(personae, {x:PERSONAE_WIDTH + 2*padding, y:padding});
+            self._saidScroll.getIDS().overflowY = 'auto';
+            self._saidView = new View(self._saidScroll);
+            new SpacedLayout(self._saidView, {axis:'y', spacing:padding/2, outset:padding, collapseParent:true});
+            // How they're sorted, {id, ascending}: who it met first at the top, till a
+            // heading's clicked; and who's picked, their id, and whose the lines shown are
+            self._personaeSort = {id:'met', ascending:true};
+            self._personaeRows = new Map();
+            self._persona = self._saidOf = null;
             
             // (Sized to the window as it changes, while it's showing: see _layoutPages)
             self._onResize = () => self._layoutPages();
@@ -1212,32 +1285,71 @@
         
         /** @private The Personae page (Maynard, 12-29: "review all the NPCs you've talked to
             and what was said... for the selected character only"), made again: everybody the
-            piece has talked with (people: [{id, name, lines}], see Talks.talkedWith), each
-            under their name, the lines of its conversations with them as the conversation's
-            dialog has them: each turn's under its day, its own in the accent color. */
+            piece has talked with (people: [{id, name, lines}], see Talks.talkedWith), a row
+            each in the grid with the turn it first talked to them; the one picked stays so,
+            if they're there, else the first is. */
         _fillPersonae: function(people = []) {
-            const self = this, view = self._personaeView,
-                width = Math.min(QUEST_WIDTH, view.width - 2*padding),
-                line = (text, attrs) => new PlainText(view, {
-                    x:padding, width, text, whiteSpace:'normal', fontSize:fontSizeMedium, textColor:colorText, ...attrs
-                });
-            for (const sv of [...view.getSubviews()]) sv.destroy();
-            if (!people.length) line(i18n('sheet-personae-none'), {textColor:colorTextMuted});
-            people.forEach(({id, name, lines}, i) => {
-                if (i) new View(view, {height:padding/2});
-                new SheetHead(view, {text:name}).getIDE().dataset.persona = id;
-                let day = null;
-                for (const said of lines) {
-                    const when = pkg.dayText(said.at);
-                    if (when !== day) {
-                        day = when;
-                        line(i18n('talk-day', when), {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted});
-                    }
-                    line(i18n('talk-line', said.name || i18n('talk-you'), said.text), {
-                        textColor:said.by === 'pc' ? colorAccent : colorText
-                    }).getIDE().dataset.said = id;
-                }
+            const self = this, grid = self._personaeGrid, page = self._pages.personae,
+                height = Math.max(ROW_HEIGHT, page.height - 2*padding),
+                {id:by, ascending} = self._personaeSort,
+                list = people.map(who => ({...who, met:who.lines[0].at}))
+                    .sort((a, b) => (ascending ? 1 : -1) * PERSONAE_BY[by](a, b));
+            self._personaeView.setHeight(page.height);
+            self._personaeNote.setVisible(!list.length);
+            grid.setVisible(list.length > 0);
+            self._saidScroll.setVisible(list.length > 0);
+            grid.setHeight(height);
+            self._saidScroll.setHeight(height);
+            self._saidScroll.setWidth(self._personaeView.width - self._saidScroll.x - padding);
+            self._personae = list;
+            self._personaeRows = new Map();
+            grid.setRows(list.map((who, i) => ({who, i})), ({who, i}, width) => {
+                self._personaeRows.set(who.id, new PersonaRow(grid, {
+                    who, width, stripe:i % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)', onPick:id => self.pickPersona(id)
+                }));
             });
+            grid.showSort(self._personaeSort);
+            self.pickPersona(self._personaeRows.has(self._persona) ? self._persona : list[0]?.id ?? null);
+        },
+        
+        /*  Sorts the Personae grid by column id: ascending, or the other way if it's sorted
+            that way already. */
+        sortPersonaeBy: function(id) {
+            const sort = this._personaeSort;
+            this._personaeSort = {id, ascending:sort.id === id ? !sort.ascending : true};
+            this.refresh();
+        },
+        
+        /*  Picks person id in the Personae grid (null, nobody): their row's lit, and beside it
+            is what was said in the piece's conversations with them, as the conversation's
+            dialog has it: each turn's under its day, its own lines in the accent color.
+            Scrolled to the latest, as that is, unless it was theirs already. */
+        pickPersona: function(id) {
+            const self = this, view = self._saidView, scroller = self._saidScroll.getIDE(), {scrollTop} = scroller,
+                // (Whose they are: the piece's with them)
+                key = self._modeOpts.pieceId + '|' + id, was = self._saidOf,
+                // (Clear of the scrollbar)
+                width = Math.max(0, Math.min(QUEST_WIDTH, self._saidScroll.width - 2*padding)),
+                line = (text, attrs) => new PlainText(view, {
+                    width, text, whiteSpace:'normal', fontSize:fontSizeMedium, textColor:colorText, ...attrs
+                });
+            self._persona = id;
+            self._saidOf = key;
+            for (const [who, row] of self._personaeRows) row.select(who === id);
+            for (const sv of [...view.getSubviews()]) sv.destroy();
+            view.setWidth(width);
+            let day = null;
+            for (const said of self._personae.find(who => who.id === id)?.lines ?? []) {
+                const when = pkg.dayText(said.at);
+                if (when !== day) {
+                    day = when;
+                    line(i18n('talk-day', when), {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted});
+                }
+                line(i18n('talk-line', said.name || i18n('talk-you'), said.text), {
+                    textColor:said.by === 'pc' ? colorAccent : colorText
+                }).getIDE().dataset.said = id;
+            }
+            scroller.scrollTop = key === was ? scrollTop : scroller.scrollHeight;
         },
         
         /** @private Levelling, what's left to spend, with what's planned: the skill points, and
