@@ -1,0 +1,356 @@
+/*  Quests (Maynard, 12-29; see Quests.js): one graph of nodes, pointers into it that move
+    along exits as their conditions come to hold, the log of where they've been, and where
+    they show: the info panel's titles and the character sheet's Quests tab. */
+import {test, expect} from '@playwright/test';
+import {startGame, button, openMenu, menuItem, sheetTab, T, CLOSE, ICONS} from './helpers.mjs';
+
+/*  A new game with files ({id:data}) as the quests' graph. Returns what's wrong with them
+    (see quests.define). */
+const playWith = (page, files) => page.evaluate(files => {
+    const problems = hc.quests.define(files);
+    hc.app.newGame();
+    for (const p of hc.app.game.piecesOf('enemy')) hc.app.game.removePiece(p);
+    return problems;
+}, files);
+
+// Where things stand: the active nodes' titles, every node's state as "active done count",
+// the scratch, the log, what the combat log said of them, and your character's xp
+const state = page => page.evaluate(() => {
+    const g = hc.app.game;
+    return {
+        titles:g.questTitles(),
+        nodes:Object.fromEntries(Object.entries(g.questNodes).map(([id, s]) => [id, [s.active, s.done, s.count].join(' ')])),
+        scratch:{...g.scratch},
+        log:g.questLog.map(e => [e.node, e.at, e.left, e.why]),
+        said:g.combatLog.filter(e => e.kind.startsWith('quest')).map(e => hc.logText.logLine(e).replace(/^\S+ · /, '')),
+        xp:g.getPlayerCore().xp
+    };
+});
+
+// Something done (fn, in the page: g is the game), then a turn waited out
+const after = (page, fn) => page.evaluate(text => {
+    const g = hc.app.game;
+    new Function('g', 'return (' + text + ')(g);')(g);
+    g.playerWait();
+    for (const p of g.piecesOf('enemy')) g.removePiece(p);
+}, fn.toString());
+
+const GRAPH = {
+    test:{
+        scratch:{told:false, steps:0, name:'nobody'},
+        start:['wait'],
+        nodes:{
+            // (No title: never shown or logged)
+            wait:{exits:[{when:'turn >= 2', to:'first'}]},
+            first:{
+                title:'The first thing',
+                text:['Do it.', {text:'Soon.', shown:'turn < 4'}, {text:'Now.', hidden:'turn < 4'}],
+                exits:[
+                    {when:'scratch.told', to:['left', 'right'], log:'You told {scratch.name}.', xp:10, set:{'scratch.steps':'scratch.steps + 1'}}
+                ]
+            },
+            left:{
+                title:'The left hand',
+                objectives:[{name:'Steps: {scratch.steps}/3', done:'scratch.steps >= 3'}, {name:'Day {day}', done:'true'}],
+                // (No when: once its objectives are done)
+                exits:[{to:'join'}]
+            },
+            right:{
+                title:'The right hand',
+                set:{'scratch.name':"'somebody'"},
+                exits:[{when:'quests.left.done && quests.first.count == 1', to:'join', log:'Both hands.'}]
+            },
+            join:{title:'Joined', xp:5, exits:[{when:'scratch.steps >= 4', to:'end'}, {when:'scratch.steps < 0', to:[]}]},
+            end:{title:'The end', ends:true, set:{'scratch.told':'false'}}
+        }
+    }
+};
+
+test.describe('a graph of the test\'s own', () => {
+    test.beforeEach(async ({page}) => {
+        await startGame(page);
+    });
+    
+    test('pointers move along exits as their conditions come to hold: a node with no title waits unseen, one splits in two, two join in one, and one ends', async ({page}) => {
+        expect(await playWith(page, GRAPH)).toEqual([]);
+        // The start node, reached as the game starts: nothing to show
+        expect(await state(page)).toMatchObject({titles:[], nodes:{wait:'true false 1', first:'false false 0'}, log:[], said:[], xp:0});
+        // Turn 2: on to the first
+        await after(page, () => {});
+        expect(await state(page)).toMatchObject({
+            titles:['The first thing'], nodes:{wait:'false true 1', first:'true false 1'},
+            log:[['first', 2, null, '']], said:['New quest: The first thing.']
+        });
+        expect(await page.evaluate(() => hc.app.game.activeQuests())).toEqual([
+            {id:'first', title:'The first thing', text:'Do it. Soon.', objectives:[]}
+        ]);
+        // A conversation's to set scratch values: here, by hand. The pointer splits; the exit's
+        // xp, set and log (as it reads then); the node reached sets the name after
+        await after(page, g => {g.scratch.told = true;});
+        let s = await state(page);
+        expect(s).toMatchObject({
+            titles:['The left hand', 'The right hand'],
+            nodes:{first:'false true 1', left:'true false 1', right:'true false 1', join:'false false 0'},
+            scratch:{told:true, steps:1, name:'somebody'},
+            log:[['first', 2, 3, 'You told nobody.'], ['left', 3, null, ''], ['right', 3, null, '']],
+            said:['New quest: The first thing.', 'You told nobody.', 'New quest: The left hand.', 'New quest: The right hand.']
+        });
+        expect(s.xp).toBeGreaterThan(0); // (the exit's 10 xp, to a skill)
+        expect(await page.evaluate(() => hc.app.game.activeQuests()[0])).toEqual({
+            id:'left', title:'The left hand', text:'', objectives:[{name:'Steps: 1/3', done:false}, {name:'Day 1', done:true}]
+        });
+        // Its objectives done, the left is left; the right, which waits on it, then too: both
+        // reach the join, which is reached once
+        await after(page, g => {g.scratch.steps = 3;});
+        s = await state(page);
+        expect(s).toMatchObject({
+            titles:['Joined'], nodes:{left:'false true 1', right:'false true 1', join:'true false 1'},
+            log:[['first', 2, 3, 'You told nobody.'], ['left', 3, 4, ''], ['right', 3, 4, 'Both hands.'], ['join', 4, null, '']]
+        });
+        expect(s.said.slice(4)).toEqual(['New quest: Joined.', 'Both hands.']);
+        // To the end: done with at once, in the log, and what it sets is set
+        const xp = s.xp;
+        await after(page, g => {g.scratch.steps = 4;});
+        s = await state(page);
+        expect(s).toMatchObject({
+            titles:[], nodes:{join:'false true 1', end:'false true 1'}, scratch:{told:false, steps:4},
+            log:[['first', 2, 3, 'You told nobody.'], ['left', 3, 4, ''], ['right', 3, 4, 'Both hands.'], ['join', 4, 5, ''], ['end', 5, 5, '']]
+        });
+        expect(s.xp).toBe(xp);
+        expect(s.said.length).toBe(6); // (nothing said of an end: the exit to it says why)
+    });
+    
+    test('an exit to nowhere ends its pointer; nodes that lead round in a circle stop, with a warning', async ({page}) => {
+        const warnings = [];
+        page.on('console', m => m.type() === 'warning' && warnings.push(m.text()));
+        expect(await playWith(page, {t:{scratch:{go:false}, start:['a', 'gone'], nodes:{
+            a:{title:'A', exits:[{when:'scratch.go', to:'b'}]},
+            b:{title:'B', exits:[{when:'scratch.go', to:'a'}]},
+            gone:{title:'Gone', exits:[{when:'turn >= 2', to:[], log:'No more of that.'}]}
+        }}})).toEqual([]);
+        await after(page, () => {});
+        expect(await state(page)).toMatchObject({titles:['A'], nodes:{gone:'false true 1'}, log:[['a', 1, null, ''], ['gone', 1, 2, 'No more of that.']]});
+        expect(warnings.filter(w => /Quests/.test(w))).toEqual([]);
+        await after(page, g => {g.scratch.go = true;});
+        expect(warnings.filter(w => /Quests: still moving/.test(w)).length).toBe(1);
+        expect((await state(page)).titles.length).toBe(1);
+    });
+    
+    test('what\'s wrong with the graph is said, and left out: a bad node, an exit to no node, a name nothing has, a start that isn\'t a node', async ({page}) => {
+        const problems = await playWith(page, {
+            one:{
+                scratch:{ok:true, 'bad name':1, list:[1]},
+                start:['fine', 'nowhere'],
+                nodes:{
+                    fine:{title:'Fine', exits:[{when:'scratch.ok && quests.fine.active && party.size >= 1 && pc.level >= 0 && turn > 99', to:'fine'}]},
+                    Bad:{title:'x'},
+                    no_when:{title:'x', exits:[{to:'fine'}]},
+                    no_node:{title:'x', exits:[{when:'true', to:'elsewhere'}]},
+                    no_scratch:{title:'x', exits:[{when:'scratch.missing', to:'fine'}]},
+                    no_field:{title:'{quests.fine.gone}'},
+                    no_name:{title:'x', text:'{window}'},
+                    no_set:{title:'x', set:{'scratch.missing':'1'}},
+                    bad_set:{title:'x', set:{'turn':'1'}},
+                    bad_xp:{title:'x', xp:-1},
+                    both:{title:[{text:'x', shown:'true', hidden:'true'}]},
+                    leads_out:{title:'x', exits:[{when:'true', to:'no_when'}]}
+                }
+            },
+            two:{scratch:{ok:false}, nodes:{fine:{title:'Again'}}}
+        });
+        expect(await page.evaluate(() => hc.quests.ids())).toEqual(['fine', 'leads_out']);
+        expect(await page.evaluate(() => [hc.quests.start(), hc.quests.scratch(), hc.quests.get('leads_out').exits.length])).toEqual([['fine'], {ok:true}, 0]);
+        for (const part of [/scratch bad name/, /scratch list/, /node Bad should/, /no_when: an exit needs a when/, /no_node: an exit goes to elsewhere/,
+            /no_scratch: nothing is called scratch\.missing/, /no_field: nothing is called quests\.fine\.gone/, /no_name: Unknown name "window"/,
+            /no_set: scratch\.missing isn't a scratch entry/, /bad_set: turn isn't a scratch entry/, /bad_xp: xp should be/, /both: a phrase has shown or hidden/,
+            /leads_out: an exit to a node left out/, /start nowhere isn't a node/, /two: scratch ok is declared twice/, /two: node fine is in one too/]) {
+            expect(problems.filter(p => part.test(p)).length, String(part)).toBe(1);
+        }
+        expect(problems.length).toBe(16);
+    });
+    
+    test('a game keeps the quests\' state, not their graph: saved and loaded; a node or scratch entry that\'s gone is dropped, a new one is as new, and a start not reached is started', async ({page}) => {
+        await playWith(page, GRAPH);
+        await after(page, () => {});
+        await after(page, g => {g.scratch.told = true;});
+        const r = await page.evaluate(graph => {
+            const g = hc.app.game, data = JSON.parse(JSON.stringify(g.exportToObj())), out = {saved:data.quests},
+                look = () => [g.questTitles(), {...g.scratch}, g.questLog.map(e => e.node)];
+            // As it was
+            g.importFromObj(JSON.parse(JSON.stringify(data)));
+            out.same = look();
+            // The graph since changed: the right hand and a scratch entry gone, a new node that
+            // starts, and a new entry
+            const {right:_, ...nodes} = graph.test.nodes;
+            nodes.first = {...nodes.first, exits:[{when:'scratch.told', to:'left'}]};
+            hc.quests.define({test:{scratch:{told:false, steps:0, fresh:7}, start:['wait', 'extra'], nodes:{...nodes, extra:{title:'An extra'}}}});
+            g.importFromObj(JSON.parse(JSON.stringify(data)));
+            out.changed = [look(), Object.keys(g.questNodes)];
+            // A game saved before there were quests: as a new game's
+            const old = JSON.parse(JSON.stringify(data));
+            delete old.quests;
+            g.importFromObj(old);
+            out.old = [look(), g.questNodes.wait.count];
+            return out;
+        }, GRAPH);
+        expect(r.saved).toEqual({
+            scratch:{told:true, steps:1, name:'somebody'},
+            nodes:{
+                wait:{active:false, done:true, count:1, at:1}, first:{active:false, done:true, count:1, at:2},
+                left:{active:true, done:false, count:1, at:3}, right:{active:true, done:false, count:1, at:3},
+                join:{active:false, done:false, count:0, at:null}, end:{active:false, done:false, count:0, at:null}
+            },
+            log:[
+                {node:'first', title:'The first thing', at:2, left:3, why:'You told nobody.'},
+                {node:'left', title:'The left hand', at:3, left:null, why:''},
+                {node:'right', title:'The right hand', at:3, left:null, why:''}
+            ]
+        });
+        expect(r.same).toEqual([['The left hand', 'The right hand'], {told:true, steps:1, name:'somebody'}, ['first', 'left', 'right']]);
+        // (The log keeps what was said of a node that's gone; the new start is started as it loads)
+        expect(r.changed).toEqual([
+            [['The left hand', 'An extra'], {told:true, steps:1, fresh:7}, ['first', 'left', 'right', 'extra']],
+            ['wait', 'first', 'left', 'join', 'end', 'extra']
+        ]);
+        expect(r.old).toEqual([[['The first thing', 'An extra'], {told:false, steps:0, fresh:7}, ['extra', 'first']], 1]);
+    });
+    
+    test('what a condition can ask of the game: turn, gold, the party, counters, what\'s carried, and what\'s been seen, offered and sanctified on a map', async ({page}) => {
+        const r = await page.evaluate(() => {
+            const g = hc.app.game, c = g.getPlayerCore(),
+                ask = src => hc.expr.compile(src, hc.quests.NAMES, hc.quests.FUNCTION_NAMES)(g.questScope());
+            const had = ask("carried('vial')");
+            g.addItem(c, g.makeItem('vial'), true);
+            g.addItem(c, g.makeItem('gold_coin', 12), true);
+            g.kills = 3;
+            const mine = g.addPiece('core', 'player', 1, 0);
+            mine.level = 4;
+            g.addItem(mine, g.makeItem('vial'), true);
+            return [
+                ask('turn'), ask('day'), ask('gold') >= 12, ask('kills + piecesLost + followersJoined + goldFound'),
+                ask('party.size'), ask('party.level'), ask('pc.level') === c.level, ask("carried('vial')") - had, ask("carried('nothing')"),
+                ask("on('endless')"), ask("on('town')"), ask("seen('town', 'cave_mouth')"), ask("seen('endless', 'nowhere')"),
+                ask("offered('endless', 'nowhere', 'blood')"), ask("sanctified('endless', 'nowhere')"), ask('max(min(3, 9), abs(-2))')
+            ];
+        });
+        expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, 0, false, 3]);
+    });
+    
+    test('the info panel lists the titles of what you\'re doing; one clicked, Shift+Q or the menu\'s Quests opens the sheet\'s Quests tab: each with its text and objectives, then the log, newest first; Q there closes it', async ({page}) => {
+        await playWith(page, GRAPH);
+        const title = name => page.getByRole('button', {name, exact:true}).filter({visible:true});
+        await expect(page.getByText(T('info-quests'), {exact:true}).filter({visible:true})).toHaveCount(0);
+        await after(page, () => {});
+        await after(page, g => {g.scratch.told = true;});
+        await page.evaluate(() => hc.view.draw());
+        await expect(page.getByText(T('info-quests'), {exact:true}).filter({visible:true})).toHaveCount(1);
+        await expect(title('The left hand')).toBeVisible();
+        await expect(title('The right hand')).toBeVisible();
+        // A title clicked: the sheet, at Quests
+        await title('The right hand').click();
+        await expect(sheetTab(page, 'quests')).toBeVisible();
+        const lines = sel => page.locator(sel).filter({visible:true}).allTextContents();
+        expect(await lines('[data-quest]')).toEqual(['The left hand', 'The right hand']);
+        await expect(page.getByText(ICONS.ICON_OPEN + ' Steps: 1/3', {exact:true})).toBeVisible();
+        await expect(page.getByText(ICONS.ICON_CHECKED + ' Day 1', {exact:true})).toBeVisible();
+        expect(await lines('[data-quest-log]')).toEqual([
+            'Day 1.003 · The right hand', 'Day 1.003 · The left hand', 'Day 1.003 · The first thing: You told nobody.'
+        ]);
+        // Q closes it, on its own tab; Shift+Q opens it again; and the menu's Quests
+        await page.keyboard.press('q');
+        await expect(sheetTab(page, 'quests')).toBeHidden();
+        await page.keyboard.press('Shift+Q');
+        await expect(sheetTab(page, 'quests')).toBeVisible();
+        await page.keyboard.press('h');
+        await expect(sheetTab(page, 'character')).toBeVisible();
+        await page.keyboard.press('q');
+        await expect(sheetTab(page, 'quests')).toBeVisible();
+        await button(page, CLOSE).click();
+        await openMenu(page);
+        await menuItem(page, T('btn-quests')).click();
+        await expect(sheetTab(page, 'quests')).toBeVisible();
+        await button(page, CLOSE).click();
+        // Nothing doing, and nothing done: it says so
+        await playWith(page, {});
+        await page.keyboard.press('Shift+Q');
+        await expect(page.getByText(T('sheet-quests-none'), {exact:true})).toBeVisible();
+        await expect(page.getByText(T('sheet-quests-log-none'), {exact:true})).toBeVisible();
+    });
+});
+
+test.describe('the game\'s own quests', () => {
+    let problems;
+    test.beforeEach(async ({page}) => {
+        // (With the real data: its quests)
+        problems = await startGame(page, {realData:true});
+    });
+    
+    test('nothing\'s wrong with the graph', async ({page}) => {
+        expect(problems.warnings.filter(w => /quest/i.test(w))).toEqual([]);
+        expect(await page.evaluate(() => [hc.quests.ids().length > 0, hc.quests.start()])).toEqual([true, ['begin']]);
+    });
+    
+    test('a game begun outside the town has none; in the town, find the cave north of it, then the altar in the Upper Caverns', async ({page}) => {
+        expect(await state(page)).toMatchObject({titles:[], log:[], said:[]});
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, out = {start:[g.questTitles(), g.activeQuests()[0].text]},
+                xp = g.getPlayerCore().xp;
+            // (The undercroft's stair isn't it)
+            const see = b => b.cells.forEach(c => g.gameMap.seenCells.add(g.key(c.x, c.y)));
+            see(g.gameMap.bridges.byId.get('undercroft'));
+            g.settleQuests();
+            out.stair = g.questTitles();
+            see(g.gameMap.bridges.byId.get('cave_mouth'));
+            g.settleQuests();
+            out.cave = [g.questTitles(), g.questLog.map(e => [e.node, e.why]), g.getPlayerCore().xp > xp];
+            done(out);
+        })));
+        expect(r.start[0]).toEqual(['Find the cave north of town']);
+        expect(r.start[1]).toMatch(/Far north of town/);
+        expect(r.stair).toEqual(['Find the cave north of town']);
+        expect(r.cave).toEqual([['Find the altar in the Upper Caverns'], [['find_cave', 'You found the cave mouth.'], ['find_altar', '']], true]);
+    });
+    
+    test('the altar in the Upper Caverns: found once it\'s seen, then to sanctify, the blood on it counted, and done once it\'s sanctified', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('caverns_1', m => {
+            hc.app.startMap(m, 1, null);
+            const g = hc.app.game, map = g.gameMap, cells = map.mapCells, c = g.getPlayerCore(),
+                altar = map.tileGenerator.placeOf('temple/altar'), f = map.fixtures.get(g.key(altar.x, altar.y)),
+                out = {};
+            // (As if come down from the town)
+            g._reachQuest('find_altar', g.questScope());
+            g.settleQuests();
+            out.before = g.questTitles();
+            // The core onto the dais, beside the altar: it sees it
+            const [nx, ny] = hc.hex.dirs.map(([dx, dy]) => [altar.x + dx, altar.y + dy]).find(([x, y]) => cells.isOpen(x, y) && !cells.pieceAt(x, y));
+            map.board.delete(g.key(c.x, c.y));
+            [c.x, c.y] = cells.at(nx, ny);
+            g.placed(c);
+            g.piecesMoved();
+            g.settleQuests();
+            out.found = g.activeQuests().map(q => [q.title, q.objectives]);
+            // A vial of blood poured over it, 30 mL; then a rag of 50 more wrung out
+            Object.assign(map.rules, {apPool:'10', pourCost:'0.5', wringCost:'0.5'});
+            c.ap = g.apMax(c);
+            const vial = g.makeItem('vial'), rag = g.makeItem('rag');
+            g.addItem(c, vial, true);
+            g.addItem(vial, g.makeLiquid('blood', 30));
+            g.playerPour(c, vial.id, altar.x, altar.y);
+            out.part = [g.activeQuests()[0].objectives[0], !!f.state.sanctified];
+            rag.soaked = {blood:50};
+            g.addItem(c, rag, true);
+            g.playerWring(c, rag.id, {x:altar.x, y:altar.y});
+            out.done = [g.questTitles(), !!f.state.sanctified, g.questLog.map(e => [e.node, e.why])];
+            done(out);
+        })));
+        expect(r.before).toEqual(['Find the altar in the Upper Caverns']);
+        expect(r.found).toEqual([['Sanctify the altar in the Upper Caverns', [{name:'Blood on the altar: 0/50 mL', done:false}]]]);
+        expect(r.part).toEqual([{name:'Blood on the altar: 30/50 mL', done:false}, false]);
+        expect(r.done).toEqual([[], true, [
+            ['find_altar', 'You found the temple\'s altar.'],
+            ['sanctify_altar', 'The altar took the blood: it\'s sanctified.'],
+            ['altar_sanctified', '']
+        ]]);
+    });
+});

@@ -88,6 +88,7 @@
                 piecesLost:this.piecesLost,
                 followersJoined:this.followersJoined,
                 goldFound:this.goldFound,
+                quests:this.questsToObj(), // (see Quests.js)
                 pieces:[...this.pieces.values()].map(p => ({
                     ...p, inventory:structuredClone(p.inventory), body:structuredClone(p.body ?? null),
                     skills:structuredClone(p.skills ?? {}), ...p.traitPoints ? {traitPoints:{...p.traitPoints}} : {}, wounds:structuredClone(p.wounds ?? []),
@@ -379,6 +380,7 @@
             this.piecesLost = o.piecesLost;
             this.followersJoined = isNum(o.followersJoined) ? o.followersJoined : 0; // (since 12-26)
             this.goldFound = o.goldFound;
+            this.questsFromObj(o.quests); // (none, in a game saved before 12-29: as a new game's)
             this.effects = [];
             this.pendingKills = [];
             this.pendingXp = new Map();
@@ -441,6 +443,8 @@
             // game saved before stepping through a bridge made them, see Movement.applyMoves)
             this.makeBridged();
             this.rebuildSchedule();
+            // (What the data has had added since it was saved is started: see Quests.js)
+            this.settleQuests();
         },
         
         /*  A saved game keeps its maps' files as they were when it began. Of those as they are

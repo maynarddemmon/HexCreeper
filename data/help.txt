@@ -10,7 +10,7 @@ A new game starts with a map's brief: what the map is, and a seed (the same seed
 The Inventory tab shows what your character will start with. Confirm, and you're on the map.
 
 <span style="font-size:16px;">THE SCREEN</span>
-- Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on.
+- Top left: the selected piece, its name and level, then bars for action points (AP), HP, thirst, hunger, fatigue, load and XP. Under them, the map you're on, and what you're doing: your quests. Click one for more.
 - Top right: what's under the pointer (a piece, a wall, the floor and what lies on it), or what the mode you're in asks for.
 - The header: Center (S) keeps the view on the selected piece; then Save, Export, Import, Maps, New game, Settings, and this help.
 - The combat log, at the bottom left, tells what happened, each line after its turn, with each roll and what it needed: fighting in red, XP in green, gold in yellow. Scroll it with the wheel to look back. It only tells what you could see. The ✕ at its top right (pointed at) hides it, leaving a scroll button there to show it again (K does either).
@@ -37,6 +37,7 @@ Click the selected piece again, or press Enter, for its menu. The arrow keys mov
 <b>N</b>        Lantern off / on        <b>Shift+A</b>  A follower's orders
 <b>L</b>        Attach (be led)         <b>B</b>        Detach
 <b>Shift+T</b>  Traits                  <b>S</b>        Center on the selected piece
+<b>Shift+Q</b>  Quests
 <b>K</b>        Combat log              <b>Y</b>        Tumble (with the trait)
 <b>Esc</b>      Cancel what you're doing
 <b>Ctrl+S</b>   Save (⌘S on a Mac)
@@ -190,6 +191,9 @@ Liquids mix when poured together. Brine makes you thirstier; holy water heals. A
 - Teleporters (purple, with rings) take a piece through to somewhere else, on this map or another. They go through alone. Some are switched on and off with Use.
 - Pray (Shift+P) to a god, picked from a list: it takes an action point, and the piece is focusing for 5 turns after, tiring faster. Altars are each a god's, and glow: a sanctified one in its god's color, a defiled one a restless, sickly green. A sanctified one that lights only itself, dimly, has no way through yet: the altar it opens onto is still defiled. A defiled one has to be sanctified first: pour or wring out a vial's worth of blood over it. Then pray to its god next to it, and it opens for 25 to 50 turns (rings turn over it): step into it to come out, alone, by the altar it opens onto, if that one's sanctified too. The altars in the caverns open onto those in the undercroft, under the town (down the stair by the smithy, through the door at its foot), which are sanctified already: so once you've sanctified a cavern's altar, it's a quick way back to town, and down again. Every one of the Caves' maps has an altar to find; in the ice, fire, crystal and wind, it's in a temple, with its keepers.
 - The gold trail is where your character has been. Pointing at anything says what it is.
+
+<span style="font-size:16px;">QUESTS</span>
+What you're doing is listed at the top left, under the map's name. Quests (Shift+Q, or click one) is a tab of the character sheet: each with what it's about and what there is to do, and under them how it came to this, newest first. One thing leads to another, and you can be doing several at once. Nothing's won or lost: the game goes on till your character dies.
 
 <span style="font-size:16px;">MAPS AND SAVING</span>
 Maps lists the maps a game can start in: the Town (where it begins by default), Endless Play, Open Ground, the Warrens and the Hedge Maze. The rest are reached from the town:

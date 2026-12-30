@@ -122,6 +122,9 @@ export const startGame = async (page, {autoEat = false, skipHelp = true, realDat
             }
             route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});
         });
+        // No quests (see Quests.js): the tests of them define their own (or play with the real
+        // data), and the rest have nothing reached, said or given by them.
+        await page.route('**/data/quests/*.json5', route => route.fulfill({status:200, contentType:'application/json5', body:'{}'}));
         // The maps as the tests have them: flat, with no relief (see the tile generators'
         // reliefAt), so the tests don't move with it. (A test of relief gives it. A test
         // that serves a map file of its own routes it after this, so its route comes first.)

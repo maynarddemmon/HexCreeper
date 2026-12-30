@@ -3,10 +3,10 @@
     
     const JSClass = JS.Class,
         M = myt,
-        {I18N:{get:i18n}, View, Text, SpacedLayout} = M,
+        {I18N:{get:i18n}, View, Text, PlainText, SpacedLayout} = M,
         
         {
-            WideView, TabBtn, Grid, GridCell, GridRowView, STATS, ICON_CANCEL, ICON_CHECKED, CHARACTER_NAME_MAX,
+            WideView, TabBtn, Grid, GridCell, GridRowView, STATS, ICON_CANCEL, ICON_CHECKED, ICON_OPEN, CHARACTER_NAME_MAX,
             CHARACTER_DESCRIPTION_MAX, isIntBetween, pickFits, wrapInStyledSpan,
             theme:{
                 spacing, padding, lineHeight, cornerRadius,
@@ -22,9 +22,10 @@
         // it grows to it, and gives it up before being narrower)
         LEFT_MARGIN = 300,
         TAB_HEIGHT = 28,                       // a tab, at the foot of the title bar
-        TABS = ['character', 'skills', 'traits', 'inventory'],
-        // (A tab's key: H, K, T or I, see _keyDownCapture)
-        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory'},
+        TABS = ['character', 'skills', 'traits', 'inventory', 'quests'],
+        // (A tab's key: H, K, T, I or Q, see _keyDownCapture)
+        TAB_KEYS = {KeyH:'character', KeyK:'skills', KeyT:'traits', KeyI:'inventory', KeyQ:'quests'},
+        QUEST_WIDTH = 640,                     // the Quests page's text, at most: a line to read
         // (At least: what the page has over PAGE_WIDTH, a third to each, see _layoutPages)
         STATS_WIDTH = 215,                     // the Character page's right half: Stats on its left
         COMBAT_WIDTH = 260,                    // and Combat on its right ("10–20 bludgeoning" fits)
@@ -646,6 +647,11 @@
             self._traitOrder = null;
             self._traitPlan = [];        // the ids of those picked to buy (see TraitPoints.js)
             
+            // Quests (Maynard, 12-29: see Quests.js): what you're doing, and the log of what
+            // led to it, the same whoever's selected; made as it's shown (see _fillQuests)
+            self._questsView = new View(self._pages.quests, {width:PAGE_WIDTH});
+            new SpacedLayout(self._questsView, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
+            
             // (Sized to the window as it changes, while it's showing: see _layoutPages)
             self._onResize = () => self._layoutPages();
         },
@@ -754,7 +760,7 @@
             layout.update();
         },
         
-        /*  Shows the tab named ('character', 'skills', 'traits' or 'inventory'), its page. */
+        /*  Shows the tab named ('character', 'skills', 'traits', 'inventory' or 'quests'), its page. */
         selectTab: function(name) {
             const tab = this._tabs[name];
             if (!tab?.visible) return;
@@ -765,7 +771,7 @@
             }
         },
         
-        /*  The tab showing ('character', 'skills', 'traits' or 'inventory'). */
+        /*  The tab showing ('character', 'skills', 'traits', 'inventory' or 'quests'). */
         getTab: function() {return this._tab;},
         
         /*  The Inventory brought up to date, if it's showing (after something's done in it:
@@ -826,7 +832,8 @@
             self._left.setWidth(STATS_WIDTH + extra);
             self._right.setX(STATS_WIDTH + extra);
             self._right.setWidth(COMBAT_WIDTH + extra);
-            for (const v of [self._skillsView, self._traitsView]) v.setWidth(pageWidth);
+            for (const v of [self._skillsView, self._traitsView, self._questsView]) v.setWidth(pageWidth);
+            if (self._tab === 'quests') self._fillQuests(self._modeOpts.quests?.());
             for (const v of [self._skillGrid, self._traitGrid]) v.setWidth(pageWidth - 2*padding);
             self._ragdoll.fitTo(width, pageHeight);
             self.setContentHeightToFit(room);
@@ -837,7 +844,7 @@
         _show: function(p, opts) {
             const {
                 title, describe, statMax, statCost, preview, onConfirm, onName, onDescription, needsStats, needsWhy, skills, traits,
-                inventory, unseen, onSeen, pieces, onPiece
+                inventory, unseen, onSeen, pieces, onPiece, quests
             } = opts;
             const self = this,
                 levelling = p.statPoints.available > 0 || skills.points() > 0 || skills.slots() > 0 || traits.points() > 0;
@@ -845,7 +852,7 @@
             self._invOpts = inventory ?? null;
             if (inventory) self._ragdoll.open(inventory);
             self._setMode(levelling ? 'level' : 'show', title, {
-                describe, onConfirm, onName, onDescription, skills, traits, unseen, onSeen, pieces, onPiece, pieceId:p.id,
+                describe, onConfirm, onName, onDescription, skills, traits, unseen, onSeen, pieces, onPiece, quests, pieceId:p.id,
                 base: () => p.stats,
                 actual: () => needsStats?.(p), actualWhy: () => needsWhy?.(p) ?? '',
                 limits: stat => [0, statMax(stat) - p.stats[stat]],
@@ -936,6 +943,8 @@
             self._footerFor = null;
             self._setFooter();
             for (const r of [self._speciesInput, ...self._pickRows]) r.setVisible(creating);
+            // (No quests yet, creating: they're the game's)
+            self._tabs.quests.setVisible(!creating);
             // (Its species, a line of its own but creating, when it's chosen above)
             self._infoRows[0].setVisible(!creating);
             self._skillOrder = null;
@@ -1133,6 +1142,8 @@
                 self._fillSkills(...rows('skills'));
             } else if (self._tab === 'traits') {
                 self._fillTraits(opts.describe(before, 'traits'));
+            } else if (self._tab === 'quests') {
+                self._fillQuests(opts.quests?.());
             }
             // (Points can be left: Maynard, 12-18, to spend when it likes)
             let ready = self._mode === 'show' || left >= 0;
@@ -1154,6 +1165,39 @@
             for (const t of Object.keys(owed)) {
                 const on = levelling && owed[t] && (opts.unseen?.(t) ?? true);
                 self._tabs[t][on ? 'addDomClass' : 'removeDomClass']('attention');
+            }
+        },
+        
+        /** @private The Quests page (Maynard, 12-29), made again: what you're doing (active:
+            [{title, text, objectives:[{name, done}]}], see Quests.activeQuests), each with
+            what it's about and what's to do there, done or not; then the log, newest first
+            (log: [{title, when, left, why}], when and left the day each was reached and left,
+            in words, left null for one you're still at), so you can see what led to what. */
+        _fillQuests: function({active = [], log = []} = {}) {
+            const self = this, view = self._questsView,
+                width = Math.min(QUEST_WIDTH, view.width - 2*padding),
+                line = (text, attrs) => new PlainText(view, {
+                    x:padding, width, text, whiteSpace:'normal', fontSize:fontSizeMedium, textColor:colorText, ...attrs
+                });
+            for (const sv of [...view.getSubviews()]) sv.destroy();
+            new SheetHead(view, {text:i18n('sheet-quests-active')});
+            if (!active.length) line(i18n('sheet-quests-none'), {textColor:colorTextMuted});
+            active.forEach((q, i) => {
+                if (i) new View(view, {height:padding/2});
+                line(q.title, {fontWeight:'bold'}).getIDE().dataset.quest = q.id;
+                if (q.text) line(q.text, {textColor:colorTextMuted});
+                for (const o of q.objectives) {
+                    line((o.done ? ICON_CHECKED : ICON_OPEN) + ' ' + o.name, {x:2*padding, width:width - padding, textColor:o.done ? colorSuccess : colorText});
+                }
+            });
+            new View(view, {height:padding/2});
+            new SheetHead(view, {text:i18n('sheet-quests-log')});
+            if (!log.length) line(i18n('sheet-quests-log-none'), {textColor:colorTextMuted});
+            for (const e of [...log].reverse()) {
+                const still = e.left === null,
+                    words = still ? i18n('sheet-quest-still', e.when, e.title) :
+                        e.why ? i18n('sheet-quest-left', e.left, e.title, e.why) : i18n('sheet-quest-done', e.left, e.title);
+                line(words, {textColor:still ? colorText : colorTextMuted}).getIDE().dataset.questLog = e.node;
             }
         },
         
@@ -1419,10 +1463,10 @@
                 // (A Trained or Favored box isn't somewhere to type.)
                 typing = ['TEXTAREA', 'SELECT'].includes(active?.tagName) ||
                     (active?.tagName === 'INPUT' && active.type !== 'checkbox'),
-                // (Shift+K and Shift+T too, Skills' and Traits' on the board, K being the combat
-                // log's and T Throw; Shift+H and
+                // (Shift+K, Shift+T and Shift+Q too, Skills', Traits' and Quests' on the board, K
+                // being the combat log's, T Throw and Q a step north-west; Shift+H and
                 // Shift+I nothing, as there: Maynard, 12-16, they're free)
-                plain = !e.ctrlKey && !e.metaKey && !e.altKey && (!e.shiftKey || ['KeyK', 'KeyT'].includes(code)),
+                plain = !e.ctrlKey && !e.metaKey && !e.altKey && (!e.shiftKey || ['KeyK', 'KeyT', 'KeyQ'].includes(code)),
                 tab = plain && !typing ? TAB_KEYS[code] : null,
                 onInventory = self._tab === 'inventory' && self._ragdoll.isOpen();
             let retval;

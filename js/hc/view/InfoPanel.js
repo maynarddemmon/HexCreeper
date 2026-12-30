@@ -26,6 +26,7 @@
         HUD_VALUE_X = HUD_LABEL_WIDTH + HUD_GAP, // where a line's value starts (a bar, on a bar's line)
         HUD_TURN_GAP = 10, // between the selected piece's name and the turn's button (see TurnBtn)
         HUD_BTN_PAD = 6,  // the room a button leaves at each side of its text
+        QUEST_WIDTH = 400, // a quest's title, at most (past the panel's edge, over the board)
         
         // Sets view's text, if it's changed: setting it costs a layout, and the info panel's
         // are set each frame (see InfoPanel.update).
@@ -185,6 +186,45 @@
             }
         }),
         
+        /*  A quest you're on (an active node of the quests' graph: see Quests.js) in the info
+            panel: its title only (Maynard, 12-29); a click (onPress) opens the character sheet
+            at its Quests tab. Cut short, with an ellipsis, at QUEST_WIDTH. */
+        QuestBtn = new JSClass('QuestBtn', Btn, {
+            initNode: function(parent, attrs) {
+                this._press = attrs.onPress;
+                delete attrs.onPress;
+                attrs.buttonType = 'underline';
+                attrs.textColor ??= colorText;
+                attrs.fontFamily = fontFamily;
+                attrs.fontSize = fontSizeMedium;
+                attrs.fontWeight = 'normal';
+                attrs.tooltip = i18n('tip-quest');
+                this.callSuper(parent, attrs);
+                const ids = this.getIDS();
+                ids.pointerEvents = 'auto'; // (in the info panel, which lets clicks through)
+                ids.textAlign = 'left';
+                ids.overflow = 'hidden';
+                ids.textOverflow = 'ellipsis';
+                ids.whiteSpace = 'nowrap';
+            },
+            
+            /*  The title it shows (fitted again once the fonts are in), no wider than room. */
+            setTitle: function(title, room) {
+                const key = title + '|' + document.fonts?.status;
+                if (this._shown !== key) {
+                    this._shown = key;
+                    this.setText(title);
+                    this.sizeViewToDom();
+                    if (this.width > room) this.setWidth(room);
+                }
+            },
+            
+            doActivated: function() {
+                this._press();
+                if (this.mouseOver) this.getIDE().blur();
+            }
+        }),
+        
         /*  A line of the info panel for one of the selected piece's numbers: its label, a
             bar (in color: a CSS variable) filled as far as it is from 0 to its max, and its
             value ("12/15"). The bar can have marks: a dash at each whole point (AP), or
@@ -271,9 +311,10 @@
         });
     
     /*  The info panel, at the board's top left: the selected piece (its name, and the turn;
-        then bars for its AP, HP, thirst, hunger, fatigue, load and XP), and the map (its seed
-        is in Settings). onEndTurn() ends the turn, onParty() opens the menu of your pieces, or
-        closes it, and onOrder() that of what a follower does by itself: its buttons. */
+        then bars for its AP, HP, thirst, hunger, fatigue, load and XP), the map (its seed
+        is in Settings), and the quests you're on, their titles. onEndTurn() ends the turn,
+        onParty() opens the menu of your pieces, or closes it, onOrder() that of what a
+        follower does by itself, and onQuests() the character sheet's Quests tab: its buttons. */
     pkg.InfoPanel = new JSClass('InfoPanel', View, {
         // Class Methods and Attributes ////////////////////////////////////////
         extend: {VALUE_X:HUD_VALUE_X, BTN_PAD:HUD_BTN_PAD, pieceName},
@@ -281,10 +322,12 @@
         
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
-            const self = this, {onEndTurn, onParty, onOrder} = attrs;
+            const self = this, {onEndTurn, onParty, onOrder, onQuests} = attrs;
             delete attrs.onEndTurn;
             delete attrs.onParty;
             delete attrs.onOrder;
+            delete attrs.onQuests;
+            self._onQuests = onQuests;
             attrs.width ??= INFO_WIDTH;
             self.callSuper(parent, attrs);
             
@@ -306,6 +349,10 @@
             new View(self, {height:padding/2});
             
             self.mapInfo = new HudLine(self);
+            
+            // (The quests you're on, a line each, made as they come: see update)
+            self.questGap = new View(self, {height:padding/2, visible:false});
+            self.questRows = [];
             
             new M.SpacedLayout(self, {axis:'y', inset:padding/2, spacing, outset:padding/2, collapseParent:true});
         },
@@ -391,6 +438,20 @@
                     HUD_VALUE_X + (value.text ? Math.ceil(range.getBoundingClientRect().width) + HUD_TURN_GAP : 0));
             }
             for (const bar of Object.values(bars)) if (!showing.has(bar) && bar.visible) bar.setVisible(false);
+            
+            // The quests you're on (see Quests.js), the same whoever's selected: a line each
+            // under the map's, "Quests" before the first, lines made as more are needed
+            const titles = game.questTitles(), rows = self.questRows;
+            while (rows.length < titles.length) {
+                const line = new HudLine(self, {label:rows.length ? '' : i18n('info-quests')});
+                line.btn = new QuestBtn(line, {x:HUD_VALUE_X - HUD_BTN_PAD, y:-2, onPress:self._onQuests});
+                rows.push(line);
+            }
+            if (self.questGap.visible !== titles.length > 0) self.questGap.setVisible(titles.length > 0);
+            rows.forEach((line, i) => {
+                if (line.visible !== i < titles.length) line.setVisible(i < titles.length);
+                if (i < titles.length) line.btn.setTitle(titles[i], QUEST_WIDTH);
+            });
         }
     });
 })(hc);

@@ -13,6 +13,7 @@ Each topic is a file in `design/`:
 - [Boons](design/boons.md)
 - [Followers](design/followers.md)
 - [People](design/people.md)
+- [Quests](design/quests.md)
 - [Stats and combat](design/combat.md)
 - [Traits, and buying them](design/traits.md)
 - [Stealth: who's noticed whom](design/stealth.md)

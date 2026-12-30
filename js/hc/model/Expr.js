@@ -8,7 +8,12 @@
         Numbers, strings in '' or "" (no escapes: for ids, as a function's argument;
         Maynard, 12-20), true and false, names, calls of named functions, parentheses, and, from
         loosest to tightest: ? :, ||, &&, == != (=== !== mean the same), < <= > >=, + -,
-        * / %, and the unary ! - +. && and || give true or false. */
+        * / %, and the unary ! - +. && and || give true or false.
+        
+        A name may go on with others after dots, a path (scratch.told, quests.find_cave.done:
+        Maynard, 12-29, for quests and conversations): what its first name is must be plain
+        data, and each name after it one of its own properties, or the path is undefined
+        (never what every object has, such as constructor). */
     
     const BINARY = [
             ['||'],
@@ -35,7 +40,10 @@
         },
         
         // Longest first, so <= is read before <.
-        PUNCTUATION = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '<', '>', '+', '-', '*', '/', '%', '!', '?', ':', '(', ')', ','],
+        PUNCTUATION = ['===', '!==', '==', '!=', '<=', '>=', '&&', '||', '<', '>', '+', '-', '*', '/', '%', '!', '?', ':', '(', ')', ',', '.'],
+        
+        // What o's own property k is, o plain data (an object, not a function): else undefined.
+        member = (o, k) => o !== null && typeof o === 'object' && Object.hasOwn(o, k) ? o[k] : undefined,
         
         tokenize = src => {
             const tokens = [];
@@ -71,10 +79,12 @@
     pkg.expr = {
         /*  Compiles src into a function of a scope, {value(name), call(name, args)}, that
             evaluates it. names and functions are the names it may use. Throws an Error that
-            says what's wrong if src isn't an expression or uses another name. */
+            says what's wrong if src isn't an expression or uses another name. The function's
+            paths are the paths src reads, each a list of names (['scratch', 'told']; a name
+            alone too, ['turn']), for whoever checks them. */
         compile: (src, names, functions) => {
             if (typeof src !== 'string') throw new Error('An expression must be a string');
-            const tokens = tokenize(src);
+            const tokens = tokenize(src), paths = [];
             let pos = 0, scope;
             
             const peek = () => tokens[pos],
@@ -139,7 +149,15 @@
                         if (!names.includes(t.value)) {
                             throw new Error(`Unknown name "${t.value}" at ${t.at}`);
                         }
-                        return () => scope.value(t.value);
+                        // (A path: the names after its dots)
+                        const more = [];
+                        while (isOp('.')) {
+                            pos++;
+                            if (peek().type !== 'name') fail('Expected a name');
+                            more.push(tokens[pos++].value);
+                        }
+                        paths.push([t.value, ...more]);
+                        return more.length ? () => more.reduce(member, scope.value(t.value)) : () => scope.value(t.value);
                     }
                     if (isOp('(')) {
                         pos++;
@@ -152,14 +170,31 @@
             
             const root = ternary();
             if (peek().type !== 'end') fail('Unexpected');
-            return s => {
+            // (The scope it had put back after: an expression's function may evaluate it again)
+            const fn = s => {
+                const was = scope;
                 scope = s;
                 try {
                     return root();
                 } finally {
-                    scope = null;
+                    scope = was;
                 }
             };
+            fn.paths = paths;
+            return fn;
+        },
+        
+        /*  Compiles text with expressions in it, each in braces ("{min(n, 50)}/50 mL"), into
+            a function of a scope (see compile) that gives the text with what each comes to in
+            its place (a number to one decimal place at most). Its paths are all theirs.
+            Throws as compile does. */
+        template: (text, names, functions) => {
+            if (typeof text !== 'string') throw new Error('Text must be a string');
+            const parts = text.split(/\{([^{}]*)\}/).map((part, i) => i % 2 ? pkg.expr.compile(part, names, functions) : part),
+                shown = v => typeof v === 'number' ? String(Math.round(v * 10) / 10) : String(v),
+                fn = s => parts.map(part => typeof part === 'string' ? part : shown(part(s))).join('');
+            fn.paths = parts.flatMap(part => typeof part === 'string' ? [] : part.paths);
+            return fn;
         }
     };
 })(hc);

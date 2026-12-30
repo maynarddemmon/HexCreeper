@@ -359,6 +359,7 @@
         ICON_CHECKED:'✓',
         ICON_UNCHECKED:'✗',
         ICON_CANCEL:'X',
+        ICON_OPEN:'○',      // something still to do (a quest's objective: see CharacterSheet.js)
         ICON_DIR:'./img/icons/', // the icons (Lucide SVGs) buttons and the board use, by name
         // The pictures drawn on the board (see Sprites.js), by path under SPRITE_DIR, of the
         // SPRITE_EXT kind

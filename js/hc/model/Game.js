@@ -27,6 +27,7 @@
         Stealth.js    which enemies have noticed your pieces, and how they come to
         Trade.js      buying and selling at a shop
         Traits.js     what a creature is like (and TraitPoints.js, buying traits with levels)
+        Quests.js     the graph of what you're doing, and its pointers
         Saving.js     the game as plain data, and the save lockout
         Animation.js  what the view is to animate, and when
     The map's tiles, enemies and enemy turns come from its components (its generators,
@@ -72,7 +73,7 @@
     pkg.Game = new JS.Class('Game', {
         include:[
             pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
-            pkg.Skills, pkg.SkillUses,
+            pkg.Skills, pkg.SkillUses, pkg.Quests,
             pkg.Fixtures, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
@@ -130,6 +131,7 @@
             this.effects = [];               // transient visuals (floating text, flashes)
             this.pendingKills = [];          // kills of this action, their xp not given yet (see Skills.settleXp)
             this.pendingXp = new Map();      // what your pieces earned this action, not given yet (see Skills.earnXp)
+            this.resetQuests();              // scratch, questNodes, questLog (see Quests.js)
             this.clearAnimation();
             // The map in play: its rules, then its components (see MapComponent.js), with
             // its attrs for them, which may look at the game, so once it's the game's.
@@ -155,6 +157,7 @@
             this._layOut(this.gameMap);
             this.makeBridged();
             this.noticeEnemies();
+            this.settleQuests(); // (see Quests.js)
         },
         
         /*  A generator for one part of the map, or one roll in play, seeded from the current
@@ -803,6 +806,7 @@
             this.noticeEnemies();
             this.autoEat(); // (see AutoEat.js)
             this.autoCollect(); // (see Collect.js)
+            this.settleQuests(); // (see Quests.js)
             if (this.over) return;
             // Auto-end once nothing keeps the turn
             if (!this.keepsTurn()) { this.endPlayerTurn(); return; }
@@ -885,6 +889,7 @@
                 this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.settleKeepers(); // (the smith: see Keepers.js)
             });
+            this.settleQuests(); // (the game's, not a map's: see Quests.js)
             // (Its stats, or its leader's, not what they were, maybe: see Boons.js)
             this.settleBoons();
         },

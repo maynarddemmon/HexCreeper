@@ -1,0 +1,36 @@
+// The first thread of the game's quests (see js/hc/model/Quests.js and
+// docs/design/quests.md): from the town to the Upper Caverns' altar. Maynard, 12-29: "Go
+// find the cave north of town", then "Go find the altar in the Upper Caverns"; the words
+// about the cave and the temple are the goals' those maps had (Maynard, 12-11 and 12-12).
+{
+	"start":["begin"],
+	"nodes":{
+		// (Nothing to do till your character's in the town: a game begun on another map
+		// has no quests)
+		"begin":{
+			"exits":[{"when":"on('town')", "to":"find_cave"}]
+		},
+		"find_cave":{
+			"title":"Find the cave north of town",
+			"text":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
+			"exits":[{"when":"seen('town', 'cave_mouth')", "to":"find_altar", "log":"You found the cave mouth.", "xp":25}]
+		},
+		"find_altar":{
+			"title":"Find the altar in the Upper Caverns",
+			"text":"Far from where the cave comes in, down a short tunnel off one of the deeper caverns, stands a temple of white marble. Its keepers are still there. Find its altar.",
+			"exits":[{"when":"seen('caverns_1', 'temple/altar')", "to":"sanctify_altar", "log":"You found the temple's altar.", "xp":25}]
+		},
+		"sanctify_altar":{
+			"title":"Sanctify the altar in the Upper Caverns",
+			"text":"The temple's altar thirsts. Pour blood on it, a vial's worth at least: soak a rag in what's spilled, and wring it out into a vial, or over the altar.",
+			"objectives":[
+				{"name":"Blood on the altar: {min(offered('caverns_1', 'temple/altar', 'blood'), 50)}/50 mL", "done":"sanctified('caverns_1', 'temple/altar')"}
+			],
+			"exits":[{"to":"altar_sanctified", "log":"The altar took the blood: it's sanctified.", "xp":50}]
+		},
+		"altar_sanctified":{
+			"title":"The altar in the Upper Caverns is sanctified",
+			"ends":true
+		}
+	}
+}

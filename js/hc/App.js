@@ -117,8 +117,8 @@
         THROW_MENU_WIDTH = 200, // the menu of what to throw's (room for "(packed)")
         
         /*  The character sheet for your piece p (see CharacterSheet: Maynard, 12-18, its
-            Character, Skills, Traits and Inventory, a tab each), at tab ('character', 'skills',
-            'traits' or 'inventory'): with stat points to spend, for levelling; its Inventory at the hex
+            Character, Skills, Traits, Inventory and Quests, a tab each), at tab ('character', 'skills',
+            'traits', 'inventory' or 'quests'): with stat points to spend, for levelling; its Inventory at the hex
             at.hex, if given (see InventoryControl's options). */
         openCharacter = (p, tab = 'character', at = {}) => {
             // (The menu closes, if it's open, rather than show behind it.)
@@ -186,6 +186,11 @@
                     without:(buys, id) => game.traitPlanWithout(p, buys, id)
                 },
                 // (Its points shown, on its Character, Skills or Traits page: see Skills.seePoints)
+                // (What you're doing, and the log of it, its turns as days: see Quests.js)
+                quests:() => ({
+                    active:game.activeQuests(),
+                    log:game.questLog.map(e => ({...e, when:pkg.dayText(e.at), left:e.left === null ? null : pkg.dayText(e.left)}))
+                }),
                 unseen:page => game.hasUnseenPoints(p, page),
                 onSeen:page => game.seePoints(p, page),
                 onConfirm:(adds, plan, buys) => {
@@ -360,6 +365,13 @@
                     tip:() => i18n('tip-inventory'),
                     enabled:() => sel()?.owner === 'player',
                     run:() => openInventory(sel())
+                },{
+                    // (Maynard, 12-29: the sheet, at its Quests tab, the same whoever's selected)
+                    id:'quests',
+                    label:() => i18n('btn-quests'),
+                    tip:() => i18n('tip-quests'),
+                    enabled:() => sel()?.owner === 'player',
+                    run:() => openCharacter(sel(), 'quests')
                 },
                 
                 // Squad Movement
@@ -653,11 +665,12 @@
             R:'rest', S:'sleep', L:'prone', P:'pray',
             // (Skills Shift+K: Maynard, 12-18, K is the combat log's; in the sheet, K too)
             h:'sheet', K:'skills', T:'traits', // (T is Throw's: in the sheet, T too)
+            Q:'quests', // (Q is a step north-west: in the sheet, Q too)
             i:'inventory', g:'goto', o:'explore', t:'throw', n:'lamp'
         },
         
         // The menu's items a piece sleeping has (see menuItems).
-        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'traits', 'inventory']),
+        SLEEPING_ITEMS = new Set(['sheet', 'skills', 'traits', 'inventory', 'quests']),
         
         // The side of the board each move key goes to, for W and X (see stepUpDown).
         SIDE_OF_KEY = {q:0, z:0, Numpad7:0, Numpad1:0, e:1, c:1, Numpad9:1, Numpad3:1},
@@ -866,7 +879,11 @@
             appView.buildHdrView(new WideView(appView, {height:HEADER_HEIGHT, pointerEvents:'none'}));
             
             const hudY = HEADER_HEIGHT + padding;
-            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:() => toggleHudMenu('partyChoice'), onOrder:() => toggleHudMenu('orderChoice')});
+            infoPanel = new InfoPanel(appView, {x:padding, y:hudY, onEndTurn:endTurn, onParty:() => toggleHudMenu('partyChoice'), onOrder:() => toggleHudMenu('orderChoice'),
+                onQuests:() => {
+                    const p = game.getSelected()?.owner === 'player' ? game.getSelected() : game.getPlayerCore();
+                    if (p) openCharacter(p, 'quests');
+                }});
             
             // The combat log, over the board's bottom left: a row an entry, newest at the
             // bottom, its turn, a dot, and what happened, wrapping in its own column, colored

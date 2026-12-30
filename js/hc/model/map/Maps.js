@@ -5,6 +5,7 @@
         
         MAPS_DIR = DATA_BASE_DIR + 'gamemap/',
         LAYOUTS_DIR = DATA_BASE_DIR + 'layouts/',
+        QUESTS_DIR = DATA_BASE_DIR + 'quests/',
         
         /*  A map file's "tileGenerator", "spawnGenerator" or "enemyAI", {type, ...attrs},
             made usable: {type, attrs}, its attrs cleaned (see MapComponent.cleanAttrs).
@@ -175,15 +176,13 @@
             } else {
                 loadData('init.json5', data => {
                     if (data && Array.isArray(data.maps)) {
-                        index = data;
-                        
                         // Layouts placed at places (see loadLayout): those listed, each
                         // {id, name, description}
                         if (data.layouts !== undefined && !Array.isArray(data.layouts)) {
                             console.warn('init.json5: layouts should be a list: there are none');
                         }
                         const listed = Array.isArray(data.layouts) ? data.layouts : [];
-                        index.layouts = listed.filter((l, i) => {
+                        data.layouts = listed.filter((l, i) => {
                             const ok = isObj(l) && typeof l.id === 'string' && /^[a-z0-9_]+$/.test(l.id) &&
                                 listed.findIndex(o => o?.id === l.id) === i;
                             if (!ok) {
@@ -244,6 +243,32 @@
                         pkg.defineEnemies(data.enemies, data.enemyGroups);
                         
                         pkg.checkData(data); // (whether all that they name is there: see DataCheck.js)
+                        
+                        // The quests' graph (see Quests.js), each file listed its own,
+                        // data/quests/<id>.json5: all of them, before anything's played
+                        const ids = Array.isArray(data.quests) ? data.quests.filter(id => typeof id === 'string' && /^[a-z0-9_]+$/.test(id)) : [],
+                            files = {};
+                        if (data.quests !== undefined && ids.length !== data.quests?.length) {
+                            console.warn('init.json5: quests should be a list of ids (lower case letters, digits and _): the rest are left out');
+                        }
+                        let left = ids.length;
+                        const defined = () => {
+                            say('Quests', pkg.quests.define(files));
+                            index = data;
+                            callback(index);
+                        };
+                        if (!left) defined();
+                        for (const id of ids) {
+                            loadJSON5(QUESTS_DIR + id + '.json5', file => {
+                                if (file) {
+                                    files[id] = file;
+                                } else {
+                                    console.warn('Quests: data/quests/' + id + '.json5 couldn\'t be loaded: left out');
+                                }
+                                if (--left === 0) defined();
+                            });
+                        }
+                        return;
                     }
                     callback(index);
                 });

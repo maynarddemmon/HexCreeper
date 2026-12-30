@@ -91,6 +91,9 @@
                         i18n(e.carried ? 'log-teleport-carried' : 'log-teleport', a, e.carried);
                     break;
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
+                // (Quests: see Quests.js, a node reached, and why one was left, as its exit says)
+                case 'quest': text = i18n('log-quest', e.what); break;
+                case 'quest-left': text = e.text; break;
                 // (Praying and altars: Maynard, 12-20, see Prayer.js)
                 case 'pray': text = i18n('log-pray', a, e.god); break;
                 // (Followers: see Recruits.js)
