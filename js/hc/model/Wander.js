@@ -110,8 +110,9 @@
                         !(p !== q && this.isPerson(p) && !p.goingTo);
                 },
                 round = this.neighbors(x, y), free = round.map(([nx, ny]) => open(x, y, nx, ny));
-            // (All in one run, going round it: each next to the last)
-            if (free.filter((is, i) => is && !free[(i + 5) % 6]).length <= 1) return false;
+            // (All in one run, going round it: each a step from the last)
+            if (round.filter(([nx, ny], i) => free[i] &&
+                !(free[(i + 5) % 6] && Math.abs(this.riseOf(...round[(i + 5) % 6], nx, ny)) <= STEP)).length <= 1) return false;
             const start = round[free.indexOf(true)], found = new Set([this.key(x, y), this.key(...start)]), queue = [start];
             for (const [cx, cy] of queue) {
                 for (const [nx, ny] of this.neighbors(cx, cy)) {

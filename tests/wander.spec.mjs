@@ -84,8 +84,9 @@ test('with one of yours three hexes off or less, they only shift about, a step o
             if (dirk.goingTo && hc.hexDist(dirk, {x:dirk.goingTo[0], y:dirk.goingTo[1]}) > 1) out.walks++;
         }
         out.home = tavern.has(g.key(dirk.x, dirk.y));
-        // (Into the tavern's doorway, its door open, your character still next to them)
-        const door = doors.sort((a, b) => hc.hexDist(a, dirk) - hc.hexDist(b, dirk))[0];
+        // (Into a doorway, its door open, your character still next to them: one with nobody
+        // else about, who might open it again)
+        const door = doors.find(d => !folk().some(q => q !== dirk && hc.hexDist(q, d) < 5));
         g.actOnFixture(door, 'open');
         put(dirk, door.x, door.y);
         delete dirk.goingTo;
@@ -113,30 +114,28 @@ test('with one of yours three hexes off or less, they only shift about, a step o
     expect(r.yours).toEqual(['player', null]);
 });
 
-test('two of them standing just inside the tavern\'s door are across the way in (Maynard, 12-29): one moves at once, though your character\'s there; nobody stands across the way', async ({page}) => {
+test('two of them standing either side of the only way on from somewhere are across the way (Maynard, 12-29: just inside the tavern\'s door, as it was): one moves at once', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), dirk = g.personaPiece('dirk'), brannoc = g.personaPiece('brannoc'),
-            tavern = new Set(g._spots(bar, 6).map(([x, y]) => g.key(x, y))),
-            door = doors.sort((a, b) => hc.hexDist(a, bar) - hc.hexDist(b, bar))[0],
-            // (The cell inside the door, and the two cells on from it)
-            entry = g.neighbors(door.x, door.y).find(([x, y]) => tavern.has(g.key(x, y))),
-            on = g.neighbors(...entry).filter(([x, y]) => tavern.has(g.key(x, y))),
-            stood = () => on.filter(([x, y]) => (q => g.isPerson(q) && !q.goingTo)(g.pieceAt(x, y))).length,
-            out = {on:on.length};
-        // (Whoever's there, out by the fire)
-        for (const [x, y] of on) {
-            const q = g.pieceAt(x, y);
-            if (q) put(q, ...g._spots(fire, 4).find(at => !g.pieceAt(...at)));
+        const g = hc.app.game, dirk = g.personaPiece('dirk'), brannoc = g.personaPiece('brannoc'), cells = new Map(),
+            ways = (x, y) => g.neighbors(x, y).filter(([nx, ny]) => g._wanderCell(nx, ny, cells) && !g.pieceAt(nx, ny) && Math.abs(g.riseOf(x, y, nx, ny)) <= 0.5),
+            plain = ([x, y]) => g._wanderCell(x, y, cells) === 2 && !g._byDoor(x, y);
+        // (A cell with two ways on from it, each with ways of its own: a nook between trees, say)
+        let nook = null;
+        for (const [x, y] of g._spots(fire, 20)) {
+            const on = plain([x, y]) && !g.pieceAt(x, y) ? ways(x, y) : [];
+            if (on.length === 2 && on.every(c => plain(c) && ways(...c).length > 2) && hc.hexDist({x:on[0][0], y:on[0][1]}, {x:on[1][0], y:on[1][1]}) > 1) nook = {x, y, on};
         }
-        put(dirk, ...on[0]);
-        put(brannoc, ...on[1]);
-        put(c, ...entry);
-        out.across = [stood(), g._acrossWay(dirk.x, dirk.y, new Map(), dirk), g._acrossWay(brannoc.x, brannoc.y, new Map(), brannoc)];
+        if (!nook) return {nook:false};
+        put(dirk, ...nook.on[0]);
+        put(brannoc, ...nook.on[1]);
+        [dirk, brannoc].forEach(q => delete q.goingTo);
+        const stood = () => nook.on.filter(([x, y]) => (q => g.isPerson(q) && !q.goingTo)(g.pieceAt(x, y))).length,
+            out = {nook:true, across:[stood(), g._acrossWay(dirk.x, dirk.y, new Map(), dirk), g._acrossWay(brannoc.x, brannoc.y, new Map(), brannoc)]};
         g.playerWait();
         out.after = [stood() < 2, [dirk, brannoc].some(q => g._acrossWay(q.x, q.y, new Map(), q) && !q.goingTo)];
         return out;
     });
-    expect(r.on).toBe(2);
+    expect(r.nook).toBe(true);
     expect(r.across).toEqual([2, true, true]);
     expect(r.after).toEqual([true, false]);
 });

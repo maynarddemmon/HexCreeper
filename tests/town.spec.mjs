@@ -175,7 +175,7 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
     expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
 });
 
-test('the tavern, across the square from the store, has its bar (Maynard, 12-29: where the board of those for hire was), that can be walked to; five of the eighteen are in it from the start, each of them with a way to them', async ({page}) => {
+test('the tavern, across the square from the store, has its bar (Maynard, 12-29: where the board of those for hire was), that can be walked to, and two doors; five of the eighteen are in it from the start, each of them with a way to them', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await inTown(page, g => {
         const boards = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'bar_counter'), [f] = boards,
@@ -195,12 +195,14 @@ test('the tavern, across the square from the store, has its bar (Maynard, 12-29:
             one:boards.length, near:g.cellDist(f, core) < 25, reached:g.neighbors(f.x, f.y).filter(([x, y]) => seen.has(g.key(x, y))).length > 1,
             some:folk.length === 18, low:folk.every(n => n.level <= 3), none:g.followersMost(),
             // (The room, its floor but for the board, within its walls; each standing in it, with a way to it)
+            // (Two ways in: Maynard, 12-29, a door in its north wall too)
             room:g._spots(f).length,
+            doors:[...g.gameMap.fixtures.values()].filter(d => d.subtype === 'town_door' && g._spots(f).some(([x, y]) => g.cellDist(d, {x, y}) === 1)).length,
             standing:people.length === 5 && folk.every(n => g.neighbors(n.piece.x, n.piece.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
             hp:folk.every(n => g.maxHpShown(n.piece) >= 8)
         };
     });
-    expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, none:0, room:14, standing:true, hp:true});
+    expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, none:0, room:33, doors:2, standing:true, hp:true});
 });
 
 // (Where they point, and in what colors, is his to change: Maynard, 12-24)
