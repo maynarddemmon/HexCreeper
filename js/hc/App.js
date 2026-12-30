@@ -703,10 +703,11 @@
                     openWhenClear(() => {keeperDialog.showKeeper(game, p, person);});
                     return true;
                 }
-                hireDialog ??= new pkg.HireDialog(appView, {onDone});
-                openWhenClear(() => {
-                    if (person) hireDialog.showPerson(game, p, person); else hireDialog.showBoard(game, p, board);
-                });
+                // (Somebody with nothing to say, or the board)
+                if (board) {
+                    hireDialog ??= new pkg.HireDialog(appView, {onDone});
+                    openWhenClear(() => {hireDialog.showBoard(game, p, board);});
+                }
                 return true;
             }
             const look = game.lookStep(p, x, y), box = look || game.containerStep(p, x, y);

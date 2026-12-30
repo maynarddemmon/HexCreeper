@@ -1,0 +1,17 @@
+// Fenn, an artisan for hire, at the smithy (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Fenn",
+	"species":"gnome",
+	"background":"artisan",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":-2},
+	"at":{"map":"town", "fixture":"forge", "within":4},
+	"nodes":{
+		"meet":{"says":"Careful, that's not finished."},
+		"about":{"says":"I make things, and I mend things, and what I carry lasts twice as long as what you do."}
+	}
+}

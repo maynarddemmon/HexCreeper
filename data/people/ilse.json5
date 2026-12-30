@@ -1,0 +1,17 @@
+// Ilse, an acolyte for hire, in the shrine (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Ilse",
+	"species":"human",
+	"background":"acolyte",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":-1},
+	"at":{"map":"town", "fixture":"font", "within":3},
+	"nodes":{
+		"meet":{"says":"Be welcome here."},
+		"about":{"says":"I keep the font, and I bind what's cut. There are altars under the mountains that nobody tends now."}
+	}
+}

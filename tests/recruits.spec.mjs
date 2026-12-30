@@ -1,10 +1,12 @@
-/* global board, core, q, meet, personOf */
+/* global board, core, q, meet */
 import {test, expect} from '@playwright/test';
 import {startGame, clearBoard, T} from './helpers.mjs';
 
-/*  Adventurers for hire (Maynard, 12-26): see js/hc/model/Recruits.js and People.js. Your
-    character, at level 8, with gold, on open ground 3 from a board; those for hire standing
-    round it; window.meet(i), it next to the i-th of them: [the person, its record]. */
+/*  People for hire (Maynard, 12-26; 12-29, each somebody in particular, talked to: see
+    js/hc/model/Recruits.js, Talks.js and People.js). Your character, at level 8, with gold,
+    on open ground, with a board 3 off; three of the data's for hire standing about it (Dirk,
+    Brannoc and Pell); window.meet(id), it next to one of them: [the person, what's kept of
+    them]. */
 const setUp = async (page, level = 8, gold = 5000) => {
     await startGame(page, {realData:true});
     await clearBoard(page);
@@ -18,61 +20,57 @@ const setUp = async (page, level = 8, gold = 5000) => {
         g.gameMap.fixtures.set(g.key(f.x, f.y), f);
         c.ap = 1000;
         g.combatRoll = () => 0.99; // (rolls 100)
-        g.settleBoards();
-        window.personOf = n => g.allPiecesOf('person').find(q => q.folk.id === n.id);
-        window.meet = i => {
-            const n = g.folkAt(board)[i], q = personOf(n),
+        [['dirk', 4, 3], ['brannoc', -4, 3], ['pell', 0, -5]].forEach(([id, x, y]) => {
+            const {name, species, background, level} = hc.personae.get(id);
+            g.addPerson(x, y, {name, species, backgrounds:[background], level}).persona = id;
+        });
+        g.scaleHirelings();
+        window.meet = id => {
+            const q = g.personaPiece(id),
                 [x, y] = g.neighbors(q.x, q.y).find(([nx, ny]) => g.isOpen(nx, ny) && (!g.pieceAt(nx, ny) || g.pieceAt(nx, ny) === c));
             g.gameMap.board.delete(g.key(c.x, c.y));
             Object.assign(c, {x, y});
             g.gameMap.board.set(g.key(x, y), c.id);
-            return [q, n];
+            g.piecesMoved();
+            return [q, g.forHireOf(q).n];
         };
     }, [level, gold]);
 };
 
-test('some of the adventurers there are stand near the board, at levels near yours; they come and go while nobody\'s looking, and are the same once loaded', async ({page}) => {
-    await setUp(page);
-    const r = await page.evaluate(() => {
-        const g = hc.app.game, look = o => o.folkAt(o.fixtureAt(board.x, board.y)).map(n => [n.id, n.name, n.level].join(' ')).join(), out = {},
-            stand = o => o.allPiecesOf('person').map(q => [q.folk.id, q.x, q.y].join(' ')).sort().join(), first = look(g), all = board.folk.map(n => n.id);
-        out.some = g.folkAt(board).length >= 2 && all.length === 8;
-        out.near = board.folk.every(n => n.level >= 5 && n.level <= 9);
-        out.names = new Set(board.folk.map(n => n.name)).size;
-        out.standing = g.folkAt(board).every(n => {
-            const q = personOf(n);
-            return q.name === n.name && q.level === n.level && g.cellDist(q, board) <= 5;
-        }) && g.allPiecesOf('person').length === g.folkAt(board).length;
-        const copy = new hc.Game();
-        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
-        out.saved = look(copy) === first && stand(copy) === stand(g);
-        // In sight, nobody comes or goes
-        g.turn += 5000;
-        g.settleBoards();
-        out.seen = look(g) === first;
-        g.turn -= 5000;
-        g.inSight = () => false;
-        const levels = new Map(board.folk.map(n => [n.id, n.level])), seen = new Set();
-        out.always = true;
-        for (let i = 0; i < 20; i++) {
-            g.turn += 200;
-            g.settleBoards();
-            const here = g.folkAt(board).map(n => n.id).sort().join();
-            seen.add(here);
-            if (g.folkAt(board).length < 2 || g.allPiecesOf('person').map(q => q.folk.id).sort().join() !== here) out.always = false;
-        }
-        out.change = seen.size > 3;
-        out.people = board.folk.map(n => n.id).join() === all.join();
-        out.up = board.folk.every(n => n.level >= levels.get(n.id)) && board.folk.some(n => n.level > levels.get(n.id));
-        return out;
-    });
-    expect(r).toEqual({some:true, near:true, names:8, standing:true, saved:true, seen:true, always:true, change:true, people:true, up:true});
+test('the eighteen for hire are each somebody, one of each background, about the town from the start, within 20 hexes of the fire; their levels go with yours, within 3 till you\'re level 10, and never over 12', async ({page}) => {
+    const problems = await startGame(page, {realData:true});
+    expect(problems.warnings.filter(w => /People|people/.test(w))).toEqual([]);
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 5, null);
+        const g = hc.app.game, c = g.getPlayerCore(), fire = [...g.gameMap.fixtures.values()].find(f => f.subtype === 'fire_pit'),
+            folk = () => g.folkForHire(), levels = () => folk().map(n => n.level - c.level),
+            out = {
+                n:folk().length, names:new Set(folk().map(n => n.name)).size,
+                backgrounds:new Set(folk().map(n => n.backgrounds.at(-1).id)).size,
+                near:folk().every(n => hc.hexDist(n.piece, fire) <= 20), tavern:folk().filter(n => hc.hexDist(n.piece, fire) > 6).length,
+                levels:[]
+            },
+            at = level => {
+                g.raiseLevel(c, level - c.level);
+                g.playerWait();
+                for (const p of g.piecesOf('enemy')) g.removePiece(p);
+                const ls = levels();
+                out.levels.push([c.level, Math.min(...ls), Math.max(...ls), Math.max(...folk().map(n => n.level))]);
+            };
+        out.levels.push([c.level, Math.min(...levels()), Math.max(...levels()), Math.max(...folk().map(n => n.level))]);
+        for (const level of [5, 10, 20]) at(level);
+        done(out);
+    })));
+    expect(r).toMatchObject({n:18, names:18, backgrounds:18, near:true});
+    expect(r.tavern).toBeGreaterThan(5);
+    // (At level 1 none's below it; then from 3 under to 2 over; then 12 at most: all of them, in time)
+    expect(r.levels).toEqual([[1, 0, 2, 3], [5, -3, 2, 7], [10, -3, 2, 12], [20, -8, -8, 12]]);
 });
 
 test('nobody fights them, and nothing hurts them: no blow, shot or step into them, no harm, no effect; and the enemies pass them over', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, [q] = meet(0), was = [q.x, q.y, g.hpOf(q)], out = {};
+        const g = hc.app.game, [q] = meet('dirk'), was = [q.x, q.y, g.hpOf(q)], out = {};
         out.targets = g.attackTargets(core).some(t => t.target === q);
         out.at = [g.attackAt(core, q.x, q.y), g.thingAt(core, q.x, q.y), g.attackOption(core, q)];
         out.step = [g.legalMoves(core).some(m => m.x === q.x && m.y === q.y), g.playerAct(core, q.x, q.y)];
@@ -94,7 +92,7 @@ test('nobody fights them, and nothing hurts them: no blow, shot or step into the
 test('what one thinks of you goes by your level next to theirs and how it\'s gone before; it sets the price, 150 gold a level, and how likely they are to be persuaded', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, [n] = g.folkAt(board), at = (level, attitude, cha = 10) => {
+        const g = hc.app.game, [, n] = meet('dirk'), at = (level, attitude, cha = 10) => {
             Object.assign(n, {level, attitude});
             core.stats.cha = cha;
             const out = [g.attitudeOf(core, n).attitude, g.persuadeChance(core, n), g.hirePrice(core, n) / g.rule('hirePrice', {level:1, attitude:0, haggle:g.skillValue(core, 'haggle')})];
@@ -106,48 +104,47 @@ test('what one thinks of you goes by your level next to theirs and how it\'s gon
     expect(r).toEqual({even:[0, 25, 8], below:[2, 35, 4.8], above:[-1, 20, 9.9], failed:[-3, 10, 10.4], charming:[0, 45, 8], done:[-10, 0, 16], devoted:[10, 100, 0]});
 });
 
-test('hiring takes the gold, and they join you where they stand, at their level; no more than a quarter of your level of them, nor from afar, nor without the gold, nor one who\'s done with you', async ({page}) => {
+test('hiring takes the gold, and no action points, and they join you where they stand, at their level; no more than a quarter of your level of them, nor from afar, nor without the gold, nor one who\'s done with you; one who\'s joined isn\'t put back in town', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, out = {}, far = personOf(g.folkAt(board).find(n => g.cellDist(personOf(n), core) > 1));
-        out.far = g.hireProblem(core, far);
-        const [q, n] = meet(0), gold = g.countOf(core, 'gold_coin'), price = g.hirePrice(core, n), at = [q.x, q.y].join();
+        const g = hc.app.game, out = {};
+        meet('dirk');
+        out.far = g.hireProblem(core, g.personaPiece('pell'));
+        const [q, n] = meet('dirk'), gold = g.countOf(core, 'gold_coin'), price = g.hirePrice(core, n), at = [q.x, q.y].join(), level = q.level;
         n.attitude = -20;
         out.spurned = [g.hireProblem(core, q), g.persuadeProblem(core, q)];
         n.attitude = 0;
         g.setGold(1);
         out.poor = g.hireProblem(core, q);
         g.setGold(gold);
+        core.ap = 0;
         out.hired = g.playerHire(core, q);
         out.paid = gold - g.countOf(core, 'gold_coin') === price;
-        out.is = [q.owner, [q.x, q.y].join() === at, q.level === n.level, q.parentId === core.id, g.orderOf(q), q.statPoints.available, g.followers().includes(q)];
-        out.joined = g.followersJoined;
-        out.gone = !board.folk.includes(n);
-        g.inSight = () => false;
-        g.settleBoards();
-        out.replaced = board.folk.length;
-        core.ap = 1000;
-        const [m] = meet(0);
+        out.is = [q.owner, [q.x, q.y].join() === at, q.level === level, q.parentId === core.id, g.orderOf(q), q.statPoints.available, g.followers().includes(q)];
+        out.joined = [g.followersJoined, g.talks.dirk.joined, g.folkForHire().map(o => o.id).sort()];
+        const [m] = meet('brannoc');
         out.second = g.playerHire(core, m);
-        core.ap = 1000;
-        out.most = [g.followersMost(), g.hireProblem(core, meet(0)[0])];
+        out.most = [g.followersMost(), g.hireProblem(core, meet('pell')[0])];
         out.part = [g.partWith(core), g.partWith(q), g.followers().length];
+        // (Gone for good: not back in town, here or in a game loaded)
+        g.settlePersonae();
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        out.gone = [g.personaPiece('dirk'), g.talks.dirk.joined, g.personaPiece('brannoc').owner];
         return out;
     });
     expect(r).toEqual({
         far:'player', spurned:['spurned', 'spurned'], poor:'gold', hired:true, paid:true, is:['player', true, true, true, 'follow', 0, true],
-        joined:1, gone:true, replaced:8, second:true, most:[2, 'many'], part:[false, true, 1]
+        joined:[1, true, ['brannoc', 'pell']], second:true, most:[2, 'many'], part:[false, true, 1], gone:[null, true, 'player']
     });
 });
 
 test('failing to persuade them, they think less of you, and can\'t be asked again for a while; persuaded, they come for nothing; Influence learns', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, out = [], [q, n] = meet(0), gold = g.countOf(core, 'gold_coin'), xp = () => core.skills.influence?.xp ?? 0,
+        const g = hc.app.game, out = [], [q, n] = meet('dirk'), gold = g.countOf(core, 'gold_coin'), xp = () => core.skills.influence?.xp ?? 0,
             r = g.playerPersuade(core, q);
         out.push([r.success, n.attitude, g.persuadeProblem(core, q), g.askAgainIn(n) > 90, g.playerPersuade(core, q), xp() > 0]);
         g.turn += 100;
-        core.ap = 1000;
         g.combatRoll = () => 0;
         out.push([g.persuadeProblem(core, q), g.playerPersuade(core, q).success, g.followers()[0] === q, g.countOf(core, 'gold_coin') === gold]);
         return out;
@@ -155,20 +152,32 @@ test('failing to persuade them, they think less of you, and can\'t be asked agai
     expect(r).toEqual([[false, -3, 'cooldown', true, null, true], ['', true, true, true]]);
 });
 
-test('stepping into one of them talks to them, to hire or persuade; into the board, it lists who\'s here and away, and your followers, to part with', async ({page}) => {
+test('stepping into one of them talks to them: what they are and think of you, and what you can say; asked, they say what they\'d come for; turned down when asked to come for nothing, they can still be paid, and join; the board lists who\'s for hire, and your followers, to part with', async ({page}) => {
     await setUp(page);
     await page.keyboard.press('Escape');
-    const [name, price] = await page.evaluate(() => {
-        const g = hc.app.game, [q, n] = meet(0);
+    const [name, price, who] = await page.evaluate(() => {
+        const g = hc.app.game, [q, n] = meet('dirk');
         g.selectedId = core.id;
         window.q = q;
-        return [q.name, g.hirePrice(core, n)];
+        return [q.name, g.hirePrice(core, n), hc.hireText.whoText(q)];
     });
     expect(await page.evaluate(() => hc.statusText.statusAt(q.x, q.y))).toContain(T('status-talk'));
     await page.evaluate(() => hc.app.stepInto(core, q.x, q.y));
-    await page.getByRole('button', {name:T('btn-hire', price) + ': ' + name}).click();
-    await expect(page.getByText(T('hire-hired', name)).filter({visible:true})).toBeVisible();
-    await page.keyboard.press('Escape');
+    const say = text => page.locator('[data-say]').filter({visible:true, hasText:text});
+    await expect(page.getByText(who, {exact:true}).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/^Attitude: /).filter({visible:true})).toBeVisible();
+    await say('Would you come with me?').click();
+    await expect(page.getByText(`${name}: For ${price} gold, I'm yours.`, {exact:true})).toBeVisible();
+    // (It rolls 100: not persuaded, and not to be asked again yet)
+    await say('Come for the adventure').click();
+    await expect(page.getByText(`${name}: No. And don't ask me that again for a while.`, {exact:true})).toBeVisible();
+    await say('What would it take, then?').click();
+    await expect(say('Come for the adventure')).toHaveCount(0);
+    const dearer = await page.evaluate(() => hc.app.game.hirePrice(core, hc.app.game.forHireOf(q).n));
+    expect(dearer).toBeGreaterThan(price);
+    await say(`Here's ${dearer} gold.`).click();
+    await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+    expect(await page.evaluate(() => [q.owner, hc.app.game.talks.dirk.transcript.at(-1).text])).toEqual(['player', 'Lead on.']);
     await page.evaluate(() => {
         const g = hc.app.game, [x, y] = g.neighbors(board.x, board.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny));
         g.gameMap.board.delete(g.key(core.x, core.y));
@@ -176,7 +185,8 @@ test('stepping into one of them talks to them, to hire or persuade; into the boa
         g.gameMap.board.set(g.key(x, y), core.id);
         hc.app.stepInto(core, board.x, board.y);
     });
-    await expect(page.getByText(T('hire-away')).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(T('hire-here')).filter({visible:true})).toBeVisible();
+    await expect(page.getByText(/^Brannoc: /).filter({visible:true})).toBeVisible();
     const part = sure => page.getByRole('button', {name:T(sure ? 'btn-part-sure' : 'btn-part') + ': ' + name});
     await part(false).click();
     await part(true).click();
@@ -188,7 +198,7 @@ test('a follower\'s name is shown as it was typed, on the board and the characte
     await page.keyboard.press('Escape');
     for (const name of ['Lorne <b>&amp;</b> co.', 'Lorne of the <i>Long & Winding</i> Hall, Sworn to the Deep']) {
         const who = await page.evaluate(name => {
-            const g = hc.app.game, q = g.followers()[0] ?? meet(0)[0];
+            const g = hc.app.game, q = g.followers()[0] ?? meet('dirk')[0];
             if (!g.followers().length) g.playerHire(core, q);
             q.name = name;
             g.selectedId = core.id;

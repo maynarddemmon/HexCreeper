@@ -175,7 +175,7 @@ test('the blacksmith, by the forge, has the metal armor and weapons, the leather
     expect(r).toEqual({one:[1, 1], byForge:true, way:[true, true, true], reached:[true, true, true], smith:true, has:true, leather:true, hides:true, store:[[], [], false]});
 });
 
-test('the tavern, across the square from the store, has its board of adventurers for hire (Maynard, 12-26), that can be walked to, some there from the start', async ({page}) => {
+test('the tavern, across the square from the store, has its board of those for hire (Maynard, 12-26), that can be walked to; six of the eighteen are in it from the start, each of them with a way to them', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await inTown(page, g => {
         const boards = [...g.gameMap.fixtures.values()].filter(f => f.subtype === 'hiring_board'), [f] = boards,
@@ -188,16 +188,16 @@ test('the tavern, across the square from the store, has its board of adventurers
                 queue.push([nx, ny]);
             }
         }
-        // (Those for hire: not who else is in town, see Talks.js)
-        const folk = g.folkAt(f), people = g.allPiecesOf('person').filter(q => !q.persona);
+        // (Those for hire, each somebody: Maynard, 12-29, see Recruits.js; and those of them
+        // in the tavern)
+        const folk = g.folkForHire(), people = folk.map(n => n.piece).filter(q => g._spots(f).some(([x, y]) => x === q.x && y === q.y));
         return {
             one:boards.length, near:g.cellDist(f, core) < 25, reached:g.neighbors(f.x, f.y).filter(([x, y]) => seen.has(g.key(x, y))).length > 1,
-            some:folk.length >= 2, low:folk.every(n => n.level <= 2), none:g.followersMost(),
+            some:folk.length === 18, low:folk.every(n => n.level <= 3), none:g.followersMost(),
             // (The room, its floor but for the board, within its walls; each standing in it, with a way to it)
             room:g._spots(f).length,
-            standing:people.length === folk.length && people.every(q => g._spots(f).some(([x, y]) => x === q.x && y === q.y) &&
-                g.neighbors(q.x, q.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
-            hp:people.every(q => g.maxHpShown(q) >= 8)
+            standing:people.length === 6 && folk.every(n => g.neighbors(n.piece.x, n.piece.y).some(([x, y]) => seen.has(g.key(x, y)) && !g.pieceAt(x, y))),
+            hp:folk.every(n => g.maxHpShown(n.piece) >= 8)
         };
     });
     expect(r).toEqual({one:1, near:true, reached:true, some:true, low:true, none:0, room:14, standing:true, hp:true});

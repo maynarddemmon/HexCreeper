@@ -1,0 +1,17 @@
+// Quill, a scholar for hire, in the shrine (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Quill",
+	"species":"gnome",
+	"background":"scholar",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":-2},
+	"at":{"map":"town", "fixture":"font", "within":3},
+	"nodes":{
+		"meet":{"says":"Hm? Oh. Yes?"},
+		"about":{"says":"I came to read what's carved in the temple below. Nobody will take me down there. Would you?"}
+	}
+}

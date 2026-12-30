@@ -1,0 +1,17 @@
+// Garran, a hermit for hire, by the signpost at the edge of the square (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Garran",
+	"species":"human",
+	"background":"hermit",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":2},
+	"at":{"map":"town", "fixture":"signpost", "within":5},
+	"nodes":{
+		"meet":{"says":"I came down for salt. I'm not staying."},
+		"about":{"says":"Fifteen winters alone, up past the lake. You learn what you can do without. Most of it, as it turns out."}
+	}
+}

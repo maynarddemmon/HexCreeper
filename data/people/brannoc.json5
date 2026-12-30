@@ -1,0 +1,17 @@
+// Brannoc, a soldier for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Brannoc",
+	"species":"human",
+	"background":"soldier",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":2},
+	"at":{"map":"town", "fixture":"hiring_board", "within":4},
+	"nodes":{
+		"meet":{"says":"Stand easy. What is it?"},
+		"about":{"says":"Ten years in the line, down south. The pay stopped, so I walked. I still know how to hold one."}
+	}
+}

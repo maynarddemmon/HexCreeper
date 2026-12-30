@@ -1,13 +1,21 @@
 /*  Talks: conversations with people who have something of their own to say (Maynard, 12-29;
     claude/dialog-quests-plan.md in the project). Each such person is a file of their own,
     data/people/<id>.json5, listed in init.json5's "people" (see Maps.js):
-        {name, species, background, level, at:{map, place}, scratch:{name:value}, start,
-        nodes:{id:node}}
-    who they are and where they stand (a place of a map's: see GameMap.placeOf), a scratch
-    space of their own, and what they say: a directed graph of nodes, as the quests' is (see
+        {name, species, background, level, at:{map, place or fixture, within}, hire:{level},
+        like, scratch:{name:value}, start, nodes:{id:node}}
+    who they are; where they stand: at a place of a map's (see GameMap.placeOf), or by the
+    first fixture of a kind it has, and with within, anywhere that many hexes from there, in
+    the same room; for one to hire (see Recruits.js), how their level stands to yours (their
+    own level is then only what they'd be at level 1); a scratch space of their own; and
+    what they say: a directed graph of nodes, as the quests' is (see
     Quests.js), with one pointer in it. A conversation shows the node pointed at: what's been
     said, and what you can say now. The pointer stays where it is between conversations, so
     what's been told isn't told again unless an exit leads back to it.
+    
+    like names a template: a file with "template":true, which is nobody, only scratch and
+    nodes for others to start from (those for hire share what's said to take one on). A
+    person like one has its scratch entries and nodes, with their own over them: a node of
+    the same id has the template's says and exits unless it gives its own.
     
     A node:
         says    what they say as the pointer gets there: text (see Quests.js).
@@ -15,7 +23,9 @@
                 something you can say: text, offered while shown (a condition) holds, or
                 always. Saying it does what it does (xp, to whoever's talking; set, of
                 "scratch.<name>" or the person's own, "npc.<name>"), moves the pointer to its
-                node to, if it has one, and with close ends the conversation. One with a when
+                node to, if it has one, and with close ends the conversation. With a do
+                ("hire" or "persuade": see Recruits.js) it's tried, and the pointer goes to its
+                node pass or fail by how that went. One with a when
                 and no say is taken by itself, the first that holds, as the pointer gets
                 there or a conversation opens: how the world moves them on while you're away.
     
@@ -24,6 +34,11 @@
     and there's also
         npc.<name>      an entry of the person's own scratch
         npc.talks       how many conversations they've had with yours
+        npc.name, npc.level
+        npc.attitude, .price, .chance, .wait, .spurned   one for hire: what they think of the
+                        one talking (see Recruits.attitudeOf), the gold they'd come for, how
+                        likely they are to be talked into it (%), how many turns till they
+                        can be asked again, and whether they'll have nothing to do with you
     They're worked out as the pointer gets to a node, not kept current (Maynard: "a dialog is
     an immediate thing").
     
@@ -41,6 +56,12 @@
     const {isObj} = pkg,
         ID = /^[a-z0-9_]+$/,
         NAME = /^[A-Za-z_]\w*$/,
+        // What npc has besides a person's scratch entries (see above), and what's kept with
+        // them of one for hire (see Recruits.js): not names for those
+        RESERVED = [
+            'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'askedAt', 'joined', 'node', 'transcript'
+        ],
+        DOES = ['hire', 'persuade'],
         // How many exits are taken by themselves in a row, at most: past it, they lead round
         // in a circle
         HOPS = 20;
@@ -54,19 +75,38 @@
             something wrong, and an exit to one. */
         define: files => {
             const problems = [], made = new Map(),
-                {text} = pkg.check;
-            for (const [id, data] of Object.entries(isObj(files) ? files : {})) {
-                const {name, species, background, level, at, start} = isObj(data) ? data : {},
+                {text} = pkg.check,
+                all = Object.entries(isObj(files) ? files : {}),
+                templates = Object.fromEntries(all.filter(([, data]) => data?.template === true));
+            for (const [id, own] of all) {
+                if (own?.template === true) continue;
+                // (As the template it's like, with its own over it: see above)
+                const tpl = isObj(own) && own.like !== undefined ? templates[own.like] : null,
+                    data = !tpl ? own : {
+                        start:tpl.start, ...own,
+                        scratch:{...tpl.scratch, ...own.scratch},
+                        nodes:Object.fromEntries(Object.entries({...tpl.nodes, ...own.nodes})
+                            .map(([nid, node]) => [nid, isObj(node) && isObj(tpl.nodes?.[nid]) ? {...tpl.nodes[nid], ...node} : node]))
+                    },
+                    {name, species, background, level, at, start, hire = null} = isObj(data) ? data : {},
                     scratch = {};
+                if (isObj(own) && own.like !== undefined && !tpl) {
+                    problems.push(`${id}: it's like ${own.like}, which isn't a template: left out`);
+                    continue;
+                }
                 if (!ID.test(id) || ![name, species, background].every(text) || !(Number.isInteger(level) && level >= 1) ||
-                    !isObj(at) || ![at.map, at.place].every(text) || !isObj(data.nodes) || !Object.hasOwn(data.nodes, start)) {
-                    problems.push(id + ' should be {name, species, background, level, at:{map, place}, start (a node\'s id),' +
-                        ' nodes}: left out');
+                    !isObj(at) || !text(at.map) || text(at.place) === text(at.fixture) ||
+                    !(at.within === undefined || (Number.isInteger(at.within) && at.within >= 1)) ||
+                    !(hire === null || (isObj(hire) && Number.isInteger(hire.level) && Math.abs(hire.level) <= 3)) ||
+                    !isObj(data.nodes) || !Object.hasOwn(data.nodes, start)) {
+                    problems.push(id + ' should be {name, species, background, level, at:{map, place or fixture, within},' +
+                        ' hire:{level: -3 to 3}, start (a node\'s id), nodes}: left out');
                     continue;
                 }
                 for (const [key, value] of Object.entries(isObj(data.scratch) ? data.scratch : {})) {
-                    if (!NAME.test(key) || key === 'talks' || !pkg.quests.SCRATCH_TYPES.includes(typeof value)) {
-                        problems.push(`${id}: scratch ${key} should be a name (not talks) with a boolean, number or string`);
+                    if (!NAME.test(key) || RESERVED.includes(key) || !pkg.quests.SCRATCH_TYPES.includes(typeof value)) {
+                        problems.push(`${id}: scratch ${key} should be a name (not talks, or another of npc's own) with a` +
+                            ' boolean, number or string');
                     } else {
                         scratch[key] = value;
                     }
@@ -92,8 +132,14 @@
                                 if (exit.when !== undefined && exit.to === undefined) {
                                     throw new Error('an exit with a when needs a to');
                                 }
+                                if (exit.do !== undefined && !(DOES.includes(exit.do) && hire && exit.say !== undefined &&
+                                    [exit.pass, exit.fail].every(n => Object.hasOwn(data.nodes, n)))) {
+                                    throw new Error('an exit with a do (hire or persuade: of one for hire) has a say, and' +
+                                        ' nodes pass and fail');
+                                }
                                 const {xp, set} = effects(exit);
                                 return {
+                                    do:exit.do ?? null, pass:exit.pass ?? null, fail:exit.fail ?? null,
                                     say:exit.say === undefined ? null : phrases(exit.say),
                                     shown:exit.shown === undefined ? null : expression(exit.shown),
                                     when:exit.when === undefined ? null : expression(exit.when),
@@ -107,14 +153,18 @@
                 }
                 // (Exits to those left out go too)
                 for (const node of nodes.values()) {
-                    node.exits = node.exits.filter(exit => exit.to === null || nodes.has(exit.to) ||
+                    node.exits = node.exits.filter(exit => [exit.to, exit.pass, exit.fail].every(n => n === null || nodes.has(n)) ||
                         void problems.push(`${id}: node ${node.id}: an exit to a node left out is left out too`));
                 }
                 if (!nodes.has(start)) {
                     problems.push(id + ': its start node is left out, so it is too');
                     continue;
                 }
-                made.set(id, {id, name, species, background, level, at:{map:at.map, place:at.place}, scratch, start, nodes});
+                made.set(id, {
+                    id, name, species, background, level, scratch, start, nodes,
+                    at:{map:at.map, place:at.place ?? null, fixture:at.fixture ?? null, within:at.within ?? 0},
+                    hire:hire && {level:hire.level}
+                });
             }
             personae = made;
             return problems;
@@ -135,24 +185,32 @@
             return this.isPerson(q) && typeof q.persona === 'string' ? pkg.personae.get(q.persona) : null;
         },
         
-        /*  The piece that's person id (see personae), if they're there. */
+        /*  The piece that's person id (see personae), if they're there: one of yours, once
+            they've joined you. */
         personaPiece: function(id) {
-            return this.allPiecesOf('person').find(q => q.persona === id) ?? null;
+            return [...this.pieces.values()].find(q => q.persona === id) ?? null;
         },
         
-        /*  Puts each person who isn't there yet at their place, once its map's in play and
-            the place is found (and nothing's on it): as a game starts, and as each turn ends
-            (so one the data has since a game was saved turns up in it, if its map has their
-            place). */
+        /*  Puts each person who isn't there yet where they stand (see above), once its map's
+            in play and the place is found, or the fixture's there (and there's room): as a
+            game starts or loads, and as each turn ends (so one the data has since a game was
+            saved turns up in it). Not one who's joined you (see Recruits.js). Then those for
+            hire come up to the level they'd be at (see scaleHirelings). */
         settlePersonae: function() {
+            // (Those for hire of a game saved before 12-29, nobody in particular: gone)
+            for (const q of this.allPiecesOf('person')) if (q.folk) this.withMap(this.mapOf(q), () => this.removePiece(q));
             for (const id of pkg.personae.ids()) {
-                const who = pkg.personae.get(id), m = this.maps.get(who.at.map), c = m?.placeOf(who.at.place);
-                if (!c || this.pieceAt(c.x, c.y) || this.personaPiece(id)) continue;
+                const who = pkg.personae.get(id), m = this.maps.get(who.at.map);
+                if (!m || this.talks[id]?.joined || this.personaPiece(id)) continue;
                 this.withMap(m, () => {
-                    const {name, species, background, level} = who;
-                    this.addPerson(c.x, c.y, {name, species, backgrounds:[background], level}).persona = id;
+                    const {name, species, background, level, at} = who,
+                        c = at.place !== null ? m.placeOf(at.place) : [...m.own(m.fixtures)].find(f => f.subtype === at.fixture),
+                        spot = !c ? null : at.within ? this._spotFor(c, {id, until:0}, this._spots(c, at.within)) :
+                            this.pieceAt(c.x, c.y) ? null : [c.x, c.y];
+                    if (spot) this.addPerson(...spot, {name, species, backgrounds:[background], level}).persona = id;
                 });
             }
+            this.scaleHirelings();
         },
         
         /** @private Person id's state (see above), made if there's none yet. */
@@ -165,9 +223,19 @@
         },
         
         /** @private What a conversation's conditions and text read: the quests' (see
-            Quests.questScope), with the person's own and the piece talking. */
-        _talkScope: function(state, p) {
-            return this.questScope({npc:{...state.scratch, talks:state.talks}, pc:pkg.quests.pcOf(p)});
+            Quests.questScope), with the person's own (who they are; one for hire, what it'd
+            take: see above) and the piece talking, p. */
+        _talkScope: function(who, state, p) {
+            const q = this.personaPiece(who.id), hire = q && this.forHireOf(q),
+                attitude = hire ? this.attitudeOf(p, hire.n).attitude : 0;
+            return this.questScope({
+                npc:{
+                    ...state.scratch, talks:state.talks, name:who.name, level:q?.level ?? who.level, attitude,
+                    price:hire ? this.hirePrice(p, hire.n) : 0, chance:hire ? this.persuadeChance(p, hire.n) : 0,
+                    wait:hire ? this.askAgainIn(hire.n) : 0, spurned:!!hire && this.isSpurned(attitude)
+                },
+                pc:pkg.quests.pcOf(this, p)
+            });
         },
         
         /** @private Person who's pointer gets to node id: what they say there is said (to
@@ -175,7 +243,7 @@
             holds, on and on. */
         _talkReach: function(who, state, p, id) {
             for (let hops = 0; id !== null && hops < HOPS; hops++) {
-                const node = who.nodes.get(id), scope = this._talkScope(state, p),
+                const node = who.nodes.get(id), scope = this._talkScope(who, state, p),
                     says = this.questText(node.says, scope);
                 state.node = id;
                 if (says) state.transcript.push({by:'npc', pc:p.id, name:who.name, text:says, at:this.turn});
@@ -187,7 +255,7 @@
         /** @private The node the first of the exits of who's node that are taken by
             themselves leads to, if one's open (what it does, done), or null. */
         _talkAuto: function(who, state, p) {
-            const scope = this._talkScope(state, p),
+            const scope = this._talkScope(who, state, p),
                 exit = who.nodes.get(state.node).exits.find(e => e.when?.(scope));
             if (!exit) return null;
             this._questEffects({...exit, message:null, talk:null}, scope, p, state.scratch);
@@ -222,7 +290,7 @@
             const who = this.personaOf(q), state = who ? this._talkOf(who.id) : null,
                 node = who?.nodes.get(state.node);
             if (!node) return null;
-            const scope = this._talkScope(state, p);
+            const scope = this._talkScope(who, state, p);
             return {
                 id:who.id, name:who.name, from,
                 lines:state.transcript.map(line => ({...line})),
@@ -240,13 +308,18 @@
         playerSay: function(p, q, index) {
             const who = this.personaOf(q), state = who && this.personAt(p, q.x, q.y) === q ? this._talkOf(who.id) : null,
                 exit = who?.nodes.get(state?.node)?.exits[index],
-                scope = exit ? this._talkScope(state, p) : null;
+                scope = exit ? this._talkScope(who, state, p) : null;
             if (!exit?.say || (exit.shown && !exit.shown(scope))) return null;
             state.transcript.push({by:'pc', pc:p.id, name:p.name ?? '', text:this.questText(exit.say, scope), at:this.turn});
             this._questEffects({...exit, message:null, talk:null}, scope, p, state.scratch);
-            if (exit.to !== null) this._talkReach(who, state, p, exit.to);
+            // (One for hire, taken on, or asked to come for nothing: see Recruits.js)
+            const did = exit.do === 'hire' ? this.playerHire(p, q) :
+                    exit.do === 'persuade' ? !!this.playerPersuade(p, q)?.success : null,
+                to = did === null ? exit.to : did ? exit.pass : exit.fail;
+            if (to !== null) this._talkReach(who, state, p, to);
             this.settleQuests();
-            return {close:exit.close};
+            // (Once they're yours, there's nobody to talk to)
+            return {close:exit.close || !this.isPerson(q)};
         },
         
         /*  Everybody your piece p has talked with, in the order they first did, each with
@@ -257,13 +330,17 @@
                 .map(([id, state]) => ({id, lines:state.transcript.filter(line => line.pc === p.id).map(line => ({...line}))}))
                 .filter(({lines}) => lines.length)
                 .sort((a, b) => a.lines[0].at - b.lines[0].at)
-                .map(({id, lines}) => ({id, name:pkg.personae.get(id)?.name ?? lines.find(line => line.by === 'npc')?.name ?? id, lines}));
+                .map(({id, lines}) => ({
+                    id, lines, name:pkg.personae.get(id)?.name ?? lines.find(line => line.by === 'npc')?.name ?? id
+                }));
         },
         
         /*  The conversations as plain data, for a save. */
         talksToObj: function() {
             return Object.fromEntries(Object.entries(this.talks).map(([id, s]) => [id, {
-                node:s.node, scratch:{...s.scratch}, talks:s.talks, transcript:s.transcript.map(line => ({...line}))
+                node:s.node, scratch:{...s.scratch}, talks:s.talks, transcript:s.transcript.map(line => ({...line})),
+                // (One for hire: see Recruits.forHireOf)
+                attitude:s.attitude ?? 0, askedAt:s.askedAt ?? null, joined:!!s.joined
             }]));
         },
         
@@ -279,6 +356,8 @@
                     scratch:Object.fromEntries(Object.entries(isObj(s.scratch) ? s.scratch : {})
                         .filter(([, v]) => SCRATCH_TYPES.includes(typeof v))),
                     talks:Number.isInteger(s.talks) && s.talks >= 0 ? s.talks : 0,
+                    attitude:Number.isFinite(s.attitude) ? s.attitude : 0, askedAt:Number.isInteger(s.askedAt) ? s.askedAt : null,
+                    joined:!!s.joined,
                     transcript:(Array.isArray(s.transcript) ? s.transcript : []).filter(line => isObj(line) &&
                         ['npc', 'pc'].includes(line.by) && typeof line.text === 'string' && Number.isInteger(line.at))
                         .map(({by, pc, name, text, at}) => ({by, pc, name:typeof name === 'string' ? name : '', text, at}))

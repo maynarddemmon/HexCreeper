@@ -1,28 +1,27 @@
-/*  Adventurers for hire (Maynard, 12-26; a module included in Game): people standing in the
-    town's tavern (see People.js), who come to be your followers for gold, or because they're
-    talked into it; and its board, a fixture with a forHire (see Fixtures.js), that lists them
-    all, here and away.
+/*  People for hire (Maynard, 12-26; 12-29, each a named person with something to say: see
+    Talks.js; a module included in Game): those of the data's people (data/people/) with a
+    hire block, {level}, standing about the town (see Talks.settlePersonae), who come to be
+    your followers for gold, or because they're talked into it: what's said to them does it
+    (an exit's do, "hire" or "persuade": see Talks.playerSay). The tavern's board, a fixture
+    with a forHire (see Fixtures.js), lists them all, and your followers.
     
-    Each is a record kept with the board (its folk, saved): {id, name, species, backgrounds
-    (its pick's id, in a list), level, attitude, askedAt, here, until}; and while it's here, a
-    person standing within ROOM of the board, in the same room (piece.folk, {x, y, id}: its
-    board and its id there; see _spots). (Any with no room to stand is on the board only, till
-    there is.)
+    Their level goes with your character's (Maynard, 12-29; scaleHirelings): its own level
+    more or less (hire.level, from -3 to 3), but never over LEVEL_CAP, so "hiring folks later
+    will require you to help them level up". It only goes up, and once one's yours it's what
+    they earn.
     
-    They come and go: each is here for a while (forHire.here turns, [min, max]), then off
-    adventuring (forHire.away), and back, maybe some levels higher. until is the turn it next
-    comes or goes. At least LEAST are always here. It happens as a turn ends, once none of
-    yours can see the room (see settleBoards): nobody appears, or goes, before your eyes. One
-    who joins you is replaced by somebody new.
+    What's kept of each is with their conversation's state (Game.talks: attitude, askedAt, and
+    joined, once they're yours: they aren't put back in town).
     
     Attitude: what one thinks of you, from -ATTITUDE_MOST to ATTITUDE_MOST, 0 neither way (see
     attitudeOf): what's come of dealing with you, kept in its attitude, on top of what goes by
     who's talking, worked out each time: 1 for each level the piece talking to it is above it,
     -1 for each below. At the least it'll have nothing to do with you; at the most it comes
-    for nothing. (To come: quests, talk, and what it likes and hates.)
+    for nothing. (To come: what it likes and hates.)
     
     - Hiring one costs the hirePrice rule's gold, of its level, its attitude and the hiring
-      piece's Haggle value, which earns Haggle XP as buying does.
+      piece's Haggle value, which earns Haggle XP as buying does. No action points (12-29:
+      talking's free).
     - Persuading it is an Influence check against the persuadeChance rule's %, of its
       attitude and the piece's cha and Influence (skill, its level; value). Failing takes
       the persuadeFailure rule's off its attitude; and either way it won't be asked again
@@ -34,14 +33,10 @@
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {ITEM_GOLD, SKILL_HAGGLE, SKILL_INFLUENCE, XP_UNIT, clamp, rollBetween, rollD100} = pkg,
+        {ITEM_GOLD, SKILL_HAGGLE, SKILL_INFLUENCE, XP_UNIT, clamp, rollD100} = pkg,
         ATTITUDE_MOST = 10,
-        LEAST = 2,         // how many are always here
-        LEVELS = [-3, 1],  // a new one's level, to your highest: from, to
-        BACK_LEVELS = 4,   // one coming back is at least this many levels below your highest...
-        BACK_MOST = 2,     // ...and gains up to this many
-        HUMANS = 3,        // how many times as likely as another species a human is
-        ROOM = 5,          // how far from the board they stand, at most
+        LEVEL_CAP = 12,    // the highest level one for hire gets to without you (Maynard, 12-29)
+        ROOM = 5,          // how far from a shop's counter its keeper stands, at most
         STEP = 0.5;        // how much higher or lower (m) the next cell of a room can be
     
     pkg.Recruits = new JS.Module('Recruits', {
@@ -53,56 +48,43 @@
             return f && this.fixtureType(f).forHire ? f : null;
         },
         
-        /*  Those board f lists as here now, the highest level first (see above). */
-        folkAt: function(f) {
-            if (!f.folk) this.settleFolk(f);
-            return f.folk.filter(n => n.here).sort((a, b) => b.level - a.level || a.id - b.id);
+        /*  Everybody for hire, as the board lists them, the highest level first: [{id, name,
+            species, backgrounds, level, piece (the person, where they stand), n (what's
+            kept of them: see forHireOf)}]. */
+        folkForHire: function() {
+            return this.allPiecesOf('person').map(q => ({q, who:this.forHireOf(q)})).filter(({who}) => who)
+                .map(({q, who}) => ({
+                    id:who.who.id, name:q.name, species:q.species, backgrounds:q.backgrounds, level:q.level, piece:q, n:who.n
+                }))
+                .sort((a, b) => b.level - a.level || (a.id < b.id ? -1 : 1));
         },
         
-        /*  Those of board f's that are away, by name. */
-        folkAway: function(f) {
-            if (!f.folk) this.settleFolk(f);
-            return f.folk.filter(n => !n.here).sort((a, b) => a.name < b.name ? -1 : 1);
+        /*  The level one for hire whose hire block says level (so many over or under your
+            character's) is at now: no higher than LEVEL_CAP. */
+        hireLevel: function(level) {
+            return clamp((this.getPlayerCore()?.level ?? 1) + level, 1, LEVEL_CAP);
         },
         
-        /*  As a turn ends: who's come and gone, at the current map's boards. */
-        settleBoards: function() {
-            for (const f of this.fixturesToTick().boards) this.settleFolk(f);
-        },
-        
-        /*  Who's come and gone at board f, by now (see above), each standing where it is, or
-            gone; unless one of yours can see the room, but the first time. */
-        settleFolk: function(f) {
-            const {people} = this.fixtureType(f).forHire, spots = this._spots(f);
-            if (f.folk && spots.some(([x, y]) => this.inSight(x, y))) return;
-            f.folk ??= [];
-            for (const n of [...f.folk]) while (n.until <= this.turn) this._comeOrGo(f, n);
-            while (f.folk.length < people) this._newFolk(f);
-            // (Never nobody: those due back soonest are back already)
-            while (f.folk.filter(n => n.here).length < Math.min(LEAST, people)) {
-                const next = f.folk.filter(n => !n.here).reduce((a, b) => b.until < a.until ? b : a);
-                next.until = this.turn;
-                this._comeOrGo(f, next);
-            }
-            const standing = new Map(this.allPiecesOf('person').filter(q => q.folk?.x === f.x && q.folk.y === f.y).map(q => [q.folk.id, q]));
-            for (const n of f.folk) if (!n.here && standing.has(n.id)) this.removePiece(standing.get(n.id));
-            for (const n of f.folk) {
-                const at = n.here && !standing.has(n.id) ? this._spotFor(f, n, spots) : null;
-                if (at) this.addPerson(...at, n).folk = {x:f.x, y:f.y, id:n.id};
+        /*  Those for hire who are behind the level they'd be at now (see hireLevel) come up to
+            it: as each turn ends, and as they're put in town. */
+        scaleHirelings: function() {
+            for (const q of this.allPiecesOf('person')) {
+                const hire = this.personaOf(q)?.hire, n = hire ? this.hireLevel(hire.level) - q.level : 0;
+                if (n > 0) this.withMap(this.mapOf(q), () => this.raiseLevel(q, n));
             }
         },
         
-        /** @private The cells of the room board f is in, as [x, y]: those round it, out to
-            ROOM, to be walked to from it over open cells with no fixture (a door's the end of
-            the room, open or shut), each about as high as the last (a building's walls are
-            only higher ground: see Terrain.riseOf). */
-        _spots: function(f) {
+        /** @private The cells of the room f ({x, y}: a fixture, or a cell) is in, as [x, y]:
+            those round it, out to room, to be walked to from it over open cells with no
+            fixture (a door's the end of the room, open or shut), each about as high as the
+            last (a building's walls are only higher ground: see Terrain.riseOf). */
+        _spots: function(f, room = ROOM) {
             const seen = new Set([this.key(f.x, f.y)]), queue = [[f.x, f.y]];
             for (const [x, y] of queue) {
                 for (const [nx, ny] of this.neighbors(x, y)) {
                     const k = this.key(nx, ny);
                     if (seen.has(k) || this.gameMap.fixtures.has(k) || !this.isOpen(nx, ny) ||
-                        Math.abs(this.riseOf(x, y, nx, ny)) > STEP || this.cellDist(f, {x:nx, y:ny}) > ROOM) {
+                        Math.abs(this.riseOf(x, y, nx, ny)) > STEP || this.cellDist(f, {x:nx, y:ny}) > room) {
                         continue;
                     }
                     seen.add(k);
@@ -132,42 +114,6 @@
                 };
             return [...free.values()].filter(c => !atDoor(c)).map(c => [rng(), c]).sort(([a, c], [b, d]) => far(c) - far(d) || a - b)
                 .map(([, c]) => c).find(fits) ?? null;
-        },
-        
-        /** @private Somebody new for board f, here or away. */
-        _newFolk: function(f) {
-            const {names} = this.fixtureType(f).forHire,
-                id = f.nextFolk = (f.nextFolk ?? 0) + 1,
-                rng = this.rngFor('folk', f.x, f.y, id),
-                pickOf = list => list[Math.floor(rng() * list.length)],
-                others = [...f.folk, ...this.allPiecesOf('player')],
-                free = names.filter(s => !others.some(o => o.name === s)),
-                species = pickOf(pkg.species.list().filter(s => s.playable)
-                    .flatMap(s => Array(s.id === 'human' ? HUMANS : 1).fill(s.id))),
-                // (Not what another of them is, while there's something else)
-                able = this.characterSlots(species).flatMap(s => s.choices ?? []),
-                fresh = able.filter(b => !f.folk.some(n => n.backgrounds.includes(b))),
-                here = rng() < 0.4;
-            f.folk.push({
-                id, name:pickOf(free.length ? free : names), species, backgrounds:able.length ? [pickOf(fresh.length ? fresh : able)] : [],
-                level:Math.max(1, this.maxLevel() + rollBetween(...LEVELS, rng)), attitude:0, askedAt:null,
-                here, until:this.turn + this._stay(f, here, rng)
-            });
-        },
-        
-        /** @private How many turns one of board f's stays here, or away. */
-        _stay: function(f, here, rng) {
-            const {min, max} = this.fixtureType(f).forHire[here ? 'here' : 'away'];
-            return rollBetween(min, max, rng);
-        },
-        
-        /** @private One of board f's, n, goes off, or comes back (see above), when it was
-            due to. */
-        _comeOrGo: function(f, n) {
-            const rng = this.rngFor('folk', f.x, f.y, n.id, n.until);
-            n.here = !n.here;
-            if (n.here) n.level = Math.max(n.level + rollBetween(0, BACK_MOST, rng), this.maxLevel() - BACK_LEVELS);
-            n.until += this._stay(f, n.here, rng);
         },
         
         // ---- What they think of you ----
@@ -213,22 +159,27 @@
         },
         
         // ---- Joining you ----
-        /*  The one for hire that person q is: {f (its board), n (its record)}, or null if it
-            isn't one. */
+        /*  The one for hire that person q is: {who (the person, as defined: see Talks.js), n
+            (what's kept of them: their conversation's state, with their level as it is, and
+            attitude and askedAt)}, or null if it isn't one. */
         forHireOf: function(q) {
-            const f = q?.folk && this.isPerson(q) ? this.gameMap.fixtures.get(this.key(q.folk.x, q.folk.y)) : null,
-                n = f?.folk?.find(o => o.id === q.folk.id && o.here);
-            return n ? {f, n} : null;
+            const who = this.personaOf(q);
+            if (!who?.hire) return null;
+            const n = this._talkOf(who.id);
+            n.attitude ??= 0;
+            n.askedAt ??= null;
+            n.level = q.level;
+            return {who, n};
         },
         
         /** @private Why person q can't join piece p of yours, whatever it takes: 'over',
-            'player' (not yours, or not next to it), 'missing' (not for hire), 'many' (you've
-            as many followers as you can), 'spurned' or 'ap'; '' if it can. */
+            'player' (not yours, or not near enough), 'missing' (not for hire), 'many' (you've
+            as many followers as you can) or 'spurned'; '' if it can. */
         _joinProblem: function(p, q) {
             const who = this.forHireOf(q);
             return this.over ? 'over' : !who ? 'missing' : this.personAt(p, q.x, q.y) !== q ? 'player' :
                 this.followers().length >= this.followersMost() ? 'many' :
-                this.isSpurned(this.attitudeOf(p, who.n).attitude) ? 'spurned' : !this.canAct(p) ? 'ap' : '';
+                this.isSpurned(this.attitudeOf(p, who.n).attitude) ? 'spurned' : '';
         },
         
         /*  Why piece p can't hire person q: '' if it can, else as _joinProblem's, or
@@ -243,9 +194,9 @@
             return this._joinProblem(p, q) || (this.askAgainIn(this.forHireOf(q).n) > 0 ? 'cooldown' : '');
         },
         
-        /*  Piece p hires person q, if it can, for an action. Returns whether it did. */
+        /*  Piece p hires person q, if it can. Returns whether it did. */
         playerHire: function(p, q) {
-            return this.doAction(p, !this.hireProblem(p, q), null, () => {
+            return this.doAction(p, !this.hireProblem(p, q), false, () => {
                 const price = this.hirePrice(p, this.forHireOf(q).n);
                 this.removeKind(p, ITEM_GOLD, price);
                 if (price) this.earnXp(p, SKILL_HAGGLE, Math.max(0, Math.round(XP_UNIT * this.rule('haggleXp', {price}))) || 0);
@@ -254,11 +205,11 @@
             });
         },
         
-        /*  Piece p tries to talk person q into joining it, if it can, for an action (see
-            above). Returns {success, roll, chance}, or null if it couldn't try. */
+        /*  Piece p tries to talk person q into joining it, if it can (see above). Returns
+            {success, roll, chance}, or null if it couldn't try. */
         playerPersuade: function(p, q) {
             let retval = null;
-            this.doAction(p, !this.persuadeProblem(p, q), null, () => {
+            this.doAction(p, !this.persuadeProblem(p, q), false, () => {
                 const {n} = this.forHireOf(q), chance = this.persuadeChance(p, n),
                     roll = rollD100(() => this.combatRoll()), success = roll <= chance;
                 // (As hard as one of its level is to talk round: the useXp rule's difficulty)
@@ -279,9 +230,8 @@
         /** @private Person q joins you, where it stands, linked below piece p. What it thinks
             of you goes with it (its attitude). */
         _comesAlong: function(p, q) {
-            const {f, n} = this.forHireOf(q);
-            f.folk.splice(f.folk.indexOf(n), 1);
-            delete q.folk;
+            const {n} = this.forHireOf(q);
+            n.joined = true;
             Object.assign(q, {owner:'player', parentId:p.id, ap:0, attitude:n.attitude});
             this.settleCarried(q); // (see Equipment.js)
             this.followersJoined++;

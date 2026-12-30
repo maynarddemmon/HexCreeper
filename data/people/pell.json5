@@ -1,0 +1,17 @@
+// Pell, an urchin for hire, by the fire in the square (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Pell",
+	"species":"human",
+	"background":"urchin",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":-3},
+	"at":{"map":"town", "fixture":"fire_pit", "within":6},
+	"nodes":{
+		"meet":{"says":"Got anything to eat?"},
+		"about":{"says":"I look after myself. Have done since I can remember. I'm quick, and I don't eat much."}
+	}
+}

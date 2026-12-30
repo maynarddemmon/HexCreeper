@@ -1,0 +1,17 @@
+// Burl, a miner for hire, by the signpost at the edge of the square (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Burl",
+	"species":"dwarf",
+	"background":"miner",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":0},
+	"at":{"map":"town", "fixture":"signpost", "within":5},
+	"nodes":{
+		"meet":{"says":"You're going under, then."},
+		"about":{"says":"Thirty years at the face. There's ore in those mountains nobody's touched, and I've a pick that wants work."}
+	}
+}

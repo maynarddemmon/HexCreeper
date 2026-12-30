@@ -1,0 +1,17 @@
+// Dagna, a clan smith for hire, at the smithy (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Dagna",
+	"species":"dwarf",
+	"background":"clan_smith",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":1},
+	"at":{"map":"town", "fixture":"forge", "within":4},
+	"nodes":{
+		"meet":{"says":"Mind the sparks."},
+		"about":{"says":"I was Hargrim's apprentice, a long time ago and a long way from here. I know where armor's thin."}
+	}
+}

@@ -37,6 +37,17 @@
                 width = WIDTH - 2*padding;
             self._clear();
             self._options = [];
+            // (One for hire: what they are, and what they think of the piece talking, as the
+            // board has it: see HireDialog.js)
+            const {_game:game, _p:p, _q:q} = self, hire = game.forHireOf(q);
+            if (hire) {
+                const {whoText, linesOf, moodText} = pkg.hireText;
+                const mood = i18n('hire-attitude', moodText(game.attitudeOf(p, hire.n).attitude));
+                for (const text of [whoText(q), ...linesOf(game, q), mood]) {
+                    self._line(text, {fontFamily, fontSize:fontSizeSmall});
+                }
+                new View(all, {height:padding/2});
+            }
             let day = null;
             talk.lines.forEach((line, i) => {
                 const old = i < talk.from, when = pkg.dayText(line.at);

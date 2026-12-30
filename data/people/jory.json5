@@ -1,0 +1,17 @@
+// Jory, a sailor for hire, by the fire in the square (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Jory",
+	"species":"human",
+	"background":"sailor",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":-1},
+	"at":{"map":"town", "fixture":"fire_pit", "within":6},
+	"nodes":{
+		"meet":{"says":"Long way from the sea, aren't we?"},
+		"about":{"says":"Twelve years before the mast. I've kept my feet in worse than anything a cave's got."}
+	}
+}

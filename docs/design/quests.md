@@ -18,8 +18,8 @@
 |---|---|
 | `scratch.<name>` | A scratch entry |
 | `quests.<id>.active`, `.done`, `.count` | A node: pointed at now; reached and since left; how many times it's been reached |
-| `party.size`, `party.level` | How many pieces are yours, and the highest level among them |
-| `pc.name`, `.level`, `.species`, `.background`, `.str`… | Your character: its name, level, species and first background (their ids), and stats |
+| `party.size`, `party.level`, `party.room` | How many pieces are yours, the highest level among them, and how many more followers you can have |
+| `pc.name`, `.level`, `.species`, `.background`, `.gold`, `.str`… | Your character: its name, level, species and first background (their ids), and stats |
 | `turn`, `day`, `gold`, `kills`, `piecesLost`, `followersJoined`, `goldFound` | The game's |
 | `on(map)` | Whether your character's on that map |
 | `seen(map, name)` | Whether you've seen what's named on a map: a level bridge or a teleporter by its id, or a place. Without fog, whatever's there |

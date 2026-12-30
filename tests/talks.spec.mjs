@@ -182,7 +182,7 @@ test('a game keeps where each person\'s pointer is, their scratch and everything
         return [data.talks, [back.x, back.y, back.persona], talk.lines.length, talk.from, talk.options.map(o => o.say), g.allPiecesOf('person').length - before];
     });
     expect(r[0]).toEqual({ada:{
-        node:'waiting', scratch:{greeted:1, mood:'glad'}, talks:1,
+        node:'waiting', scratch:{greeted:1, mood:'glad'}, talks:1, attitude:0, askedAt:null, joined:false,
         transcript:[
             {by:'npc', pc:expect.any(Number), name:'Ada', text:'Hello, Tess.', at:1},
             {by:'pc', pc:expect.any(Number), name:'Tess', text:'Any work?', at:1},

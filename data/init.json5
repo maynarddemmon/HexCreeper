@@ -158,7 +158,14 @@
 	// The people with something of their own to say, each data/people/<id>.json5: who they
 	// are, where they stand, and their conversation (see js/hc/model/Talks.js and
 	// docs/design/talks.md).
-	"people":["zem"],
+	"people":[
+		"zem",
+		// (What those for hire are like, and each of them: see data/people/hireling.json5)
+		"hireling",
+		"dirk", "brannoc", "odalys", "tibb", "skaga", "hroth",
+		"pell", "maren", "corwen", "ansel", "jory", "dagna",
+		"fenn", "burl", "ilse", "quill", "wren", "garran"
+	],
 	
 	// Every layout with a file of its own, with what a list of them needs. A layout is laid
 	// out by hand, as the town is (rows and a legend: see

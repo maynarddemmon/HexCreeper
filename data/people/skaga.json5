@@ -1,0 +1,17 @@
+// Skaga, a pit fighter for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Skaga",
+	"species":"half_orc",
+	"background":"pit_fighter",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":1},
+	"at":{"map":"town", "fixture":"hiring_board", "within":4},
+	"nodes":{
+		"meet":{"says":"You want something, or are you only looking?"},
+		"about":{"says":"Eleven years in the pits, and I walked out on my own feet. I don't need a sword to hurt somebody."}
+	}
+}

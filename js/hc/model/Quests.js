@@ -44,8 +44,9 @@
         scratch.<name>                      a scratch entry
         quests.<id>.active, .done, .count   a node: pointed at now; reached and since left;
                                             how many times it's been reached
-        party.size, party.level             how many are yours, and the highest level of them
-        pc.level                            your character's
+        party.size, party.level, party.room how many are yours, the highest level of them, and
+                                            how many more followers you can have
+        pc.name, .level, .species, .background, .gold, .str...   your character
         turn, day, gold, kills, piecesLost, followersJoined, goldFound
         on(map)                             whether your character's on that map
         seen(map, name)                     whether you've seen what's named on a map: a level
@@ -84,9 +85,13 @@
             quests:g => g.questNodes,
             party:g => {
                 const mine = g.allPiecesOf('player');
-                return {size:mine.length, level:Math.max(0, ...mine.map(p => p.level ?? 0))};
+                return {
+                    size:mine.length, level:Math.max(0, ...mine.map(p => p.level ?? 0)),
+                    // (How many more followers you can have: see Recruits.js)
+                    room:Math.max(0, g.followersMost() - g.followers().length)
+                };
             },
-            pc:g => pcOf(g.getPlayerCore()),
+            pc:g => pcOf(g, g.getPlayerCore()),
             turn:g => g.turn,
             day:g => pkg.dayOf(g.turn).day,
             gold:g => g.goldHeld(),
@@ -113,9 +118,11 @@
             abs:(g, a) => Math.abs(a)
         },
         // A character, as an expression reads it (pc: yours, or in a conversation the one
-        // talking): its name, level, species and first background (their ids), and stats
-        pcOf = p => ({
+        // talking): its name, level, species and first background (their ids), the gold it
+        // carries, and its stats
+        pcOf = (g, p) => ({
             name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
+            gold:p ? g.countOf(p, pkg.ITEM_GOLD) : 0,
             ...Object.fromEntries(pkg.STATS.map(s => [s, p?.stats?.[s] ?? 0]))
         }),
         NAMES = Object.keys(VALUES),
@@ -123,8 +130,9 @@
         // What a path may go on with after each of the names that are objects: any of a
         // node's, by its id (see pathProblem)
         FIELDS = {
-            party:['size', 'level'], pc:['name', 'level', 'species', 'background', ...pkg.STATS],
-            quests:['active', 'done', 'count'], npc:['talks']
+            party:['size', 'level', 'room'], pc:['name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
+            quests:['active', 'done', 'count'],
+            npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned']
         },
         
         /*  What compiles the data's conditions (expression), text (phrases) and what a node

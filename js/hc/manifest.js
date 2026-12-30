@@ -249,7 +249,7 @@ JS.Packages(file => {
     );
     file(VIEW_ROOT + 'TalkDialog.js').provides('hc.TalkDialog').requires('hc.AckDialog','hc.Btn','hc.WideView');
     file(VIEW_ROOT + 'KeeperDialog.js').provides('hc.KeeperDialog').requires('hc.TalkDialog','hc.WideView','hc.HireDialog','hc.ConverseDialog');
-    file(VIEW_ROOT + 'ConverseDialog.js').provides('hc.ConverseDialog').requires('hc.TalkDialog','hc.Btn','hc.dayText');
+    file(VIEW_ROOT + 'ConverseDialog.js').provides('hc.ConverseDialog').requires('hc.TalkDialog','hc.Btn','hc.dayText','hc.HireDialog');
     file(VIEW_ROOT + 'HireDialog.js').provides('hc.HireDialog').requires('hc.TalkDialog','hc.WideView','hc.logText');
     file(VIEW_ROOT + 'PieceMenu.js').provides('hc.PieceMenu').requires('hc.Btn','hc.theme');
     // (The Inventory: Maynard, 12-16, the Ragdoll, a figure to drag things onto, in place of

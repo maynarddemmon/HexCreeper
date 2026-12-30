@@ -1,0 +1,17 @@
+// Tibb, a thief for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
+// particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
+// are and what they say is Claude's draft.
+{
+	"like":"hireling",
+	"name":"Tibb",
+	"species":"halfling",
+	"background":"thief",
+	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
+	"level":1,
+	"hire":{"level":0},
+	"at":{"map":"town", "fixture":"hiring_board", "within":4},
+	"nodes":{
+		"meet":{"says":"I wasn't doing anything."},
+		"about":{"says":"I find things. Sometimes before they're lost. There's a lot lying about under those mountains, I hear."}
+	}
+}

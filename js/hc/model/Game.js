@@ -893,7 +893,6 @@
                 this.noticeEnemies();
                 this.autoEat();
                 this.autoCollect();
-                this.settleBoards(); // (who's come and gone: see Recruits.js)
                 this.settleKeepers(); // (the smith: see Keepers.js)
             });
             this.settlePersonae(); // (see Talks.js)
