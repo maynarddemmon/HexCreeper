@@ -151,6 +151,9 @@ test('Go to a cell it can\'t enter goes as near as it can (Maynard, 12-30): a wa
         hc.view.draw();
     });
     await cameraStill(page);
+    // (Once the wall's drawn: a click is on what was last drawn there, see View.cellAt, which
+    // for a frame yet is the floor behind it)
+    await page.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
     await page.mouse.dblclick(...await cellOnPage(page, 4, 0));
     await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
     expect(await coreAt(page)).toEqual([3, 0]);
