@@ -264,6 +264,25 @@
             }
         },
         
+        /*  What's in the air does to the fixtures there that only some kinds of damage harm (see
+            FixtureKinds.js, immunities) what it does to a piece, less what they're immune to
+            and their DR (Maynard, 12-30: fire, to a slime puddle). What burns, burns: see
+            Fires.js. */
+        gasFixtures: function() {
+            for (const f of [...this.fixturesToTick().frail]) {
+                const {immunities, hardness} = this.fixtureType(f);
+                let harm = 0;
+                for (const [id, n] of Object.entries(this.gasAt(f.x, f.y) ?? {})) {
+                    const h = this.gasHarm(pkg.gases.get(id), n);
+                    for (const [type, v] of Object.entries(h?.hurts ?? {})) {
+                        harm += this.rollHarmAmount(v) * h.scale * (1 - pkg.Damage.valueOf(immunities, type) / FULL);
+                    }
+                }
+                const dmg = Math.round(harm - hardness);
+                if (dmg > 0) this.hurtFixture(f, dmg);
+            }
+        },
+        
         /** @private A turn of what's in the air (see gasStep). */
         _stirGases: function(live) {
             const {gases} = this.world,
@@ -301,6 +320,7 @@
                     if (this.over) return;
                 }
             }
+            this.gasFixtures();
             // Drifting and fading, from where things stood
             const next = new Map();
             for (const [k, c] of mine) {

@@ -39,6 +39,7 @@
                     ['pours', Object.keys(f.discharge?.pours ?? {}), isFluid, NO_FLUID],
                     ['holds', [f.holds?.fluid], isFluid, NO_FLUID],
                     ['takes offerings of', f.offerings ?? [], isFluid, NO_FLUID],
+                    ['is cleansed into surface mix', [f.cleansed?.into], pkg.surfaceMix],
                     ['breaks into item', kindsIn(f.breaksInto), items],
                     ['is harvested for item', kindsIn(f.harvest?.items), items],
                     ['leaves surface mix', [f.leaves], pkg.surfaceMix],
@@ -128,7 +129,7 @@
                     ({resistance, armor, immunities, damage:attrs.damage}), ['damage']],
                 ['Gas', gases, ({heals, hurts}) => ({heals, hurts}), ['hurts']],
                 ['Effect', effects, ({hurts}) => ({hurts}), ['hurts']],
-                ['Fixture', fixtures, ({damage}) => ({damage}), ['damage']]
+                ['Fixture', fixtures, ({damage, immunities}) => ({damage, immunities}), ['damage']]
             ];
         
         for (const [sort, table, named] of NAMED) {

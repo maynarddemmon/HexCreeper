@@ -429,7 +429,7 @@
             ${CAMERA}
             layout(location=0) in vec4 a_at;     // where, and how far across (world units)
             layout(location=1) in vec4 a_color;
-            layout(location=2) in vec2 a_tile;   // where its middle is on its cell's tile, in the atlas
+            layout(location=2) in vec2 a_tile;   // where its middle is on its cell's tile, in the atlas; -1, none; or (-2, how far popped)
             uniform float u_px, u_dpr;
             out vec4 v_color;
             flat out vec3 v_tile;
@@ -447,6 +447,16 @@
             uniform vec2 u_tile;
             out vec4 color;
             void main() {
+                // (One that swells and pops: a dome, darker at its rim, a light on it, then a ring
+                // going out and fading: see RenderGL.layBoils)
+                if (v_tile.x < -1.5) {
+                    float r = length(gl_PointCoord - 0.5) * 2.0, pop = v_tile.y, round = 1.0 - smoothstep(0.88, 1.0, r);
+                    vec3 dome = v_color.rgb * mix(vec3(1.0), vec3(0.3, 0.55, 0.3), smoothstep(0.5, 1.0, r));
+                    dome += 0.55 * (1.0 - smoothstep(0.04, 0.17, distance(gl_PointCoord, vec2(0.34, 0.32))));
+                    float b = v_color.a * round * (pop > 0.0 ? (1.0 - pop) * smoothstep(0.5 + 0.3 * pop, 0.75 + 0.2 * pop, r) : mix(0.75, 1.0, r));
+                    color = vec4(min(dome, 1.0) * b, b);
+                    return;
+                }
                 // (Only on its liquid: where its cell's tile has some; all of the cell, with none)
                 if (v_tile.x >= 0.0 && texture(u_atlas, v_tile.xy + (gl_PointCoord - 0.5) * v_tile.z * u_tile.x / float(${TILE_SPAN})).a < 0.05) discard;
                 float d = length(gl_PointCoord - 0.5) * 2.0, a = v_color.a * (1.0 - smoothstep(0.8, 1.0, d));

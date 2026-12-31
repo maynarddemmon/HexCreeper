@@ -201,6 +201,7 @@
                 // (A creature generator: see Spawners.js)
                 case 'generator-seen': text = i18n('log-generator-seen', lowerFirst(e.what)); break;
                 case 'generator-broken': text = i18n('log-generator-broken', a, lowerFirst(e.what)); break;
+                case 'cleansed': text = a ? i18n('log-cleansed', a, lowerFirst(e.what)) : i18n('log-cleansed-self', lowerFirst(e.what)); break;
                 case 'shovel': text = i18n('log-shovel', a, e.what); break;
                 case 'worn': text = i18n('log-worn', a, e.item, e.condition); break;
                 case 'broke': text = i18n('log-broke', a, e.item); break;

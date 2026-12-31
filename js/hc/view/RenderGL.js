@@ -82,6 +82,15 @@
         BUBBLE = {
             SIZE:0.06, LIFE:2, DRIFT:0.5, SLOWEST:0.03, SPREAD:0.18, COUNT:2, MORE:3, MORE_MM:1, LEAST:0.05, TINT:0.35, ALPHA:0.8
         },
+        // Bubbles swelling and popping on what bubbles (see layBoils; Maynard, 12-30: a slime
+        // puddle), COUNT of them on it at the most, each in its turn: SIZE, how big one gets,
+        // across (world units), LESS, how much smaller some are; LIFE, how long from one to the
+        // next in its place (s, give or take a quarter), of which it swells for SWELLS of it,
+        // pops, a ring going out to WIDER its size, for POPS, and is gone for the rest; REACH,
+        // how far out toward the edge they are; TINT, how much of its color (its glow's, if it
+        // glows) they are (the rest white); LIT, how bright they are at the least, in the dark (what bubbles glows); ALPHA,
+        // how strong. AS, what a point's tile is to say it's one of these (see DOT_FS)
+        BOIL = {COUNT:6, SIZE:0.2, LESS:0.55, LIFE:2.8, SWELLS:0.68, POPS:0.12, WIDER:1.45, REACH:0.85, TINT:0.6, LIT:0.9, ALPHA:0.9, AS:-2},
         /*  What's in the air over a cell (see layPuffs; Maynard, 12-23), drawn as PUFFS soft
             round puffs of it: SIZE, how big each is (m across), and MORE, how much bigger
             some are; SPREAD, how far from the cell's middle they are; LOW and HIGH, how far
@@ -137,7 +146,7 @@
         /*  What's drawn, each its own scene and tiles: the board, and the Inventory's hexes (see
             drawCells). P is the one being drawn (see drawingOf), scene and tiles its own:
             the scene as it was made: {key, x, y (its middle), rect ([x0, y0, x1, y1], world),
-            cells, prisms (for the pointer), bars, flows, turning, zLow, zHigh, shown (how
+            cells, prisms (for the pointer), bars, flows, boils, turning, zLow, zHigh, shown (how
             many of its cells, solids and clears are seen: the rest only cast shadows)}; the
             atlas's tiles (see tileFor): atlas, its size, px; wants, how many the scene
             being made has asked for; wanted, how many the last one did. parts: what it has on
@@ -661,6 +670,10 @@
             const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
             out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, seen:glow.wave ? waveSeen(f, dim) : null, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
+        // (What bubbles: see layBoils)
+        if (kind.bubbles && !dim && BUBBLES.on) {
+            out.boils.push({k:pkg.cellKey(f.x, f.y), map:game.mapAt(f.x, f.y) ?? game.gameMap, color:glow ? dataColor(glow.color, '--solid') : fill, foot:footprintsOf(f, kind)[0][0], cx, cy, z:top + 0.01});
+        }
         if (f.hp != null) out.bars.push({x:cx, y:cy, z:z0, hp:f.hp, of:kind.hp ?? f.hp});
     };
     
@@ -806,7 +819,7 @@
     };
     
     // (Where what's on a cell that's only there for its shadow puts what isn't drawn)
-    const UNSEEN = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[], winds:[]};
+    const UNSEEN = {prisms:[], bars:[], flows:[], boils:[], turning:[], glows:[], warm:[], winds:[]};
     
     // An item's light (glow: see items.json5), its own cell's middle at (x, y, z), from the
     // scene's, where it's so light anyway (light: see ambientOf): by day, it hardly shows.
@@ -884,7 +897,7 @@
         const sight = game.cellsInSight(),
             seen = game.gameMap.seenCells,
             fogOn = !!sight,
-            out = {prisms:[], bars:[], flows:[], turning:[], glows:[], warm:[], winds:[]},
+            out = {prisms:[], bars:[], flows:[], boils:[], turning:[], glows:[], warm:[], winds:[]},
             grid = cam.size >= GRID_MIN_SIZE,
             stepper = game.getPlayerCore() ?? null,
             stepHeight = game.stepHeightOf(stepper),
@@ -1173,6 +1186,14 @@
             }
         };
     
+    // A number from 0 to 1, always the same for a, b and c (whole numbers): a bubble's
+    const chanceOf = (a, b, c) => {
+        let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
+        n = Math.imul(n ^ (n >>> 15), 0x2C1B3C6D);
+        n = Math.imul(n ^ (n >>> 12), 0x297A2D39);
+        return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+    };
+    
     /*  Bubbles drifting on running water, at time now (ms), as points, the way what runs
         through its cell goes (current: [x, y], mm a turn: see World.currents), as fast as the
         current runs, as many cells a second as it does a turn (see Swimming.currentSpeed:
@@ -1190,18 +1211,12 @@
             if (speed < BUBBLE.SLOWEST) continue;
             const lit = pkg.items.get(spill.main)?.glow ? DAYLIGHT : lightOf(map),
                 [r, g, b] = rgbaOf(spill.color).slice(0, 3).map((n, i) => (255 + (n - 255) * BUBBLE.TINT) * lit[i]),
-                cell = pkg.hashString(String(k)) >>> 0,
-                hash = (a, b2, c) => {
-                    let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b2 + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
-                    n = Math.imul(n ^ (n >>> 15), 0x2C1B3C6D);
-                    n = Math.imul(n ^ (n >>> 12), 0x297A2D39);
-                    return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
-                };
+                cell = pkg.hashString(String(k)) >>> 0;
             for (let i = 0, n = flux >= BUBBLE.MORE_MM ? BUBBLE.MORE : BUBBLE.COUNT; i < n; i++) {
-                const life = Math.min(BUBBLE.LIFE, BUBBLE.DRIFT / speed) * (0.75 + 0.5 * hash(cell, i, 1)),
-                    p = now / 1000 / life + hash(cell, i, 2), round = Math.floor(p), phase = p - round,
-                    a = 2 * Math.PI * hash(cell, i, 3 + 2 * round),
-                    d = BUBBLE.SPREAD * Math.sqrt(hash(cell, i, 4 + 2 * round)),
+                const life = Math.min(BUBBLE.LIFE, BUBBLE.DRIFT / speed) * (0.75 + 0.5 * chanceOf(cell, i, 1)),
+                    p = now / 1000 / life + chanceOf(cell, i, 2), round = Math.floor(p), phase = p - round,
+                    a = 2 * Math.PI * chanceOf(cell, i, 3 + 2 * round),
+                    d = BUBBLE.SPREAD * Math.sqrt(chanceOf(cell, i, 4 + 2 * round)),
                     along = speed * life * (phase - 0.5), swell = Math.sin(Math.PI * phase),
                     bx = d * Math.cos(a) + vx / flux * along, by = d * Math.sin(a) + vy / flux * along,
                     o = dotPoints.next(), f = o / 4, {bytes, f:fs} = dotPoints;
@@ -1218,6 +1233,41 @@
                 turning.bubbles = true;
             }
         }
+    };
+    
+    /*  Bubbles on what bubbles (see BOIL), at time now (ms), as points, after those on running
+        water: each swells where it is, fast and then slower, stands, and pops, a ring going out
+        from it; then another comes up somewhere else on it. All of it by the time and the cell,
+        so nothing's kept. Returns how many. */
+    const layBoils = now => {
+        const from = dotPoints.n;
+        if (BOIL.SIZE * cam.size < 2) return 0;
+        for (const {k, map, color, foot, cx, cy, z} of scene.boils ?? []) {
+            if (z > cutZ()) continue;
+            const lit = lightOf(map), cell = pkg.hashString(String(k)) >>> 0,
+                rgb255 = rgbaOf(color).slice(0, 3).map((n, i) => (255 + (n - 255) * BOIL.TINT) * Math.max(BOIL.LIT, lit[i]));
+            turning.bubbles = true;
+            for (let i = 0; i < BOIL.COUNT; i++) {
+                const p = now / 1000 / (BOIL.LIFE * (0.75 + 0.5 * chanceOf(cell, i, 1))) + chanceOf(cell, i, 2), round = Math.floor(p), phase = p - round,
+                    pop = (phase - BOIL.SWELLS) / BOIL.POPS;
+                if (pop >= 1) continue;
+                const big = BOIL.SIZE * (1 - BOIL.LESS * chanceOf(cell, i, 3 + 3 * round)),
+                    size = big * (pop > 0 ? 1 + (BOIL.WIDER - 1) * pop : Math.sqrt(Math.min(1, phase / BOIL.SWELLS))),
+                    [fx, fy] = foot[Math.floor(foot.length * chanceOf(cell, i, 4 + 3 * round))],
+                    // (All of it on it, as big as it gets)
+                    d = Math.max(0, BOIL.REACH - big / 2 / Math.hypot(fx, fy)) * Math.sqrt(chanceOf(cell, i, 5 + 3 * round)),
+                    o = dotPoints.next(), f = o / 4, {bytes, f:fs} = dotPoints;
+                fs[f] = cx + fx * d;
+                fs[f + 1] = cy + fy * d;
+                fs[f + 2] = z;
+                fs[f + 3] = size;
+                fs[f + 5] = BOIL.AS;
+                fs[f + 6] = Math.max(0, pop);
+                rgb255.forEach((v, j) => {bytes[o + 16 + j] = v;});
+                bytes[o + 19] = 255 * BOIL.ALPHA;
+            }
+        }
+        return dotPoints.n - from;
     };
     
     /*  The scene's lights (see GLOW_LIGHT) as they are at time now (ms), those that reach
@@ -1497,6 +1547,7 @@
             }
         }
         layBubbles(now);
+        const boils = layBoils(now), drifts = dotPoints.n - boils;
         layTokens(tokens);
         const glows = glowsNow(now, view, tokens), puffs = layPuffs(now, view);
         
@@ -1619,14 +1670,19 @@
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         if (dotPoints.n) {
-            set(it.dot);
             gl.bindVertexArray(parts.dotShape);
             gl.bindBuffer(gl.ARRAY_BUFFER, parts.dotBuffer);
             gl.bufferData(gl.ARRAY_BUFFER, dotPoints.used(), gl.STREAM_DRAW);
-            gl.depthMask(false);
-            gl.drawArrays(gl.POINTS, 0, dotPoints.n);
-            gl.depthMask(true);
         }
+        const drawDots = (from, n) => {
+            if (!n) return;
+            set(it.dot);
+            gl.bindVertexArray(parts.dotShape);
+            gl.depthMask(false);
+            gl.drawArrays(gl.POINTS, from, n);
+            gl.depthMask(true);
+        };
+        drawDots(0, drifts);
         if (shown.clears) {
             // (See-through ones: their far sides, seen through their near, left out)
             set(it.mesh);
@@ -1637,6 +1693,8 @@
             gl.drawArrays(gl.TRIANGLES, scene.solids, shown.clears);
             gl.disable(gl.CULL_FACE);
         }
+        // (On what's drawn see-through: a slime puddle)
+        drawDots(drifts, boils);
         if (scene.lines) {
             set(it.line);
             gl.bindVertexArray(parts.lineShape);

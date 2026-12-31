@@ -517,8 +517,8 @@
         /*  What stops attacker a's damage (with attack) on d: a piece, or a number (a wall's
             or a fixture's DR, against every type alike): type => {armor (after a's
             penetration: not below 0, unless it was), resistance, immunity} (see above). With
-            against (what d is, a number: see toolBonus), a's digging tool's penetration
-            against it (rounded down), and what it multiplies its damage by (the guard's
+            against (what d is, a number: see toolBonus; with a fixture's immunities, by type),
+            a's digging tool's penetration against it (rounded down), and what it multiplies its damage by (the guard's
             scale: see rangeThrough, hitDamage). Against a piece, what flanking it, or its not
             having noticed a, adds to a's damage goes with it (the guard's extra: see
             flankExtra, sneakExtra). */
@@ -527,7 +527,7 @@
                 through = (armor, type) => armor > 0 && a ?
                     Math.max(0, armor - Math.floor(this.penetrationFor(a, attack, type) * bonus.penetration)) : armor;
             if (typeof d === 'number') {
-                const guard = type => ({armor:through(d, type), resistance:0, immunity:0});
+                const guard = type => ({armor:through(d, type), resistance:0, immunity:pkg.Damage.valueOf(against?.immunities, type)});
                 guard.scale = bonus.damage;
                 return guard;
             }

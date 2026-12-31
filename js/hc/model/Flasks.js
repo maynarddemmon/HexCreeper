@@ -189,7 +189,7 @@
                 const {item, holder} = this.consumeTarget(p, id),
                     out = this.takeOut(holder, item, Math.max(1, Math.min(item.count, ml ?? item.count)));
                 this.fx(x, y, i18n('fx-pour', this.itemLabel(out)), '--place-ink', {});
-                this.addToMix(x, y, ground ? out.parts : this.offerAt(x, y, out.parts));
+                this.addToMix(x, y, ground ? out.parts : this.offerAt(x, y, out.parts, p));
                 this.tidyAround(p);
             });
         },

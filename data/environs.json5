@@ -391,6 +391,7 @@
 		"blood_pool":{"blood":400},
 		"oil_pool":{"oil":400},
 		"slime_pool":{"slime":400},
+		"ashen_floor":{"ash":1},
 		"tar_pool":{"tar":200},
 		"lava_pool":{"lava":1000},
 		"acid_pool":{"acid":300},
@@ -585,7 +586,15 @@
 	//     turn (0 if not given): your pieces next to it can drink from it and fill flasks
 	//     from it, and it's drawn as a pool on its top: a font.
 	//   offerings: ["<fluid>", ...]: what it takes in, poured or wrung out onto its cell by
-	//     one of your pieces (not onto the ground), counted on it: an altar's blood.
+	//     one of your pieces, or thrown there in what breaks (not onto the ground), counted on
+	//     it: an altar's blood.
+	//   cleansed: {"by":{"<fluid>":mL}, "into":"<surface mix>"}: with that much of each offered
+	//     on it (they have to be among its offerings), it's gone, and that mix is in its place,
+	//     a pool if it's liquid: the slime puddle, by holy water.
+	//   immunities: {"<damage type or category>":%}: how likely it is to ignore an attack's
+	//     damage of that type ({"ALL":100, "fire":0}: only fire harms it). One with these is
+	//     harmed by what's in the air over it too, as a piece is: a fire's 2 to 6.
+	//   bubbles: true if bubbles swell and pop on it, in its glow's color, or its fillColor, paler.
 	//   shop: {"restock":n, "buys":[categories], "specials":[items]}: it's a shop (a store's counter: see
 	//     js/hc/model/Trade.js), with an inventory: its contents are its stock, new, rolled
 	//     again every n turns. A piece of yours next to it buys what's in it, and sells it
@@ -1762,11 +1771,19 @@
 		"slime_puddle":{
 			"type":"feature",
 			"name":"Slime puddle",
-			"description":"A puddle of thick green slime. Now and then something turns over in it.",
+			"description":"A puddle of thick green slime, faintly alight. Now and then something turns over in it. Steel only stirs it: fire, cold, shock or something holy might do more.",
 			"height":0,
 			"shape":"puddle", "size":0.9,
 			"composition":"slime",
+			"glow":{"color":"#7dff3a", "radius":1.8, "strength":0.35},
+			"bubbles":true,
 			"hp":20,
+			// (Maynard, 12-30: only these harm it, and leave ash; a vial of holy water poured in
+			// makes a common slime pool of it)
+			"immunities":{"ALL":100, "fire":0, "cold":0, "shock":0, "radiant":0},
+			"leaves":"ashen_floor",
+			"offerings":["holy_water"],
+			"cleansed":{"by":{"holy_water":50}, "into":"slime_pool"},
 			"coverage":0,
 			"moveCost":0,
 			"spawner":{

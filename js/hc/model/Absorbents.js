@@ -330,7 +330,7 @@
                 if (flask) {
                     this.addItem(flask, {id:this.nextItemId++, ...out}, true);
                 } else {
-                    this.addToMix(to.x, to.y, to.ground ? out.parts : this.offerAt(to.x, to.y, out.parts));
+                    this.addToMix(to.x, to.y, to.ground ? out.parts : this.offerAt(to.x, to.y, out.parts, p));
                 }
             });
         },

@@ -579,9 +579,9 @@
         },
         
         /*  What wall or fixture t is, for a digging tool's bonus against it (see
-            Combat.toolBonus). */
+            Combat.toolBonus), and a fixture's immunities (see Combat.guardOf). */
         thingAgainst: function(t, solid) {
-            return solid ? {solid:true, material:this.solidOf(t)?.material} : {fixture:true};
+            return solid ? {solid:true, material:this.solidOf(t)?.material} : {fixture:true, immunities:this.fixtureType(t).immunities};
         },
         
         /*  Whether piece p's attack (t.attack: see attackOption) on a solid or a fixture
@@ -738,8 +738,9 @@
             splash past one), and a ring with none giving its share to the one inside it;
             the rest of it on the ground at (x, y). Each piece on the cell or a ring is hit
             by it at once, its kind's splashHit for that ring (% of a roll of each fluid's
-            immersion: see Swimming.splashOn). Returns the cells it splashed: [[x, y]]. */
-        splash: function(x, y, it) {
+            immersion: see Swimming.splashOn). by: the piece that threw it. Returns the cells it
+            splashed: [[x, y]]. */
+        splash: function(x, y, it, by = null) {
             const kind = this.itemKind(it), parts = {};
             for (const c of it.inventory?.items ?? []) {
                 if (this.isLiquid(c)) {
@@ -748,15 +749,16 @@
                     this.addItem(this.groundAt(x, y, true), c, true);
                 }
             }
-            return this.splashLiquid(x, y, parts, kind.splash ?? [100], kind.splashHit ?? [100]);
+            return this.splashLiquid(x, y, parts, kind.splash ?? [100], kind.splashHit ?? [100], null, by);
         },
         
         /*  Liquid of these parts ({fluid:mL}) bursts at (x, y): shares of it (%) on the cell
             and each ring round it, doing hits (% of a roll) at once to those there (see
             splash), and as much of damage (dice by damage type), if given. A flask's, or an
-            attack's of a piece's own (see Traits.js, splash). Returns the cells it splashed:
-            [[x, y]]. */
-        splashLiquid: function(x, y, parts, shareList, hits, damage = null) {
+            attack's of a piece's own (see Traits.js, splash). A fixture there takes in what it
+            does of what's poured on it (see Fixtures.offerAt; by: whose doing it is). Returns
+            the cells it splashed: [[x, y]]. */
+        splashLiquid: function(x, y, parts, shareList, hits, damage = null, by = null) {
             if (!Object.keys(parts).length) return [];
             const shares = [...shareList];
             const rings = this.splashRings(x, y, shares.length);
@@ -768,7 +770,7 @@
             }
             const splashed = rings.flatMap((cells, r) => cells.map(([cx, cy]) => {
                 const share = shares[r] / 100 / cells.length;
-                this.addToMix(cx, cy, Object.fromEntries(Object.entries(parts).map(([f, ml]) => [f, ml * share])));
+                this.addToMix(cx, cy, this.offerAt(cx, cy, Object.fromEntries(Object.entries(parts).map(([f, ml]) => [f, ml * share])), by));
                 return [cx, cy, r];
             }));
             for (const [cx, cy, r] of splashed) {
@@ -873,7 +875,7 @@
                 const chance = this.shatterChance(one, this.hardnessAt(x, y, struck));
                 if (chance > 0 && this.combatRoll() * 100 < chance) {
                     this.fx(x, y, i18n('fx-broken', this.itemLabel(one)), '--miss', {});
-                    this.splash(x, y, one);
+                    this.splash(x, y, one, p);
                     one = null;
                 }
             }

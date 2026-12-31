@@ -219,8 +219,8 @@
         },
         
         /*  Whether piece can break fixture f: it's a piece of yours, f has HP, and its most
-            damage is more than f's DR (its kind's hardness) after its penetration (see
-            Combat.js). Only Attack hits one (see Game.attackAt): a step into one in the way
+            damage is more than f's DR (its kind's hardness) after its penetration, but for the
+            types it's immune to (see Combat.js). Only Attack hits one (see Game.attackAt): a step into one in the way
             doesn't, so chests you only mean to open don't break (see containerStep); but
             for a creature generator, which a step into attacks, as it would an enemy (see
             Movement.boardView: target). */
@@ -228,7 +228,7 @@
             return piece.owner === 'player' && f?.hp != null &&
                 !this.isUnusable(piece, this.equippedIn(piece, 'weapon')) && // (see Items.isUnusable)
                 this.rangeThrough(piece, null, this.guardOf(this.fixtureType(f).hardness, piece, null,
-                    {fixture:true}))[1] > 0;
+                    this.thingAgainst(f, false)))[1] > 0;
         },
         
         /*  An attack on fixture f, as on a wall (see Terrain.damageWall): the attacker's
@@ -240,8 +240,12 @@
             its destroyXp, by the skill it struck with (as a kill's: see Skills.settleXp), and
             the log says so. */
         damageFixture: function(f, attacker, attack = null, crit = false) {
-            const dmg = this.hitDamage(attacker, attack, crit,
-                this.guardOf(this.fixtureType(f).hardness, attacker, attack, {fixture:true})).total;
+            const {total:dmg, parts} = this.hitDamage(attacker, attack, crit,
+                this.guardOf(this.fixtureType(f).hardness, attacker, attack, this.thingAgainst(f, false)));
+            // (Not for a flask of something, which may yet do what it does: see Attacks.splash)
+            if (!dmg && parts.some(p => p.immune) && !(attack?.item && this.liquidIn(attack.item))) {
+                this.fx(f.x, f.y, i18n('fx-immune'), '--miss', {});
+            }
             if (this.fixtureType(f).spawner && attacker?.owner === 'player') {
                 f.hitBy = attacker.id;
                 f.hitAt = this.turn;
@@ -276,11 +280,7 @@
                     broken = true;
                     if (kind.spawner && attacker?.owner === 'player') {
                         this.logCombat({kind:'generator-broken', a:this.whoOf(attacker), what:kind.name});
-                        // (Nothing for a spent one: Maynard, 12-28)
-                        if (kind.spawner.destroyXp > 0 && !this.isSpent(f)) {
-                            this.earnXp(attacker, this.attackSkill(attacker, attack),
-                                Math.round(kind.spawner.destroyXp * pkg.XP_UNIT));
-                        }
+                        this._generatorXp(f, attacker, this.attackSkill(attacker, attack));
                     }
                     if (kind.discharge && kind.discharge.fuse !== null) this.burstFixture(f, true);
                 }
@@ -288,12 +288,19 @@
             return broken;
         },
         
+        /** @private Creature generator f's destroyXp goes to by, the piece of yours that put an
+            end to it, with that skill (or none, null). Nothing for a spent one (Maynard, 12-28). */
+        _generatorXp: function(f, by, skill) {
+            const {spawner} = this.fixtureType(f);
+            if (spawner?.destroyXp > 0 && !this.isSpent(f)) this.earnXp(by, skill, Math.round(spawner.destroyXp * pkg.XP_UNIT));
+        },
+        
         /*  Fixture f is gone (broken, used up, or its countdown has run out): it leaves the
-            surface mix its kind leaves (if there is one) under it, and the fixture into names (if
+            surface mix leaves (its kind's, if not given; null, none) under it, and the fixture into names (if
             there is one: its kind's destroyInto, if not given; for one that's decayed, its
             decay's) in its place, revealed if f was. What was in it falls on the ground
             there. */
-        removeFixture: function(f, into = this.fixtureType(f).destroyInto) {
+        removeFixture: function(f, into = this.fixtureType(f).destroyInto, leaves = this.fixtureType(f).leaves) {
             const kind = this.fixtureType(f),
                 k = this.key(f.x, f.y),
                 // (Whether what's on a ramp was in sight before it went: its fall's told even
@@ -307,7 +314,7 @@
             for (const it of f.inventory?.items ?? []) {
                 this.addItem(this.groundAt(f.x, f.y, true), it, true);
             }
-            if (pkg.surfaceMix(kind.leaves)) this.putSurface(f.x, f.y, kind.leaves);
+            if (pkg.surfaceMix(leaves)) this.putSurface(f.x, f.y, leaves);
             if (pkg.fixtures.get(into)) {
                 const g = this.makeFixture(f.x, f.y, into, this.rngFor('rolls', k, 'into', this.turn));
                 if (f.revealedAt != null) g.revealedAt = this.turn;
@@ -764,7 +771,7 @@
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -775,8 +782,9 @@
                     if (kind.forHire) boards.push(f);
                     if (kind.keeper) keepers.push(f);
                     if (kind.spring || kind.drain) works.push(f);
+                    if (kind.immunities && f.hp != null) frail.push(f); // (see Gases.gasFixtures)
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail};
             }
             return m._toTick;
         },
@@ -842,12 +850,13 @@
             return Parts.split(f.liquid ?? {}, all > 0 ? Math.min(1, ml / all) : 0);
         },
         
-        /*  What of parts ({fluid:mL}), poured out or wrung out onto cell (x, y) by one of
-            your pieces, lies there (see Flasks.playerPour, Absorbents.playerWring): all of
-            it but what a fixture there takes in (see offerings), into its offered
-            ({fluid:mL}), told with a word; an altar sanctified by it, once what it's had is
-            enough (see portal), said so too. parts isn't changed. */
-        offerAt: function(x, y, parts) {
+        /*  What of parts ({fluid:mL}), poured out or wrung out onto cell (x, y), or splashed
+            there, by piece by, lies there (see Flasks.playerPour, Absorbents.playerWring,
+            Attacks.splashLiquid): all of it but what a fixture there takes in (see offerings),
+            into its offered ({fluid:mL}), told with a word; an altar sanctified by it, once
+            what it's had is enough (see portal), said so too, or what it cleanses, cleansed
+            (see cleanse). parts isn't changed. */
+        offerAt: function(x, y, parts, by = null) {
             const f = this.gameMap.fixtures.get(this.key(x, y)),
                 takes = f ? this.fixtureType(f).offerings : null,
                 rest = {...parts},
@@ -865,9 +874,10 @@
                 this.fx(x, y, i18n('fx-offered', this.fixtureType(f).name,
                     this.itemLabel({kind:pkg.liquids.LIQUID, parts:taken, count:ml})), '--place-ink', {});
                 // (Enough, an altar's sanctified: Maynard, 12-20, see Prayer.js)
-                const portal = this.fixtureType(f).portal;
-                if (portal && !f.state?.sanctified &&
-                    Object.entries(portal.sanctify).every(([fluid, need]) => (f.offered[fluid] ?? 0) >= need)) {
+                const {portal, cleansed} = this.fixtureType(f),
+                    enough = needs => Object.entries(needs).every(([fluid, need]) => (f.offered[fluid] ?? 0) >= need);
+                if (cleansed && enough(cleansed.by)) this.cleanse(f, by);
+                if (portal && !f.state?.sanctified && enough(portal.sanctify)) {
                     this.rememberFixture(f.x, f.y);
                     f.state = {...f.state, sanctified:true};
                     this.world.changed(); // (it glows its god's color now)
@@ -876,6 +886,30 @@
                 }
             }
             return rest;
+        },
+        
+        /*  Fixture f, with enough on it of what cleanses it (see cleansed), is gone, and what it
+            becomes is in its place: a liquid as deep in the ground as a pool is (its level that
+            of the lowest ground beside it, a hole apart, so it stays). A creature generator's
+            destroyXp is by's, if that's a piece of yours. */
+        cleanse: function(f, by = null) {
+            const kind = this.fixtureType(f), {x, y} = f, mix = pkg.surfaceMix(kind.cleansed.into) ?? {},
+                deep = Math.round(Object.entries(mix).reduce((ml, [part, n]) => ml + (pkg.items.get(part)?.loose ? 0 : n), 0) /
+                    (pkg.TERRAIN_CELL_AREA * 1000000) * TERRAIN_STEPS_PER_METER);
+            this.removeFixture(f, null, null);
+            if (deep > 0) {
+                const top = this.terrainAt(x, y)?.top ?? 0,
+                    beside = this.neighbors(x, y).filter(([nx, ny]) => !this.isWall(nx, ny)).map(([nx, ny]) => this.terrainAt(nx, ny)?.top ?? 0),
+                    level = Math.min(top, ...beside.filter(n => n >= top - deep));
+                this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {
+                    ...this.terrainAt(x, y), top:Math.max(this.gameMap.frame().bottom + 1, level - deep)
+                }));
+            }
+            this.addToMix(x, y, mix);
+            this.world.changed();
+            this.fx(x, y, '', '--heal', {burst:true});
+            this.logCombat({kind:'cleansed', a:by ? this.whoOf(by) : null, what:kind.name});
+            if (by?.owner === 'player') this._generatorXp(f, by, null);
         },
         
         /*  Turns left before a countdown fixture is gone, or null. */

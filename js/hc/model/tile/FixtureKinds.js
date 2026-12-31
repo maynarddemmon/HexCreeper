@@ -106,6 +106,12 @@
       (see GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
       One with a discharge (below) that's spent is dark, its light coming back as it's nearer
       ready.
+    - bubbles: true if bubbles swell and pop on it (Maynard, 12-30: a slime puddle; see
+      RenderGL.layBoils), in its glow's color, or its fillColor, paler.
+    - immunities: {damage type or category:%}, as a species' (see Damage.js): how likely it is
+      to ignore an attack's damage of each type (Maynard, 12-30: a slime puddle, all but fire,
+      cold, shock and radiant). One with these, and hp, is harmed by what's in the air over it
+      too (see Gases.gasFixtures).
     - discharge: what it does to what comes near it (Maynard, 12-23: the Crystal Caverns'
       crystals), {damage, within, range, by, accuracy, cooldown, pours, fuse, color}: see
       Discharges.js. It needs a state "spent" (false), or with a fuse, "lit" and hp.
@@ -167,7 +173,11 @@
     - offerings: [fluid ids]: what it takes in, poured out or wrung out onto its cell by
       one of your pieces (an altar, blood: Maynard, 12-12): each of those fluids goes into
       it (its offered, {fluid:mL}, saved), not onto the ground, where the rest of what's
-      poured lies (see offerAt).
+      poured lies (see offerAt). What's thrown there in a flask that breaks goes in too.
+    - cleansed: {"by":{fluid:mL}, "into"}: with that much of each fluid offered on it (they have
+      to be among its offerings), it's gone, and the surface mix into is where it was, in a
+      basin if it's liquid (Maynard, 12-30: a slime puddle, 50 mL of holy water, a slime pool;
+      see offerAt, cleanse).
     - portal: {"turns":[min, max], "sanctify":{fluid:mL}}: it's an altar (Maynard, 12-20:
       see Prayer.js), which praying to its god opens onto another (its to), for a while:
       turns rolled each time. It needs a state "sanctified" and "open" (both true or false).
@@ -393,6 +403,11 @@
         parseOfferings = v => v === undefined ? null :
             Array.isArray(v) && v.length && v.every(id => typeof id === 'string' && !!id) ? [...new Set(v)] : undefined,
         
+        // (What cleanses it: see above)
+        parseCleansed = v => v === undefined ? null :
+            pkg.isObj(v?.by) && Object.keys(v.by).length && Object.values(v.by).every(ml => Number.isFinite(ml) && ml > 0) &&
+            typeof v.into === 'string' && !!v.into ? {by:{...v.by}, into:v.into} : undefined,
+        
         // (An altar's portal: see above)
         parsePortal = v => v === undefined ? null :
             parseSpan(v?.turns) && v.turns[0] >= 1 && pkg.isObj(v.sanctify) && Object.keys(v.sanctify).length &&
@@ -516,6 +531,9 @@
                     signs:e.signs === undefined ? null : pkg.signs.parse(e.signs) ?? undefined,
                     holds:parseHolds(e.holds),
                     offerings:parseOfferings(e.offerings),
+                    cleansed:parseCleansed(e.cleansed),
+                    immunities:e.immunities ?? null,
+                    bubbles:e.bubbles ?? false,
                     portal:parsePortal(e.portal),
                     workshop:e.workshop === undefined ? null :
                         Array.isArray(e.workshop) && e.workshop.every(s => typeof s === 'string' && !!s) ? [...e.workshop] : undefined,
@@ -596,6 +614,12 @@
                         '), height (meters), color}, or []'],
                     ['holds', own.holds !== undefined, 'should be {fluid, capacity (above 0), refill (at least 0)}'],
                     ['offerings', own.offerings !== undefined, 'should be a list of fluids (item ids)'],
+                    ['cleansed', own.cleansed !== undefined, 'should be {by:{fluid:mL}, into (a surface mix)}'],
+                    ['cleansed', !own.cleansed || Object.keys(own.cleansed.by).every(id => own.offerings?.includes(id)),
+                        'should be by fluids among its offerings'],
+                    ['immunities', own.immunities === null || pkg.Damage.isMap(own.immunities, optPercent),
+                        'should be {damage type:% (0 to 100)}'],
+                    ['bubbles', typeof own.bubbles === 'boolean', 'should be true or false'],
                     ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
                     ['portal', !own.portal || !state || (typeof state.sanctified === 'boolean' && typeof state.open === 'boolean'),
                         'needs a state "sanctified" and "open" (true or false)'],
