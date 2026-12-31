@@ -424,7 +424,10 @@
             if (!who) return null;
             const state = this._talkOf(who.id), from = state.transcript.length;
             state.talks++;
-            const {to, notes} = who.nodes.has(state.node) ? this._talkAuto(who, state, p, who.interrupts) : {to:who.start, notes:[]};
+            // (The first time, where they start: or where an interrupt leads, if one holds)
+            const scope = this._talkScope(who, state, p), first = who.interrupts.find(e => e.when(scope)),
+                {to, notes} = who.nodes.has(state.node) ? this._talkAuto(who, state, p, who.interrupts) :
+                    first ? {to:first.to, notes:this._talkDo(who, state, p, first, scope)} : {to:who.start, notes:[]};
             this._talkReach(who, state, p, to, notes);
             this.settleQuests();
             return this.talkView(p, q, from);

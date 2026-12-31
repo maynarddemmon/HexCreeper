@@ -48,20 +48,23 @@
 		"nothing":{
 			"says":"No. Not a thing. I looked. To see if you were breathing, I mean, and you were. I told Zem the same. Why, do you remember something?",
 			"exits":[
+				{"say":"Yes. I do.", "shown":"pc.core && quests.find_shard.active && !been('caught')", "to":"caught"},
 				{"say":"No. None of it.", "to":"forgotten"}
 			]
 		},
 		"forgotten":{
 			"says":"None of it? Well. That’s hard, that is. But if it does come back to you, what you had on you, say, you’ll tell me first, won’t you? No need to go bothering Zem.",
 			"exits":[
+				{"say":"It has come back to me.", "shown":"pc.core && quests.find_shard.active && !been('caught')", "to":"caught"},
 				{"say":"You said I had nothing on me.", "to":"denies"},
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
 				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
 			]
 		},
 		"denies":{
-			"says":"You hadn’t. That’s what I’m saying. If it comes back to you that you had nothing, I’d like to be the first to hear it.",
+			"says":"You hadn’t. That’s what I’m saying. But if it comes back to you that you had something, I’d like to be the first to hear it.",
 			"exits":[
+				{"say":"It has come back to me.", "shown":"pc.core && quests.find_shard.active && !been('caught')", "to":"caught"},
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
 				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
 			]

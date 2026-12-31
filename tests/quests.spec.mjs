@@ -449,10 +449,28 @@ test.describe('the game\'s own quests', () => {
             g.piecesMoved();
             g.setGold(100);
             g.combatRoll = () => how === 'ask' ? 0 : 0.999;
-            // (Talked to before, and left wherever)
-            g.playerTalk(c, tibb);
-            sayTo('tibb', 'terms');
-            out.before = ways('tibb').includes('owns_up');
+            // (Talked to before, and left wherever; but dead, never: found on him all the same)
+            if (how !== 'dead') {
+                g.playerTalk(c, tibb);
+                sayTo('tibb', 'terms');
+            }
+            out.before = how !== 'dead' && ways('tibb').includes('owns_up');
+            if (how === 'dead') {
+                // (Never talked to till it's remembered: he owns up at once. And asked about finding
+                // you with it remembered, you can say so)
+                g._reachQuest('find_shard', g.questScope());
+                g.playerTalk(c, tibb);
+                out.first = g.talks.tibb.node;
+                g.talks.tibb = {...g.talks.tibb, node:'meet', been:{}};
+                for (const way of ['found', 'nothing']) sayTo('tibb', way);
+                out.asked = [ways('tibb'), g.talks.tibb.transcript.length > 0];
+                sayTo('tibb', 'forgotten');
+                sayTo('tibb', 'denies');
+                out.denied = ways('tibb');
+                sayTo('tibb', 'caught');
+                out.said = g.talks.tibb.node;
+                g.talks.tibb.node = 'terms';
+            }
             if (how === 'yours' || how === 'dead') {
                 g.raiseLevel(c, 7);
                 g.setGold(9000);
@@ -487,7 +505,7 @@ test.describe('the game\'s own quests', () => {
             {how:'ask', before:false, caught:'caught', ways:['influence', 'returned'], paid:0, ...got},
             {how:'pay', before:false, caught:'caught', ways:['influence', 'returned'], refused:['price', 0], paid:40, ...got},
             {how:'yours', before:false, caught:'caught', ways:['returned'], paid:0, ...got},
-            {how:'dead', before:false, ...got}
+            {how:'dead', before:false, first:'caught', asked:[['caught', 'forgotten'], true], denied:['caught', 'terms'], said:'caught', ...got}
         ]);
     });
     
