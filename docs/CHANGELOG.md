@@ -2,6 +2,11 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2026-12-31
+
+- **Things can be put into a hole** (Maynard, 12-31: "to 'put' something into a chasm to get rid of it"), a chasm, or lava, on the hex next to you: they're gone for good, so it waits for Do it.
+- **Draw blood…** (Maynard, 12-31: "to cut yourself with a blade so you can get some blood"), on the card of any weapon with an edge or a point: a vial's worth at least, into a flask, over an altar, or onto the ground, for the HP it takes. Zem's quest says so.
+
 ## 2026-12-30
 
 - **Swimming puts out a lantern, as it did a torch** (Maynard, 12-30), and both at once, in the first deep hex, not as the turn ends; nor can either be lit till you're out. A lantern lying in water that would put out a fire goes out too.

@@ -40,7 +40,9 @@
             its ground too with nothing on it, if it's open (kept once something's put
             there: see _move); but what floats there, in reach, can be got at (afloat, those
             items: see Swimming.lyingInReach, inTop); as on the ground under one swimming far
-            over it (deep: what's sunk there it can only take, see Swimming.diveItem). */
+            over it (deep: what's sunk there it can only take, see Swimming.diveItem). With
+            empty, a hole next to it too (Maynard, 12-31), with hole: what's put there is
+            gone (see _move). */
         reachHolders: function(p, {empty = false} = {}) {
             const out = [
                 {ref:'piece', holder:p, open:true, dir:-1},
@@ -65,10 +67,13 @@
                 }
             }
             // What's on the ground next to it
-            for (const {x, y, at} of around) {
+            for (const {x, y, dir, at} of around) {
                 const g = at ? this.groundAt(x, y) : null;
                 const bare = !g?.inventory.items.length && !at?.down;
-                if (at && (g?.inventory.items.length || ((at.down || empty) && this.isOpen(x, y)))) {
+                // (However high it's taken to be: that means nothing for a hole)
+                if (this.isBottomless(x, y) && !this.fixtureBlocks(x, y)) {
+                    if (empty) out.push({ref:'near:' + x + ',' + y, holder:{x, y, inventory:{items:[]}}, open:true, dir, hole:true, empty:true});
+                } else if (at && (g?.inventory.items.length || ((at.down || empty) && this.isOpen(x, y)))) {
                     const holder = g ?? {x, y, inventory:{items:[]}};
                     const afloat = at.down ? this.lyingInReach(p, x, y, holder.inventory.items) : [];
                     out.push({ref:'near:' + x + ',' + y, holder, open:true, ...at, ...bare ? {empty:true} : {}, ...afloat.length ? {afloat} : {}});
@@ -264,16 +269,27 @@
             return taken;
         },
         
+        /*  What the hole at (x, y) is called, in a sentence: "chasm", "lava". */
+        holeName:function(x, y) {return this.surfaceOf(this.terrainAt(x, y))?.name?.toLowerCase() ?? '';},
+        
         /** @private Piece p moves item id into the holder ref names, as much as fits (or no
             more than count, if given: moveProblem has said it can; what it costs is spent by
             its caller). Returns what it moved, in words (see itemLabel). */
         _move: function(p, id, ref, count = Infinity) {
             const found = this._toMove(p, id, ref), {item} = found, carried = !!this._carrierOf(p, ref),
                 at = ref === 'ground' ? p : String(ref).startsWith('near:') ? this.reachHolder(p, ref) : null,
+                hole = !!at && at !== p && this.isBottomless(at.x, at.y),
                 // (The ground, kept: one next to it with nothing on it isn't yet, see reachHolders)
-                to = at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), item),
+                to = hole ? at : at ? this.groundAt(at.x, at.y, true) : this.partFor(this.reachHolder(p, ref), item),
                 n = Math.max(1, Math.min(this.fitCount(to, item), this.carrierRoom(p, found, ref), count)),
                 label = this.itemLabel(item, n), moved = this._takeFound(found, n, carried, p);
+            // (Into a hole, it's lost, as what's thrown there is: see Attacks.js)
+            if (hole) {
+                this.fx(at.x, at.y, i18n('fx-lost', label), '--miss', {});
+                this.logCombat({kind:'put-in', a:this.whoOf(p), what:label, hole:this.holeName(at.x, at.y)});
+                this.tidyAround(p);
+                return label;
+            }
             // (Left where none of your pieces carries it, it isn't auto-collected; taken by
             // one, it can be again: see Collect.js)
             if (carried) {

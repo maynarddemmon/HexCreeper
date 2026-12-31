@@ -178,6 +178,9 @@
                 case 'torch-out':
                 case 'torch-doused':
                 case 'torch-airless': text = i18n('log-' + e.kind, a, e.what); break;
+                // (Into a hole, for good: see Reach._move; its own blood: see Bodies.playerCut)
+                case 'put-in': text = i18n('log-put-in', a, e.what, e.hole); break;
+                case 'cut-self': text = i18n('log-cut-self', a, e.what, e.hp, e.blood); break;
                 case 'leap': text = i18n('log-leap', a); break;
                 case 'jump-down': text = i18n('log-jump-down', a, formatHeight(e.height), e.hp); break;
                 // (A slip, falling prone: see Prone.slipStep)

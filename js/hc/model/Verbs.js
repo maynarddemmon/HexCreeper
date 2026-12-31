@@ -41,6 +41,8 @@
             // (A cell's fire, or lava, only a torch is lit at: see _paired)
             light:{src:['lighter', 'flame', 'cell'], tgt:['torch', 'cell', 'fixture']},
             snuff:{src:['flame', 'lying-flame'], tgt:null},
+            // (Itself, for its blood: Maynard, 12-31, see Bodies.cutProblem)
+            cut:{src:['blade'], tgt:['flask', 'cell', 'fixture']},
             // (See Cooking.js)
             cook:{src:['food'], tgt:['cell']},
             // (See Recipes.js: over the fire next to the piece)
@@ -49,7 +51,7 @@
         
         // Why it can't, when no other end would do: which of the reasons says most (the
         // first there is of these, else the first given)
-        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'nofire', 'steep-more', 'steep-little', 'steep-burns', 'ap', 'hands', 'airless', 'torch-water', 'alight', 'here'];
+        TELLING = ['over', 'player', 'missing', 'cut-bloodless', 'cut-weak', 'empty', 'wrung', 'full', 'worn-tool', 'nofire', 'steep-more', 'steep-little', 'steep-burns', 'ap', 'hands', 'airless', 'torch-water', 'alight', 'here'];
     
     pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y, useKey:(x, y) => USE + x + ',' + y};
     
@@ -65,7 +67,7 @@
             {key, kind ('flask', 'absorbent', 'food', 'liquid', 'cell', 'fixture'), item (an
             item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. And 'lighter',
             'torch', 'flame', and 'lying-flame', a burning torch on the ground its hands reach,
-            which can only be put out (Maynard, 12-30). */
+            which can only be put out (Maynard, 12-30). And 'blade' (see Bodies.isBlade). */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
@@ -76,7 +78,8 @@
             }
             this.eachItem(p, item => {
                 const {lighter, lights, lit} = this.itemKind(item),
-                    kind = this.absorbsOf(item) ? 'absorbent' : lighter ? 'lighter' : lights ? 'torch' : lit ? 'flame' : this.isHerbFor(p, item) ? 'herb' : null;
+                    kind = this.absorbsOf(item) ? 'absorbent' : lighter ? 'lighter' : lights ? 'torch' : lit ? 'flame' : this.isHerbFor(p, item) ? 'herb' :
+                        this.isBlade(item) ? 'blade' : null;
                 if (kind) out.push({key:ITEM + item.id, kind, item});
             });
             // (What can be eaten, wherever it can get at it, as Eat's always been: not a
@@ -121,6 +124,10 @@
             if (fits && verb === 'light' && !thing.item) {
                 return this.inReach(p, thing.x, thing.y) && (role === 'src' ? this.isFlameAt(thing.x, thing.y) && this.hasTorch(p) :
                     this.canStrike(p) && !!this.lightable(thing.x, thing.y, this._litPart(thing)));
+            }
+            // (Its blood onto its own ground, or what takes offerings, an altar)
+            if (fits && verb === 'cut' && role === 'tgt' && !thing.item) {
+                return thing.kind === 'cell' ? thing.x === p.x && thing.y === p.y : !!this.fixtureType(thing.fixture).offerings;
             }
             // (What a recipe of its own steeps, and in what: see Recipes.js)
             if (fits && verb === 'steep') return role === 'src' ? this.isHerbFor(p, thing.item) : this.isSteepable(p, thing.item);
@@ -239,6 +246,15 @@
                 rule = {
                     problem:() => g.steepProblem(p, s.item.id, t.item.id), cost:() => g.actionCost(p),
                     liquid:() => null, most:() => 0, run:() => g.playerSteep(p, s.item.id, t.item.id)
+                };
+            } else if (verb === 'cut' && t) {
+                rule = {
+                    problem:() => g.cutProblem(p, s.item, t), cost:() => g.actionCost(p), liquid:() => g.cutOf(p)?.liquid ?? null,
+                    most:() => {
+                        const liquid = g.cutOf(p)?.liquid;
+                        return !liquid ? 0 : t.item ? Math.min(liquid.count, g.fitCount(t.item, liquid)) : liquid.count;
+                    },
+                    run:() => g.playerCut(p, s.item, t)
                 };
             } else if (verb === 'snuff' && !t) {
                 rule = {

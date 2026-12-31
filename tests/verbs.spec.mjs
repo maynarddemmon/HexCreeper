@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, pick, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, T, pick, putTerrain, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
 
 // Verbs (Maynard, 12-19: see Verbs.js): what's done with one thing to another, begun from
 // either end; and the Inventory's sentence and Action column for them (see Ragdoll.js,
@@ -650,6 +650,81 @@ test('a hex or a box lit for what\'s being done, clicked, is chosen for it (Mayn
     // Nothing being done, a hex is only looked at
     await hexBtn(page, 1).click();
     await expect(page.locator('.hc-rag-lrow.use.sel[data-side="b"]')).toHaveText('Altar of Charthex (east) · defiled');
+});
+
+test('into a hole next to it: Put waits, saying it\'ll be gone, and it is (Maynard, 12-31); only what\'s in reach', async ({page}) => {
+    // (Its own ground well below the map's base, as the town's houses are)
+    await putTerrain(page, 1, 0, 'hole', 'chasm');
+    await putTerrain(page, 0, 0, 'ground', null, {top:-20});
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore(), it = g.makeItem('dagger');
+        g.stow(p, it, {force:true});
+        p.ap = 100000;
+        return it.id;
+    });
+    const r = await page.evaluate(id => {
+        const g = hc.app.game, p = g.getPlayerCore();
+        return [g.isHole(p.x + 1, p.y), g.reachHolders(p).some(t => t.hole), g.transferProblem(p, id, `near:${p.x + 1},${p.y}`), g.transferProblem(p, id, `near:${p.x + 2},${p.y}`)];
+    }, id);
+    expect(r).toEqual([true, false, '', 'nowhere']);
+    await page.keyboard.press('i');
+    await pick(page, id);
+    await verbBtn(page, 'put').click();
+    await hexBtn(page, 1).click();
+    await expect(said(page)).toContainText(/into the chasm .*east of you/);
+    await expect(said(page)).toContainText('gone for good');
+    const has = () => page.evaluate(id => !!hc.app.game.findItem(hc.app.game.getPlayerCore(), id), id);
+    expect(await has()).toBe(true);
+    await page.locator('[data-say="do"]').click();
+    await expect.poll(has).toBe(false);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore();
+        return [!!g.groundAt(p.x + 1, p.y), g.combatLog.at(-1).kind, g.combatLog.at(-1).hole];
+    })).toEqual([false, 'put-in', 'chasm']);
+});
+
+test('Draw blood… with a blade (Maynard, 12-31): into a flask, the rest on the ground, or onto its own ground; for HP, never the last of it; not till Do it', async ({page}) => {
+    const ids = await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore(), [blade, club, vial] = ['dagger', 'club', 'vial'].map(k => g.makeItem(k));
+        for (const it of [blade, club, vial]) g.stow(p, it, {force:true});
+        g.gameMap.rules.bloodLoss = 'hp / maxHp * blood * 0.4';
+        g.fixMaxHp(p, 15);
+        p.ap = 100000;
+        return {blade:blade.id, club:club.id, vial:vial.id};
+    });
+    const state = () => page.evaluate(({vial}) => {
+        const g = hc.app.game, p = g.getPlayerCore(), {hp} = p.vitals;
+        return {hp:(hp.effectiveMax - hp.value) / hc.VITAL_UNIT, vial:Math.round(g.liquidIn(g.findItem(p, vial).item)?.parts.blood ?? 0),
+            ground:(g.mixAt(p.x, p.y)?.blood ?? 0) > 0, wounds:p.wounds.map(w => [w.type, w.amount])};
+    }, ids);
+    await page.keyboard.press('i');
+    await pick(page, ids.club);
+    await expect(verbBtn(page, 'cut')).toHaveCount(0);
+    await pick(page, ids.blade);
+    await verbBtn(page, 'cut').click();
+    await endBtn(page, ids.vial).click();
+    await expect(said(page)).toContainText('It takes 1 HP.');
+    expect((await state()).hp).toBe(0);
+    await page.locator('[data-say="do"]').click();
+    await expect.poll(state).toEqual({hp:1, vial:50, ground:true, wounds:[['slashing', 1]]});
+    // Over an altar
+    await byAltar(page);
+    expect(await page.evaluate(({blade}) => {
+        const g = hc.app.game, p = g.getPlayerCore(), {itemKey, useKey} = hc.verbs;
+        p.inventory.items.push(g.makeItem('dagger'));
+        p.ap = 100000;
+        const it = g.findItem(p, blade)?.item ?? p.inventory.items.at(-1), f = g.fixtureAt(1, 0);
+        return [g.playerVerb(p, 'cut', itemKey(it.id), useKey(1, 0)), Math.round(f.offered.blood) >= 50, f.state.sanctified];
+    }, ids)).toEqual([true, true, true]);
+    ids.blade = await page.evaluate(() => hc.app.game.getPlayerCore().inventory.items.find(it => it.kind === 'dagger').id);
+    // (With the last of its HP, no)
+    expect(await page.evaluate(({blade}) => {
+        const g = hc.app.game, p = g.getPlayerCore(), {itemKey, cellKey} = hc.verbs,
+            cut = (x, y) => g.verbProblem(p, 'cut', itemKey(blade), cellKey(x, y)),
+            out = [cut(p.x, p.y), cut(p.x + 1, p.y)];
+        p.vitals.hp.value = hc.VITAL_UNIT;
+        return [...out, cut(p.x, p.y)];
+    }, ids)).toEqual(['', 'nowhere', 'cut-weak']);
 });
 
 test('a font and the ground under it are each a row: drunk from and filled from, poured onto, its own (Maynard, 12-22: its ground couldn\'t be selected)', async ({page}) => {

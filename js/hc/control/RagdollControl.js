@@ -30,7 +30,7 @@
             herb:[['steep', 'src']],
             // (Maynard, 12-23: see Lighting.js)
             lighter:[['light', 'src']], torch:[['light', 'tgt']], flame:[['light', 'src'], ['snuff', 'src']],
-            'lying-flame':[['snuff', 'src']],
+            'lying-flame':[['snuff', 'src']], blade:[['cut', 'src']],
             liquid:[['drink', 'src']]
         },
         
@@ -208,6 +208,7 @@
                     const h = hexOf(key), where = h ? ofYou(h.dir) : '',
                         lit = verb === 'cook' ? i18n('say-fire') : verb === 'light' ? role === 'src' ? i18n('say-fire') : litName(key) : null;
                     if (lit) return i18n('say-the', lit, where);
+                    if (h?.hole && key.startsWith('cell:') && role === 'tgt') return i18n('say-the', h.hole, where);
                     return role === 'src' || key.startsWith('use:') ? i18n('say-the', cellName(key), where) : i18n('say-ground', where);
                 }
                 const info = snap?.items.get(+key.slice(5));
@@ -389,7 +390,7 @@
                     if (!(h.reach || things.some(t => t.key === useKey(h.x, h.y))) || !things.some(t => t.key === key)) continue;
                     const at = game.reachesLiquid(p, h.x, h.y) ? game.fluidAt(h.x, h.y, game.hasAbsorbent(p) ? 'soak' : 'drink', true) : null,
                         ref = h.dir < 0 ? 'ground' : 'near:' + h.x + ',' + h.y,
-                        label = at ? at.name : i18n('inv-ground-name');
+                        label = at ? at.name : h.hole ? cap(h.hole) : i18n('inv-ground-name');
                     snap.cells.set(h.dir, {
                         key, dir:h.dir, label, title:h.dir < 0 ? i18n('inv-fixture-here', label) : i18n('inv-fixture-near', label, h.label),
                         liquid:at ? game.liquidName(game.liquidOfShares(at.shares, 1)) : null,
@@ -433,7 +434,8 @@
             /*  The seven hexes, p's own cell first, then round it (see DIRS): each {dir, x,
                 y, label, short (its label, for the hex itself: '' for p's own), ground (its
                 ground's ref, if things can go there), down (too far below to get at what's
-                there: only to put things), party (the ref of the piece of yours there, if
+                there: only to put things), hole (its name, if it's one: what's put there is
+                gone, Maynard, 12-31), party (the ref of the piece of yours there, if
                 there is one: Maynard, 12-26, what's put on its hex is given to it, not put on
                 the ground under it), wall (a wall, nothing there to get at: Maynard,
                 12-16, a building's too, ground too high to climb onto), blocked (what's in
@@ -463,11 +465,12 @@
                         inWay = !!f && game.fixtureBlocks(x, y),
                         // (A font there: Maynard, 12-16, its cell a wall till then)
                         font = game.holdsAt(x, y) && game.inReach(p, x, y);
+                    const hole = ground?.hole ? game.holeName(x, y) : null;
                     // (Somewhere to put things with nothing there yet: a section of its own)
                     if (ground && !holders.has(groundRef)) {
                         holders.set(groundRef, {
-                            ref:groundRef, title:dir < 0 ? i18n('inv-ground') : i18n('inv-fixture-near', i18n('inv-ground'), label),
-                            items:[], open:true, totals:null, note:ground.down ? 'inv-below' : null, place:true
+                            ref:groundRef, title:dir < 0 ? i18n('inv-ground') : i18n('inv-fixture-near', hole ? cap(hole) : i18n('inv-ground'), label),
+                            items:[], open:true, totals:null, note:hole ? 'inv-hole' : ground.down ? 'inv-below' : null, place:true
                         });
                     }
                     // (Named for what's there to drink: "Bloodstain (south-west)")
@@ -477,7 +480,7 @@
                     const reach = here.length > 0 || !!spring || font;
                     return {
                         dir, x, y, label, short:dir < 0 ? '' : i18n('rag-dir-' + dir),
-                        ground:ground ? groundRef : null, down:!!ground?.down, party:refs.includes(party?.ref) ? party.ref : null,
+                        ground:ground ? groundRef : null, down:!!ground?.down, hole, party:refs.includes(party?.ref) ? party.ref : null,
                         wall:!reach && !inWay && (game.isWallRecord(game.terrainAt(x, y)) ||
                             (game.isOpen(x, y) && game.climbBarred(p, p.x, p.y, x, y))),
                         blocked:!reach && inWay ? game.fixtureType(f).name : null,
@@ -557,6 +560,9 @@
             
             // ---- Where things go ----
             
+            /*  The name of the hole whose ground is ref, if it's one, or null. */
+            holeAt = ref => snap.hexes.find(h => h.ground === ref)?.hole ?? null,
+            
             /*  Where the holder ref names is, in words, as somewhere to put something: "in
                 the backpack", "on the ground here", "on the ground (east)" (not a piece of
                 yours: see moveTo). */
@@ -564,7 +570,7 @@
                 const holder = snap.holders.get(ref);
                 return typeof ref === 'number' ? i18n('rag-place-in', snap.items.get(ref)?.name ?? '') :
                     ref === 'ground' ? i18n('rag-place-here') :
-                    ref.startsWith('near:') ? i18n('rag-place-ground', snap.hexes.find(h => h.ground === ref)?.label ?? '') :
+                    ref.startsWith('near:') ? i18n(holeAt(ref) ? 'rag-place-hole' : 'rag-place-ground', snap.hexes.find(h => h.ground === ref)?.label ?? '', holeAt(ref)) :
                     i18n('rag-place-in', (holder?.title ?? '').replace(/^./, c => c.toLowerCase()));
             },
             
@@ -599,7 +605,7 @@
                         run:n => game.playerTransfer(p, id, ref, n), action:'transfer', how:to === null ? 'put' : 'give'
                     };
                 }
-                return {notes:[], ref, ...plan};
+                return {notes:holeAt(ref) ? [i18n('rag-note-hole')] : [], ref, ...plan};
             },
             
             /*  What equipping the thing info is into the slot ref (see
@@ -790,6 +796,8 @@
                 // (A box with a container in it, filled: into that)
                 return kind === 'slot' && typeof plan?.ref === 'number' ? i18n('say-into-it', phrase('item:' + plan.ref, 'tgt')) :
                     kind === 'slot' ? i18n('say-your', game.slotLabel({kind:'', at:[v]})) :
+                    kind === 'hex' && snap.hexes.find(h => h.dir === +v)?.hole ?
+                        i18n('say-into-it', i18n('say-the', snap.hexes.find(h => h.dir === +v).hole, ofYou(+v))) :
                     kind === 'hex' ? i18n('say-onto-it', i18n('say-ground', ofYou(+v))) :
                     kind === 'item' ? i18n('say-into-it', phrase(key, 'tgt')) :
                     kind === 'stack' ? phrase(key, 'tgt') :
@@ -1121,7 +1129,9 @@
                 return {
                     parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
                     ask:askOf(a), complete, problem, cost:complete ? cost(plan.cost) : '', most, ml:n, canAmount, count:true,
-                    asks:canAmount && !plan.problem
+                    // (Into a hole, it's gone: not till it's said to)
+                    asks:(canAmount || complete && !pre && !!holeAt(plan.ref)) && !plan.problem,
+                    note:complete && !problem && holeAt(plan.ref) ? i18n('rag-note-hole') : ''
                 };
             };
         
@@ -1273,7 +1283,7 @@
                         fills = {
                             amt:{slot:'amt', filled:true, pre:!!pre, text:amount && ml > 0 ? i18n('say-amount',
                                 pkg.formatVolume(unit * ml), game.liquidName(amount.liquid)) : i18n('say-nothing'),
-                            field:amount && ml > 0 ?
+                            field:amount && ml > 0 && a.verb !== 'cut' ?
                                 fieldOf(i18n('say-amount-field', FIELD, fine.unit, game.liquidName(amount.liquid)), fine.cm3 / unit, fine.step) :
                                 null},
                             src:slot('src', 'say-something'),
@@ -1282,21 +1292,24 @@
                             odds:{text:odds === null ? '' : a.verb === 'cook' ? i18n('say-cook-odds', odds.n, odds.chance, ...odds.turns) :
                                 a.verb === 'steep' ? i18n('say-steep-odds', odds.makes, odds.n, odds.chance, ...odds.turns) :
                                 i18n('say-light-odds', odds)},
-                            prep:{text:i18n(!a.tgt ? 'say-prep' : !a.tgt.startsWith('item:') ? 'say-onto' : 'say-into')}
+                            prep:{text:i18n(!a.tgt ? 'say-prep' : !a.tgt.startsWith('item:') && !hexOf(a.tgt)?.hole ? 'say-onto' : 'say-into')}
                         },
                         // (Its words, by what's known: without a source, or a rag's without
                         // both ends, no amount yet)
-                        key = 'say-' + a.verb + (!a.src || (a.verb === 'soak' && !a.tgt) ? '-open' : ''),
+                        key = 'say-' + a.verb + (!a.src || (['soak', 'cut'].includes(a.verb) && !a.tgt) ? '-open' : ''),
                         parts = i18n(key).split(/(\{\w+\})/).filter(Boolean)
                             .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part}),
-                        canAmount = complete && !pre && !!def.tgt && most >= 2;
+                        canAmount = complete && !pre && !!def.tgt && a.verb !== 'cut' && most >= 2,
+                        cut = a.verb === 'cut' && !problem ? game.cutOf(p) : null;
                     return {
                         parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
                         ask:askOf(a), complete, problem,
                         cost:complete ? cost(game.verbCost(p, a.verb, a.src, a.tgt)) : '',
                         most:Math.floor(most), ml:Math.round(ml), canAmount,
-                        // (How much to pour, as how many of a stack: Maynard, 12-30)
-                        asks:canAmount && a.verb === 'pour' && !problem
+                        // (How much to pour, as how many of a stack: Maynard, 12-30; and a cut
+                        // isn't made till it's said to)
+                        asks:(canAmount && a.verb === 'pour' || complete && !pre && !!cut) && !problem,
+                        note:cut ? i18n('say-cut-hurts', cut.hp) : ''
                     };
                 },
                 

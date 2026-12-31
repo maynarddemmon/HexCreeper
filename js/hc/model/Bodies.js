@@ -22,6 +22,7 @@
     const {EFFECT_SETTLING, EFFECT_RESTING, EFFECT_NODDING_OFF, EFFECT_SLEEPING, Parts} = pkg,
         ALCOHOL = 'alcohol',   // the fluid that makes a piece drunk
         BLOOD = 'blood',       // what blood alcohol is of
+        CUT_ML = 50,           // what cutting itself gets, at least: a vial, what an altar needs
         TRACE = Parts.TRACE;   // less of a fluid than this (in milliliters) is none (see Parts.js)
     
     pkg.Bodies = new JS.Module('Bodies', {
@@ -58,14 +59,69 @@
             Terrain.addToMix): so much of its blood (see bloodLoss), each fluid in it in its
             share, its alcohol too. */
         bleed: function(p, hp) {
+            const out = this._drawBlood(p, hp);
+            if (out) this.addToMix(p.x, p.y, out);
+        },
+        
+        /** @private What piece p bleeds for hp HP (see bleed), {fluid:ml}, taken out of it; or
+            null for none. */
+        _drawBlood: function(p, hp) {
             const blood = this.bloodOf(p),
                 all = blood ? Parts.total(blood.parts) : 0,
                 ml = Math.min(all, all > 0 ? this.bloodLoss(p, hp) : 0);
-            if (ml > 0) {
-                const out = Parts.split(blood.parts, ml / all);
-                blood.count = Parts.total(blood.parts);
-                this.addToMix(p.x, p.y, out);
-            }
+            if (!(ml > 0)) return null;
+            const out = Parts.split(blood.parts, ml / all);
+            blood.count = Parts.total(blood.parts);
+            return out;
+        },
+        
+        // ---- Cutting itself (Maynard, 12-31: for its blood, when what was spilled has dried) ----
+        /*  Whether item it could cut: a weapon with an edge or a point (it slashes or pierces),
+            not broken. */
+        isBlade: function(it) {
+            const {category, equip} = this.itemKind(it);
+            return category === 'weapon' && !!(equip?.damage?.slashing || equip?.damage?.piercing) && !this.isBroken(it);
+        },
+        
+        /*  What piece p loses cutting itself: {hp, liquid (its blood, a liquid item)}: as much
+            HP, whole, as it takes to bleed CUT_ML, 1 at least; or null if it has no blood. */
+        cutOf: function(p) {
+            const blood = this.bloodOf(p), per = blood ? this.bloodLoss(p, 1) : 0;
+            if (!(per > 0) || !(blood.count >= 1)) return null;
+            const hp = Math.max(1, Math.ceil(CUT_ML / per - 1e-9)), ml = Math.min(blood.count, this.bloodLoss(p, hp));
+            return {hp, liquid:{kind:pkg.liquids.LIQUID, parts:Parts.split({...blood.parts}, ml / blood.count), count:ml}};
+        },
+        
+        /*  Why piece p can't cut itself with blade it, its blood going to thing t (see
+            Verbs.verbThings: a flask in reach, its own cell, or a fixture next to it that takes
+            offerings): '' if it can, else 'over', 'player', 'cut-bloodless', 'cut-weak' (it
+            would die of it), 'nowhere', why it doesn't go in the flask (see addProblem) or
+            'ap'. playerCut does it, for an action: a wound, as any slash's, but that can't kill;
+            what the flask has no room for falls to the ground. Returns whether it did. */
+        cutProblem: function(p, it, t) {
+            const cut = p?.owner === 'player' ? this.cutOf(p) : null, hp = p?.vitals.hp;
+            return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !this.isBlade(it) ? 'missing' :
+                !cut ? 'cut-bloodless' : (hp.value - hp.min) / pkg.VITAL_UNIT <= cut.hp ? 'cut-weak' :
+                !t.item && !this.inReach(p, t.x, t.y) ? 'nowhere' :
+                t.item && this.addProblem(t.item, cut.liquid, 1) || (this.canAct(p) ? '' : 'ap');
+        },
+        playerCut: function(p, it, t) {
+            return this.doAction(p, !this.cutProblem(p, it, t), null, () => {
+                const {hp, liquid:{count}} = this.cutOf(p), parts = this._drawBlood(p, hp);
+                let rest = parts;
+                this.logCombat({kind:'cut-self', a:this.whoOf(p), what:this.itemKind(it).name, hp, blood:this.itemLabel({kind:pkg.liquids.LIQUID, parts, count})});
+                if (t.item) {
+                    const share = Math.min(1, this.fitCount(t.item, {kind:pkg.liquids.LIQUID, parts, count}) / count),
+                        into = Parts.split(rest, share);
+                    this.addItem(t.item, {id:this.nextItemId++, kind:pkg.liquids.LIQUID, parts:into, count:Parts.total(into)}, true);
+                } else if (t.kind === 'fixture') {
+                    rest = this.offerAt(t.x, t.y, parts, p);
+                }
+                const [x, y] = t.item ? [p.x, p.y] : [t.x, t.y];
+                if (Parts.total(rest) > TRACE) this.addToMix(x, y, rest);
+                this.addWound(p, 'slashing', hp);
+                this.hurt(p, hp, null);
+            });
         },
         
         /*  Piece p, healed hp HP (see Vitals.heal), makes back the blood it would have lost

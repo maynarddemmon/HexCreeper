@@ -50,7 +50,7 @@
 		},
 		"sanctify_altar":{
 			"title":"Sanctify the altar in the Upper Caverns",
-			"text":"The temple’s altar thirsts. Pour blood on it, a vial’s worth at least: soak a rag in what’s spilled, and wring it out into a vial, or over the altar.",
+			"text":"The temple’s altar thirsts. Pour blood on it, a vial’s worth at least: soak a rag in what’s spilled, and wring it out into a vial, or over the altar. If it has all dried, a blade will draw your own.",
 			"objectives":[{
 				"name":"Blood on the altar: {min(offered('caverns_1', 'temple/altar', 'blood'), 50)}/50 mL",
 				"done":"sanctified('caverns_1', 'temple/altar')"
