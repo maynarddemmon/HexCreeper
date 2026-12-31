@@ -454,6 +454,7 @@ myt.I18N.setDictionary({
 "log-knocked-down":"$0 is knocked down.",
 "log-cut":"$0 takes $1 damage from the $2 underfoot.",
 "log-shrug":"$0 shrugs off the $1.",
+"status-unaware-lit":"Hasn't noticed you ($0% this turn from here: your light gives you away)",
 "log-noticed":"$0 notices $1.",
 "log-ambush":"$0 strikes from hiding!",
 "log-spotted":"$0 spots $1, lurking.",

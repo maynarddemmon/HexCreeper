@@ -124,6 +124,7 @@ test('by day, what\'s under the sky is seen from twice as far, less at dawn and 
         // Enemies see as far, too
         const e = g.addPiece('core', 'enemy', c.x + g.perceptionOf(c) + 5, c.y, null, 'goblin');
         e.stats.wis = c.stats.wis;
+        e.species = 'human'; // (a goblin's low light vision makes day of the night: see sight-light.spec)
         g.setUnaware([e], 'post');
         g.skillValue = () => 0;
         out.noticed = [300, 800].map(t => {

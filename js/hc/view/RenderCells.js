@@ -73,6 +73,8 @@
         BAND_OUT = 0.82, BAND_WIDE = 0.022, BAND_THICK = 0.03,
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
+        // How far out from its cell's middle a sconce's torch is (see sconceOf), world units
+        SCONCE = {OUT:0.36},
         // A portcullis (see portcullisOf): how wide its frame's posts are, and its bars (world
         // units: a hex is one across), how high its lintel is, and how far its bars
         // stick out of its top, drawn up (meters); and how many bars a cell has
@@ -184,6 +186,21 @@
             return parts;
         },
         
+        /*  A sconce's parts (see FixtureKinds.js, shape), feature t's (its kind's, kind), as
+            footprintsOf's: against the wall it faces, a bracket, its torch's stick, and lit, the
+            flame on it. h, how high its top is. */
+        sconceOf = (t, kind, h) => {
+            const a = dirAngle(t.facing ?? 0), cos = Math.cos(a), sin = Math.sin(a),
+                round = (out, r) => Array.from({length:10}, (_, i) => [
+                    out * cos + r * Math.cos(Math.PI * i / 5), out * sin + r * Math.sin(Math.PI * i / 5)
+                ]),
+                box = (from, to, half) => [[from, -half], [to, -half], [to, half], [from, half]].map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]);
+            return [
+                [box(SCONCE.OUT, HEX_APOTHEM, 0.03), h - 0.4, null, h - 0.5], [round(SCONCE.OUT, 0.045), h, null, h - 0.7],
+                ...t.state?.lit ? [[round(SCONCE.OUT, 0.085), h + 0.16, 'edge', h]] : []
+            ];
+        },
+        
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
             height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
@@ -222,6 +239,7 @@
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];
                 }
+                case 'sconce': return sconceOf(t, kind, h);
                 case 'portcullis': return portcullisOf(t, kind, turn, h);
                 case 'door': {
                     const thick = DOOR_THICK / 2;
@@ -704,7 +722,7 @@
     
     // (What the other files of the board's drawing use: see pkg.renderKit)
     Object.assign(pkg.renderKit, {
-        footprintsOf, drawTeleporter, drawTile, drawGround, groundSign, planGround,
+        dirAngle, SCONCE, footprintsOf, drawTeleporter, drawTile, drawGround, groundSign, planGround,
         pyramidLayout, axisOf, drawPortal, toward, ITEM_LINE, ITEM_LINE_MIN, HEAP_MIN_SIZE
     });
 })(hc);

@@ -368,7 +368,7 @@ test('the data: a hobgoblin is goblin kin, not a goblin: a goblinoid\'s bite, it
             str:[s.ranges.str[0], s.base.str, s.ranges.str[1]], agl:[s.ranges.agl[0], s.base.agl, s.ranges.agl[1]]});
     })), real);
     expect(real.hobgoblin.extends).toBeUndefined();
-    expect(r).toEqual({damage:{piercing:[1, 4]}, skill:'bite', traits:['creature_medium', 'goblinoid', 'mold_eater', 'carrion_eater', 'dark_vision'],
+    expect(r).toEqual({damage:{piercing:[1, 4]}, skill:'bite', traits:['creature_medium', 'goblinoid', 'mold_eater', 'carrion_eater', 'low_light_vision'],
         str:real.hobgoblin.stats.str, agl:real.hobgoblin.stats.agl});
 });
 

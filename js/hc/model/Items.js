@@ -855,6 +855,9 @@
                 // (And what one that eats what lies about was making of it: see Devourers.js)
                 had = [...p.inventory?.items ?? [], ...this.unfinished(p)];
             p.inventory = {items:[]};
+            // (An enemy's torch goes out as it falls, or each would burn its bearer: Maynard,
+            // 12-30, see CaveLights.js)
+            if (p.owner === 'enemy') for (const it of had) if (this.isLit(it)) this.snuff(it);
             if (corpse === NO_CORPSE) {
                 for (const it of had) {
                     this.unequip(it);
@@ -961,6 +964,7 @@
                 this.hatch(it, nest, at);
                 return;
             }
+            if (this.lightsAnother(it)) return; // (an enemy's torch: see CaveLights.js)
             const {holder, top} = this.whereItem(it),
                 melted = this.meltsTo(it, holder),
                 kind = decay.into ? pkg.items.get(decay.into) : null,

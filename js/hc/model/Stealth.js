@@ -17,7 +17,8 @@
     your pieces see, as one asleep sees nothing), within how far that enemy sees (the
     perceptionRadius rule's, of its stats, and how light it is where your piece is: one with a
     lantern's seen from further: see Light.js). The chance is the noticeChance rule's: more
-    the nearer it is, less the better your piece's Stealth. Once one's noticed, the whole
+    the nearer it is, less the better your piece's Stealth, which is none with a light that
+    shows (see stealthOf). Once one's noticed, the whole
     band is after all of yours, for good, but for a leashed one, which is unaware again
     once none of yours is near enough what it's leashed to. Attacking one of a band lets
     all of it know, and so does threatening a generator, those guarding it.
@@ -90,7 +91,7 @@
             if (this.isAsleep(p)) return 0;
             const {look, range} = this._looksFor(p, e), distance = this.cellDist(p, e);
             if (distance > range) return 0;
-            const stealth = this.skillValue(e, SKILL_STEALTH) + this.traitSum(e, 'lurks'),
+            const stealth = this.stealthOf(e),
                 chance = Math.floor(this.rule('noticeChance', {distance, range, stealth, level:p.level})) || 0;
             return chance > 0 && this.canSee(p, e, this.wayTo(p, e), look) ? clamp(chance, 0, 100) : 0;
         },
@@ -148,6 +149,14 @@
             at least 1. */
         perceptionOf: function(e) {return Math.max(1, this.statRule('perceptionRadius', e));},
         
+        /*  How stealthy piece p is, for the noticeChance rule: its Stealth's value, with what a
+            trait to hide by adds; none carrying a light that shows (Maynard, 12-30: "an
+            automatic stealth fail"; see Light.shinesOut), so what sees it notices it. */
+        stealthOf: function(p) {
+            const stealth = this.skillValue(p, SKILL_STEALTH) + this.traitSum(p, 'lurks');
+            return stealth > 0 && this.shinesOut(p) ? 0 : stealth;
+        },
+        
         /** @private How piece a looks out for b (either's an enemy, the other yours): {look (see
             Sight.lookOf), range (how far off it could make it out, with the light it's in, and
             its traits: see Traits.js, seenFrom)}. */
@@ -165,7 +174,7 @@
             if (this.eatsOf(e)) return this.preyOf(e).includes(p) ? 100 : 0;
             const {look, range} = this._looksFor(e, p), distance = this.cellDist(e, p);
             if (distance > range || this.mapAt(p.x, p.y)?.safe) return 0;
-            const chance = Math.floor(this.rule('noticeChance', {distance, range, stealth:this.skillValue(p, SKILL_STEALTH), level:e.level})) || 0;
+            const chance = Math.floor(this.rule('noticeChance', {distance, range, stealth:this.stealthOf(p), level:e.level})) || 0;
             return chance > 0 && this.canSee(e, p, this.wayTo(e, p), look) ? clamp(chance, 0, 100) : 0;
         },
         

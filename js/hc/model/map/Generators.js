@@ -188,6 +188,7 @@
                         pieces.push(p);
                     }
                     game.recomputeRanks();
+                    game.bringTorches(pieces); // (see CaveLights.js)
                     return pieces;
                 }
             }

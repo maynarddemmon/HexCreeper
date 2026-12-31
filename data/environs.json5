@@ -542,7 +542,8 @@
 	//     line across its cell: across its facing if it's orientable, else along the walls
 	//     round it), "door" (a thin box along the wall it's in, swung back open), "puddle" (a blob, its edge its own), "portcullis" (along
 	//     the wall it's in, as a door is, a frame in its borderColor round three round bars, drawn up
-	//     through its top when its state's "open" is true; those side by side share one frame) or "crack" (a
+	//     through its top when its state's "open" is true; those side by side share one frame), "sconce" (a
+	//     torch on the wall it faces, its flame in its borderColor while its state's "lit" is true) or "crack" (a
 	//     jagged line along a rect's, like an irregular lightning bolt, thick in the middle
 	//     and thinning to its ends, its glow down the middle in its borderColor); size, how
 	//     much of its cell that takes (0.7 if not given; 1, edge to edge); taper, how much
@@ -1006,6 +1007,40 @@
 			"glow":{"color":"#ff9a3c", "radius":5, "strength":0.75},
 			"fillColor":"#d8641e",
 			"borderColor":"#3a3634"
+		},
+		// What lights the caves (Maynard, 12-30): a map file's "lights" puts them about it (see
+		// js/hc/model/CaveLights.js). A torch on a wall that somebody keeps lit; put out, it can
+		// be lit again
+		"wall_torch":{
+			"type":"feature",
+			"name":"Wall torch",
+			"description":"A torch in an iron bracket on the wall. Somebody's keeping it lit.",
+			"height":1.6,
+			"shape":"sconce",
+			"orientable":true,
+			"coverage":0,
+			"moveCost":1,
+			"state":{"lit":true},
+			"actions":{
+				"put_out":{"when":"lit", "set":{"lit":false}, "label":"Put out"},
+				"light":{"when":"!lit", "set":{"lit":true}}
+			},
+			"describe":[{"when":"lit", "text":"lit"}, {"when":"!lit", "text":"out"}],
+			"glow":{"when":"lit", "color":"#ff9c48", "radius":5, "strength":0.6},
+			"fillColor":"#6b4a2b",
+			"borderColor":"#ffd884"
+		},
+		"glowing_lichen":{
+			"type":"feature",
+			"name":"Glowing lichen",
+			"description":"A crust of pale lichen, giving off a cold, faint light.",
+			"height":0,
+			"shape":"puddle", "size":0.8,
+			"coverage":0,
+			"moveCost":1,
+			"glow":{"color":"#6fe8c0", "radius":2.5, "strength":0.26, "steady":true},
+			"fillColor":"#5fcfae",
+			"borderColor":"#8ff0d0"
 		},
 		"table":{
 			"type":"feature",

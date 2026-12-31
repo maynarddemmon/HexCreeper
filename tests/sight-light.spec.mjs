@@ -132,6 +132,32 @@ test('enemies see by the light too: you with a lantern from further than without
     expect(r).toEqual({unlit:false, lit:true, dark:0, torch:[true, 1], moved:[0, true], gone:0});
 });
 
+test('carrying a light that shows, a piece has no Stealth: what sees it notices it; put out, or by broad day, it has; a friend\'s lantern doesn\'t give away the one ahead (Maynard, 12-30)', async ({page}) => {
+    const r = await page.evaluate(() => {
+        g.skillValue = (p, id) => id === 'stealth' ? 40 : 0;
+        const e = foe('goblin', 5, 0), now = () => [g.stealthOf(c), g.noticeChance(e, c)], out = {};
+        dim(0.2);
+        window.give('lantern');
+        out.lit = now();
+        const [lamp] = c.inventory.items;
+        lamp.off = true;
+        g.relight();
+        out.off = now()[0];
+        delete lamp.off;
+        dim(1);
+        out.day = [now()[0], now()[1] < 100];
+        dim(0.2);
+        c.inventory.items = [];
+        const q = g.addPiece('core', 'player', c.x - 1, c.y);
+        q.inventory.items = [lamp];
+        g.equipAll(q);
+        g.relight();
+        out.friend = [g.stealthOf(c), g.stealthOf(q)];
+        return out;
+    });
+    expect(r).toEqual({lit:[0, 100], off:40, day:[40, true], friend:[40, 0]});
+});
+
 test('the caves are dark, the deeper the darker; everybody down there but people sees in the dark', async ({page}) => {
     const light = id => readData(`gamemap/${id}.json5`, {real:true}).light;
     expect(light('caverns_1')).toBeLessThanOrEqual(0.2); // (Maynard: the lantern should matter there)

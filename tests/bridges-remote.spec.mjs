@@ -453,6 +453,9 @@ test('through the Lower Caverns\' bridge, the Ice Caverns are drawn: their tiles
         const g = hc.app.game, V = hc.view;
         // (Its bridge 5 long, facing se, not rolled for the game: see Bridges.resolve)
         pinIce(m);
+        // (With no lichen, torches or braziers, whose light colors what's round it: see CaveLights.js)
+        m.lights = [];
+        g.bringTorches = () => {};
         hc.app.startMap(m, 5, null);
         const c = g.getPlayerCore(), ab = g.gameMap.bridges.byId.get('ice_bridge'),
             x = ab.cells[2].x, y = ab.cells[2].y + 2;

@@ -20,6 +20,7 @@
     'use strict';
     
     const {hex:{dirs:DIRS}, clamp} = pkg,
+        SHOWS = 0.1,    // how much lighter what a piece carries makes it, at least, to give it away
         BRIGHT = 1.35,  // how bright a light is for each of its glow's strength
         FIRE_LEAST = 6, // less of a fire than this (%) gives none (as it's drawn: see RenderGL.js, FLAME)
         COVERED = 0.5,  // how much of its cell what's spilled there covers, at least, to light it
@@ -83,6 +84,15 @@
                 this._carriedLight = {key, at, most:Math.max(...at.values())};
             }
             return this._carriedLight;
+        },
+        
+        /*  Whether piece p is given away by a light it carries (Maynard, 12-30: "you can't really
+            be stealthy"): one that shows, so not by broad day, or next to a brazier. */
+        shinesOut: function(p) {
+            const glow = this.lightOf(p);
+            if (!glow) return false;
+            const m = this.mapAt(p.x, p.y), still = this._lightsOf(m).at.get(this.key(p.x, p.y)) ?? 0;
+            return (1 - this.ambientOf(m)) * (Math.min(1, glow.strength * BRIGHT) - still) >= SHOWS;
         },
         
         /** @private The light of what's in map m (see _carried): its fixtures, what lies or is

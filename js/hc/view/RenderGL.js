@@ -39,7 +39,7 @@
         {TILE_SPAN, SHADOW_LEVELS, GLOWS_MOST, PROGRAMS} = pkg.renderShaders,
         {
             CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, shadowLight, shadowSign, solidFillAlpha,
-            footprintsOf, turning
+            dirAngle, SCONCE, footprintsOf, turning
         } = K,
         
         // The atlas (see tileFor): how big it is, px; and the least and most a hex on one of its
@@ -605,7 +605,7 @@
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
             edge = dataColor(kind.borderColor, '--solid-edge'),
-            alpha = ['door', 'portcullis'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
+            alpha = ['door', 'portcullis', 'sconce'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
             points = alpha < 1 ? clearPoints : solidPoints,
             // (How strong its shadow is: a portcullis's bars and frame, each drawn as it is, are
             // solid, however much is seen between them, Maynard, 12-30)
@@ -622,7 +622,7 @@
                 }, 0)) || 1,
                 low = foot.map(([px, py]) => [cx + px, cy + py, z0 + from]),
                 // (The glow of a crack over it)
-                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' && kind.shape !== 'portcullis' ? 0.01 : 0)]);
+                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' && !['portcullis', 'sconce'].includes(kind.shape) ? 0.01 : 0)]);
             for (let i = 0; h > 0.01 && i < foot.length; i++) {
                 const j = (i + 1) % foot.length,
                     dx = foot[j][0] - foot[i][0], dy = foot[j][1] - foot[i][1], l = Math.hypot(dx, dy) || 1;
@@ -672,8 +672,10 @@
         if (kind.portal && f.state?.open) out.turning.push({f, kind, cx, cy, z:top + 0.02, dim});
         const glow = game.glowOf(f);
         if (glow) {
-            const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength;
-            out.glows.push({x:cx, y:cy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, seen:glow.wave ? waveSeen(f, dim) : null, dim, seed:f.x * 1.7 + f.y * 2.9});
+            const [r, g, b] = rgb(dataColor(glow.color, '--solid')), k = glow.strength,
+                // (A sconce's from its flame, by its wall)
+                [ox, oy] = kind.shape === 'sconce' ? (a => [SCONCE.OUT * Math.cos(a), SCONCE.OUT * Math.sin(a)])(dirAngle(f.facing ?? 0)) : [0, 0];
+            out.glows.push({x:cx + ox, y:cy + oy, z:top + GLOW_UP, radius:glow.radius, color:[r * k, g * k, b * k], restless:glow.restless, steady:glow.steady, wave:glow.wave, seen:glow.wave ? waveSeen(f, dim) : null, dim, seed:f.x * 1.7 + f.y * 2.9});
         }
         // (What bubbles: see layBoils)
         if (kind.bubbles && !dim && BUBBLES.on) {

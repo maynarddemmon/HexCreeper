@@ -169,7 +169,7 @@
                     // (That it hasn't noticed your pieces, and how likely its band is to notice
                     // the one selected this turn: see Stealth.js)
                     game.isUnaware(at) && (sel?.owner === 'player' ?
-                        i18n('status-unaware-chance', game.bandNoticeChance(at, sel).chance) : i18n('status-unaware')));
+                        i18n(game.shinesOut(sel) ? 'status-unaware-lit' : 'status-unaware-chance', game.bandNoticeChance(at, sel).chance) : i18n('status-unaware')));
                 if (sel?.owner === 'player') {
                     status = statusLines(status, i18n('status-odds', chanceText(sel, at, game.hitChance(sel, at)),
                         formatRange(game.damageAgainst(sel, at)), chanceText(at, sel, game.hitChance(at, sel)),

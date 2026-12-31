@@ -76,7 +76,7 @@
         include:[
             pkg.Terrain, pkg.Light, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
-            pkg.Fixtures, pkg.Bound, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Bound, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.CaveLights, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Wander, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -369,6 +369,7 @@
             this.clearBurnt(m);    // (and what would have burned has: see Fires.js)
             this.layVeins(m);      // (see Veins.js)
             this.placeNests(m);    // (see Devourers.js)
+            this.layLights(m);     // (see CaveLights.js)
             this.layLitter(m);     // (see Litter.js)
             this.emitGases(true);  // (fires that are never let go out: see Gases.js)
             this.revealFixtures();

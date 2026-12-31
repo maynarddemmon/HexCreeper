@@ -65,7 +65,9 @@
       the wall it's in, swung back open, a bar behind it barred), "portcullis" (Maynard, 12-30: along the wall
       it's in, as a door, a frame in its borderColor round three round bars in its fillColor, its
       depth thick; its state's open, they're drawn up, sticking out of its top; with others beside
-      it, one long frame round them all), "puddle" (a blob as big as its
+      it, one long frame round them all), "sconce" (Maynard, 12-30: a torch in a bracket,
+      its height up, against the wall it faces: its stick in its fillColor, its flame in its
+      borderColor while its state's lit is true), "puddle" (a blob as big as its
       size, its edge its own), or "crack" (Maynard, 12-11: a jagged line across its cell along a
       rect's line, zig-zagging like an irregular lightning bolt, as thick as its depth in the
       middle and thinning to points at its ends, each its own, by its cell: see
@@ -255,7 +257,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'crack', 'puddle'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {

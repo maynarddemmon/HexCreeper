@@ -8,6 +8,8 @@
 	"litter":{"rocks":45, "metal":140},
 	// (Its veins of ore: Maynard, 12-28, see js/hc/model/Veins.js)
 	"veins":{"count":[2, 3], "kinds":{"iron_vein":3, "copper_vein":2, "tin_vein":2, "zinc_vein":1, "lead_vein":1}},
+	// (What lights it, standing about it: Maynard, 12-30, see js/hc/model/CaveLights.js)
+	"lights":{"glowing_lichen":{"per":130, "patch":[1, 3]}, "wall_torch":{"per":500}, "brazier":{"per":1500}},
 	"tileGenerator":{
 		"type":"caverns",
 		// A stream from a spring or two down to a drain (see

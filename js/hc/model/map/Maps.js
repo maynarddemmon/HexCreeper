@@ -425,6 +425,8 @@
                     veins:pkg.parseVeins(data.veins, where),
                     // (What lies about its floor from the start: see Litter.js)
                     litter:pkg.litter.parse(data.litter, where),
+                    // (What lights it, standing about it: see CaveLights.js)
+                    lights:pkg.parseLightsOf(data.lights, where),
                     // (Its gusts of wind: see Gusts.js)
                     gusts:pkg.parseGusts(data.gusts) === undefined ?
                         (console.warn(where, 'gusts should be {every:[least, most] (turns, 2 at the least), cells (1 or more)}'), null) : pkg.parseGusts(data.gusts),
