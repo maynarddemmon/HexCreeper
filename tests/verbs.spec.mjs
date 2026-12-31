@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, pick, verbBtn, endBtn, said, saidText, sayClosed, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, T, pick, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
 
 // Verbs (Maynard, 12-19: see Verbs.js): what's done with one thing to another, begun from
 // either end; and the Inventory's sentence and Action column for them (see Ragdoll.js,
@@ -120,10 +120,11 @@ test('the sentence tells two of a kind apart by where they are, or what\'s in th
     await invRow(page, ids.held).click();
     await expect(said(page)).toContainText('[somewhere]');
     await page.locator(`[data-box="${RIGHT}"]`).click();
+    await pourAll(page);
     expect(await page.evaluate(id => hc.app.game.liquidIn(hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item)?.count, ids.held)).toBe(250);
 });
 
-test('begun from where it goes: a hex\'s ground, Pour onto…, what to pour chosen; with only one thing it could be, done at once; Drink, done at once, At once or not', async ({page}) => {
+test('begun from where it goes: a hex\'s ground, Pour onto…, what to pour chosen; with only one thing it could be, only how much asked; Drink, done at once, At once or not', async ({page}) => {
     const id = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), canteen = g.makeItem('canteen'), flask = g.makeItem('flask');
         g.addItem(canteen, g.makeItem('water', 900), true);
@@ -144,12 +145,12 @@ test('begun from where it goes: a hex\'s ground, Pour onto…, what to pour chos
     await endBtn(page, id).hover();
     await expect(said(page)).toContainText('Pour 0.9 L of water from your canteen onto the ground south-east of you.');
     await endBtn(page, id).click();
+    await pourAll(page);
     expect(await page.evaluate(() => hc.app.game.mixAt(0, 1))).toEqual({water:900});
-    // (The flask's all that's left to pour: Maynard, 12-19, nothing to choose, so one click
-    // does it, as Drop does, At once or not)
+    // (The flask's all that's left to pour: only how much is asked, At once or not)
     await atOnce(page, false);
     await verbBtn(page, 'pour', 'hex-item').click();
-    await sayClosed(page);
+    await pourAll(page);
     expect(await page.evaluate(() => hc.app.game.mixAt(0, 1))).toEqual({water:1000});
     // Drink: done to the piece itself, so at once, At once or not; a dose
     await page.evaluate(id => hc.app.game.addItem(hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item, hc.app.game.makeItem('water', 900), true), id);
@@ -494,7 +495,7 @@ test('how much is a field in the sentence\'s words (Maynard, 12-20: was a slider
     await verbBtn(page, 'pour', 'item', 'src').click();
     await endBtn(page, ids.flask).click();
     await expect(field).toHaveValue('250');
-    await expect(field).not.toBeFocused();
+    await expect(field).toBeFocused();
     await expect.poll(() => saidText(page)).toBe('Pour 250 mL of water from your canteen into your flask.');
     await field.focus();
     await page.keyboard.press('ArrowDown');
@@ -522,6 +523,38 @@ test('how much is a field in the sentence\'s words (Maynard, 12-20: was a slider
     await expect(field).toHaveValue('1');
     await doIt.click();
     await expect.poll(inFlask).toBe(230);
+});
+
+test('Pour asks how much, At once or not (Maynard, 12-30: it poured all of it): typed, that much, the rest kept; Esc, none', async ({page}) => {
+    const id = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), canteen = g.makeItem('canteen');
+        g.addItem(canteen, g.makeItem('water', 900), true);
+        g.addItem(c, canteen, true);
+        c.ap = 1000;
+        return canteen.id;
+    });
+    const field = page.locator('[data-say="ml"]'),
+        now = () => page.evaluate(id => [hc.app.game.liquidIn(hc.app.game.findItem(hc.app.game.getPlayerCore(), id).item).count, hc.app.game.mixAt(0, 0).water ?? 0], id);
+    expect(await page.evaluate(() => hc.cfg.ACT_AT_ONCE)).toBe(true);
+    await page.keyboard.press('i');
+    await pick(page, id);
+    await verbBtn(page, 'pour').click();
+    await hexBtn(page, -1).click();
+    await expect(field).toHaveValue('900');
+    await expect(field).toBeFocused();
+    expect(await now()).toEqual([900, 0]);
+    await page.keyboard.press('Escape');
+    await sayClosed(page);
+    expect(await now()).toEqual([900, 0]);
+    await verbBtn(page, 'pour').click();
+    await hexBtn(page, -1).click();
+    await field.fill('50');
+    await page.keyboard.press('Enter');
+    await sayClosed(page);
+    expect(await now()).toEqual([850, 50]);
+    // (The Inventory's keys still its own, focus not lost with the field: I closes it)
+    await page.keyboard.press('i');
+    await expect(page.locator('.hc-rag-stage')).toBeHidden();
 });
 
 // The Inventory open, your core with these flasks of blood or water in its pack or a hand,
@@ -564,7 +597,7 @@ test('a fixture in the way can be poured onto, by its name: an altar, which take
     await hexBtn(page, 1).hover();
     await expect.poll(() => said(page).textContent()).toContain('onto the altar of Charthex east of you.');
     await hexBtn(page, 1).click();
-    await sayClosed(page);
+    await pourAll(page);
     expect(await page.evaluate(() => {
         const f = hc.app.game.fixtureAt(1, 0);
         return [f.offered, f.state.sanctified, hc.app.game.mixAt(1, 0)];
@@ -641,7 +674,7 @@ test('a font and the ground under it are each a row: drunk from and filled from,
     await expect(verbBtn(page, 'drink', 'hex-item')).toHaveCount(0);
     // Water poured on the ground there; then that's there to take from, apart from the font's
     await verbBtn(page, 'pour', 'hex-item').click();
-    await sayClosed(page);
+    await pourAll(page);
     expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0), hc.app.game.heldMl(hc.app.game.fixtureAt(1, 0))])).toEqual([{water:200}, 1000]);
     await page.evaluate(() => {hc.app.game.addToMix(1, 0, {water:50000});});
     await page.keyboard.press('i');

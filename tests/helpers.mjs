@@ -279,6 +279,12 @@ export const sayClosed = async page => {
     await expect(page.locator('.hc-rag-say.on')).toHaveCount(0);
     await expect(page.locator('.hc-rag.sliding')).toHaveCount(0);
 };
+// (How much to pour asked, Maynard, 12-30: all of it, Enter in its field, focused)
+export const pourAll = async page => {
+    await expect(page.locator('[data-say="ml"]')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await sayClosed(page);
+};
 export const atOnce = (page, on) => page.evaluate(on => hc.settings.set('actAtOnce', on), on);
 export const hexBtn = (page, dir) => page.locator(`[data-hex="${dir}"]`);
 

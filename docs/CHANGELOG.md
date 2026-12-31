@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-30
 
+- **Pouring asks how much** (Maynard, 12-30: "I don't seem to be able to pick how much of a liquid to pour out"): the amount could only be changed with *Inventory: do an action as soon as it's chosen* off; on, as it is to begin with, all of it was poured at once. Now the sentence waits, the amount in its field, as for a stack: Enter for all of it, or type how much. Fill, Soak and Wring out are as they were.
+- **Fixed: Enter in the Inventory's how many field left its keys dead** (I, Esc) till something was clicked.
 - **A slime puddle glows green and bubbles, and only fire, cold, shock, radiant damage or holy water does for it** (Maynard, 12-30; see [What eats what lies about](design/devourers.md)): it was broken with anything. Out of HP it's ash; with 50 mL of holy water poured in it, a pool of common slime. A fixture kind can have `immunities`, `cleansed` and `bubbles`. What an altar or the like takes in, it takes from a flask broken on it too, not only what's poured.
 - **The moonstone shard is equipped, floating by you, and adds 1 to will, wisdom and charisma** (Maynard, 12-30): an item kind's `equip` can have `stats`, `{"wil":1}`, added to its wearer's while it's equipped (not broken). The sheet's stats show them, as they do what needs and load change.
 - **A fire lights what's round it** (Maynard, 12-30: "Fire doesn't seem to glow"): a single cell of fire, the town's fire pit or a torch-lit corpse, gave hardly any light. It was lit as lava is, a cell of which gives little by itself, a lake a lot.

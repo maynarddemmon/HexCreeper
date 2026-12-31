@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData, T, pick, verbBtn, endBtn, said, saidText, sayClosed, atOnce, hexBtn} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, T, pick, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -431,6 +431,7 @@ test('the Inventory fills a flask from what\'s chosen, a button on each source, 
     await verbBtn(page, 'pour').click();
     await expect(endBtn(page, 'cell:0,1')).toHaveText(T('btn-end-pour-tgt-cell'));
     await endBtn(page, 'cell:0,1').click();
+    await pourAll(page);
     await expect(water).toBeHidden();
     expect(await page.evaluate(() => [hc.app.game.mixAt(1, 0).water, hc.app.game.mixAt(0, 1),
         hc.app.game.getPlayerCore().inventory.items[0].inventory.items.length]))
@@ -476,7 +477,7 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     await sayClosed(page);
     await pour.click();
     await endBtn(page, ids.flask).click();
-    await sayClosed(page);
+    await pourAll(page);
     expect(await page.evaluate(({canteen, flask}) => {
         const g = hc.app.game, c = g.getPlayerCore(), of = id => g.liquidIn(g.findItem(c, id).item)?.count;
         return [of(canteen), of(flask), c.ap];
@@ -492,6 +493,7 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     await expect(said(page)).toContainText('Pour 0.65 L of water from your canteen onto the ground east of you.');
     await expect(said(page)).toContainText(T('say-cost', 0.5));
     await hexBtn(page, 1).click();
+    await pourAll(page);
     expect(await page.evaluate(({canteen}) => {
         const g = hc.app.game, c = g.getPlayerCore();
         return [g.liquidIn(g.findItem(c, canteen).item)?.count ?? 0, g.mixAt(1, 0), c.ap];
@@ -550,6 +552,7 @@ test('Pour from a flask in a chest: onto the ground of any cell it could pour on
         .filter(([key, end]) => key.startsWith('cell:') && end.ok).map(([key]) => key)))
         .toEqual(['cell:0,0', 'cell:1,-1', 'cell:1,0', 'cell:0,1', 'cell:-1,1', 'cell:-1,0', 'cell:0,-1']);
     await endBtn(page, 'cell:1,0').click();
+    await pourAll(page);
     expect(await page.evaluate(id => {
         const g = hc.app.game;
         return [g.mixAt(1, 0), g.liquidIn(g.findItem(g.fixtureAt(1, 0), id).item) ?? null];

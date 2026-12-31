@@ -1247,7 +1247,8 @@
                     complete), most and ml (milliliters: the most it could move, and how much
                     it would), canAmount (how much can be changed: then the 'amt' part's
                     field, see fieldOf, is how it's typed, in mL or US fl oz, Maynard, 12-20:
-                    see hc.fineVolume)}; or null if what it names isn't there any more. */
+                    see hc.fineVolume), asks (it's whole, but how much is to be said first, At
+                    once or not: pouring)}; or null if what it names isn't there any more. */
                 say:(act, pre = null) => {
                     if (act.verb === 'put') return putSay(act, pre);
                     if (act.verb === 'treat') return treatSay(act, pre);
@@ -1256,7 +1257,7 @@
                         a = pre && ask ? {...act, [ask]:pre, ml:null} : act,
                         gone = key => !!key && !game.verbThing(p, key);
                     if (!def || gone(a.src) || gone(a.tgt)) return null;
-                    const complete = !!a.src && (!def.tgt || !!a.tgt),
+                    const complete = !!a.src && (!def.tgt || !!a.tgt), problem = complete ? why(game.verbProblem(p, a.verb, a.src, a.tgt)) : '',
                         odds = a.verb === 'light' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ?
                             game.lightChance(p, game.verbThing(p, a.src), game.verbThing(p, a.tgt)) :
                             a.verb === 'cook' && complete && !game.verbProblem(p, a.verb, a.src, a.tgt) ? cookOdds(a) :
@@ -1286,12 +1287,15 @@
                         // both ends, no amount yet)
                         key = 'say-' + a.verb + (!a.src || (a.verb === 'soak' && !a.tgt) ? '-open' : ''),
                         parts = i18n(key).split(/(\{\w+\})/).filter(Boolean)
-                            .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part});
+                            .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part}),
+                        canAmount = complete && !pre && !!def.tgt && most >= 2;
                     return {
                         parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
-                        ask:askOf(a), complete, problem:complete ? why(game.verbProblem(p, a.verb, a.src, a.tgt)) : '',
+                        ask:askOf(a), complete, problem,
                         cost:complete ? cost(game.verbCost(p, a.verb, a.src, a.tgt)) : '',
-                        most:Math.floor(most), ml:Math.round(ml), canAmount:complete && !pre && !!def.tgt && most >= 2
+                        most:Math.floor(most), ml:Math.round(ml), canAmount,
+                        // (How much to pour, as how many of a stack: Maynard, 12-30)
+                        asks:canAmount && a.verb === 'pour' && !problem
                     };
                 },
                 

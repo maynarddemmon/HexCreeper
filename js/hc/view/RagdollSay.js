@@ -124,6 +124,9 @@
             (an end pointed at, said, and not; how much typed). */
         _showSay: function(on) {
             const self = this, el = self._els.say;
+            // (Focus in it, how much typed, back to the page as it goes: else it fell to the
+            // document's body, and the sheet's keys with it)
+            if (!on && el.contains(document.activeElement)) self._root.focus({preventScroll:true});
             el.inert = !on;
             el.classList.toggle('on', on);
             const sent = on ? el.querySelector('.hc-rag-sent') : null,
@@ -264,7 +267,7 @@
         
         /** @private What's being done, changed: done at once, if it's whole, it can be, and
             At once is on (see hc.cfg.ACT_AT_ONCE); else shown, to go on with. Of a stack
-            put somewhere, how many to be chosen (Maynard, 12-19: in the sentence, not a
+            put somewhere, or a liquid poured (Maynard, 12-30), how many, or how much, to be chosen (Maynard, 12-19: in the sentence, not a
             dialog), shown, its field focused (Maynard, 12-20, its caret at the end), for Do
             it, At once or not. */
         _settle: function() {
