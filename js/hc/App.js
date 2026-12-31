@@ -216,16 +216,25 @@
         },
         
         // Your piece p's conversation with person q (see ConverseDialog.js), once no other
-        // dialog's showing; and after each thing said, the board catches up.
+        // dialog's showing; and after each thing said, the board catches up. If anything was
+        // said to them, it ends the turn as it closes (Maynard, 12-31), whatever's moving.
         converse = (p, q) => {
             converseDialog ??= new pkg.ConverseDialog(appView, {
                 onDone:() => {
                     gameView.afterTurn();
                     draw();
                 },
+                onEnded:() => {
+                    if (game.over) return;
+                    V.mode = null;
+                    game.playerWait();
+                    gameView.afterTurn();
+                    draw();
+                },
                 // (Their shop's stock: the Inventory, at its hex, as a step into its counter.
                 // Or their work, as a keeper)
                 onOpen:(what, by, person) => {
+                    if (game.over) return; // (its turn ended first)
                     if (what === 'work') {
                         if (game.keeperOf(person)) showKeeper(by, person);
                         return;

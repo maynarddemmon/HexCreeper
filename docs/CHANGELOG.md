@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- In a conversation, what you can say stays put at the bottom while what's been said scrolls; and each day has a rule across from it (Maynard, 12-31).
+- A conversation ends the turn as it closes, if you said anything (Maynard, 12-31).
 - A person's file can have `"restarts":true` (Maynard, 12-31): each conversation with them begins at the start node, not where the last was left.
 - In a person's file, `beenNow(node)` is `been(node)` for this conversation only (Maynard, 12-31), for a greeting each time you talk to them.
 - **The apothecary's errands** (Maynard, 12-31: "a second (independent) quest that you start from the apothecary NPC"): ask Isaura if there's anything she needs. First 6 sprigs of wormwood, fresh or dried, from along the road to the chasm (four more bushes of it there); then 4 crawler stalks, from the ledge across the chasm, thick with them now. She lends you a **hand scythe**, and lets you keep it: a dagger, that in your hand lets you harvest untrained, and adds 4 to Harvesting.

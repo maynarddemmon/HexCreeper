@@ -50,9 +50,9 @@
         },
         
         /** @private A line of text (muted and small, but as attrs say), as many lines as it
-            takes, in its _container or parent. */
+            takes, in its _container or parent. Returns its view. */
         _line: function(text, attrs = {}, parent = this._container) {
-            new PlainText(parent, {...LINE, ...attrs, text});
+            return new PlainText(parent, {...LINE, ...attrs, text});
         },
         
         /** @private Buttons ([{text, tip, can, run, name (what it's for, for a screen reader:

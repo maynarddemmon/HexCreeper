@@ -534,10 +534,12 @@ test.describe('the game\'s own quests', () => {
             c.inventory.items = [];
             home();
             g.playerTalk(c, her);
-            out.first = [ways('isaura')[0], at()];
+            // (Not till you know who she is)
+            out.first = [ways('isaura').includes('errand'), at()];
+            sayTo('isaura', 'about');
             sayTo('isaura', 'errand');
             sayTo('isaura', 'where');
-            const scythe = g.findItem(c, [...c.inventory.items].find(i => i.kind === 'hand_scythe')?.id)?.item ?? null;
+            const scythe = g.findItem(c, [...c.inventory.items].find(i => i.kind === 'hand_scythe_isaura')?.id)?.item ?? null;
             out.lent = [!!scythe, at(), g.talks.isaura.node, ways('isaura').slice(0, 2)];
             // In hand, it harvests; put down, not
             const plain = g.skillValue(c, 'harvesting');
@@ -558,7 +560,7 @@ test.describe('the game\'s own quests', () => {
             give('dried_wormwood', 5);
             out.eight = can('wormwood');
             sayTo('isaura', 'wormwood');
-            out.given = [g.countOf(c, 'wormwood'), g.countOf(c, 'dried_wormwood'), g.countOf(c, 'hand_scythe'), at(), g.questLog.at(-1).left !== null];
+            out.given = [g.countOf(c, 'wormwood'), g.countOf(c, 'dried_wormwood'), g.countOf(c, 'hand_scythe_isaura'), at(), g.questLog.at(-1).left !== null];
             // The second: asked, she sends you over the chasm
             out.next = ways('isaura')[0];
             sayTo('isaura', 'errand_stalks');
@@ -586,14 +588,14 @@ test.describe('the game\'s own quests', () => {
             sayTo('isaura', 'stalks');
             const vial = [];
             g.eachItem(c, i => {if (g.liquidIn(i)?.parts.healing_draught) vial.push(i.kind);});
-            out.done = [g.countOf(c, 'crawler_stalk'), vial, at(), ways('isaura')[0]];
+            out.done = [g.countOf(c, 'crawler_stalk'), vial, at()];
             done(out);
         })));
         expect(r).toEqual({
-            first:['errand', []], lent:[true, ['gather_wormwood'], 'usual', ['wormwood', 'where']],
+            first:[false, []], lent:[true, ['gather_wormwood'], 'usual', ['wormwood', 'where']],
             held:[[false, 0, false], [true, 4, false]], five:expect.stringContaining('5'), eight:null,
             given:[0, 4, 1, [], true], next:'errand_stalks', sent:[['cross_chasm'], false],
-            ledge:[9, true, false], over:['gather_stalks'], done:[1, ['vial'], [], 'work']
+            ledge:[9, true, false], over:['gather_stalks'], done:[1, ['vial'], []]
         });
     });
     

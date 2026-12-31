@@ -35,7 +35,10 @@
 					"take":{"wormwood":"min(6, has('wormwood'))", "dried_wormwood":"6 - min(6, has('wormwood'))"},
 					"set":{"scratch.isaura_wormwood":true}, "to":"wormwood"
 				},
-				{"say":"Where does the wormwood grow, again?", "shown":"been('where') == 1 && quests.gather_wormwood.active", "to":"where"},
+				{
+					"say":"Where does the wormwood grow, again?",
+					"shown":"been('where') == 1 && quests.gather_wormwood.active && !(has('wormwood') + has('dried_wormwood') >= 6)", "to":"where"
+				},
 				{"say":"Is there anything else you need?", "shown":"quests.gather_wormwood.done && quests.cross_chasm.count == 0", "to":"errand_stalks"},
 				{"say":"How do I get across the chasm, again?", "shown":"quests.cross_chasm.active", "to":"across"},
 				{
@@ -78,7 +81,7 @@
 			"exits":[{"when":"true", "to":"usual"}]
 		},
 		"wormwood":{
-			"says":"Six. And cut, not torn, which is more than the last one managed. No, keep my old scythe, I've got a newer one Hargrim made for me. I’d only hang it on a nail and feel guilty knowing someone could put it to good use.",
+			"says":"Six. And cut, not torn, which is more than the last one managed. No, keep my old scythe, I’ve got a newer one Hargrim made for me. I’d only hang it on a nail and feel guilty knowing someone could put it to good use.",
 			"exits":[{"when":"true", "to":"usual"}]
 		},
 		// Her second: crawler stalks, from across the chasm

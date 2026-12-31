@@ -221,6 +221,7 @@
             pkg.talkLines(picked?.lines ?? [], (text, attrs, said) => {
                 const view = line(text, attrs);
                 if (said) view.getIDE().dataset.said = id;
+                else view.getIDE().classList.add(pkg.talkLines.DAY_CLASS);
             });
             scroller.scrollTop = key === was ? scrollTop : picked?.type === 'lore' ? 0 : scroller.scrollHeight;
         }

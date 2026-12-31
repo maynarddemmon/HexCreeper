@@ -2,13 +2,16 @@
     'use strict';
     
     const M = myt,
-        {I18N:{get:i18n}, View} = M,
+        {I18N:{get:i18n}, View, SpacedLayout} = M,
         
         {
-            Btn,
-            theme:{padding, colorText, colorTextMuted, colorAccent, colorAccentMuted, fontSizeMedium, fontSizeSmall, fontFamily}
+            Btn, WideView,
+            theme:{padding, spacing, colorPanelFooter, colorText, colorTextMuted, colorAccent, colorAccentMuted, fontSizeMedium, fontSizeSmall, fontFamily}
         } = pkg,
         
+        {HEADER_HEIGHT} = pkg.cfg,
+        
+        MOST_CHOICES = 0.6, // the share of the dialog what you can say takes, at most, before it scrolls
         WIDTH = pkg.TalkDialog.WIDTH,
         MOST_KEYS = 9, // what you can say that has a key: its number
         
@@ -43,7 +46,8 @@
         };
     
     /*  What's been said (lines: a transcript's, see Talks.js), in order, for whatever shows it:
-        calls add(text, attrs, line) for each, each turn's after its day (which has no line),
+        calls add(text, attrs, line) for each, each turn's after its day (which has no line, and
+        for its class DAY_CLASS, a rule from it to the right edge: Maynard, 12-31),
         your own in the accent color; muted, what came of it (the notes), and the first from,
         those of conversations before, theirs and your own (Maynard, 12-30). Who's speaking is
         said only the first time, "to establish who is saying what" (Maynard), and when it's
@@ -72,30 +76,77 @@
         }
     };
     
+    pkg.talkLines.DAY_CLASS = 'hc-talk-day'; // (see index.html)
+    
     /*  A conversation with somebody who has something to say (Maynard, 12-29: see
         js/hc/model/Talks.js): everything that's been said between them and yours, whoever
         was talking, the lines of conversations before this one muted, each turn's under its
         day; then what the piece talking can say now, a button each (and its number's key),
         a skill check's with how likely it is; what can't be said, off, with why.
-        It's made again after each thing said, and scrolled to its end. onOpen(what, p, q) is
-        called when what's said opens something (see Talks.playerSay: 'shop'). */
+        It's made again after each thing said, and scrolled to its end. What the piece can say
+        stays put under what's been said, which scrolls by itself (Maynard, 12-31: so you can
+        look back without losing it). onOpen(what, p, q) is
+        called when what's said opens something (see Talks.playerSay: 'shop'). onEnded() is
+        called as it closes, however it does, if anything was said to them: it takes the
+        turn (Maynard, 12-31). */
     pkg.ConverseDialog = new JS.Class('ConverseDialog', pkg.TalkDialog, {
         /*  Piece p of game's starts a conversation with person q, and it shows. Returns
             whether there was one to have (see Talks.playerTalk). */
         initNode: function(parent, attrs) {
             this.onOpen = attrs.onOpen;
+            this.onEnded = attrs.onEnded;
             delete attrs.onOpen;
+            delete attrs.onEnded;
             this.callSuper(parent, attrs);
+            // (What can be said: over the footer, on the panel, not in what scrolls)
+            this._offset = this.getContentView().percentOfParentHeightOffset;
+            this._choices = new WideView(this.getPanelView(), {ignorePlacement:true, overflow:'autoy', visible:false});
+            this._choices.sendBehind(this.getFooterView()); // (Tab gets to them before Close)
+            this._choices.getIDE().style.borderTop = '1px solid ' + colorPanelFooter;
+            this._choiceRows = new WideView(this._choices);
+            new SpacedLayout(this._choiceRows, {axis:'y', inset:padding, spacing:padding, outset:padding, collapseParent:true});
+        },
+        
+        /** @private Takes everything out of it, what can be said too (see TalkDialog). */
+        _clear: function() {
+            if (this._choices.getIDE().contains(document.activeElement)) this.getIDE().focus({preventScroll:true});
+            for (const view of [...this._choiceRows.getSubviews()]) view.destroy();
+            this.callSuper();
+        },
+        
+        /** @private As tall as what's been said and what can be, but no taller than the window
+            allows: then what's been said has what's left, and scrolls. */
+        _updateFitHeight: function(_event) {
+            const said = this._contentHeightToFit, rows = this._choiceRows;
+            if (said == null || !rows) return;
+            const content = this.getContentView(), panel = this.getPanelView(),
+                around = content.y + this.getFooterView().height,
+                most = this.height - 2*(HEADER_HEIGHT + spacing) - around,
+                // (And the line over it)
+                choices = this._options.length ? Math.min(rows.height + 1, Math.floor(most * MOST_CHOICES)) : 0;
+            panel.setHeight(around + Math.min(said + choices, most));
+            content.setPercentOfParentHeightOffset(this._offset - choices);
+            this._choices.setVisible(choices > 0);
+            this._choices.setHeight(choices);
+            this._choices.setY(panel.height - this.getFooterView().height - choices);
         },
         
         showTalk: function(game, p, q) {
             const talk = game.playerTalk(p, q);
             if (!talk) return false;
-            Object.assign(this, {_game:game, _p:p, _q:q, _from:talk.from});
+            Object.assign(this, {_game:game, _p:p, _q:q, _from:talk.from, _spoke:false});
             this.show();
             this.setTitle(talk.name);
             this._build(talk);
             return true;
+        },
+        
+        hide: function(ignoreRestoreFocus) {
+            this.callSuper(ignoreRestoreFocus);
+            if (this._spoke) {
+                this._spoke = false;
+                this.onEnded?.();
+            }
         },
         
         /*  Enter closes it only once there's nothing more to say (pressed twice at a message
@@ -120,13 +171,15 @@
                 }
                 new View(all, {height:padding/2});
             }
-            pkg.talkLines(talk.lines, (text, attrs) => self._line(text, attrs), talk.from);
-            if (talk.options.length) new View(all, {height:padding/2});
+            pkg.talkLines(talk.lines, (text, attrs, line) => {
+                const view = self._line(text, attrs);
+                if (!line) view.getIDE().classList.add(pkg.talkLines.DAY_CLASS);
+            }, talk.from);
             talk.options.forEach(({index, say, check, why}, n) => {
                 const text = why ? i18n('talk-option-off', say, why) :
                         check ? i18n('talk-option-check', say, check.skill, check.chance) : say,
                     // (As many lines as it takes, its height its words')
-                    btn = new Btn(all, {
+                    btn = new Btn(self._choiceRows, {
                         x:padding, text:n < MOST_KEYS ? i18n('talk-option', n + 1, text) : text, buttonType:'underline',
                         fontSize:fontSizeMedium, fontWeight:'normal', whiteSpace:'normal', textAlign:'left', disabled:why !== null
                     }, [{doActivated:() => self._say(index)}]);
@@ -150,6 +203,7 @@
             const {_game:game, _p:p, _q:q} = this,
                 said = game.playerSay(p, q, index);
             if (!said) return;
+            this._spoke = true;
             if (said.close) {
                 this.hide();
             } else {

@@ -333,6 +333,8 @@ test('a game keeps where each person\'s pointer is, their scratch and everything
 
 test('a step into them, or a click on them from two hexes off, opens the conversation: everything said, then what you can say, each a button with its number\'s key; one that closes it does', async ({page}) => {
     await playWith(page);
+    // (It ends the turn as it closes, if anything was said: Maynard, 12-31)
+    const turn = () => page.evaluate(() => hc.app.game.turn);
     const lines = () => page.locator('.myt-ConverseDialog .myt-PlainText:not(.hc-Btn)').filter({visible:true}).allTextContents(),
         options = () => page.locator('[data-say]').filter({visible:true}).allTextContents();
     await page.keyboard.press('d'); // (east: into her)
@@ -340,8 +342,12 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     // (Its title, her name, first)
     expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Hello, Tess.']);
     expect(await options()).toEqual(['1. Who are you?', '2. Any work?']);
+    await button(page, CLOSE).click();
+    expect(await turn()).toBe(1);
+    await page.keyboard.press('d');
     await page.locator('[data-say]').filter({hasText:'Who are you?'}).click();
     await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(1);
+    expect(await turn()).toBe(1);
     expect(await lines()).toEqual(['Ada', 'Day 1.001', 'Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada. Level 1, are you?']);
     // Its number's key; then one that ends the conversation
     await page.keyboard.press('1');
@@ -349,6 +355,7 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     await page.keyboard.press('2');
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
     expect(await page.evaluate(() => hc.app.game.talks.ada.node)).toBe('work');
+    expect(await turn()).toBe(2);
     // From two hexes off, a click on her: where it was, the old lines there, and again said
     await page.evaluate(() => {
         const g = hc.app.game, ada = g.personaPiece('ada');
@@ -364,6 +371,35 @@ test('a step into them, or a click on them from two hexes off, opens the convers
     expect((await lines()).length).toBe(8);
     await button(page, CLOSE).click();
     await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
+});
+
+test('what you can say stays put at the bottom as what\'s been said scrolls (Maynard, 12-31); each day has a rule from it to the right', async ({page}) => {
+    await playWith(page);
+    await page.evaluate(() => {
+        const g = hc.app.game, state = g._talkOf('ada');
+        state.transcript = Array.from({length:60}, (_, i) => ({by:i % 2 ? 'pc' : 'npc', pc:0, name:'', text:'Line ' + i, at:1}));
+    });
+    await page.keyboard.press('d');
+    const say = page.locator('[data-say]').filter({visible:true}), close = button(page, CLOSE),
+        first = page.getByText('Line 0', {exact:false}).first(), last = page.getByText('Hello, Tess.').filter({visible:true}).last(),
+        at = async () => [await say.first().boundingBox(), await say.last().boundingBox()];
+    await expect(say).toHaveCount(2);
+    await expect(last).toBeInViewport();
+    const was = await at(), said = await last.boundingBox(), foot = await close.boundingBox();
+    // (Under what's been said, over Close)
+    expect(said.y + said.height).toBeLessThanOrEqual(was[0].y);
+    expect(was[1].y + was[1].height).toBeLessThanOrEqual(foot.y);
+    await page.mouse.move(said.x + 5, said.y - 100);
+    await page.mouse.wheel(0, -5000);
+    await expect(first).toBeInViewport();
+    await expect(last).not.toBeInViewport();
+    expect(await at()).toEqual(was);
+    const day = page.locator('.hc-talk-day').filter({visible:true});
+    await expect(day).toHaveCount(1);
+    expect(await day.evaluate(el => getComputedStyle(el, '::after').borderTopStyle)).toBe('solid');
+    // One said, it's back at the end
+    await say.first().click();
+    await expect(page.getByText('Ada. Level').filter({visible:true})).toBeInViewport();
 });
 
 test('who\'s speaking is said the first time each does, and when it\'s another of yours than it was; your own lines are in a color of their own, muted as theirs are in what was said before (Maynard, 12-30)', async ({page}) => {
