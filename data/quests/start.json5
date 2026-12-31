@@ -1,7 +1,8 @@
 {
 	"scratch":{
 		"zem_asked":false,
-		"zem_told":false
+		"zem_told":false,
+		"altars_bound":0
 	},
 	
 	"start":["begin"],
@@ -55,12 +56,66 @@
 				"done":"sanctified('caverns_1', 'temple/altar')"
 			}],
 			"exits":[{
-				"to":"altar_sanctified",
-				"log":"The altar took the blood: it’s sanctified.", "xp":50
+				"to":["altar_sanctified", "find_shard"],
+				"log":"The altar took the blood: it’s sanctified.", "xp":50,
+				"set":{"scratch.altars_bound":"scratch.altars_bound + 1"},
+				"lore":["altars", "thazul_na_zhur", "white_shard"],
+				"message":{
+					"title":"A vision",
+					"text":"As the blood sinks into the stone, the temple falls away. You stand in nothing, and through the nothing runs a cord of rose light, from the altar under your hands out to somewhere vast and far that turns slowly upon itself: a place that is adrift, as this one is, and has learned to hold. Thazul-na-Zhur. The cord draws taut. Everything you have walked on since you woke, the village, the mountains, the dark under them, shudders once, like a boat brought up on its line.\n\nSomething watches you do it. It is immense, and broken, and it has waited a long time. It raised this altar, and others, and cannot touch them. You can. You came from outside.\n\nThen, for a breath, you are lying on cold ground at first light, and small quick hands are at your belt. A shard of white stone, warm as a living thing, is lifted away."
+				}
 			}]
 		},
 		"altar_sanctified":{
 			"title":"The altar in the Upper Caverns is sanctified"
+		},
+		"find_shard":{
+			"title":"Get back what Tibb took from you",
+			"text":"At the altar you remembered a shard of white stone, warm in your hand, and small hands lifting it from your belt as you lay in the square. Zem said it was the halfling, Tibb, who found you. He’s in the tavern, most days.",
+			"exits":[
+				{
+					"when":"carried('moonstone_shard') > 0", "to":"follow_shard",
+					"log":"You have the shard again.", "xp":25
+				},
+				{
+					"when":"lost('tibb')", "to":"follow_shard",
+					"give":["moonstone_shard"],
+					"log":"Tibb is dead. Sewn into his collar, you found the shard.", "xp":25
+				}
+			]
+		},
+		"follow_shard":{
+			"title":"Follow the shard down",
+			"text":"The shard pulls downward, under the mountains, toward a city whose name has come back to you: Tir’Sulkar. The way lies deeper than you’ve yet been.",
+			"lore":"tir_sulkar",
+			"message":{
+				"title":"The shard",
+				"text":"The shard is warm in your palm, as you remembered it. It turns there like a needle, and settles, pointing down.\n\nA name comes with it: Tir’Sulkar. A city of pilgrims under a hill, and on the hill a white tower, and at the tower’s heart a stone like this one, but vast. You were sent for it. By whom, you still can’t say."
+			},
+			"exits":[{"when":"false", "to":[]}]
+		}
+	},
+	
+	"lore":{
+		"altars":{
+			"title":"The altars",
+			"text":"Each altar under these mountains is a mooring. Sanctified, it throws a line from this place to somewhere that holds fast, and this place is held the surer for it. Something vast and broken raised them, and cannot use them itself. Someone from outside can.\n\nAltars bound: {scratch.altars_bound}."
+		},
+		"thazul_na_zhur":{
+			"title":"Thazul-na-Zhur",
+			"text":"The god of the altar in the Upper Caverns: of chaos and inspiration, of music and the dance. Its own realm is adrift, as this place seems to be, and has learned to hold. So it was the nearest to hand, and the easiest to bind to."
+		},
+		"white_shard":{
+			"title":"The white shard",
+			"text":[
+				"You carried a shard of white stone when you came here, warm as a living thing.",
+				{"text":"Somebody took it from your belt as you lay in the square, before you woke.", "hidden":"quests.find_shard.done"},
+				{"text":"Tibb took it from your belt as you lay in the square, and you have it back. It pulls: downward, always, under the mountains.", "shown":"quests.find_shard.done"}
+			]
+		},
+		"tir_sulkar":{
+			"title":"Tir’Sulkar",
+			"text":"A city of pilgrims below these mountains, under a hill with a white tower on it. At the tower’s heart is a stone like your shard, but vast. You were sent for it."
 		}
 	}
 }

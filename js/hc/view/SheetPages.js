@@ -12,18 +12,21 @@
         } = pkg,
         
         TEXT_WIDTH = 640, // the pages' text, at most: a line to read
-        // The Personae grid's columns (Maynard, 12-29: "a grid on the left with name and turn
-        // met"), each sorting by its heading, and how two people sort by each, ascending
-        PERSONAE_WIDTH = 300,
-        PERSONAE_COLUMNS = [{id:'name', width:140, flex:1}, {id:'met', width:120}],
+        // The Lore & Personae grid's columns, each sorting by its heading, and how two rows
+        // sort by each, ascending (Maynard, 12-29: "a grid on the left with name and turn
+        // met", and 12-30: lore in the same list, "a 'type' column")
+        PERSONAE_WIDTH = 380,
+        PERSONAE_COLUMNS = [{id:'name', width:140, flex:1}, {id:'type', width:70}, {id:'met', width:110}],
         PERSONAE_BY = {
             name:(a, b) => a.name.localeCompare(b.name),
+            type:(a, b) => a.type.localeCompare(b.type) || a.met - b.met,
             met:(a, b) => a.met - b.met
         },
         
-        /*  A row of the Personae grid, for who ({id, name, met (the turn)}): a button all
-            across it (for the keyboard too) calls onPick(id). Its element has data-persona
-            (their id). */
+        /*  A row of the Lore & Personae grid, for who ({key, name, type ('person' or 'lore'),
+            met (the turn)}): a button all across it (for the keyboard too) calls onPick(key).
+            Its element has data-persona (the key: a person's id, a lore entry's after
+            "lore:"). */
         PersonaRow = new JSClass('PersonaRow', GridRowView, {
             initNode: function(parent, attrs) {
                 const self = this,
@@ -36,12 +39,14 @@
                 
                 self.addDomClass('hc-skill-row');
                 self.addDomClass('hc-persona-row');
-                self.getIDE().dataset.persona = who.id;
+                self.getIDE().dataset.persona = who.key;
                 self._stripe = stripe;
-                self._texts = [['name', who.name], ['met', i18n('talk-day', pkg.dayText(who.met))]].map(([col, words]) =>
+                self._texts = [
+                    ['name', who.name], ['type', i18n('sheet-personae-type-' + who.type)], ['met', i18n('talk-day', pkg.dayText(who.met))]
+                ].map(([col, words]) =>
                     self.cell(col, new GridCell(self, {height:ROW_HEIGHT})).addText(CELL_PAD, pkg.escapeHtml(words)));
                 const cover = self._cover = new pkg.Btn(self, {buttonType:'plain', text:''}, [
-                    {doActivated:() => onPick(who.id)}
+                    {doActivated:() => onPick(who.key)}
                 ]);
                 cover.setWidth(self.width);
                 cover.setHeight(ROW_HEIGHT);
@@ -75,9 +80,10 @@
         
         /*  Made again: what you're doing (active: [{title, text, objectives:[{name, done}]}],
             see Quests.activeQuests), each with what it's about and what's to do there, done
-            or not; then the log, newest first (log: [{title, when, left, why}], when and left
-            the day each was reached and left, in words, left null for one you're still at),
-            so you can see what led to what. */
+            or not; then the log, newest first (log: [{title, when, left, why, told}], when and
+            left the day each was reached and left, in words, left null for one you're still
+            at; told, the messages shown there, [{title, text}]), so you can see what led to
+            what. */
         fill: function({active = [], log = []} = {}) {
             const view = this,
                 width = Math.min(TEXT_WIDTH, view.width - 2*padding),
@@ -103,15 +109,21 @@
                     words = still ? i18n('sheet-quest-still', e.when, e.title) :
                         e.why ? i18n('sheet-quest-left', e.left, e.title, e.why) : i18n('sheet-quest-done', e.left, e.title);
                 line(words, {textColor:still ? colorText : colorTextMuted}).getIDE().dataset.questLog = e.node;
+                // (What was shown there, to read again: Maynard, 12-30)
+                for (const m of e.told ?? []) {
+                    line(m.text, {x:2*padding, width:width - padding, textColor:colorTextMuted, whiteSpace:'pre-line'}).getIDE().dataset.questTold = e.node;
+                }
             }
         }
     });
     
-    /*  The character sheet's Personae page (Maynard, 12-29: "review all the NPCs you've
-        talked to and what was said... for the selected character only"; see Talks.js,
-        CharacterSheet.js): on the left, a grid of everybody the piece has talked to, with the
-        turn it first did; on its right, what was said with the one picked in it, each scrolled
-        by itself. Or, with nobody, a note. */
+    /*  The character sheet's Lore & Personae page (Maynard, 12-29: "review all the NPCs you've
+        talked to and what was said... for the selected character only"; 12-30: and "entries on
+        various topics you've uncovered or learned about", one list; see Talks.js, Quests.js,
+        CharacterSheet.js): on the left, a grid of everybody the piece has talked to and all
+        that's been learned, each with its type and the turn it was met or learned; on its
+        right, what was said with the person picked in it, or what the lore says, each
+        scrolled by itself. Or, with nothing, a note. */
     pkg.PersonaePage = new JSClass('PersonaePage', View, {
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
@@ -146,12 +158,13 @@
         
         // Methods /////////////////////////////////////////////////////////////
         /*  Made again, height px high, for piece pieceId (its id): everybody it has talked
-            with (people: [{id, name, lines}], see Talks.talkedWith), a row each in the grid;
-            the one picked stays so, if they're there, else the first is. */
+            with and what's been learned (people: [{key, name, type, met, lines (a person's:
+            see Talks.talkedWith) or text (lore's)}]), a row each in the grid; the one picked
+            stays so, if it's there, else the first is. */
         fill: function(people, pieceId, height) {
             const self = this, any = people.length > 0, inside = Math.max(ROW_HEIGHT, height - 2*padding);
             self._pieceId = pieceId;
-            self._people = people.map(who => ({...who, met:who.lines[0].at}));
+            self._people = people;
             self.setHeight(height);
             self._note.setVisible(!any);
             self._grid.setVisible(any);
@@ -168,12 +181,12 @@
                 list = [...self._people].sort((a, b) => (ascending ? 1 : -1) * PERSONAE_BY[by](a, b));
             self._rows = new Map();
             grid.setRows(list.map((who, i) => ({who, i})), ({who, i}, width) => {
-                self._rows.set(who.id, new PersonaRow(grid, {
+                self._rows.set(who.key, new PersonaRow(grid, {
                     who, width, stripe:i % 2 ? 'var(--inv-row-alt)' : 'var(--inv-row)', onPick:id => self.pick(id)
                 }));
             });
             grid.showSort(self._sort);
-            self.pick(self._rows.has(self._persona) ? self._persona : list[0]?.id ?? null);
+            self.pick(self._rows.has(self._persona) ? self._persona : list[0]?.key ?? null);
         },
         
         /*  Sorts the grid by column id: ascending, or the other way if it's sorted that way
@@ -184,10 +197,10 @@
             this._fillGrid();
         },
         
-        /*  Picks person id in the Personae grid (null, nobody): their row's lit, and beside it
-            is what was said in the piece's conversations with them, as the conversation's
-            dialog has it (see ConverseDialog.js, talkLines). Scrolled to the latest, as that
-            is, unless it was theirs already. */
+        /*  Picks the row with key id in the grid (null, none): it's lit, and beside it is what
+            was said in the piece's conversations with that person, as the conversation's dialog
+            has it (see ConverseDialog.js, talkLines), scrolled to the latest, as that is, unless
+            it was theirs already; or what that lore says, from its top. */
         pick: function(id) {
             const self = this, view = self._said, scroller = self._scroll.getIDE(), {scrollTop} = scroller,
                 // (Whose they are: the piece's with them)
@@ -200,11 +213,16 @@
             for (const [who, row] of self._rows) row.select(who === id);
             for (const sv of [...view.getSubviews()]) sv.destroy();
             view.setWidth(width);
-            pkg.talkLines(self._people.find(who => who.id === id)?.lines ?? [], (text, attrs, said) => {
+            const picked = self._people.find(who => who.key === id);
+            if (picked?.type === 'lore') {
+                line(picked.name, {fontSize:fontSizeMedium, fontWeight:'bold', textColor:colorText});
+                line(picked.text, {fontSize:fontSizeMedium, textColor:colorText, whiteSpace:'pre-line'}).getIDE().dataset.lore = picked.id;
+            }
+            pkg.talkLines(picked?.lines ?? [], (text, attrs, said) => {
                 const view = line(text, attrs);
                 if (said) view.getIDE().dataset.said = id;
             });
-            scroller.scrollTop = key === was ? scrollTop : scroller.scrollHeight;
+            scroller.scrollTop = key === was ? scrollTop : picked?.type === 'lore' ? 0 : scroller.scrollHeight;
         }
     });
 })(hc);

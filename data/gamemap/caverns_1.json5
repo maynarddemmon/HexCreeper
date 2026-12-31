@@ -53,7 +53,7 @@
 		{"fixture":"font", "at":{"place":"font"}},
 		// (The temple's altar, its god's, opening onto the undercroft's for the Upper Caverns:
 		// Maynard, 12-20, see js/hc/model/Prayer.js)
-		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"caethu_na_kethra",
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"thazul_na_zhur",
 			"to":{"map":"undercroft", "place":"altar_caverns_1"}}
 	],
 	"bridges":[

@@ -112,8 +112,12 @@
                             ...e, when:pkg.dayText(e.at), left:e.left === null ? null : pkg.dayText(e.left)
                         }))
                     }),
-                    // (Everybody it's talked to, and what was said: see Talks.js)
-                    personae:() => game.talkedWith(p),
+                    // (Everybody it's talked to, and what was said: see Talks.js; and what's
+                    // been learned, whoever's selected: see Quests.loreKnown)
+                    personae:() => [
+                        ...game.talkedWith(p).map(who => ({...who, type:'person', key:who.id, met:who.lines[0].at})),
+                        ...game.loreKnown().map(({id, title, text, at}) => ({id, type:'lore', key:'lore:' + id, name:title, text, met:at}))
+                    ],
                     // (Its points shown, on its Character, Skills or Traits page: see Skills.seePoints)
                     unseen:page => game.hasUnseenPoints(p, page),
                     onSeen:page => game.seePoints(p, page),

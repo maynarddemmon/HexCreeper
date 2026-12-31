@@ -94,6 +94,7 @@
                 // (Quests: see Quests.js, a node reached, and why one was left, as its exit says)
                 case 'quest': text = i18n('log-quest', e.what); break;
                 case 'quest-left': text = e.text; break;
+                case 'lore': text = i18n('log-lore', e.what); break;
                 // (What changes hands, from or to somebody or nobody in particular: see
                 // Quests.js; and skills tried in conversation, see Talks.js)
                 case 'taken':

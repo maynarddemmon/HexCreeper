@@ -484,7 +484,7 @@ test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talk
     await expect(sheetTab(page, 'character')).toBeVisible();
     await page.keyboard.press('p');
     await expect(sheetTab(page, 'personae')).toBeVisible();
-    await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['AdaDay 1.001']);
+    await expect(page.locator('[data-persona]').filter({visible:true})).toHaveText(['AdapersonDay 1.001']);
     expect(await lines()).toEqual(['Ada: Hello, Tess.', 'Tess: Who are you?', 'Ada. Level 1, are you?']);
     // Bo's, picked in the sheet: his, a turn later
     await page.locator('.hc-sheet-picker').selectOption({label:'Bo'});
@@ -520,7 +520,7 @@ test('the Personae tab\'s grid (Maynard, 12-29): who and the turn met, sorted by
         picked = () => page.locator('[data-persona]:has([aria-pressed="true"])').evaluateAll(els => els.map(el => el.dataset.persona));
     await expect(rows).toHaveCount(43);
     expect(await first(3)).toEqual(['zed', 'cy', 'bea']);
-    await expect(rows.nth(1)).toHaveText('CyDay 1.009');
+    await expect(rows.nth(1)).toHaveText('CypersonDay 1.009');
     expect(await picked()).toEqual(['zed']);
     await expect(lines).toHaveText(['Zed: I am Zed 0']);
     // Cy's, long: opened at its latest, the page itself not scrolled

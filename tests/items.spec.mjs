@@ -1031,5 +1031,5 @@ test('the Inventory\'s rows have each thing\'s icon before its name, its type th
     await expect(icon(ids.dagger)).toHaveAttribute('title', T('cat-weapon'));
     await expect(icon(ids.arrows)).toHaveAttribute('style', /icons\/arrow\.svg/);
     await expect(icon(ids.arrows)).toHaveAttribute('title', T('cat-ammo'));
-    await expect(page.getByText('Type', {exact:true})).toHaveCount(0);
+    await expect(page.getByText('Type', {exact:true}).filter({visible:true})).toHaveCount(0);
 });

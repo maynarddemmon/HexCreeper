@@ -48,7 +48,9 @@
                     set, attitude, quest: as above, but it takes no more than they have).
     One taken by itself has a when (a condition) and a to, and what taking it does (xp, gold
     and the rest, as pass's): the first that holds is taken as the pointer gets there, or a
-    conversation opens: how the world moves them on while you're away.
+    conversation opens: how the world moves them on while you're away. A person's file may
+    also have "interrupts", [{when, to}], such exits tried first as a conversation opens,
+    wherever their pointer is: for what they'd say whatever you were last talking of.
     
     Conditions and text are the quests', which they share the scratch with: that's how what's
     said moves a quest on, and a quest changes what's said. Here pc is the character talking
@@ -219,8 +221,17 @@
                     problems.push(id + ': its start node is left out, so it is too');
                     continue;
                 }
+                // (Exits taken as a conversation opens, wherever the pointer is: see above)
+                let interrupts;
+                try {
+                    interrupts = (own.interrupts ?? []).map(parseExit);
+                    if (!interrupts.every(e => e.when && nodes.has(e.to))) throw new Error('each is {when, to: a node}');
+                } catch (err) {
+                    problems.push(`${id}: interrupts: ${err.message}: left out`);
+                    interrupts = [];
+                }
                 made.set(id, {
-                    id, name, species, background, level, scratch, start, nodes,
+                    id, name, species, background, level, scratch, start, nodes, interrupts,
                     at:{map:at.map, place:at.place ?? null, fixtures, within:at.within ?? 0},
                     hire:hire && {level:hire.level},
                     wanders:wanders && {fixtures:roams, within:wanders.within}
@@ -368,12 +379,13 @@
             if (id !== null) console.warn('Talks:', who.id, 'still moving after', HOPS, 'nodes: do some lead round in a circle?');
         },
         
-        /** @private Takes the first of the exits of who's node that are taken by themselves,
-            if one's open: {to: the node it leads to, or null, notes: what came of it (see
+        /** @private Takes the first of the exits of who's node that are taken by themselves
+            (after first, others to try before them: the person's interrupts, as a conversation
+            opens), if one's open: {to: the node it leads to, or null, notes: what came of it (see
             _talkDo)}. */
-        _talkAuto: function(who, state, p) {
+        _talkAuto: function(who, state, p, first = []) {
             const scope = this._talkScope(who, state, p),
-                exit = who.nodes.get(state.node).exits.find(e => e.when?.(scope));
+                exit = [...first, ...who.nodes.get(state.node).exits].find(e => e.when?.(scope));
             return exit ? {to:exit.to, notes:this._talkDo(who, state, p, exit, scope)} : {to:null, notes:[]};
         },
         
@@ -412,7 +424,7 @@
             if (!who) return null;
             const state = this._talkOf(who.id), from = state.transcript.length;
             state.talks++;
-            const {to, notes} = who.nodes.has(state.node) ? this._talkAuto(who, state, p) : {to:who.start, notes:[]};
+            const {to, notes} = who.nodes.has(state.node) ? this._talkAuto(who, state, p, who.interrupts) : {to:who.start, notes:[]};
             this._talkReach(who, state, p, to, notes);
             this.settleQuests();
             return this.talkView(p, q, from);

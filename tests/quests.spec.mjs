@@ -1,3 +1,4 @@
+/* global ways, sayTo */
 /*  Quests (Maynard, 12-29; see Quests.js): one graph of nodes, pointers into it that move
     along exits as their conditions come to hold, the log of where they've been, and where
     they show: the info panel's titles and the character sheet's Quests tab. */
@@ -245,16 +246,16 @@ test.describe('a graph of the test\'s own', () => {
             return out;
         }, GRAPH);
         expect(r.saved).toEqual({
-            scratch:{told:true, steps:1, name:'somebody'},
+            scratch:{told:true, steps:1, name:'somebody'}, lore:{},
             nodes:{
                 wait:{active:false, done:true, count:1, at:1}, first:{active:false, done:true, count:1, at:2},
                 left:{active:true, done:false, count:1, at:3}, right:{active:true, done:false, count:1, at:3},
                 join:{active:false, done:false, count:0, at:null}, end:{active:false, done:false, count:0, at:null}
             },
             log:[
-                {node:'first', title:'The first thing', at:2, left:3, why:'You told nobody.'},
-                {node:'left', title:'The left hand', at:3, left:null, why:''},
-                {node:'right', title:'The right hand', at:3, left:null, why:''}
+                {node:'first', title:'The first thing', at:2, left:3, why:'You told nobody.', told:[]},
+                {node:'left', title:'The left hand', at:3, left:null, why:'', told:[]},
+                {node:'right', title:'The right hand', at:3, left:null, why:'', told:[]}
             ]
         });
         expect(r.same).toEqual([['The left hand', 'The right hand'], {told:true, steps:1, name:'somebody'}, ['first', 'left', 'right']]);
@@ -331,6 +332,57 @@ test.describe('a graph of the test\'s own', () => {
     });
 });
 
+test('lore (Maynard, 12-30): a node, an exit or something said teaches it, once; it\'s in the sheet\'s Lore & Personae tab, with who\'s been talked to, its words as things stand now; a message shown is kept in the quest log, to read again; what\'s wrong with it is said', async ({page}) => {
+    await startGame(page);
+    const problems = await playWith(page, {t:{
+        scratch:{n:1},
+        start:['a'],
+        nodes:{
+            a:{title:'First', lore:'moon', message:{title:'Seen', text:'A light.\n\nThen dark.'}, exits:[{when:'turn >= 2', to:'b', lore:['moon', 'sea'], message:'Gone.'}]},
+            b:{title:'Second', exits:[{when:'knows(\'sea\') && false', to:[]}]},
+            c:{lore:'nothing'},
+            d:{exits:[{when:'knows(\'nothing\')', to:[]}]}
+        },
+        lore:{
+            moon:{title:'The moon', text:['It is {scratch.n}.', {text:'Risen.', shown:'quests.a.done'}]},
+            sea:{title:'The sea', text:'Wide.'},
+            untitled:{text:'x'},
+            'Bad Id':{title:'x'}
+        }
+    }});
+    expect(problems.map(p => p.replace(/^t: /, ''))).toEqual([
+        'lore untitled: needs a title', 'lore Bad Id: should be {title, text}, its id lower case letters, digits and _',
+        'node c: lore should be the id of a lore entry, or a list of them: left out', 'node d: there\'s no lore nothing: left out'
+    ]);
+    const known = () => page.evaluate(() => [hc.app.game.loreKnown(), hc.app.game.questLog.map(e => e.told.map(m => m.text))]);
+    expect(await known()).toEqual([[{id:'moon', title:'The moon', text:'It is 1.', at:1}], [['A light.\n\nThen dark.']]]);
+    await after(page, g => {g.scratch.n = 2;});
+    expect(await known()).toEqual([
+        [{id:'moon', title:'The moon', text:'It is 2. Risen.', at:1}, {id:'sea', title:'The sea', text:'Wide.', at:2}],
+        [['A light.\n\nThen dark.', 'Gone.'], []]
+    ]);
+    expect(await page.evaluate(() => hc.app.game.combatLog.filter(e => e.kind === 'lore').map(e => hc.logText.logEntry(e))))
+        .toEqual([T('log-lore', 'The moon'), T('log-lore', 'The sea')]);
+    // Saved and loaded
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.prompts.length = 0;
+        g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        hc.view.draw();
+    });
+    expect((await known())[0].map(l => [l.id, l.at])).toEqual([['moon', 1], ['sea', 2]]);
+    // The Quests tab's log has what was shown; the Lore & Personae tab, the lore
+    await page.keyboard.press('Shift+Q');
+    await expect(page.locator('[data-quest-told="a"]').filter({visible:true})).toHaveText(['A light.\n\nThen dark.', 'Gone.'], {useInnerText:false});
+    await page.keyboard.press('p');
+    await expect(sheetTab(page, 'personae')).toHaveText(T('tab-personae'));
+    const rows = page.locator('[data-persona]').filter({visible:true});
+    await expect(rows).toHaveText(['The moonloreDay 1.001', 'The sealoreDay 1.002']);
+    await expect(page.locator('[data-lore]').filter({visible:true})).toHaveText('It is 2. Risen.');
+    await rows.nth(1).click();
+    await expect(page.locator('[data-lore]').filter({visible:true})).toHaveText('Wide.');
+});
+
 test.describe('the game\'s own quests', () => {
     let problems;
     test.beforeEach(async ({page}) => {
@@ -383,6 +435,62 @@ test.describe('the game\'s own quests', () => {
         expect(r.told).toEqual([['find_altar'], [['awake', true], ['find_cave', true], ['report_to_zem', true], ['find_altar', false]]]);
     });
     
+    test('what Tibb took (Maynard, 12-30): once it\'s remembered he owns up as you next talk, whatever you last spoke of, and gives it back, asked, paid, or as your follower; with it, the shard\'s to follow down; if he died yours, it\'s found on him', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done(['ask', 'pay', 'yours', 'dead'].map(how => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = g.getPlayerCore(), tibb = g.personaPiece('tibb'), out = {},
+                // (But waking, which this game's still at)
+                at = () => g.activeQuests().map(q => q.id).filter(id => id !== 'awake'), shards = () => g.countOf(c, 'moonstone_shard'),
+                shown = g.prompts.length,
+                [x, y] = g.neighbors(tibb.x, tibb.y).find(([nx, ny]) => g.isOpen(nx, ny) && !g.pieceAt(nx, ny) && Math.abs(g.riseOf(tibb.x, tibb.y, nx, ny)) < 0.5);
+            g.gameMap.board.delete(g.key(c.x, c.y));
+            Object.assign(c, {x, y});
+            g.gameMap.board.set(g.key(x, y), c.id);
+            g.piecesMoved();
+            g.setGold(100);
+            g.combatRoll = () => how === 'ask' ? 0 : 0.999;
+            // (Talked to before, and left wherever)
+            g.playerTalk(c, tibb);
+            sayTo('tibb', 'terms');
+            out.before = ways('tibb').includes('owns_up');
+            if (how === 'yours' || how === 'dead') {
+                g.raiseLevel(c, 7);
+                g.setGold(9000);
+                g.scaleHirelings();
+                g.playerTalk(c, tibb);
+                sayTo('tibb', 'hire');
+                g.setGold(0); // (so there's room to carry it)
+            }
+            g._reachQuest('find_shard', g.questScope());
+            g.settleQuests();
+            if (how === 'dead') {
+                g.removePiece(tibb);
+                g.settleQuests();
+            } else {
+                g.playerTalk(c, tibb);
+                out.caught = g.talks.tibb.node;
+                sayTo('tibb', 'owns_up');
+                out.ways = ways('tibb');
+                const gold = g.countOf(c, 'gold_coin');
+                if (how === 'pay') {
+                    // (Asked, he won't: then for gold)
+                    sayTo('tibb', 'influence');
+                    out.refused = [g.talks.tibb.node, shards()];
+                }
+                sayTo('tibb', how === 'ask' ? 'influence' : 'returned');
+                out.paid = gold - g.countOf(c, 'gold_coin');
+            }
+            return {...out, how, shards:shards(), at:at(), shown:g.prompts.length - shown, lore:g.loreKnown().map(l => l.id)};
+        })))));
+        const got = {shards:1, at:['follow_shard'], shown:1, lore:['tir_sulkar']};
+        expect(r).toEqual([
+            {how:'ask', before:false, caught:'caught', ways:['influence', 'returned'], paid:0, ...got},
+            {how:'pay', before:false, caught:'caught', ways:['influence', 'returned'], refused:['price', 0], paid:40, ...got},
+            {how:'yours', before:false, caught:'caught', ways:['returned'], paid:0, ...got},
+            {how:'dead', before:false, ...got}
+        ]);
+    });
+    
     test('whether the fixture at a place has been destroyed (Maynard, 12-30: the creeper fissure by the cave mouth): gone, or only what it leaves is there', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);
@@ -431,12 +539,25 @@ test.describe('the game\'s own quests', () => {
             rag.soaked = {blood:50};
             g.addItem(c, rag, true);
             g.playerWring(c, rag.id, {x:altar.x, y:altar.y});
+            // (Its god's: Maynard, 12-30)
+            out.god = f.god;
             out.done = [at(), !!f.state.sanctified, g.questLog.map(e => [e.node, !!e.why])];
+            // The vision, shown, and kept in the log; what it taught; and the count of altars bound
+            const {message} = hc.quests.get('sanctify_altar').exits[0], vision = g.questText(message.text);
+            out.vision = [vision.length > 100, g.prompts.filter(p => p.kind === 'message').map(p => p.text === vision),
+                g.questLog.find(e => e.node === 'sanctify_altar').told.map(m => m.text === vision),
+                g.loreKnown().map(l => l.id), g.scratch.altars_bound];
+            g.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+            const g2 = hc.app.game;
+            out.kept = [g2.questLog.find(e => e.node === 'sanctify_altar').told[0].text === vision, g2.loreKnown().map(l => l.id)];
             done(out);
         })));
         expect(r.before).toEqual(['find_altar']);
         expect(r.found).toEqual([['sanctify_altar'], [[true, false]]]);
         expect(r.part).toEqual([[[true, false]], false]);
-        expect(r.done).toEqual([[], true, [['find_altar', true], ['sanctify_altar', true], ['altar_sanctified', false]]]);
+        expect(r.god).toBe('thazul_na_zhur');
+        expect(r.done).toEqual([['find_shard'], true, [['find_altar', true], ['sanctify_altar', true], ['altar_sanctified', false], ['find_shard', false]]]);
+        expect(r.vision).toEqual([true, [true], [true], ['altars', 'thazul_na_zhur', 'white_shard'], 1]);
+        expect(r.kept).toEqual([true, ['altars', 'thazul_na_zhur', 'white_shard']]);
     });
 });

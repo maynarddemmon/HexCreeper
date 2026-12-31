@@ -2917,6 +2917,16 @@
 		},
 		
 		// Jewelry (Maynard, 12-16): a ring on a hand's ring slot, a brooch on a robe's
+		// What Tibb took from your character as he found it (Maynard, 12-30: the Moonstone
+		// Shard that guided it here; see data/quests/start.json5)
+		"moonstone_shard":{
+			"category":"jewelry",
+			"name":"moonstone shard",
+			"description":"A shard of milky white stone, opalescent, and warm to the touch. It hums, faintly, and turns in the hand to point one way: down.",
+			"value":0,
+			"material":"vithrael",
+			"volume":5
+		},
 		"silver_ring":{
 			"category":"jewelry",
 			"name":"silver ring",

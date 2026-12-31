@@ -88,7 +88,7 @@
 	// The altars (see js/hc/model/Prayer.js): each the god of the one it opens onto, in the
 	// caverns, sanctified from the start
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"altar_caverns_1"}, "god":"caethu_na_kethra", "sanctified":true,
+		{"fixture":"altar", "at":{"place":"altar_caverns_1"}, "god":"thazul_na_zhur", "sanctified":true,
 			"to":{"map":"caverns_1", "place":"temple/altar"}},
 		{"fixture":"altar", "at":{"place":"altar_caverns_2"}, "god":"charthex", "sanctified":true,
 			"to":{"map":"caverns_2", "place":"altar"}},
@@ -128,7 +128,7 @@
 			"to":{"map":"crystal_caverns_1", "place":"temple/altar"}},
 		{"fixture":"altar", "at":{"place":"altar_crystal_caverns_2"}, "god":"thorus", "sanctified":true,
 			"to":{"map":"crystal_caverns_2", "place":"temple/altar"}},
-		{"fixture":"altar", "at":{"place":"altar_crystal_caverns_3"}, "god":"thazul_na_zhur", "sanctified":true,
+		{"fixture":"altar", "at":{"place":"altar_crystal_caverns_3"}, "god":"caethu_na_kethra", "sanctified":true,
 			"to":{"map":"crystal_caverns_3", "place":"temple/altar"}},
 		{"fixture":"altar", "at":{"place":"altar_wind_caverns_1"}, "god":"ixea", "sanctified":true,
 			"to":{"map":"wind_caverns_1", "place":"temple/altar"}},

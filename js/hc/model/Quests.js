@@ -6,8 +6,13 @@
     
     The graph is the data's: init.json5's "quests" lists its files, data/quests/<id>.json5
     (see Maps.js), each
-        {scratch:{name:value}, start:[node id], nodes:{id:node}}
+        {scratch:{name:value}, start:[node id], nodes:{id:node}, lore:{id:{title, text}}}
     all their nodes one graph, their ids one set (lower case letters, digits and _).
+    
+    Lore (Maynard, 12-30: "entries on various topics you've uncovered or learned about") is
+    what you've learned, an entry a topic: its title and text are text (see below), read as
+    things stand when it's shown, so one can say more once more's happened. A node, an exit
+    or something said gives one (lore, below); the sheet's Lore & Personae tab lists them.
     
     A node:
         title       what it's called: text (see below). One with no title is never shown or
@@ -34,7 +39,9 @@
         take        things taken from it: {item id:how many}, as many as it has.
         set         scratch values set, {"scratch.<name>":expression}, in order.
         message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
-                    the game with a narrative message").
+                    the game with a narrative message"). The quest log keeps it, with the
+                    node it was shown at, to read again (Maynard, 12-30).
+        lore        lore learned: an entry's id, or a list of them.
         talk        a person's id (see Talks.js): a conversation with them opens, your
                     character's, after any message.
     
@@ -64,6 +71,8 @@
                                             cell of it): distance('town', 'cave_mouth') <= 5
         offered(map, place, liquid)         mL of it poured on the fixture at a place
         sanctified(map, place)              whether the altar there is
+        knows(lore)                         whether that lore's been learned
+        lost(person)                        whether that person joined you, and is no more
         destroyed(map, place)               whether the fixture there has been: there's none, or
                                             only what one leaves (a broken door, a stump)
         carried(kind)                       how many of an item kind your pieces carry
@@ -132,6 +141,9 @@
                 const f = fixtureAt(g, map, place);
                 return !!g.maps.get(map)?.placeOf(place) && (!f || pkg.fixtures.list().some(kind => kind.destroyInto === f.subtype));
             },
+            knows:(g, _p, id) => Object.hasOwn(g.lore, id),
+            // (One for hire who was yours as they died: see Recruits.js)
+            lost:(g, _p, id) => !!g.talks[id]?.joined && !g.personaPiece(id),
             carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
             has:(g, p, kind) => p ? g.countOf(p, kind) : 0,
             skill:(g, p, id) => p ? g.skillValue(p, id) : 0,
@@ -144,7 +156,8 @@
         // data's, and what it is, if it's written out: one there isn't is a mistake
         IDS = {
             carried:[id => pkg.items.get(id), 'item'], has:[id => pkg.items.get(id), 'item'],
-            skill:[id => pkg.skills.get(id), 'skill'], trait:[id => pkg.traitById(id), 'trait']
+            skill:[id => pkg.skills.get(id), 'skill'], trait:[id => pkg.traitById(id), 'trait'],
+            knows:[id => loreIds.has(id), 'lore']
         },
         // A character, as an expression reads it (pc: yours, or in a conversation the one
         // talking): whether it's your own, not a follower; its name, level, species and first
@@ -216,9 +229,10 @@
                 // (scope) => n), give (a list of items, parsed), take:[[item id, how many]],
                 // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
                 // null, talk: a person's id or null}
-                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null}) => {
+                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = []}) => {
                     const things = pkg.Items.parseItemList(give), [none] = things ? pkg.Items.unknownIn(things) : [],
-                        taken = isObj(take) ? Object.entries(take) : [[]], points = [quest].flat();
+                        taken = isObj(take) ? Object.entries(take) : [[]], points = [quest].flat(), learned = [lore].flat();
+                    if (!learned.every(id => loreIds.has(id))) throw new Error('lore should be the id of a lore entry, or a list of them');
                     if (!(Number.isFinite(xp) && xp >= 0)) throw new Error('xp should be a number, 0 or more');
                     if (!things) throw new Error('give should be ' + pkg.Items.parseItemList.says);
                     if (none !== undefined) throw new Error('there\'s no item ' + none);
@@ -234,6 +248,7 @@
                     if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
                         xp, gold:amount(gold, 'gold'), give:things, take:taken, attitude:amount(attitude, 'attitude'), quest:points,
+                        lore:learned,
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];
                             if (!stores[store] || !Object.hasOwn(stores[store], name)) {
@@ -266,7 +281,9 @@
         fresh = () => ({active:false, done:false, count:0, at:null});
     
     // The graph, as defined (see define)
-    let nodes = new Map(),  // id -> node, parsed
+    let loreIds = new Set(), // the lore entries' ids (for what names them: see reader)
+        lore = new Map(),   // id -> {id, title, text}, parsed
+        nodes = new Map(),  // id -> node, parsed
         start = [],         // the ids of the nodes a game starts at
         scratch = {};       // name -> the value it starts as
     
@@ -307,8 +324,26 @@
                 }
                 if (data.start !== undefined) begin.push(...[data.start].flat().map(id => ({file, id})));
             }
+            // (And the lore's ids)
+            const topics = Object.entries(isObj(files) ? files : {}).flatMap(([file, data]) =>
+                Object.entries(isObj(data?.lore) ? data.lore : {}).map(([id, entry]) => ({file, id, entry})));
+            loreIds = new Set(topics.filter(({id, entry}) => ID.test(id) && isObj(entry)).map(t => t.id));
             
             const {expression, phrases, effects} = reader(declared, id => raw.has(id));
+            
+            lore = new Map();
+            for (const {file, id, entry} of topics) {
+                try {
+                    if (!loreIds.has(id)) throw new Error('should be {title, text}, its id lower case letters, digits and _');
+                    if (lore.has(id)) throw new Error('is there twice: the first is kept');
+                    const title = phrases(entry.title);
+                    if (!title.length) throw new Error('needs a title');
+                    lore.set(id, {id, title, text:phrases(entry.text)});
+                } catch (err) {
+                    problems.push(`${file}: lore ${id}: ${err.message}`);
+                }
+            }
+            loreIds = new Set(lore.keys());
             
             const made = new Map();
             for (const [id, {file, node}] of raw) {
@@ -354,6 +389,7 @@
         
         get: id => nodes.get(id) ?? null,
         ids: () => [...nodes.keys()],
+        lore: id => lore.get(id) ?? null,
         start: () => [...start],
         scratch: () => ({...scratch})
     };
@@ -366,6 +402,7 @@
             this.scratch = pkg.quests.scratch();
             this.questNodes = Object.fromEntries(pkg.quests.ids().map(id => [id, fresh()]));
             this.questLog = [];
+            this.lore = {}; // what's been learned: a lore entry's id -> the turn it was
             // What's to be shown since the view last looked: [{kind:'message', title, text}
             // or {kind:'talk', person}], in order (see _questEffects; App.js shows them)
             this.prompts = [];
@@ -385,6 +422,15 @@
             words: its phrases that are shown, joined by spaces. */
         questText: function(phrases, scope = this.questScope()) {
             return phrases.filter(p => !p.shown || p.shown(scope)).map(p => p.text(scope)).join(' ');
+        },
+        
+        /*  What's been learned (see above, Lore), in the order it was: [{id, title, text, at}],
+            in words, as things stand; at is the turn it was. */
+        loreKnown: function() {
+            const scope = this.questScope();
+            return Object.entries(this.lore).map(([id, at]) => ({entry:pkg.quests.lore(id), at})).filter(({entry}) => entry)
+                .sort((a, b) => a.at - b.at)
+                .map(({entry, at}) => ({id:entry.id, title:this.questText(entry.title, scope), text:this.questText(entry.text, scope), at}));
         },
         
         /** @private The nodes pointed at that have a title (see quests.define), in the order
@@ -451,10 +497,11 @@
             state.at = this.turn;
             state.active = !node.ends;
             state.done = node.ends;
+            const shown = this._questMessage(node, scope);
             this._questEffects(node, scope);
             if (!node.title.length) return;
             const title = this.questText(node.title, scope);
-            this.questLog.push({node:id, title, at:this.turn, left:node.ends ? this.turn : null, why:''});
+            this.questLog.push({node:id, title, at:this.turn, left:node.ends ? this.turn : null, why:'', told:shown ? [shown] : []});
             if (!node.ends) this.logCombat({kind:'quest', what:title});
         },
         
@@ -466,19 +513,28 @@
                 entry = this.questLog.findLast(e => e.node === node.id && e.left === null);
             state.active = false;
             state.done = true;
+            const shown = this._questMessage(exit, scope);
             if (entry) {
                 entry.left = this.turn;
                 entry.why = why;
+                if (shown) entry.told.push(shown);
             }
             if (why) this.logCombat({kind:'quest-left', text:why});
             this._questEffects(exit, scope);
         },
         
+        /** @private The message reaching a node or taking an exit shows (see reader's effects),
+            in words: {title, text}, or null. */
+        _questMessage: function({message}, scope) {
+            return message ? {title:this.questText(message.title, scope), text:this.questText(message.text, scope)} : null;
+        },
+        
         /** @private What reaching a node or taking an exit does (see reader's effects): its
             xp, and what it gives and takes (see _goods), to piece to (your character, unless
             a conversation's: the one talking, to the person called from); its set, into the
-            scratch or a person's own (npc: a conversation's); a message, and a conversation to
-            open, for the view (see prompts). Returns what _goods does. */
+            scratch or a person's own (npc: a conversation's); its lore, learned if it wasn't;
+            a message, and a conversation to open, for the view (see prompts). Returns what
+            _goods does. */
         _questEffects: function(effects, scope, to = this.getPlayerCore(), npc = null, from = null) {
             const {xp, set, message, talk} = effects;
             if (xp > 0 && to) this.gainXp(to, Math.round(xp * XP_UNIT));
@@ -491,9 +547,12 @@
                     console.warn('Quests:', store + '.' + name, 'can\'t be set to', v);
                 }
             }
-            if (message) {
-                this.prompts.push({kind:'message', title:this.questText(message.title, scope), text:this.questText(message.text, scope)});
+            for (const id of effects.lore) {
+                if (Object.hasOwn(this.lore, id)) continue;
+                this.lore[id] = this.turn;
+                this.logCombat({kind:'lore', what:this.questText(pkg.quests.lore(id).title, scope)});
             }
+            if (message) this.prompts.push({kind:'message', ...this._questMessage(effects, scope)});
             if (talk) this.prompts.push({kind:'talk', person:talk});
             return goods;
         },
@@ -526,7 +585,8 @@
             return {
                 scratch:{...this.scratch},
                 nodes:Object.fromEntries(Object.entries(this.questNodes).map(([id, s]) => [id, {...s}])),
-                log:this.questLog.map(e => ({...e}))
+                log:this.questLog.map(e => ({...e, told:e.told.map(m => ({...m}))})),
+                lore:{...this.lore}
             };
         },
         
@@ -545,7 +605,14 @@
             }
             this.questLog = (Array.isArray(o.log) ? o.log : []).filter(e => isObj(e) && typeof e.node === 'string' &&
                 typeof e.title === 'string' && Number.isInteger(e.at) && (e.left === null || Number.isInteger(e.left)))
-                .map(e => ({node:e.node, title:e.title, at:e.at, left:e.left, why:typeof e.why === 'string' ? e.why : ''}));
+                .map(e => ({
+                    node:e.node, title:e.title, at:e.at, left:e.left, why:typeof e.why === 'string' ? e.why : '',
+                    told:(Array.isArray(e.told) ? e.told : []).filter(m => typeof m?.text === 'string')
+                        .map(m => ({title:typeof m.title === 'string' ? m.title : '', text:m.text}))
+                }));
+            for (const [id, at] of Object.entries(isObj(o.lore) ? o.lore : {})) {
+                if (pkg.quests.lore(id) && Number.isInteger(at)) this.lore[id] = at;
+            }
         }
     });
 })(hc);

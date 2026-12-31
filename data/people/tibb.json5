@@ -2,7 +2,8 @@
 // particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
 // are and what they say is Claude's draft. He found your character at the edge of the square
 // (see zem.json5), and took something off it that he's told nobody about: a later quest's to
-// bring out (Maynard, 12-30).
+// bring out (Maynard, 12-30): the Moonstone Shard, which he gives up once you've remembered it
+// (the quest node find_shard: see data/quests/start.json5).
 {
 	"like":"hireling",
 	"name":"Tibb",
@@ -12,11 +13,14 @@
 	"level":1,
 	"hire":{"level":0},
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
+	"interrupts":[
+		{"when":"pc.core && quests.find_shard.active && !been('caught')", "to":"caught"}
+	],
 	"nodes":{
 		"meet":{
 			"says":"I wasn’t doing anything.",
 			"exits":[
-				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
+				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
 				{"say":"Tell me about yourself.", "to":"about"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
@@ -24,7 +28,7 @@
 		"about":{
 			"says":"I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
 			"exits":[
-				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found')", "to":"found"},
+				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
 		},
@@ -64,8 +68,42 @@
 		},
 		"joined":{
 			"exits":[
-				{"say":"Zem says it was you who found me.", "shown":"!been('found')", "to":"found"},
+				{"say":"Zem says it was you who found me.", "shown":"!been('found') && !been('caught')", "to":"found"},
 				{"say":"It’s time we parted ways.", "to":"parting"}
+			]
+		},
+		"caught":{
+			"says":"You’ve remembered something. I can see it on you. Go on, then.",
+			"exits":[
+				{"say":"A white shard. You took it from my belt while I lay in the square.", "to":"owns_up"}
+			]
+		},
+		"owns_up":{
+			"says":"I thought you were dead! You don’t rob the dead, you only tidy up after them. And then you breathed, and I’d it in my hand already, and Zem was coming. What was I to say?",
+			"exits":[
+				{
+					"say":"Say you’ll give it back.",
+					"shown":"!npc.yours && !been('price')",
+					"check":{"skill":"influence", "difficulty":12},
+					"pass":{"to":"returned", "give":["moonstone_shard"]}, "fail":"price"
+				},
+				{"say":"Here’s 40 gold for your trouble. Give it back.", "shown":"!npc.yours", "gold":-40, "give":["moonstone_shard"], "to":"returned"},
+				{"say":"You follow me now, Tibb. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"}
+			]
+		},
+		"price":{
+			"says":"It’s the only fine thing I’ve ever held. Forty gold, and it’s yours again. That’s fair. It’s more than fair, seeing it was yours to start with.",
+			"exits":[
+				{"say":"Here’s 40 gold.", "shown":"!npc.yours", "gold":-40, "give":["moonstone_shard"], "to":"returned"},
+				{"say":"You follow me now, Tibb. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"},
+				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"}
+			]
+		},
+		"returned":{
+			"says":"Here. Take it. I’ll be glad to be rid of it, truth be told. It’s warm, did you know? And it pulls. I’d put it down pointing at the door, and by morning it had turned itself round. Down. Always down, under the mountain.",
+			"exits":[
+				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
+				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
 			]
 		}
 	}

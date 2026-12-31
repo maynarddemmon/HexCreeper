@@ -16,11 +16,11 @@ const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt
 test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
     const gods = readData('gods.json5', {real:true}).gods;
     expect(Object.keys(gods).length).toBe(55);
-    expect(['caethu_na_kethra', 'charthex', 'yadultha'].map(id => [gods[id].name, gods[id].power, !!gods[id].description]))
-        .toEqual([['Caethu-na-Kethra', 'major', true], ['Charthex', 'minor', true], ['Yadultha', 'major', true]]);
+    expect(['thazul_na_zhur', 'charthex', 'yadultha'].map(id => [gods[id].name, gods[id].power, !!gods[id].description]))
+        .toEqual([['Thazul-na-Zhur', 'major', true], ['Charthex', 'minor', true], ['Yadultha', 'major', true]]);
     const altars = MAPS.flatMap(id => (file(id).fixtures ?? []).filter(f => f.fixture === 'altar').map(f => ({...f, map:id})));
     expect(altars.map(a => [a.map, a.god, a.to.map, a.sanctified ?? false])).toEqual([
-        ['caverns_1', 'caethu_na_kethra', 'undercroft', false],
+        ['caverns_1', 'thazul_na_zhur', 'undercroft', false],
         ['caverns_2', 'charthex', 'undercroft', false],
         ['caverns_3', 'yadultha', 'undercroft', false],
         ['basalt_caverns_1', 'thallidus', 'undercroft', false],
@@ -40,11 +40,11 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['fire_caverns_3', 'tiamat', 'undercroft', false],
         ['crystal_caverns_1', 'c_thalpa', 'undercroft', false],
         ['crystal_caverns_2', 'thorus', 'undercroft', false],
-        ['crystal_caverns_3', 'thazul_na_zhur', 'undercroft', false],
+        ['crystal_caverns_3', 'caethu_na_kethra', 'undercroft', false],
         ['wind_caverns_1', 'ixea', 'undercroft', false],
         ['wind_caverns_2', 'yidhra', 'undercroft', false],
         ['wind_caverns_3', 'hastur', 'undercroft', false],
-        ['undercroft', 'caethu_na_kethra', 'caverns_1', true],
+        ['undercroft', 'thazul_na_zhur', 'caverns_1', true],
         ['undercroft', 'charthex', 'caverns_2', true],
         ['undercroft', 'yadultha', 'caverns_3', true],
         ['undercroft', 'thallidus', 'basalt_caverns_1', true],
@@ -64,7 +64,7 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['undercroft', 'tiamat', 'fire_caverns_3', true],
         ['undercroft', 'c_thalpa', 'crystal_caverns_1', true],
         ['undercroft', 'thorus', 'crystal_caverns_2', true],
-        ['undercroft', 'thazul_na_zhur', 'crystal_caverns_3', true],
+        ['undercroft', 'caethu_na_kethra', 'crystal_caverns_3', true],
         ['undercroft', 'ixea', 'wind_caverns_1', true],
         ['undercroft', 'yidhra', 'wind_caverns_2', true],
         ['undercroft', 'hastur', 'wind_caverns_3', true]

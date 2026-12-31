@@ -95,7 +95,7 @@
 			]
 		},
 		"blood":{
-			"says":"It wants blood: a vial’s worth, poured over it. Any blood will do. Soak a rag in what’s spilled and wring it out there, if you’ve no vial to fill.",
+			"says":"It wants blood: a vial’s worth, poured over it. Any blood will do. If you’ve no vial to fill, soak a rag in what’s spilled and wring it out there.",
 			"exits":[
 				{"say":"I’ll see to it.", "to":"waits", "close":true}
 			]

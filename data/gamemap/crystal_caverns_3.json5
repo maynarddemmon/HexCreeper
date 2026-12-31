@@ -85,7 +85,7 @@
 	},
 	"enemyAI":{"type":"squad"},
 	"fixtures":[
-		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"thazul_na_zhur", "to":{"map":"undercroft", "place":"altar_crystal_caverns_3"}},
+		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"caethu_na_kethra", "to":{"map":"undercroft", "place":"altar_crystal_caverns_3"}},
 		// Its hoard: one good chest, always, locked (Maynard, 12-24), for its boss to keep, once
 		// it has one
 		{"fixture":"ornate_chest", "at":{"place":"temple/hoard"}, "locked":true, "contents":[
