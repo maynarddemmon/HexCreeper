@@ -342,6 +342,27 @@ const patchAt = async (page, x, y) => {
     return putFixture(page, x, y, 'mushroom_patch');
 };
 
+test('Harvest: to no avail, it grows back in its regrowOnFail turns, if it has them, else in its regrow (Maynard, 12-31)', async ({page}) => {
+    await patchAt(page, 1, 0);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), {rules} = g.gameMap, F = hc.fixtures, kind = F.get('mushroom_patch'),
+            patch = g.gameMap.fixtures.get(g.key(1, 0)),
+            harvest = (chance, regrowOnFail) => {
+                rules.skillCheckMin = rules.skillCheckMax = chance;
+                F.byId.set('mushroom_patch', {...kind, harvest:{...kind.harvest, regrowOnFail}});
+                patch.state.grown = true;
+                c.ap = 100;
+                const {turn} = g; // (it may end with it)
+                g.playerHarvest(c, patch);
+                return patch.regrowAt - turn;
+            };
+        return [harvest(100, {min:20, max:20}), harvest(0, {min:20, max:20}), harvest(0, null)];
+    })).toEqual([100, 20, 100]);
+    // (As the data has it)
+    const {fixtures} = readData('environs.json5', {real:true});
+    expect(fixtures.wormwood_patch.harvest.regrowOnFail).toEqual([50, 100]);
+});
+
 test('Harvest (Use): a grown patch on its cell or next to it, for an action; a success gives its yield; it grows back, but earns XP only once', async ({page}) => {
     await patchAt(page, 1, 0);
     await patchAt(page, 0, 0);

@@ -136,7 +136,7 @@
       state's "locked", which it must have, true; lockDifficulty, rolled from the range,
       saved): see SkillUses.js, Lockpicking. Its actions' whens say what being locked
       stops (opening).
-    - harvest: {"difficulty", "items", "regrow":[min, max]}: what can be harvested from it
+    - harvest: {"difficulty", "items", "regrow":[min, max], "regrowOnFail":[min, max]}: what can be harvested from it
       while its state's "grown" (which it must have) is true: see SkillUses.js, Harvesting.
       It regrows when it's due (regrowAt, saved: on the schedule, see Schedule.js).
     - spores: {"gas", "perDamage"}: each blow that damages it releases perDamage % of gas
@@ -373,11 +373,15 @@
         parseLock = v => v === undefined ? null : isNatNum(v?.chance) && optPercent(v.chance) && parseSpan(v.difficulty) ?
             {chance:v.chance, difficulty:parseSpan(v.difficulty)} : undefined,
         
-        /*  A kind's harvest (see harvest), {difficulty, items, regrow:{min, max}}: null
+        /*  A kind's harvest (see harvest), {difficulty, items, regrow:{min, max}, regrowOnFail:
+            {min, max}, or null for as regrow}: null
             without one, undefined if it doesn't make sense. */
         parseHarvest = v => v === undefined ? null :
-            isNatNum(v?.difficulty) && parseItemList(v.items) && parseSpan(v.regrow) ?
-                {difficulty:v.difficulty, items:parseItemList(v.items), regrow:parseSpan(v.regrow)} : undefined,
+            isNatNum(v?.difficulty) && parseItemList(v.items) && parseSpan(v.regrow) && (v.regrowOnFail === undefined || parseSpan(v.regrowOnFail)) ?
+                {
+                    difficulty:v.difficulty, items:parseItemList(v.items), regrow:parseSpan(v.regrow),
+                    regrowOnFail:v.regrowOnFail === undefined ? null : parseSpan(v.regrowOnFail)
+                } : undefined,
         
         /*  A kind's spores (see spores), {gas, perDamage}: null without them, undefined if
             they don't make sense (a gas that isn't known is warned of once the data's in:
@@ -613,7 +617,7 @@
                     ['lock', own.lock !== undefined, 'should be {chance (%, a whole number), difficulty:[min, max]}'],
                     ['lock', !own.lock || !state || typeof state.locked === 'boolean',
                         'needs a state "locked" (true or false)'],
-                    ['harvest', own.harvest !== undefined, 'should be {difficulty, items (a list), regrow:[min, max]}'],
+                    ['harvest', own.harvest !== undefined, 'should be {difficulty, items (a list), regrow:[min, max], regrowOnFail:[min, max], if given}'],
                     ['harvest', !own.harvest || !state || typeof state.grown === 'boolean',
                         'needs a state "grown" (true or false)'],
                     ['spores', own.spores !== undefined, 'should be {gas, perDamage (above 0)}'],

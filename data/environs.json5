@@ -567,10 +567,11 @@
 	//     "locked" state, which it must have, true), each with a difficulty rolled from the
 	//     range: a piece of yours trained in Lockpicking, with a lock pick, can pick it (Use;
 	//     see js/hc/model/SkillUses.js). Its actions say what being locked stops.
-	//   harvest: {"difficulty":n, "items":[...], "regrow":[min, max]}: a piece of yours can
+	//   harvest: {"difficulty":n, "items":[...], "regrow":[min, max], "regrowOnFail":[min, max]}: a piece of yours can
 	//     harvest it (Use, on it or next to it) while its "grown" state (which it must
 	//     have) is true: a Harvesting check, items (as contents) on a success; then it
-	//     isn't grown till it regrows, min to max turns later.
+	//     isn't grown till it regrows, min to max turns later: regrowOnFail's, if it has them and
+	//     the piece got nothing (Maynard, 12-31), else regrow's.
 	//   discharge: what it does to what comes near it (Maynard, 12-23; see
 	//     js/hc/model/Discharges.js): {"damage" (a harm: {"sonic":[3, 6]}), "within" (cells: a
 	//     step that near sets it off), "range" (how far it reaches), "by" ("anyone" or
@@ -1410,7 +1411,7 @@
 			"coverage":0,
 			"state":{"grown":true},
 			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
-			"harvest":{"difficulty":8, "items":[{"kind":"cave_mushroom", "count":[1, 3]}], "regrow":[200, 400]},
+			"harvest":{"difficulty":8, "items":[{"kind":"cave_mushroom", "count":[1, 3]}], "regrow":[200, 400], "regrowOnFail":[50, 100]},
 			"fillColor":"#8f8a6a",
 			"borderColor":"#c8c0a0"
 		},
@@ -1423,7 +1424,7 @@
 			"coverage":0,
 			"state":{"grown":true},
 			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
-			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 2]}], "regrow":[300, 500]},
+			"harvest":{"difficulty":15, "items":[{"kind":"crawler_stalk", "count":[1, 2]}], "regrow":[300, 500], "regrowOnFail":[50, 100]},
 			"fillColor":"#9a7a7a",
 			"borderColor":"#d0b0b0"
 		},
@@ -1438,7 +1439,7 @@
 			"coverage":0,
 			"state":{"grown":true},
 			"describe":[{"when":"grown", "text":"ready to pick"}, {"when":"!grown", "text":"picked"}],
-			"harvest":{"difficulty":10, "items":[{"kind":"wormwood", "count":[1, 3]}], "regrow":[300, 500]},
+			"harvest":{"difficulty":10, "items":[{"kind":"wormwood", "count":[1, 3]}], "regrow":[300, 500], "regrowOnFail":[50, 100]},
 			"fillColor":"#8a9a86",
 			"borderColor":"#c2cfbb"
 		},

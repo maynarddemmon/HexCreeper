@@ -22,27 +22,32 @@
 			"exits":[{"when":"true", "to":"usual"}]
 		},
 		"usual":{
-			"exits":[
-				{
+			"exits":[{
 					"say":"Is there anything you need?",
 					"shown":"been('about') && quests.gather_wormwood.count == 0",
 					"to":"errand"
-				},
-				{
-					"say":"Here’s your wormwood.", "shown":"quests.gather_wormwood.active",
+				},{
+					"say":"Here’s your wormwood.",
+					"shown":"quests.gather_wormwood.active",
 					"available":"has('wormwood') + has('dried_wormwood') >= 6",
 					"why":"She wants 6 sprigs. You have {has('wormwood') + has('dried_wormwood')}.",
 					"take":{"wormwood":"min(6, has('wormwood'))", "dried_wormwood":"6 - min(6, has('wormwood'))"},
 					"set":{"scratch.isaura_wormwood":true}, "to":"wormwood"
-				},
-				{
+				},{
 					"say":"Where does the wormwood grow, again?",
-					"shown":"been('where') == 1 && quests.gather_wormwood.active && !(has('wormwood') + has('dried_wormwood') >= 6)", "to":"where"
-				},
-				{"say":"Is there anything else you need?", "shown":"quests.gather_wormwood.done && quests.cross_chasm.count == 0", "to":"errand_stalks"},
-				{"say":"How do I get across the chasm, again?", "shown":"quests.cross_chasm.active", "to":"across"},
-				{
-					"say":"Here are your crawler stalks.", "shown":"quests.gather_stalks.active",
+					"shown":"been('where') == 1 && quests.gather_wormwood.active && !(has('wormwood') + has('dried_wormwood') >= 6)",
+					"to":"where"
+				},{
+					"say":"Is there anything else you need?",
+					"shown":"quests.gather_wormwood.done && quests.cross_chasm.count == 0",
+					"to":"errand_stalks"
+				},{
+					"say":"How do I get across the chasm, again?",
+					"shown":"been('across') == 1 && quests.cross_chasm.active && !(has('crawler_stalk') >= 4)",
+					"to":"across"
+				},{
+					"say":"Here are your crawler stalks.",
+					"shown":"quests.cross_chasm.active || quests.gather_stalks.active",
 					"available":"has('crawler_stalk') >= 4",
 					"why":"She wants 4 stalks. You have {has('crawler_stalk')}.",
 					"take":{"crawler_stalk":4}, "give":[{"kind":"vial", "contents":[{"kind":"healing_draught", "count":50}]}],

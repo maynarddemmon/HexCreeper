@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- What's harvested to no avail grows back sooner (Maynard, 12-31): in 50 to 100 turns, for mushrooms, crawler stalks and wormwood (a fixture kind's `harvest`'s `regrowOnFail`).
 - The apothecary sells no wormwood till you've brought her the 6 sprigs she asks for (Maynard, 12-31): a shop can stock things by how the quests stand (`later`).
 - In a conversation, what you can say stays put at the bottom while what's been said scrolls; and each day has a rule across from it (Maynard, 12-31).
 - A conversation ends the turn as it closes, if you said anything (Maynard, 12-31).

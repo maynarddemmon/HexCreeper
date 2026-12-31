@@ -52,7 +52,7 @@
     harvest (see Fixtures.js) that's grown, on its cell or next to it, for an action: a
     check against its difficulty, and on a success, what its items roll to, given to the
     piece. Either way it's picked (not grown), and grows back regrow turns later (rolled:
-    regrowAt); only its first harvest earns XP (harvested).
+    regrowAt), or regrowOnFail, if it has that and the check failed (Maynard, 12-31); only its first harvest earns XP (harvested).
     
     Climbing (any piece's step that's a climb: see Terrain.js, Heights, and Game.act): a
     check against the climbDifficulty rule's, harder the higher, by the piece making the
@@ -370,7 +370,7 @@
         /*  Piece p of yours harvests fixture f (see canHarvest), for an action: a check
             against its difficulty (XP only the first time: f.harvested), and on a success,
             what its items roll to, given to p. Either way it's picked, and grows back
-            regrow turns later (regrowAt). Returns whether it did. */
+            regrow turns later (regrowAt), or regrowOnFail, sooner, if it came to nothing. Returns whether it did. */
         playerHarvest: function(p, f) {
             return this.doAction(p, this.canHarvest(p, f), null, () => {
                 const harvest = this.fixtureType(f).harvest,
@@ -378,7 +378,7 @@
                     {success, roll, chance} = this.skillCheck(p, SKILL_HARVESTING, harvest.difficulty,
                         f.harvested ? 'none' : 'always'),
                     got = success ? this.giveRolled(p, harvest.items, rng, this.traitTimes(p, 'gathers')) : [],
-                    {min, max} = harvest.regrow;
+                    {min, max} = !success && harvest.regrowOnFail || harvest.regrow;
                 f.state = {...f.state, grown:false};
                 f.regrowAt = this.turn + rollBetween(min, max, rng);
                 this.schedule('regrow', f);
