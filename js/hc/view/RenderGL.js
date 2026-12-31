@@ -98,7 +98,7 @@
         // swelling by PULSE of its size as it does (all of it slower and less than it was, its
         // ragged edge's CHURN too, in RenderShaders.js: Maynard, 12-23); AS, what a puff's light
         // is to say it's a flame, and gives its own; LEAST, the least there is of it to be seen, %
-        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.07, PACE:0.6, SWAY:0.03, PULSE:0.07, AS:2, LEAST:6},
+        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.07, PACE:0.6, SWAY:0.03, PULSE:0.07, AS:2, LEAST:6, LIGHT:5},
         // Winds (see layPuffs, Winds.js; Maynard, 12-23): a steady one's STREAKS a cell, each LONG
         // cells long, crossing it PACE times a second or so, LOW to HIGH m over it, as strong as
         // DENSE; an updraft's RINGS, each rising from DEEP m under where it holds you to OVER m
@@ -988,10 +988,14 @@
             if (gases && (!dim || game.isClouded(x, y))) {
                 // (Over a chasm, about level with what's round it)
                 const over = hole ? Math.max(zTop, ...pkg.hex.dirs.map(([ex, ey]) => surfaceZ(dx0 + ex, dy0 + ey))) - 0.5 : zTop;
-                // (A fire's light: as the lava's, see layWarmth)
+                // (A fire's light: as the lava's, see layWarmth, but a cell of it far brighter
+                // than one of lava, which is lit by a lake of it: one fire alone gave hardly
+                // any, Maynard, 12-30; and a low fire, a fire pit's, not much less than a high)
                 for (const [id, n] of Object.entries(gases)) {
                     const {flame} = pkg.gases.get(id) ?? {};
-                    if (flame && n >= FLAME.LEAST) out.warm.push({x:dx0, y:dy0, z:over + 0.4, share:Math.min(1, n / 100), glow:flame});
+                    if (flame && n >= FLAME.LEAST) {
+                        out.warm.push({x:dx0, y:dy0, z:over + 0.4, share:FLAME.LIGHT * Math.sqrt(Math.min(1, n / 100)), glow:flame});
+                    }
                 }
                 clouds.set(pkg.cellKey(dx0, dy0), {x:wx, y:wy, z:over, light, seed:x * 1.7 + y * 2.9, ...cloudOf(gases)});
             }

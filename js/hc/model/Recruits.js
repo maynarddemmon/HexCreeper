@@ -142,7 +142,7 @@
             const {attitude} = this.attitudeOf(p, n), rules = this.gameMap.rules;
             return this.isSpurned(attitude) ? 0 : attitude >= ATTITUDE_MOST ? 100 :
                 clamp(Math.floor(this.rule('persuadeChance', {
-                    attitude, level:p.level, cha:p.stats.cha, skill:this.skillLevel(p, SKILL_INFLUENCE), value:this.skillValue(p, SKILL_INFLUENCE)
+                    attitude, level:p.level, cha:this.statVars(p).cha, skill:this.skillLevel(p, SKILL_INFLUENCE), value:this.skillValue(p, SKILL_INFLUENCE)
                 })) || 0, rules.skillCheckMin, rules.skillCheckMax);
         },
         

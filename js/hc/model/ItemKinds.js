@@ -621,7 +621,8 @@
         },
         
         /*  An item kind's equip as the data has it, made usable ({damage (or null),
-            penetration, armor, cost (or null), attacks, skills (or null), grip (or null)}), or
+            penetration, armor, cost (or null), attacks, skills (or null), stats (or null), grip (or
+            null)}), or
             undefined if it isn't, saying why in at (a Problems: see Check.js). Where it's
             equipped is its kind's equipsInto (Maynard, 12-15: its old slot and hands are
             errors). */
@@ -629,7 +630,7 @@
             const equip = isObj(v) ? {
                     damage:v.damage ?? null, penetration:v.penetration ?? 0,
                     armor:v.armor ?? 0, resistance:v.resistance ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
-                    requires:parseRequires(v.requires), skills:v.skills ?? null, grip:parseGrip(v.grip)
+                    requires:parseRequires(v.requires), skills:v.skills ?? null, stats:v.stats ?? null, grip:parseGrip(v.grip)
                 } : null;
             if (!equip) return at.bad('should be an object ({damage, armor, ...})', v), undefined;
             // (Without its kind's equipsInto, it can't be equipped, but it has what it does:
@@ -645,6 +646,8 @@
                 ['resistance', isAmounts(equip.resistance), 'should be a number, or {damage type:number}'],
                 ['skills', equip.skills === null || (isObj(equip.skills) && Object.values(equip.skills).every(Number.isFinite)),
                     'should be {skill id:number}'],
+                ['stats', equip.stats === null || (isObj(equip.stats) && Object.entries(equip.stats).every(([s, n]) => STATS.includes(s) && Number.isFinite(n))),
+                    'should be {stat:number}'],
                 ['grip', equip.grip !== undefined, 'should be {slip (0 to 1), moveCost (at least 0.1)}'],
                 ['cost', equip.cost === null || (nonNeg(equip.cost) && equip.cost > 0), 'should be a number above 0']
             ]) ? structuredClone(equip) : undefined;

@@ -126,7 +126,8 @@
 	//              given); resistance: likewise, but nothing gets through it, and it
 	//              stops harms too, not only blows ({"fire":3}: a ring of fire; see
 	//              js/hc/model/Harms.js); skills: what it adds to its wearer's skills, by
-	//              id ({"climbing":5}); grip: how it holds the ground (crampons: see
+	//              id ({"climbing":5}); stats: what it adds to its wearer's stats
+	//              ({"wil":1}: Maynard, 12-30, the moonstone shard); grip: how it holds the ground (crampons: see
 	//              js/hc/model/Prone.js), {"slip":what it multiplies the chance to slip by,
 	//              "moveCost":what it multiplies a step's cost by, but onto ice (a surface
 	//              that's "icy")}; cost: the action points equipping or unequipping it takes (the
@@ -2925,7 +2926,9 @@
 			"description":"A shard of milky white stone, opalescent, and warm to the touch. It hums, faintly, and turns in the hand to point one way: down.",
 			"value":0,
 			"material":"vithrael",
-			"volume":5
+			"volume":5,
+			"equipsInto":["floating"],
+			"equip":{"stats":{"wil":1, "wis":1, "cha":1}}
 		},
 		"silver_ring":{
 			"category":"jewelry",

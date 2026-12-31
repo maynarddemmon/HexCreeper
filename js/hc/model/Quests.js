@@ -165,7 +165,8 @@
         pcOf = (g, p) => ({
             core:!!p && p === g.getPlayerCore(), name:p?.name ?? '', level:p?.level ?? 0, species:p?.species ?? '', background:p?.backgrounds?.[0]?.id ?? '',
             gold:p ? g.countOf(p, ITEM_GOLD) : 0,
-            ...Object.fromEntries(pkg.STATS.map(s => [s, p?.stats?.[s] ?? 0]))
+            // (As they are now, with what its needs, its load and what it wears do to them)
+            ...(vars => Object.fromEntries(pkg.STATS.map(s => [s, vars?.[s] ?? 0])))(p ? g.statVars(p) : null)
         }),
         NAMES = Object.keys(VALUES),
         FUNCTION_NAMES = Object.keys(FUNCTIONS),

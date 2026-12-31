@@ -518,6 +518,17 @@
             }, 0);
         },
         
+        /*  What piece p has equipped adds to its stats (its equip's stats: the moonstone
+            shard, Maynard, 12-30), but what's broken: {stat:n}, or null for nothing. */
+        gearStats: function(p) {
+            let out = null;
+            for (const it of p.inventory?.items.length ? this.equipment(p) : []) {
+                const adds = this.itemKind(it).equip?.stats;
+                if (adds && !this.isBroken(it)) for (const [s, n] of Object.entries(adds)) (out ??= {})[s] = (out[s] ?? 0) + n;
+            }
+            return out;
+        },
+        
         /*  The value of piece p's skill with this id, with modifiers (what the situation
             adds) and what it wears (see gearBonus): the baseSkillValue rule's. */
         skillValue: function(p, id, modifiers = 0) {

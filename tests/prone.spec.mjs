@@ -197,6 +197,26 @@ test('an enemy lying prone stands up as its turn starts, if it has the points; p
     expect(r).toEqual({saved:[true, true], up:[false, true]});
 });
 
+test('what\'s equipped can add to its wearer\'s stats (Maynard, 12-30): the moonstone shard, in the doll\'s floating slot, 1 to will, wisdom and charisma', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), shard = g.makeItem('moonstone_shard'),
+            now = () => ['wil', 'wis', 'cha', 'str'].map(s => g.statVars(c)[s] - c.stats[s]);
+        // (Nothing else changing its stats)
+        g.hasNeeds = () => false;
+        g.encumbranceStats = () => null;
+        g.addItem(c, shard, true);
+        c.ap = g.apMax(c);
+        // (Only carried, it does nothing)
+        const out = {kind:[g.itemKind(shard).equipsInto, g.itemKind(shard).equip.stats], carried:[now(), g.gearStats(c)]};
+        out.on = [g.playerEquip(c, shard.id), shard.equipped, shard.at, now(), g.gearStats(c)];
+        return out;
+    });
+    expect(r.kind).toEqual([[['floating']], {wil:1, wis:1, cha:1}]);
+    expect(r.carried).toEqual([[0, 0, 0, 0], null]);
+    expect(r.on).toEqual([true, true, expect.anything(), [1, 1, 1, 0], {wil:1, wis:1, cha:1}]);
+});
+
 test('crampons, strapped under boots: a quarter the chance to slip, steps a quarter dearer but onto ice or frost, routes and all; a little better at climbing (Maynard, 12-22)', async ({page}) => {
     const {items} = readData('items.json5', {real:true}), {surfaces} = readData('environs.json5', {real:true});
     expect([items.crampons.equipsInto, items.crampons.equip, items.leather_boots.slots])

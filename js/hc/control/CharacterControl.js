@@ -79,15 +79,18 @@
                     // (What a point up costs climbs: Maynard, 12-18, see Combat.statPointCost)
                     statCost:adds => game.statAddsCost(p, adds),
                     describe:pkg.describePiece,
-                    // (What its needs and its load do to its stats: see Needs.statVars)
+                    // (What its needs, its load and what it has equipped do to its stats: see
+                    // Needs.statVars)
                     needsStats:q => {
                         const needs = game.hasNeeds(q) ? game.needsStats(q) : null,
-                            load = game.encumbranceStats(q);
-                        if (!needs && !load) return null;
-                        return Object.fromEntries(pkg.STATS.map(s => [s, (needs?.[s] ?? 0) + (load?.[s] ?? 0)]));
+                            load = game.encumbranceStats(q), gear = game.gearStats(q);
+                        if (!needs && !load && !gear) return null;
+                        return Object.fromEntries(pkg.STATS.map(s => [s, (needs?.[s] ?? 0) + (load?.[s] ?? 0) + (gear?.[s] ?? 0)]));
                     },
-                    needsWhy:q => i18n('sheet-stat-needs',
-                        [game.needWords(q), encumbranceWord(q)].filter(Boolean).join(', ')),
+                    needsWhy:q => i18n('sheet-stat-needs', [
+                        game.needWords(q), encumbranceWord(q),
+                        ...game.equipment(q).filter(it => game.itemKind(it).equip?.stats && !game.isBroken(it)).map(it => game.itemLabel(it))
+                    ].filter(Boolean).join(', ')),
                     preview:(adds, plan, buys) => game.withSkillPlan(game.withStats(game.withTraitPlan(p, buys), adds), plan),
                     // What it can do with its skill points (see Skills.spendSkillPoints)
                     skills:{
