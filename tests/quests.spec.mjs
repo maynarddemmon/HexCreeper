@@ -1,4 +1,4 @@
-/* global ways, sayTo */
+/* global ways, wayTo, sayTo */
 /*  Quests (Maynard, 12-29; see Quests.js): one graph of nodes, pointers into it that move
     along exits as their conditions come to hold, the log of where they've been, and where
     they show: the info panel's titles and the character sheet's Quests tab. */
@@ -565,7 +565,11 @@ test.describe('the game\'s own quests', () => {
             out.next = ways('isaura')[0];
             sayTo('isaura', 'errand_stalks');
             sayTo('isaura', 'across');
-            out.sent = [at(), ways('isaura').includes('stalks')];
+            // (Not with stalks from anywhere else, till you've been across)
+            out.sent = [at(), can('stalks')];
+            give('crawler_stalk', 4);
+            out.sent.push(can('stalks'), !!g.playerSay(c, her, wayTo('isaura', 'stalks').index), g.countOf(c, 'crawler_stalk'));
+            c.inventory.items = c.inventory.items.filter(i => i.kind !== 'crawler_stalk');
             const map = g.gameMap, ledge = map.placeOf('chasm_ledge'), clumps = [...map.fixtures.values()].filter(f => map.has(f.x, f.y) && f.subtype === 'stalk_clump'),
                 by = hc.hex.disk(ledge.x, ledge.y, 1).find(q => g.isOpen(q.x, q.y));
             // Walked to from where you wake? Not without a jump
@@ -594,7 +598,7 @@ test.describe('the game\'s own quests', () => {
         expect(r).toEqual({
             first:[false, []], lent:[true, ['gather_wormwood'], 'usual', ['wormwood', 'where']],
             held:[[false, 0, false], [true, 4, false]], five:expect.stringContaining('5'), eight:null,
-            given:[0, 4, 1, [], true], next:'errand_stalks', sent:[['cross_chasm'], false],
+            given:[0, 4, 1, [], true], next:'errand_stalks', sent:[['cross_chasm'], expect.stringContaining('0'), expect.stringMatching(/chasm/), false, 4],
             ledge:[9, true, false], over:['gather_stalks'], done:[1, ['vial'], []]
         });
     });

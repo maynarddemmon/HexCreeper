@@ -48,8 +48,13 @@
 				},{
 					"say":"Here are your crawler stalks.",
 					"shown":"quests.cross_chasm.active || quests.gather_stalks.active",
-					"available":"has('crawler_stalk') >= 4",
-					"why":"She wants 4 stalks. You have {has('crawler_stalk')}.",
+					// (Not till you've been across: that's what moves the quest on, so else she'd
+					// take four, and pay, again and again)
+					"available":"quests.gather_stalks.active && has('crawler_stalk') >= 4",
+					"why":[
+						{"text":"She wants 4 stalks. You have {has('crawler_stalk')}.", "shown":"has('crawler_stalk') < 4"},
+						{"text":"She wants the ones that grow across the chasm.", "shown":"has('crawler_stalk') >= 4"}
+					],
 					"take":{"crawler_stalk":4}, "give":[{"kind":"vial", "contents":[{"kind":"healing_draught", "count":50}]}],
 					"set":{"scratch.isaura_stalks":true}, "to":"stalks"
 				},
