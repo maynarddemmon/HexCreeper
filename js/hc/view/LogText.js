@@ -93,7 +93,8 @@
                 case 'enter-map': text = i18n('log-enter-map', a, e.map); break;
                 // (Quests: see Quests.js, a node reached, and why one was left, as its exit says)
                 case 'quest': text = i18n('log-quest', e.what); break;
-                case 'quest-left': text = e.text; break;
+                case 'quest-left': case 'heard': text = e.text; break;
+                case 'hums': text = i18n('log-hums', lowerFirst(e.what), e.text); break; // (see Bound.js)
                 case 'lore': text = i18n('log-lore', e.what); break;
                 // (What changes hands, from or to somebody or nobody in particular: see
                 // Quests.js; and skills tried in conversation, see Talks.js)

@@ -552,6 +552,7 @@ myt.I18N.setDictionary({
 "log-teleport":"$0 goes through a teleporter.",
 "log-enter-map":"$0 comes out in $1.",
 "log-quest":"New quest: $0.",
+"log-hums":"The metal of the $0 hums faintly: “$1”",
 "log-lore":"Learned: $0.",
 "talk-day":"Day $0",
 "talk-line":"$0: $1",

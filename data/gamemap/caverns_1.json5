@@ -54,7 +54,13 @@
 		// (The temple's altar, its god's, opening onto the undercroft's for the Upper Caverns:
 		// Maynard, 12-20, see js/hc/model/Prayer.js)
 		{"fixture":"altar", "at":{"place":"temple/altar"}, "god":"thazul_na_zhur",
-			"to":{"map":"undercroft", "place":"altar_caverns_1"}}
+			"to":{"map":"undercroft", "place":"altar_caverns_1"}},
+		// (Both ways down shut till the altar's quest is done, so nobody new is lost in the
+		// caverns below first: Maynard, 12-30)
+		{"fixture":"portcullis", "at":{"bridge":"c2_bridge_a"}, "follows":{"open":"quests.altar_sanctified.done"},
+			"hums":"Thazul... Thazul... Thazul..."},
+		{"fixture":"portcullis", "at":{"bridge":"c2_bridge_b"}, "follows":{"open":"quests.altar_sanctified.done"},
+			"hums":"Thazul... Thazul... Thazul..."}
 	],
 	"bridges":[
 		{

@@ -62,7 +62,10 @@
       default: a hexagon inside its cell), "circle", "square", "triangle", "rect" (a box
       along a line across its cell: for one that's orientable, across its facing; else
       along the walls round it, or toward one), "door" (a thin box across its cell along
-      the wall it's in, swung back open, a bar behind it barred), "puddle" (a blob as big as its
+      the wall it's in, swung back open, a bar behind it barred), "portcullis" (Maynard, 12-30: along the wall
+      it's in, as a door, a frame in its borderColor round three round bars in its fillColor, its
+      depth thick; its state's open, they're drawn up, sticking out of its top; with others beside
+      it, one long frame round them all), "puddle" (a blob as big as its
       size, its edge its own), or "crack" (Maynard, 12-11: a jagged line across its cell along a
       rect's line, zig-zagging like an irregular lightning bolt, as thick as its depth in the
       middle and thinning to points at its ends, each its own, by its cell: see
@@ -252,7 +255,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'crack', 'puddle'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'crack', 'puddle'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -682,7 +685,9 @@
         ...pkg.fixtures.list().filter(f => f.type === type).map(f => ({value:f.id, label:f.name}))];
     
     /*  A map file's "fixtures" (see GameMap.placeWaiting), made usable: each
-        {"fixture":<kind>, "at":{"place":<name>}}, the kind put on the cell its tile
+        {"fixture":<kind>, "at":{"place":<name>}} (or "at":{"bridge":<id>}, on each cell in front
+        of that level bridge of its that opens onto it, as {fixture, bridge}: Maynard, 12-30, a
+        gate: see Bridges.frontOf), the kind put on the cell its tile
         generator picks for the place (see CavernsTileGenerator.js, Places), as {fixture,
         place}; with "buffer" (a name) and "rate" (mL a turn, at least 0), a spring's or a
         drain's own (see spring, drain), as {fixture, place, own:{buffer, rate}}; with
@@ -690,10 +695,22 @@
         12-22, for the altars; without it, one that's orientable faces a way at random, and
         one that isn't is drawn along the walls round it: see RenderCells.axisOf); with "signs",
         a signpost's own (Maynard, 12-24: see Signs.js); with "contents" (as a kind's) what it
-        holds, in place of its kind's, and with "locked", whether it is. One that
+        holds, in place of its kind's, and with "locked", whether it is; with "follows",
+        {state name:condition}, what of its state the quests' state decides, and "hums", what it
+        hums to who's next to it (Maynard, 12-30: see Bound.js). One that
         doesn't make sense (a kind that isn't known) is left out, with a warning (where
         says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
+        const isText = v => typeof v === 'string' && !!v,
+            follows = ({state}, v) => pkg.isObj(v) && Object.entries(v).every(([name, src]) => {
+            if (!Object.hasOwn(state, name)) return false;
+            try {
+                return !!pkg.quests.condition(src);
+            } catch (err) {
+                console.warn(where, 'a fixture\'s', name, 'follows', src + ':', err.message);
+                return false;
+            }
+        });
         if (list === undefined) return [];
         if (!Array.isArray(list)) {
             console.warn(where, 'fixtures must be a list');
@@ -701,7 +718,8 @@
         }
         return list.filter(f => {
             const kind = pkg.isObj(f) && typeof f.fixture === 'string' ? pkg.fixtures.get(f.fixture) : null,
-                ok = !!kind && pkg.isObj(f.at) && typeof f.at.place === 'string' && !!f.at.place &&
+                ok = !!kind && pkg.isObj(f.at) && isText(f.at.place ?? f.at.bridge) && !(f.at.place && f.at.bridge) &&
+                    (f.follows === undefined || follows(kind, f.follows)) && (f.hums === undefined || isText(f.hums)) &&
                     (f.buffer === undefined || (typeof f.buffer === 'string' && !!f.buffer)) &&
                     (f.rate === undefined || (Number.isFinite(f.rate) && f.rate >= 0)) &&
                     // (An altar's god, what it opens onto, and whether it starts sanctified:
@@ -725,10 +743,11 @@
                 ...f.buffer === undefined ? {} : {buffer:f.buffer}, ...f.rate === undefined ? {} : {rate:f.rate},
                 ...f.god === undefined ? {} : {god:f.god}, ...f.to === undefined ? {} : {to:{map:f.to.map, place:f.to.place}},
                 ...f.sanctified === undefined ? {} : {sanctified:f.sanctified}, ...f.facing === undefined ? {} : {facing:f.facing},
-                ...f.signs === undefined ? {} : {signs:pkg.signs.parse(f.signs)}
+                ...f.signs === undefined ? {} : {signs:pkg.signs.parse(f.signs)},
+                ...f.follows === undefined ? {} : {follows:{...f.follows}}, ...f.hums === undefined ? {} : {hums:f.hums}
             };
             return {
-                fixture:f.fixture, place:f.at.place, ...Object.keys(own).length ? {own} : {},
+                fixture:f.fixture, ...f.at.bridge ? {bridge:f.at.bridge} : {place:f.at.place}, ...Object.keys(own).length ? {own} : {},
                 ...f.contents === undefined ? {} : {contents:parseItemList(f.contents)},
                 ...f.locked === undefined ? {} : {locked:f.locked}
             };

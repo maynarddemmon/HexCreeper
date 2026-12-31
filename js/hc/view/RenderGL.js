@@ -602,11 +602,13 @@
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
             edge = dataColor(kind.borderColor, '--solid-edge'),
-            alpha = kind.shape === 'door' || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
+            alpha = ['door', 'portcullis'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
             points = alpha < 1 ? clearPoints : solidPoints,
-            strength = clamp((game.fixtureValue(f, 'coverage') ?? 100) / 100, 0, 1);
+            // (How strong its shadow is: a portcullis's bars and frame, each drawn as it is, are
+            // solid, however much is seen between them, Maynard, 12-30)
+            strength = kind.shape === 'portcullis' ? 1 : clamp((game.fixtureValue(f, 'coverage') ?? 100) / 100, 0, 1);
         let top = null;
-        for (const [foot, h, color] of footprintsOf(f, kind)) {
+        for (const [foot, h, color, from = 0] of footprintsOf(f, kind)) {
             const k = h > 0 ? 1 - kind.taper : 1,
                 // (What's flat a little up, so it's not in the ground)
                 z1 = z0 + Math.max(h, 0.01),
@@ -615,9 +617,9 @@
                     const [bx, by] = foot[(i + 1) % foot.length];
                     return v + ax * by - bx * ay;
                 }, 0)) || 1,
-                low = foot.map(([px, py]) => [cx + px, cy + py, z0]),
+                low = foot.map(([px, py]) => [cx + px, cy + py, z0 + from]),
                 // (The glow of a crack over it)
-                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' ? 0.01 : 0)]);
+                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' && kind.shape !== 'portcullis' ? 0.01 : 0)]);
             for (let i = 0; h > 0.01 && i < foot.length; i++) {
                 const j = (i + 1) % foot.length,
                     dx = foot[j][0] - foot[i][0], dy = foot[j][1] - foot[i][1], l = Math.hypot(dx, dy) || 1;
@@ -628,7 +630,7 @@
             if (way < 0) ears.reverse();
             addFaces(points, ears.map(i => high[i]), {...look, normal:[0, 0, 1]});
             top ??= z1;
-            out.prisms.push({x:f.x, y:f.y, foot:low.map(([px, py]) => [px, py]), z0, z1});
+            out.prisms.push({x:f.x, y:f.y, foot:low.map(([px, py]) => [px, py]), z0:z0 + from, z1});
         }
         // Its signs' boards, each sticking out the way it points, its top at its height
         for (const s of game.signsOf(f)) {

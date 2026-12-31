@@ -138,6 +138,8 @@ export const startGame = async (page, {autoEat = false, skipHelp = true, realDat
                     delete map.tileGenerator.reliefHeight;
                     delete map.tileGenerator.reliefRoughness;
                 }
+                // (There are no quests for a gate to follow: see Bound.js; portcullis.spec.mjs)
+                if (map.fixtures) map.fixtures = map.fixtures.filter(f => !f.follows);
                 AS_TESTED.set(file, JSON.stringify(map));
             }
             route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(file)});

@@ -41,6 +41,7 @@
         message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
                     the game with a narrative message"). The quest log keeps it, with the
                     node it was shown at, to read again (Maynard, 12-30).
+        heard       text, a line in the game's log: what's heard, say (Maynard, 12-30).
         lore        lore learned: an entry's id, or a list of them.
         talk        a person's id (see Talks.js): a conversation with them opens, your
                     character's, after any message.
@@ -230,7 +231,7 @@
                 // (scope) => n), give (a list of items, parsed), take:[[item id, how many]],
                 // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
                 // null, talk: a person's id or null}
-                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = []}) => {
+                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
                     const things = pkg.Items.parseItemList(give), [none] = things ? pkg.Items.unknownIn(things) : [],
                         taken = isObj(take) ? Object.entries(take) : [[]], points = [quest].flat(), learned = [lore].flat();
                     if (!learned.every(id => loreIds.has(id))) throw new Error('lore should be the id of a lore entry, or a list of them');
@@ -249,7 +250,7 @@
                     if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
                         xp, gold:amount(gold, 'gold'), give:things, take:taken, attitude:amount(attitude, 'attitude'), quest:points,
-                        lore:learned,
+                        lore:learned, heard:phrases(heard),
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];
                             if (!stores[store] || !Object.hasOwn(stores[store], name)) {
@@ -285,6 +286,7 @@
     let loreIds = new Set(), // the lore entries' ids (for what names them: see reader)
         lore = new Map(),   // id -> {id, title, text}, parsed
         nodes = new Map(),  // id -> node, parsed
+        conditions = new Map(), // what fixtures' states follow, compiled (see condition)
         start = [],         // the ids of the nodes a game starts at
         scratch = {};       // name -> the value it starts as
     
@@ -383,9 +385,18 @@
             }
             nodes = made;
             scratch = declared;
+            conditions.clear();
             start = begin.filter(({file, id}) => made.has(id) || void problems.push(`${file}: start ${id} isn't a node`))
                 .map(b => b.id);
             return problems;
+        },
+        
+        /*  Condition src (see above), of the graph as it's defined: scope => what it comes to
+            (see questScope). Throws an Error saying what's wrong with it. Kept, once compiled.
+            What a fixture's state follows, say (see Bound.js). */
+        condition: src => {
+            if (!conditions.has(src)) conditions.set(src, reader(scratch, id => nodes.has(id)).expression(src));
+            return conditions.get(src);
         },
         
         get: id => nodes.get(id) ?? null,
@@ -485,6 +496,7 @@
                     for (const to of exit.to) this._reachQuest(to, scope);
                 }
             }
+            this.settleBound(); // (what fixtures' states follow: see Bound.js)
             if (moved) console.warn('Quests: still moving after', PASSES, 'passes: do some nodes lead round in a circle?');
         },
         
@@ -553,6 +565,8 @@
                 this.lore[id] = this.turn;
                 this.logCombat({kind:'lore', what:this.questText(pkg.quests.lore(id).title, scope)});
             }
+            const heard = this.questText(effects.heard, scope);
+            if (heard) this.logCombat({kind:'heard', text:heard});
             if (message) this.prompts.push({kind:'message', ...this._questMessage(effects, scope)});
             if (talk) this.prompts.push({kind:'talk', person:talk});
             return goods;

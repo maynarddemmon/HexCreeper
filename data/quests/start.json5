@@ -58,11 +58,12 @@
 			"exits":[{
 				"to":["altar_sanctified", "find_shard"],
 				"log":"The altar took the blood: it’s sanctified.", "xp":50,
+				"heard":"A metal grinding echoes through the caverns, as if somewhere, far off, something has shifted.",
 				"set":{"scratch.altars_bound":"scratch.altars_bound + 1"},
 				"lore":["altars", "thazul_na_zhur", "white_shard"],
 				"message":{
 					"title":"A vision",
-					"text":"As the blood sinks into the stone, the temple falls away. You stand in nothing, and through the nothing runs a cord of rose light, from the altar under your hands out to somewhere vast and far that turns slowly upon itself: a place that is adrift, as this one is, and has learned to hold. Thazul-na-Zhur. The cord draws taut. Everything you have walked on since you woke, the village, the mountains, the dark under them, shudders once, like a boat brought up on its line.\n\nSomething watches you do it. It is immense, and broken, and it has waited a long time. It raised this altar, and others, and cannot touch them. You can. You came from outside.\n\nThen, for a breath, you are lying on cold ground at first light, and small quick hands are at your belt. A shard of white stone, warm as a living thing, is lifted away."
+					"text":"As the blood sinks into the stone, the temple falls away. You stand in nothing, and through the nothing runs a cord of rose light, from the altar under your hands out to somewhere vast and far that turns slowly upon itself: a place that is adrift, as this one is, and has learned to hold. Thazul-na-Zhur. The cord draws taut. Everything you have walked on since you woke, the village, the mountains, the dark under them, shudders once, like a boat brought up on its line.\n\nSomething watches you do it. It is immense, and broken, and it has waited a long time. It raised this altar, and others, and cannot touch them. You can. You came from outside.\n\nThen, for a breath, you are lying on cold ground at first light, and small quick hands are at your belt. A shard of white stone, warm as a living thing, is lifted away.\n\nA metal grinding echoes through the caverns, as if somewhere, far off, something has shifted."
 				}
 			}]
 		},

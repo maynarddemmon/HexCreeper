@@ -771,7 +771,7 @@
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -782,9 +782,10 @@
                     if (kind.forHire) boards.push(f);
                     if (kind.keeper) keepers.push(f);
                     if (kind.spring || kind.drain) works.push(f);
+                    if (f.follows || f.hums) bound.push(f); // (see Bound.js)
                     if (kind.immunities && f.hp != null) frail.push(f); // (see Gases.gasFixtures)
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound};
             }
             return m._toTick;
         },

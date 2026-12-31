@@ -40,7 +40,7 @@
                         cells are always open ground (not a wall or a hole), with no fixture
                         and nothing on the ground (see stampFixed)
         placedFixtures  the fixtures its file puts at places (see Fixtures.js,
-                        parsePlacedFixtures; placeWaiting): [{fixture, place, own (if
+                        parsePlacedFixtures; placeWaiting): [{fixture, place (or bridge: in front of it), own (if
                         anything's its own: a spring's buffer and rate), contents and
                         locked (a chest's, if given)}]
         buffers         its buffers, name -> {fluid, ml}: what its springs draw on and its
@@ -368,7 +368,8 @@
             place's cell, open ground, in place of any other fixture there, unless one of its
             kind's there already (made before, or loaded: an altar a layout made there gets
             its god, to and sanctified state from the file, Maynard, 12-20, if it hasn't
-            them; see Prayer.js); not on a bridge's or a
+            them; see Prayer.js), or in front of a bridge of its, one on each cell of that that
+            opens onto it, facing away (Maynard, 12-30: see Bridges.frontOf); not on a bridge's or a
             teleporter's cell, or under a piece (with a warning). Its cell isn't made by its
             tile generator after (see CavernsCells.makeBlock: a cell with a fixture
             is left as it is). (On loading a game: see Saving.) */
@@ -377,6 +378,7 @@
             // Bridges.place), walls of the level_bridge solid, with no fixture; then joined to
             // their twins on maps in play (Game.joinBridges)
             let bridged = false;
+            const laid = new Map(); // (each put now: its id -> it, as its file has it)
             for (const b of [...this.bridges.waiting]) {
                 const c = name === null || b.place === name ? this.placeOf(b.place) : null;
                 if (!c?.from) continue;
@@ -386,6 +388,7 @@
                 }
                 const made = this.bridges.byId.get(b.id);
                 this.world.addBridge(this, made);
+                laid.set(b.id, b);
                 for (const cell of made.cells) {
                     const k = pkg.cellKey(cell.x, cell.y);
                     this.terrain.set(k, game.makeWall(cell.x, cell.y, pkg.bridges.BRIDGE_SOLID, this));
@@ -414,26 +417,39 @@
             // with, and one that's been broken since stays so
             if (game.world !== this.world) return;
             for (const pf of this.placedFixtures) {
-                const c = name === null || pf.place === name ? this.placeOf(pf.place) : null;
-                if (!c) continue;
-                const k = pkg.cellKey(c.x, c.y),
-                    there = this.fixtures.get(k);
-                if (there?.subtype === pf.fixture) {
-                    if (pf.own?.god !== undefined && there.god === undefined) ownFixture(there, pf.own);
-                    continue;
+                if (pf.bridge) {
+                    const b = laid.has(pf.bridge) || name === null ? this.bridges.byId.get(pf.bridge) : null;
+                    if (b) {
+                        const own = {facing:pkg.bridges.facingOf(b), ...pf.own};
+                        for (const c of pkg.bridges.frontOf(b, laid.get(pf.bridge))) this._placeFixture(game, {...pf, own}, c);
+                    }
+                } else {
+                    const c = name === null || pf.place === name ? this.placeOf(pf.place) : null;
+                    if (c) this._placeFixture(game, pf, c);
                 }
-                if (this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k)) {
-                    console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
-                    continue;
-                }
-                this._openAt(c.x, c.y, game);
-                this.fixtures.delete(k);
-                const f = ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')), pf.own ?? {});
-                // (Its own contents and lock: a cave's hoard, Maynard, 12-24)
-                if (pf.contents) game.fillFixture(f, pf.contents, game.rngFor('rolls', k, 'contents'));
-                if (pf.locked !== undefined) game.lockFixture(f, pf.locked, game.rngFor('rolls', k, 'lock'));
-                this.fixtures.set(k, f);
             }
+        },
+        
+        /** @private Puts fixture pf its file has (see parsePlacedFixtures) on cell c ({x, y}),
+            made by game (see placeWaiting). */
+        _placeFixture: function(game, pf, c) {
+            const k = pkg.cellKey(c.x, c.y),
+                there = this.fixtures.get(k);
+            if (there?.subtype === pf.fixture) {
+                if (pf.own?.god !== undefined && there.god === undefined) ownFixture(there, pf.own);
+                return;
+            }
+            if (this.world.bridges.at.has(k) || this.world.teleporters.has(k) || this.board.has(k)) {
+                console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
+                return;
+            }
+            this._openAt(c.x, c.y, game);
+            this.fixtures.delete(k);
+            const f = ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')), pf.own ?? {});
+            // (Its own contents and lock: a cave's hoard, Maynard, 12-24)
+            if (pf.contents) game.fillFixture(f, pf.contents, game.rngFor('rolls', k, 'contents'));
+            if (pf.locked !== undefined) game.lockFixture(f, pf.locked, game.rngFor('rolls', k, 'lock'));
+            this.fixtures.set(k, f);
         },
         
         /** @private Cell (x, y) is open ground now, if it wasn't, as high as it's made there (by

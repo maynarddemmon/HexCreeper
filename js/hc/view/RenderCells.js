@@ -73,6 +73,10 @@
         BAND_OUT = 0.82, BAND_WIDE = 0.022, BAND_THICK = 0.03,
         // How thick a door is drawn (see footprintsOf), in world units (a hex is one across)
         DOOR_THICK = 0.12,
+        // A portcullis (see portcullisOf): how wide its frame's posts are, and its bars (world
+        // units: a hex is one across), how high its lintel is, and how far its bars
+        // stick out of its top, drawn up (meters); and how many bars a cell has
+        GATE = {POST:0.1, BAR:0.1, LINTEL:0.2, OUT:0.25, BARS:3},
         
         // A crack's points along it, ends and all, and how thick its glow is, of it (see
         // crackOf).
@@ -93,7 +97,7 @@
             (two opposite each other), else toward one, else along the first direction. */
         axisOf = (t, kind) => {
             const f = t.facing ?? 0;
-            if (kind.shape === 'door') return dirAngle(f + 2);
+            if (['door', 'portcullis'].includes(kind.shape)) return dirAngle(f + 2);
             if (kind.orientable || t.facing !== undefined) return dirAngle(f) + Math.PI / 2;
             const wallAt = d => {
                 // (Out of sight, as they were last seen: see Terrain.seenTerrainAt)
@@ -155,11 +159,36 @@
             });
         },
         
+        /*  A portcullis's parts (see FixtureKinds.js, shape), feature t's (its kind's, kind), as
+            footprintsOf's: its bars, on the ground up to its lintel, or drawn up into that and out
+            of its top; and its frame, a lintel across its cell, and a post at each end
+            with no portcullis beside it facing the same way. box: as footprintsOf's (half as long,
+            half as deep, from its middle), h, how high it is. */
+        portcullisOf = (t, kind, turn, h) => {
+            const f = t.facing ?? 0, deep = kind.depth * HEX_APOTHEM, under = h - GATE.LINTEL,
+                across = (from, to, d) => turn([[from, -d], [to, -d], [to, d], [from, d]]),
+                // (Whether there's one beside it that way along it)
+                beside = d => {
+                    const [dx, dy] = pkg.hex.dirs[d % 6], n = game.seenFixtureAt(t.x + dx, t.y + dy);
+                    return !!n && n.subtype === t.subtype && n.facing === t.facing;
+                },
+                bar = Array.from({length:12}, (_, i) => [GATE.BAR / 2 * Math.cos(Math.PI * i / 6), GATE.BAR / 2 * Math.sin(Math.PI * i / 6)]),
+                [from, to] = t.state?.open ? [under - GATE.OUT / 2, h + GATE.OUT] : [0, under],
+                parts = [[across(-HEX_APOTHEM, HEX_APOTHEM, deep), h, 'edge', under]];
+            if (!beside(f + 2)) parts.push([across(HEX_APOTHEM - GATE.POST, HEX_APOTHEM, deep), under, 'edge', 0]);
+            if (!beside(f + 5)) parts.push([across(-HEX_APOTHEM, GATE.POST - HEX_APOTHEM, deep), under, 'edge', 0]);
+            for (let i = 0; i < GATE.BARS; i++) {
+                const x = (i + 0.5) / GATE.BARS - 0.5;
+                parts.push([turn(bar.map(([px, py]) => [px + x, py])), to, null, from]);
+            }
+            return parts;
+        },
+        
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
             height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
-            [[points, height, color]]. One but for a crack (its glow, in its edge color, over
-            it: see crackOf) or a door (see FixtureKinds.js, shape):
+            [[points, height, color, from (how high it starts, meters: 0 if not given)]]. One but for a crack (its glow, in its edge color, over
+            it: see crackOf), a portcullis (see portcullisOf) or a door (see FixtureKinds.js, shape):
             shut, a thin box across its cell along the wall it's in, edge to edge; open, swung
             from that line's first end round into the cell's back half; barred, a shorter bar
             behind it, half as high. */
@@ -193,6 +222,7 @@
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];
                 }
+                case 'portcullis': return portcullisOf(t, kind, turn, h);
                 case 'door': {
                     const thick = DOOR_THICK / 2;
                     if (!t.state?.open) {

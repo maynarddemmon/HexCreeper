@@ -236,6 +236,25 @@
     
     pkg.bridges = {
         DIR_NAMES,
+        
+        /*  The cells in front of bridge b (as shape makes it) with an edge through its face, in a
+            row beside it: [{x, y}], but the one whose edges are all without a partner (see
+            above), and, if it's longer than its opening (its twin's whole), the one at its other
+            end; whole, it has none such. With something in the way on each, nothing goes
+            through it. */
+        frontOf: (b, {whole = false, longer = false} = {}) => {
+            const last = b.cells.length - 1,
+                ends = b.sign > 0 ? [[b.cells[last], b.d + 1], [b.cells[0], b.d + 2]] : [[b.cells[0], b.d + 4], [b.cells[last], b.d + 5]],
+                next = (c, e) => key(c.x + DIRS[e % 6][0], c.y + DIRS[e % 6][1]),
+                dead = ends.slice(0, whole ? 0 : longer ? 2 : 1).map(([c, e]) => next(c, e));
+            return [...new Set(b.cells.flatMap(c => b.face.map(e => next(c, e))))].filter(k => !dead.includes(k))
+                .map(k => pkg.keyCell(k)).map(([x, y]) => ({x, y}));
+        },
+        
+        /*  The way (an index into hex.dirs) what stands in front of bridge b, across the way to
+            it, faces, for what's drawn along the wall it's in, as a door is (see
+            FixtureKinds.js, orientable): along b's row, its front away from it. */
+        facingOf: b => (b.sign > 0 ? b.d + 1 : b.d + 4) % 6,
         BRIDGE_SOLID,
         
         /*  A map file's "bridges" (see above), made usable: those that can be, each bad one

@@ -38,7 +38,7 @@ test('the game\'s fixtures load, each with its type; bad ones are refused', asyn
     const problems = await startGame(page);
     expect(await page.evaluate(() => hc.FIXTURE_TYPES.map(type => hc.fixtures.list().filter(f => f.type === type).map(s => s.id)))).toEqual([
         ['heal', 'salve'], ['harm', 'trap', 'mine'],
-        ['barricade', 'broken_barricade', 'iron_bars', 'net', 'hedge', 'wooden_door', 'town_door', 'broken_door', 'chest', 'iron_bound_chest', 'ornate_chest', 'cabinet',
+        ['barricade', 'broken_barricade', 'iron_bars', 'portcullis', 'net', 'hedge', 'wooden_door', 'town_door', 'broken_door', 'chest', 'iron_bound_chest', 'ornate_chest', 'cabinet',
             'forge', 'brazier', 'table', 'store_counter', 'blacksmith_counter', 'bar_counter', 'hiring_board', 'leather_counter', 'tannery', 'apothecary_counter', 'signpost', 'mushroom_patch', 'stalk_clump', 'wormwood_patch', 'fire_pit', 'tree', 'young_tree', 'old_tree', 'stump', 'font', 'basin', 'altar', 'spring', 'drain', 'creeper_fissure', 'wooden_bridge', 'stone_bridge', 'healing_puffball',
             'healing_puffball_spent', 'choking_puffball', 'choking_puffball_spent', 'steam_vent', 'fumarole', 'stalagmite', 'black_stalagmite', 'young_black_stalagmite', 'small_black_stalagmite', 'slime_puddle', 'young_slime_puddle', 'ice_spike', 'basalt_column', 'spatter_spire',
             'purple_crystal', 'blue_crystal', 'glass_bridge', 'broken_glass_bridge', 'sandstone_pillar', 'sandstone_arch', 'steady_wind', 'updraft', 'fitful_updraft', 'scoured_pillar', 'scoured_arch', 'tall_crystal', 'sonic_crystal', 'shock_crystal', 'acid_crystal', 'blast_crystal']
