@@ -251,6 +251,14 @@
             return [...this.pieces.values()].find(q => q.persona === id) ?? null;
         },
         
+        /*  The name of piece q, if it's somebody with something to say that any of yours has
+            talked with (one who's joined you since, too), to show over it (Maynard, 12-30:
+            see Render.drawName); else null. */
+        metName: function(q) {
+            return typeof q?.persona === 'string' && this.talks[q.persona]?.talks > 0 ?
+                q.name || pkg.personae.get(q.persona)?.name || null : null;
+        },
+        
         /*  Puts each person who isn't there yet where they stand (see above), once its map's
             in play and the place is found, or the fixture's there (and there's room): as a
             game starts or loads, and as each turn ends (so one the data has since a game was

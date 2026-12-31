@@ -463,6 +463,34 @@ test('in the conversation, what can\'t be said is off, with why, its number\'s k
     await expect(page.locator('[data-said]').filter({visible:true})).toHaveText(['Ada: Well?', ...said]);
 });
 
+test('somebody you\'ve talked with has their name over them on the map, once you have, and still when they\'re yours', async ({page}) => {
+    await playWith(page);
+    // (The names drawn on the board, of what's written on it; a draw is put off till the next
+    // frame)
+    const drawn = () => page.evaluate(async () => {
+        const {ctx} = hc.view, was = ctx.fillText, texts = [];
+        ctx.fillText = function(text, ...rest) {
+            texts.push(text);
+            return was.call(this, text, ...rest);
+        };
+        hc.view.draw();
+        for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        delete ctx.fillText;
+        return [...new Set(texts.filter(text => ['Ada', 'Tess'].includes(text)))];
+    });
+    expect(await drawn()).toEqual([]);
+    await page.evaluate(() => {
+        const g = hc.app.game;
+        g.playerTalk(g.getPlayerCore(), g.personaPiece('ada'));
+    });
+    expect(await drawn()).toEqual(['Ada']);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, ada = g.personaPiece('ada');
+        ada.owner = 'player';
+        return [g.metName(ada), g.metName(g.getPlayerCore())];
+    })).toEqual(['Ada', null]);
+});
+
 test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talked to, and what was said in its conversations, not the rest of yours\'', async ({page}) => {
     await playWith(page);
     await page.evaluate(() => {

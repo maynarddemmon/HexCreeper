@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-30
 
+- **Names over people you've met** (Maynard, 12-30: "so it's clear who's who"): once any of yours has talked with somebody, their name's over their piece on the map, and stays there if they join you.
 - **Talking to Tibb with the shard remembered no longer skips to it** (Maynard, 12-30): he's asked about finding you as ever, and you can say you remember once he's told you there was nothing on you; if he'd said so before, you can put it to him from the start. A person's `interrupts`, which only he had, are gone.
 - **Lights in the caves** (Maynard, 12-30; see [Fog of war](design/fog-of-war.md)): glowing lichen on the first two cavern levels, torches on the walls (put one out, or light it again, with Use) and a brazier or two in the larger caves on the first three. Goblins, hobgoblins and orcs have low light vision now, not dark, and a band of them carries a torch. A map that's been made already is as it was.
 - **You can't sneak with a light** (Maynard, 12-30: "an automatic stealth fail"): carrying a lit lantern or torch in the dark, a piece has no Stealth, so an enemy that sees it notices it. Put it out to sneak.

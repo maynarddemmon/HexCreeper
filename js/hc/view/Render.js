@@ -152,6 +152,8 @@
         },
         
         // ---- The selected piece's attack range (see Attacks.rangeBands) ----
+        NAME_LEAST = 12,             // px: names over people (see drawName), least and most
+        NAME_MOST = 18,
         RANGE_LINE_WIDTH = 3,        // (its color, see-through: --range-line)
         RANGE_LINE_DASH = [3, 3],
         RANGE_TINT_ALPHA = 0.15,
@@ -355,7 +357,7 @@
         // doesn't go unnoticed),
         // left to right from the left side of its hex (half a cell from its middle). Where
         // each icon is goes in V.effectHits, with what to say of it (of each effect it
-        // stands for, a line: see GameView's tooltip).
+        // stands for, a line: see GameView's tooltip). Returns how high up they reach.
         drawEffects = (p, cx, cy, s) => {
             const size = Math.max(8, s * 0.2),
                 y = cy - barGap(p, s) - size,
@@ -397,6 +399,34 @@
                     x += size + 1;
                 }
             }
+            return x > cx - s / 2 ? y : y + size;
+        },
+        
+        // Over piece p, if it's somebody you've talked with, their name (Maynard, 12-30: "so
+        // it's clear who's who"; see Talks.metName), its foot at y. Not over the selected
+        // piece in attack mode: what it's attacking with is there.
+        drawName = (p, cx, y, s) => {
+            const name = V.mode?.id === 'attack' && p.id === game.selectedId ? null : game.metName(p);
+            if (!name) return;
+            ctx.save();
+            ctx.font = `600 ${clamp(s * 0.24, NAME_LEAST, NAME_MOST)}px ${pkg.theme.canvasFont}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'bottom';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = css('--bg');
+            ctx.strokeText(name, cx, y - 1);
+            ctx.fillStyle = css('--person-dark');
+            ctx.fillText(name, cx, y - 1);
+            ctx.restore();
+        },
+        
+        // What goes over and under piece p's token, drawn at (cx, cy), s px a hex: its bars,
+        // its effect icons, its name, and the mark of one that hasn't noticed your pieces.
+        drawAbout = (p, cx, cy, s) => {
+            drawBars(p, cx, cy, s);
+            drawName(p, cx, drawEffects(p, cx, cy, s), s);
+            if (game.isUnaware(p)) drawUnaware(cx, cy, s);
         };
     
     /*  Piece p's token (Maynard, 12-22: a cylinder as tall as the piece is) standing at cell
@@ -1302,19 +1332,17 @@
             PIECE_TYPES[p.type].draw(ctx, sx, sy, s, p,
                 {...opts, foot:{dx:mix(a.foot.dx, b.foot.dx), dy:mix(a.foot.dy, b.foot.dy), k:mix(a.foot.k, b.foot.k)}});
             if (s >= 22) {
-                drawBars(p, sx, sy, s);
-                drawEffects(p, sx, sy, s);
-                if (game.isUnaware(p)) drawUnaware(sx, sy, s);
+                drawAbout(p, sx, sy, s);
             }
         }
     };
     
-    /*  The pieces' bars and effect icons, from each time the board was drawn this frame
+    /*  The pieces' bars, effect icons and names, from each time the board was drawn this frame
         (see drawBoard): [{p, sx, sy (where it's drawn on the screen), through (the id of
         the bridge it was drawn through, or null)}]. */
     const overlays = [];
     
-    /*  Each piece's bars and effect icons (see overlays), over the board and what's drawn
+    /*  Each piece's bars, effect icons and name (see overlays), over the board and what's drawn
         through bridges (see drawWindows), so neither clips them: where the piece shows, as
         drawn on the board (not on a cell the other side of a bridge is drawn over) or
         through a bridge (on a cell drawn there). */
@@ -1328,9 +1356,7 @@
             const k = game.key(p.x, p.y),
                 shows = through === null ? !V.portalCells?.has(k) : V.portalFrom?.has(k);
             if (shows) {
-                drawBars(p, sx, sy, s);
-                drawEffects(p, sx, sy, s);
-                if (game.isUnaware(p)) drawUnaware(sx, sy, s);
+                drawAbout(p, sx, sy, s);
             }
         }
     };
