@@ -140,7 +140,7 @@ test('the apothecary, in the building north-east of the general store: its count
             buys:g.fixtureType(apothecary).shop.buys, core:c.mapId
         };
     });
-    expect(r).toEqual({one:1, way:[true, true], near:true, sells:['bandage', 'dried_wormwood', 'holy_water', 'vial', 'wormwood_tonic'], store:['bandage'],
+    expect(r).toEqual({one:1, way:[true, true], near:true, sells:['bandage', 'holy_water', 'vial', 'wormwood_tonic'], store:['bandage'],
         steps:2, buys:['medical', 'drink'], core:'town'});
 });
 

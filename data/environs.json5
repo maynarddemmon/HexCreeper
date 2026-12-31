@@ -1351,14 +1351,15 @@
 			"contents":[
 				{"kind":"bandage", "count":[4, 8]},
 				{"kind":"vial", "count":[2, 3], "contents":[{"kind":"wormwood_tonic", "count":50}]},
-				// (To make it from: see recipes.json5)
-				{"kind":"dried_wormwood", "count":[4, 8]},
 				{"kind":"vial", "count":[2, 4], "contents":[{"kind":"holy_water", "count":50}]},
 				{"kind":"vial", "count":[2, 4]}
 			],
 			"shop":{
 				"restock":500,
 				"buys":["medical", "drink"],
+				// (To make the tonic from: see recipes.json5. Not till you've brought her some, or
+				// you could buy it to: Maynard, 12-31, see data/quests/apothecary.json5)
+				"later":[{"when":"quests.gather_wormwood.done", "items":[{"kind":"dried_wormwood", "count":[4, 8]}]}],
 				// (Nothing of its is made well or badly: something it wouldn't put on the counter)
 				"specials":[{"oneOf":[
 					{"kind":"glass_flask", "count":3, "contents":[{"kind":"acid", "count":250}]},

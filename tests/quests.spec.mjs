@@ -599,6 +599,26 @@ test.describe('the game\'s own quests', () => {
         });
     });
     
+    test('the apothecary has no wormwood to sell till you\'ve brought her some (Maynard, 12-31): then, as she next restocks', async ({page}) => {
+        expect(await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, f = [...g.gameMap.fixtures.values()].find(q => q.subtype === 'apothecary_counter'),
+                has = () => f.inventory.items.some(it => /wormwood$/.test(it.kind)),
+                restocked = () => {
+                    g.turn = f.restockAt;
+                    g.tickSchedule();
+                    return has();
+                },
+                out = [f.inventory.items.length > 3, has(), restocked()];
+            g._reachQuest('gather_wormwood', g.questScope());
+            out.push(restocked());
+            g.scratch.isaura_wormwood = true;
+            g.settleQuests();
+            out.push(has(), restocked());
+            done(out);
+        })))).toEqual([true, false, false, false, false, true]);
+    });
+    
     test('whether the fixture at a place has been destroyed (Maynard, 12-30: the creeper fissure by the cave mouth): gone, or only what it leaves is there', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);

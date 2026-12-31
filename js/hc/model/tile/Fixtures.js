@@ -119,7 +119,7 @@
             if (kind.inventory) {
                 f.inventory = {items:[]};
                 this.rollItems(f, kind.contents, rng, kind.shop ? null : CONTENTS_WORN); // (see Durability.js)
-                if (kind.shop) this.stockSpecials(f, rng);
+                if (kind.shop) this.stockMore(f, rng);
             }
             if (kind.shop) {
                 f.restockAt = this.turn + kind.shop.restock;
@@ -825,16 +825,25 @@
             const kind = this.fixtureType(f);
             f.inventory = {items:[]};
             this.rollItems(f, kind.contents, Math.random);
-            if (kind.shop) this.stockSpecials(f, Math.random);
+            if (kind.shop) this.stockMore(f, Math.random);
             f.restockAt = this.turn + (kind.shop?.restock ?? Infinity);
             this.schedule('restock', f);
         },
         
-        /*  Shop f gets what it keeps for a few (its kind's shop's specials: see shop, and
-            Trade.stockFor), rolled by rng. */
-        stockSpecials: function(f, rng) {
-            const got = {inventory:{items:[]}};
-            this.rollItems(got, this.fixtureType(f).shop.specials, rng);
+        /*  Shop f gets, rolled by rng, what it stocks by how the quests stand (its kind's
+            shop's later: see shop), and what it keeps for a few (its specials: see
+            Trade.stockFor). */
+        stockMore: function(f, rng) {
+            const {later, specials} = this.fixtureType(f).shop, got = {inventory:{items:[]}};
+            for (const {when, items} of later) {
+                try {
+                    if (pkg.quests.condition(when)(this.questScope())) this.rollItems(f, items, rng);
+                } catch (err) {
+                    // (Nothing to ask of: the tests, mostly, have no quests)
+                    if (pkg.quests.ids().length) console.warn('Shop', f.subtype, 'stocks when', when + ':', err.message);
+                }
+            }
+            this.rollItems(got, specials, rng);
             for (const it of got.inventory.items) {
                 it.special = true;
                 f.inventory.items.push(it);

@@ -156,7 +156,7 @@
       tall as the tallest: see Signs.js.
     - workshop: [skill ids]: next to it, what those skills repair is repaired without a
       kit, from broken and up to perfect (a forge: see Repair.js).
-    - shop: {"restock", "buys", "specials"}: it's a shop (a store's counter: see Trade.js), and needs
+    - shop: {"restock", "buys", "specials", "later"}: it's a shop (a store's counter: see Trade.js), and needs
       an inventory. What's in it is its stock, its contents, new (not worn), rolled when
       it's made and again every restock turns (restockAt, saved: on the schedule, see
       Schedule.js),
@@ -164,7 +164,9 @@
       eaten, drunk or filled from, nothing put in it but by selling). buys: the item
       categories it buys (see items.json5: itemCategories), or subcategories ("material.ore").
       specials: a list of items (none, if not given), rolled with its stock, that it shows only
-      to a few (item.special: see Trade.stockFor).
+      to a few (item.special: see Trade.stockFor). later: [{"when", "items"}] (Maynard, 12-31:
+      wormwood, once you've brought the apothecary hers): items it stocks too, each time it's
+      rolled while when holds, any condition the quests can ask (see Quests.js).
     - forHire: {"people", "here", "away", "names"}: it's a board of adventurers for hire
       (Maynard, 12-26: see Recruits.js): how many there are in all, here or away, how many
       turns each stays here and stays away, [min, max] each, and the names they're given.
@@ -422,8 +424,12 @@
         // (A shop's: see above)
         parseShop = v => v === undefined ? null :
             isIntOfAtLeast(v?.restock, 1) && Array.isArray(v.buys) && v.buys.every(c => optString(c) && !!c) &&
-            parseItemList(v.specials) ?
-                {restock:v.restock, buys:[...v.buys], specials:parseItemList(v.specials)} : undefined,
+            parseItemList(v.specials) && Array.isArray(v.later ?? []) &&
+            (v.later ?? []).every(l => optString(l?.when) && !!l.when && parseItemList(l.items)?.length > 0) ?
+                {
+                    restock:v.restock, buys:[...v.buys], specials:parseItemList(v.specials),
+                    later:(v.later ?? []).map(({when, items}) => ({when, items:parseItemList(items)}))
+                } : undefined,
         
         // (A board's of adventurers for hire: see above)
         parseForHire = v => v === undefined ? null :
@@ -640,7 +646,8 @@
                         'numbers), protectGenerator (0 to 100), activeRange (at least 1), destroyXp (at least 0), ' +
                         'xpProgression (a formula of ' + SPAWN_XP_VARS.join(', ') + ')}'],
                     ['workshop', own.workshop !== undefined, 'should be a list of skill ids'],
-                    ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories), specials (a list of items, if given)}'],
+                    ['shop', own.shop !== undefined, 'should be {restock (turns, at least 1), buys (item categories), specials (a list of items, if given), ' +
+                        'later ([{when (a condition), items (a list of items)}], if given)}'],
                     ['forHire', own.forHire !== undefined, 'should be {people, here, away ([min, max] turns, at least 1), names}'],
                     ['keeper', own.keeper !== undefined, 'should be {name, species, background, level (at least 1), says (if given), mends (a list of skill ids)}'],
                     ['shop', !own.shop || !!own.inventory, 'needs an inventory'],
