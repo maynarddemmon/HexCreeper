@@ -13,14 +13,14 @@
 	"level":1,
 	"hire":{"level":0},
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
-	"interrupts":[
-		{"when":"pc.core && quests.find_shard.active && !been('caught')", "to":"caught"}
-	],
+	// (Once it's remembered, he's asked about finding you as ever, and comes to it as he says you'd
+	// nothing on you; or if he's said so already, it's put to him: Maynard, 12-30)
 	"nodes":{
 		"meet":{
 			"says":"I wasn’t doing anything.",
 			"exits":[
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
+				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
 				{"say":"Tell me about yourself.", "to":"about"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
@@ -29,6 +29,7 @@
 			"says":"I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
 			"exits":[
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
+				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
 		},
@@ -71,7 +72,8 @@
 		},
 		"joined":{
 			"exits":[
-				{"say":"Zem says it was you who found me.", "shown":"!been('found') && !been('caught')", "to":"found"},
+				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
+				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
 				{"say":"It’s time we parted ways.", "to":"parting"}
 			]
 		},

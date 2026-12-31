@@ -435,7 +435,7 @@ test.describe('the game\'s own quests', () => {
         expect(r.told).toEqual([['find_altar'], [['awake', true], ['find_cave', true], ['report_to_zem', true], ['find_altar', false]]]);
     });
     
-    test('what Tibb took (Maynard, 12-30): once it\'s remembered he owns up as you next talk, whatever you last spoke of, and gives it back, asked, paid, or as your follower; with it, the shard\'s to follow down; if he died yours, it\'s found on him', async ({page}) => {
+    test('what Tibb took (Maynard, 12-30): once it\'s remembered he\'s asked about finding you as ever, and told so; or if he\'d denied it before, told from the start; he owns up, and gives it back, asked, paid, or as your follower; with it, the shard\'s to follow down; if he died yours, it\'s found on him', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done(['ask', 'pay', 'yours', 'dead'].map(how => {
             hc.app.startMap(m, 5, null);
             const g = hc.app.game, c = g.getPlayerCore(), tibb = g.personaPiece('tibb'), out = {},
@@ -452,16 +452,17 @@ test.describe('the game\'s own quests', () => {
             // (Talked to before, and left wherever; but dead, never: found on him all the same)
             if (how !== 'dead') {
                 g.playerTalk(c, tibb);
+                // (Paying, he's been asked already, and said there was nothing)
+                if (how === 'pay') for (const way of ['found', 'nothing', 'forgotten']) sayTo('tibb', way);
                 sayTo('tibb', 'terms');
             }
             out.before = how !== 'dead' && ways('tibb').includes('owns_up');
             if (how === 'dead') {
-                // (Never talked to till it's remembered: he owns up at once. And asked about finding
-                // you with it remembered, you can say so)
+                // (Never talked to till it's remembered: he's still where he starts. Asked about finding
+                // you, you can say so)
                 g._reachQuest('find_shard', g.questScope());
                 g.playerTalk(c, tibb);
                 out.first = g.talks.tibb.node;
-                g.talks.tibb = {...g.talks.tibb, node:'meet', been:{}};
                 for (const way of ['found', 'nothing']) sayTo('tibb', way);
                 out.asked = [ways('tibb'), g.talks.tibb.transcript.length > 0];
                 sayTo('tibb', 'forgotten');
@@ -486,7 +487,12 @@ test.describe('the game\'s own quests', () => {
                 g.settleQuests();
             } else {
                 g.playerTalk(c, tibb);
-                out.caught = g.talks.tibb.node;
+                if (how !== 'yours') {
+                    sayTo('tibb', 'meet');
+                    g.playerTalk(c, tibb);
+                }
+                out.asks = ways('tibb').filter(way => ['found', 'caught'].includes(way));
+                for (const way of how === 'pay' ? ['caught'] : ['found', 'nothing', 'caught']) sayTo('tibb', way);
                 sayTo('tibb', 'owns_up');
                 out.ways = ways('tibb');
                 const gold = g.countOf(c, 'gold_coin');
@@ -502,10 +508,10 @@ test.describe('the game\'s own quests', () => {
         })))));
         const got = {shards:1, at:['follow_shard'], shown:1, lore:['tir_sulkar']};
         expect(r).toEqual([
-            {how:'ask', before:false, caught:'caught', ways:['influence', 'returned'], paid:0, ...got},
-            {how:'pay', before:false, caught:'caught', ways:['influence', 'returned'], refused:['price', 0], paid:40, ...got},
-            {how:'yours', before:false, caught:'caught', ways:['returned'], paid:0, ...got},
-            {how:'dead', before:false, first:'caught', asked:[['caught', 'forgotten'], true], denied:['caught', 'terms'], said:'caught', ...got}
+            {how:'ask', before:false, asks:['found'], ways:['influence', 'returned'], paid:0, ...got},
+            {how:'pay', before:false, asks:['caught'], ways:['influence', 'returned'], refused:['price', 0], paid:40, ...got},
+            {how:'yours', before:false, asks:['found'], ways:['returned'], paid:0, ...got},
+            {how:'dead', before:false, first:'meet', asked:[['caught', 'forgotten'], true], denied:['caught', 'terms'], said:'caught', ...got}
         ]);
     });
     
