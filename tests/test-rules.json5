@@ -6,6 +6,8 @@
 // {realData:true}).
 {
 	"visionRadius":"12",
+	// (As far however dark it is: see light.spec, sight-light.spec for that)
+	"sightReach":"vision",
 	// (An enemy that sees one of yours notices it: see stealth.spec for how likely it is)
 	"perceptionRadius":"30",
 	"noticeChance":"100",

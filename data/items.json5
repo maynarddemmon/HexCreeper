@@ -2438,7 +2438,7 @@
 			"weight":600,
 			"equipsInto":["[hang|chest].strap"],
 			"inventory":{"capacity":1, "volume":500, "fluids":true, "volumeFactor":0},
-			"glow":{"color":"#ffc074", "radius":7, "strength":0.55},
+			"glow":{"color":"#ffc074", "radius":8, "strength":0.55},
 			"burns":{"fluid":"oil", "rate":0.15, "low":50}
 		},
 		// Fire to carry, and to start one (Maynard, 12-23; see js/hc/model/Lighting.js): flint and

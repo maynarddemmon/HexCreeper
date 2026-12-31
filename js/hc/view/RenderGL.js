@@ -488,7 +488,7 @@
     // Adds triangles to a mesh: pts, [[x, y, z]...], three each, from the scene's middle
     // The light there is where what's being added to the scene is, [red, green, blue], 0 to 1
     // (its map's: see build)
-    const DAYLIGHT = [1, 1, 1];
+    const DAYLIGHT = [1, 1, 1], SHOWN_LEAST = 0.45;
     let ambient = DAYLIGHT;
     // Puts it at bytes[o] on; out of sight (dim), where the fog's over it too, not as dark
     const layLight = (bytes, o, dim) => {
@@ -498,7 +498,10 @@
         // Map m's (see GameMap: light, tint, and by the time of day: daylight), as dark, and
         // as far from white, as the darkness preference has it
         lightOf = m => {
-            const {light = 1, tint = DAYLIGHT, daylight = false} = m ?? {},
+            const {light:own = 1, tint = DAYLIGHT, daylight = false} = m ?? {},
+                // (A dark map's drawn lighter than it is: what can't be seen for the dark isn't
+                // in sight, Maynard, 12-30, see Light.js, and what is should be told apart)
+                light = SHOWN_LEAST + (1 - SHOWN_LEAST) * own,
                 sky = daylight ? pkg.skyOf(game.turn).light : DAYLIGHT;
             return tint.map((v, i) => 1 - (1 - light * v * sky[i]) * cfg.DARKNESS / 100);
         },

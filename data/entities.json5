@@ -412,6 +412,17 @@
 			"requires":["breaker"],
 			"breakAp":1
 		},
+		// Seeing in the dark (Maynard, 12-30: see js/hc/model/Light.js)
+		"low_light_vision":{
+			"name":"Low Light Vision",
+			"description":"What light there is is twice as bright to it. In pitch black, it's as blind as anyone.",
+			"dimSight":2
+		},
+		"dark_vision":{
+			"name":"Dark Vision",
+			"description":"Sees some way in the dark, with no light at all: about 6 hexes.",
+			"darkSight":40
+		},
 		"stone_sense":{
 			"name":"Stone Sense",
 			"description":"Knows the shape of the cave 4 hexes round it, through walls.",
@@ -764,7 +775,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5000}]}],
 			"name":"Dwarf",
 			"description":"Stout, resilient and strong.",
-			"traits":["creature_medium","build_stout","build_hearty","creature_intelligent","persona_willful"],
+			"traits":["creature_medium","build_stout","build_hearty","creature_intelligent","persona_willful", "dark_vision"],
 			"heightAdj":[-0.4, -0.5],
 			"playable":true
 		},
@@ -782,7 +793,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4500}]}],
 			"name":"Elf",
 			"description":"Graceful, nimble and smart.",
-			"traits":["creature_medium","build_sleight","creature_intelligent"],
+			"traits":["creature_medium","build_sleight","creature_intelligent", "low_light_vision"],
 			"heightAdj":[-0.1, -0.1],
 			"playable":true,
 			"statsAdj":{
@@ -827,7 +838,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":2000}]}],
 			"name":"Gnome",
 			"description":"Small, clever tinkerers with endless curiosity.",
-			"traits":["creature_small","creature_intelligent"],
+			"traits":["creature_small","creature_intelligent", "low_light_vision"],
 			"damage":{"bludgeoning":[1, 1]},
 			"playable":true,
 			"statsAdj":{
@@ -839,7 +850,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":4800}]}],
 			"name":"Half-Elf",
 			"description":"Of two peoples and at home in neither: charming and adaptable.",
-			"traits":["creature_medium","creature_intelligent"],
+			"traits":["creature_medium","creature_intelligent", "low_light_vision"],
 			"heightAdj":[0, -0.1],
 			"playable":true,
 			"statsAdj":{
@@ -851,7 +862,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"blood", "count":5500}]}],
 			"name":"Half-Orc",
 			"description":"Strong and tough, with an orc's temper and a human's grit.",
-			"traits":["creature_medium","build_hearty","creature_intelligent","persona_willful","mold_eater"],
+			"traits":["creature_medium","build_hearty","creature_intelligent","persona_willful","mold_eater", "dark_vision"],
 			"heightAdj":[0.2, 0],
 			"playable":true,
 			"statsAdj":{
@@ -864,7 +875,7 @@
 			"name":"Goblin",
 			"hide":"goblin",
 			"description":"Small, quick and spiteful, with green skin, big eyes and sharp teeth.",
-			"traits":["creature_small", "goblinoid"],
+			"traits":["creature_small", "goblinoid", "dark_vision"],
 			"image":{"count":4},
 			"heightAdj":[0.1, 0.2],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}, {"kind":"small_hide", "chance":50}]},
@@ -886,7 +897,7 @@
 			"name":"Hobgoblin",
 			"hide":"hobgoblin",
 			"description":"Big, disciplined goblins, bred for war.",
-			"traits":["creature_medium", "goblinoid"],
+			"traits":["creature_medium", "goblinoid", "dark_vision"],
 			"image":{"count":4},
 			"heightAdj":[0, -0.2],
 			"butchered":{"difficulty":12, "items":[{"kind":"raw_meat", "count":1}, {"kind":"medium_hide", "chance":50}]},
@@ -907,7 +918,7 @@
 			"hide":"kobold",
 			"description":"Small, scaly and cunning: trap-makers who fight in packs.",
 			"size":"small",
-			"traits":["lurker"],
+			"traits":["lurker", "dark_vision"],
 			"image":{"count":4},
 			"height":[0.7, 0.9],
 			"butchered":{"difficulty":10, "items":[{"kind":"raw_meat", "count":1}, {"kind":"small_hide", "chance":50}]},
@@ -930,7 +941,7 @@
 			"name":"Orc",
 			"hide":"orc",
 			"description":"Big, fierce and brutal raiders.",
-			"traits":["creature_medium","mold_eater"],
+			"traits":["creature_medium","mold_eater", "dark_vision"],
 			"image":{"count":4},
 			"heightAdj":[0.2, 0],
 			"butchered":{"difficulty":14, "items":[{"kind":"raw_meat", "count":1}, {"kind":"medium_hide", "chance":50}]},
@@ -952,7 +963,7 @@
 			"hide":"ogre",
 			"description":"Huge, dim and hungry, and strong enough to crush a man.",
 			"size":"large",
-			"traits":["mold_eater", "carrion_eater"],
+			"traits":["mold_eater", "carrion_eater", "dark_vision"],
 			"image":{"count":5},
 			"height":[2.7, 3.1],
 			"butchered":{"difficulty":16, "items":[{"kind":"raw_meat", "count":[2, 3]}, {"kind":"large_hide", "chance":75}]},
@@ -1087,7 +1098,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"acid", "count":1500}]}],
 			"name":"Ixskaru",
 			"description":"The larva of a Skarumam: soft in the joints yet, and always hungry.",
-			"traits":["creature_small","metal_eater_larva","acid_blood","acid_spitter_small"],
+			"traits":["creature_small","metal_eater_larva","acid_blood","acid_spitter_small", "dark_vision"],
 			"image":{"count":2},
 			"height":[0.4, 0.6],
 			"damage":{"piercing":[1, 4]},
@@ -1126,7 +1137,7 @@
 			"body":[{"kind":"body_fluid", "contents":[{"kind":"ichor", "count":1500}]}],
 			"name":"Ixskagol",
 			"description":"The larva of a Skagolir: a slick green grub, mostly mouth.",
-			"traits":["creature_small","organic_eater_larva","ichor_blood","poison_proof","tinder_skin","slime_spitter_small"],
+			"traits":["creature_small","organic_eater_larva","ichor_blood","poison_proof","tinder_skin","slime_spitter_small", "dark_vision"],
 			"image":{"count":4},
 			"height":[0.4, 0.6],
 			"damage":{"piercing":[1, 4]},
@@ -1168,7 +1179,7 @@
 			"height":[0.5, 1.0],
 			"corpse":"husk",
 			"damage":{"slashing":[1, 4]},
-			"traits":["undead","lurker"],
+			"traits":["undead","lurker", "dark_vision"],
 			"attackSkill":"claws",
 			"stats":{
 				"str":[3, 8, 18],

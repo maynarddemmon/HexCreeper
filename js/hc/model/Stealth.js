@@ -15,7 +15,8 @@
     each of your pieces, by whichever of it has the best chance (see noticeChance): of
     those that see it, by an enemy's own eyes (a clear line: see Sight.canSee, not what
     your pieces see, as one asleep sees nothing), within how far that enemy sees (the
-    perceptionRadius rule's, of its stats). The chance is the noticeChance rule's: more
+    perceptionRadius rule's, of its stats, and how light it is where your piece is: one with a
+    lantern's seen from further: see Light.js). The chance is the noticeChance rule's: more
     the nearer it is, less the better your piece's Stealth. Once one's noticed, the whole
     band is after all of yours, for good, but for a leashed one, which is unaware again
     once none of yours is near enough what it's leashed to. Attacking one of a band lets
@@ -69,11 +70,11 @@
         },
         
         /*  Of those, the ones near enough to matter (Maynard, 12-29): within the vision of one of
-            your pieces (see Sight.visionOf), not only seen by daylight, from further off. It's
+            your pieces (see Sight.visionOf), not only seen in a bright light, from further off. It's
             these that stop what your pieces do by themselves (see Collect.enemyInSight). */
         enemiesNear: function() {return this.enemiesSeen().filter(e => this.isNearYou(e.x, e.y));},
         isNearYou: function(x, y) {
-            return !(this.sunNow() > 1) || this.piecesOf('player').some(p => this.cellDist(p, {x, y}) <= this.visionOf(p));
+            return this.piecesOf('player').some(p => this.cellDist(p, {x, y}) <= this.visionOf(p));
         },
         
         /*  The piece at (x, y) as far as piece p of yours (any, if not given) knows: none if
@@ -87,11 +88,11 @@
             see it (asleep, say). */
         spotChance: function(p, e) {
             if (this.isAsleep(p)) return 0;
-            const sun = this.sunTimes(e.x, e.y), range = this.perceptionOf(p) * this.traitTimes(e, 'seenFrom') * sun, distance = this.cellDist(p, e);
+            const {look, range} = this._looksFor(p, e), distance = this.cellDist(p, e);
             if (distance > range) return 0;
             const stealth = this.skillValue(e, SKILL_STEALTH) + this.traitSum(e, 'lurks'),
                 chance = Math.floor(this.rule('noticeChance', {distance, range, stealth, level:p.level})) || 0;
-            return chance > 0 && this.canSee(p, e, this.wayTo(p, e), {...this.lookOf(p), vision:range / sun}) ? clamp(chance, 0, 100) : 0;
+            return chance > 0 && this.canSee(p, e, this.wayTo(p, e), look) ? clamp(chance, 0, 100) : 0;
         },
         
         /*  Each lurking enemy on the current map, and those it's bridged to, has its roll to be
@@ -147,17 +148,25 @@
             at least 1. */
         perceptionOf: function(e) {return Math.max(1, this.statRule('perceptionRadius', e));},
         
+        /** @private How piece a looks out for b (either's an enemy, the other yours): {look (see
+            Sight.lookOf), range (how far off it could make it out, with the light it's in, and
+            its traits: see Traits.js, seenFrom)}. */
+        _looksFor: function(a, b) {
+            const look = this.lookOf(a, this.perceptionOf(a)), {reach} = look, times = this.traitTimes(b, 'seenFrom');
+            look.reach = light => reach(light) * times;
+            return {look, range:look.reach(this.lightAt(b.x, b.y))};
+        },
+        
         /*  How likely (in %) enemy e, unaware, is to notice your piece p this turn: 0 if it
             can't see it (see above), or p's on a safe map; for one that eats metal, whether it
             goes for p at all (see Devourers.preyOf). */
         noticeChance: function(e, p) {
             // (One that eats metal goes by smell: see Devourers.js)
             if (this.eatsOf(e)) return this.preyOf(e).includes(p) ? 100 : 0;
-            // (Not as far, for one with a trait for it: see Traits.js, seenFrom)
-            const sun = this.sunTimes(p.x, p.y), range = this.perceptionOf(e) * this.traitTimes(p, 'seenFrom') * sun, distance = this.cellDist(e, p);
+            const {look, range} = this._looksFor(e, p), distance = this.cellDist(e, p);
             if (distance > range || this.mapAt(p.x, p.y)?.safe) return 0;
             const chance = Math.floor(this.rule('noticeChance', {distance, range, stealth:this.skillValue(p, SKILL_STEALTH), level:e.level})) || 0;
-            return chance > 0 && this.canSee(e, p, this.wayTo(e, p), {...this.lookOf(e), vision:range / sun}) ? clamp(chance, 0, 100) : 0;
+            return chance > 0 && this.canSee(e, p, this.wayTo(e, p), look) ? clamp(chance, 0, 100) : 0;
         },
         
         /*  How likely (in %) enemy e's band (see bandWith) is to notice your piece p this

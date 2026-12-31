@@ -54,7 +54,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
         gameMap:hc.app.game.gameMap.id, turn:hc.app.game.turn, seed:hc.app.game.seed,
         wallChance:hc.app.game.gameMap.tileGenerator.attrs.wallChance, quadRadius:hc.app.game.gameMap.tileGenerator.quads.radius, vision:hc.app.game.gameMap.rules.visionRadius
     }));
-    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:1, seed, wallChance:90, quadRadius:4, vision:'8'});
+    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:1, seed, wallChance:90, quadRadius:4, vision:'4'});
     
     // Saved, then reloaded: the map and its values come back with the game.
     await page.evaluate(() => {hc.app.game.playerWait();});
@@ -63,7 +63,7 @@ test('playing a map starts a new game with its values in effect, and the save ke
     await button(page, T('btn-acknowledge')).click();
     await page.reload();
     await waitForGame(page);
-    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:2, seed, wallChance:90, quadRadius:4, vision:'8'});
+    expect(await inWarrens()).toEqual({gameMap:'warrens', turn:2, seed, wallChance:90, quadRadius:4, vision:'4'});
 });
 
 const seedInput = page => page.getByRole('textbox', {name:T('brief-seed'), exact:true}).filter({visible:true}),

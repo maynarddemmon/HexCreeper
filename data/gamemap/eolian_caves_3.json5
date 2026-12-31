@@ -2,7 +2,7 @@
 	// The Lower Eolian Caves (Maynard, 12-23: the last of the main path, below the Eolian Caves,
 	// eolian_caves_2): the biggest chambers, the most to fall into.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.5, "tint":"#ffe4b4",
+	"light":0.15, "tint":"#ffe4b4",
 	// The wind: a gust every so many turns (see js/hc/model/Gusts.js)
 	"gusts":{"every":[10, 15]},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)

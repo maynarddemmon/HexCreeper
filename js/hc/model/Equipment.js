@@ -27,7 +27,7 @@
         /*  The light what piece p wears or holds gives off (Maynard, 12-22: a lantern on its
             belt, or in its hand; none packed away; Maynard, 12-23, nor one with no oil: see
             Lamps.itemGlow), {color, radius, strength, flickers}, the
-            furthest reaching if there's more than one, or null. Only for looks, so far. */
+            furthest reaching if there's more than one, or null. */
         lightOf: function(p) {
             return this.wornItems(p).reduce((most, it) => {
                 const glow = this.itemGlow(it);

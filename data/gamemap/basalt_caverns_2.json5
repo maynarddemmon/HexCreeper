@@ -3,7 +3,7 @@
 	// Basalt Caverns, basalt_caverns_1): more lava, in two streams, and more chasms. Off it,
 	// by two bridges, the Fire Caverns (fire_caverns_1).
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.5, "tint":"#ffe2d0",
+	"light":0.05, "tint":"#ffe2d0",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

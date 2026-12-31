@@ -6,7 +6,7 @@
 	// (crystal_caverns_1). (How it's made: see
 	// js/hc/model/map/tile/PassagesTileGenerator.js.)
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.46, "tint":"#dad2f3",
+	"light":0, "tint":"#dad2f3",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

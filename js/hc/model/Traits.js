@@ -75,6 +75,8 @@
                          Recruits.followersMost)
             wakesAt      asleep, it wakes as an enemy comes within so many hexes (see
                          Needs.stirred)
+            darkSight    how light the darkest place is to it, % (Maynard, 12-30: see
+                         Light.js)
             vaultStep    with a pole, how many more times as high a step takes no climb;
             vaultFar     how many hexes further it vaults; and
             vaultOver    how many more times as high (Maynard, 12-29: see Vaulting.js)
@@ -94,6 +96,7 @@
                          resting or asleep (the most of any: see Needs.restFactor)
             gathers      how much it gets harvesting and butchering (see
                          SkillUses.giveRolled)
+            dimSight     how bright what light there is is to it (see Light.js)
         A share:
             shareShield  of what its shield gives it, that those of its side next to it
                          get (see Attacks.sharedShield; the most of any)
@@ -205,10 +208,10 @@
         // What it can do that others can't (see above): numbers added, factors multiplied (and
         // a share), and whether
         SUMS = ['flankDamage', 'sneakDamage', 'sneakCrit', 'lurks', 'killAp', 'treatHeal', 'penetration', 'attitude', 'boonReach', 'guards',
-            'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt',
+            'scrounges', 'sunders', 'breakAp', 'stoneSense', 'solitary', 'followers', 'wakesAt', 'darkSight',
             'vaultStep', 'vaultFar', 'vaultOver'],
         FACTORS = ['seenFrom', 'handling', 'treating', 'wear', 'appetite', 'smallThrow', 'carry', 'breaks', 'farAim', 'shareShield', 'tiring', 'restful',
-            'gathers'],
+            'gathers', 'dimSight'],
         FLAGS = ['rally', 'clearShot', 'sureFooted', 'roughGround', 'floors', 'shoves', 'cleaves', 'pins', 'holdsLine', 'inspires',
             'redresses', 'thrifty', 'masterly', 'hones', 'swims', 'holdsBreath', 'unwinded', 'special', 'silentShot',
             'tumbles', 'distracts', 'pickpocket'],

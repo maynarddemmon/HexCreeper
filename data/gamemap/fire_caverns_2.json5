@@ -2,7 +2,7 @@
 	// The Fire Caverns (Maynard, 12-22: the second of the three in the fire, below the Upper
 	// Fire Caverns, fire_caverns_1): bigger, with more lava and narrower paths.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.45, "tint":"#ffceb3",
+	"light":0.05, "tint":"#ffceb3",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	"nests":{"kind":"black_stalagmite", "count":2},
 	// (What lies about on the floor: Maynard, 12-28, see environs.json5, litter)

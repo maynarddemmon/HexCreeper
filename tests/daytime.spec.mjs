@@ -103,15 +103,11 @@ test('the board: a tint colors it, as far as the darkness preference has it; und
     expect(night[2] / night[0]).toBeGreaterThan(1.1 * noon[2] / noon[0]);
 });
 
-test('by day, what\'s under the sky is seen from twice as far, coming in over 20 turns at dawn and going out at dusk (Maynard, 12-29)', async ({page}) => {
+test('by day, what\'s under the sky is seen from twice as far, less at dawn and dusk, and at night from half as far (Maynard, 12-29, 12-30: by how light it is, see Light.js)', async ({page}) => {
     await startGame(page, {realData:true});
-    const {from, to, times, over} = readData('environs.json5', {real:true}).day.sight;
-    expect([times, over]).toEqual([2, 20]);
-    const at = turns => page.evaluate(turns => turns.map(t => Math.round(100 * hc.skyOf(t).sees) / 100), turns);
-    expect(await at([from, from + 5, from + 10, from + 20, 300, to - 20, to - 10, to, 800, 999])).toEqual([1, 1.25, 1.5, 2, 2, 2, 1.5, 1, 1, 1]);
     await clearBoard(page);
     const r = await page.evaluate(() => {
-        const g = hc.app.game, c = g.getPlayerCore(), out = {vision:g.visionOf(c)},
+        const g = hc.app.game, c = g.getPlayerCore(), reach = g.reachesOf(g.visionOf(c), g.nightEyes(c)), out = {vision:g.visionOf(c), reach:[300, 10, 800].map(t => reach(hc.skyOf(t).level))},
             far = () => Math.max(...[...g.cellsInSight()].map(k => {
                 const [x, y] = hc.keyCell(k);
                 return hc.hexDist({x, y}, c);
@@ -123,11 +119,8 @@ test('by day, what\'s under the sky is seen from twice as far, coming in over 20
             };
         for (const {x, y} of hc.hex.disk(c.x, c.y, 45)) g.gameMap.terrain.set(g.key(x, y), g.makeTerrain(x, y, {top:null}));
         out.far = [see(300, true), see(10, true), see(800, true), see(300, false)];
-        // (A lantern, or none, it's the same)
         g.gameMap.daylight = true;
         g.turn = 300;
-        c.inventory.items = [];
-        out.unlit = far();
         // Enemies see as far, too
         const e = g.addPiece('core', 'enemy', c.x + g.perceptionOf(c) + 5, c.y, null, 'goblin');
         e.stats.wis = c.stats.wis;
@@ -149,7 +142,11 @@ test('by day, what\'s under the sky is seen from twice as far, coming in over 20
         return out;
     });
     const v = r.vision;
-    expect(r).toEqual({vision:v, far:[2 * v, Math.floor(1.5 * v), v, v], unlit:2 * v, noticed:[true, false], enemy:[1, 0, false], near:[1, 1, true]});
+    expect(r.reach[0]).toBe(2 * v);
+    expect(r.reach[1]).toBeLessThan(2 * v);
+    expect(r.reach[1]).toBeGreaterThan(v);
+    expect(r.reach[2]).toBeLessThan(0.7 * v);
+    expect(r).toEqual({vision:v, reach:r.reach, far:[2 * v, r.reach[1], r.reach[2], 2 * v], noticed:[true, false], enemy:[1, 0, false], near:[1, 1, true]});
 });
 
 test('from the dark of the cave mouth, what\'s out in the day is seen from twice as far, and the cave no further from outside', async ({page}) => {

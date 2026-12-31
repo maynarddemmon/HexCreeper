@@ -4,7 +4,7 @@
 	// of an extra strong orange acid, "lots of places where a dangerous fall is possible", and
 	// crystals that strike at what comes near.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.46, "tint":"#ecdcff",
+	"light":0.1, "tint":"#ecdcff",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"black_stalagmite", "count":2}, {"kind":"slime_puddle", "count":1}],

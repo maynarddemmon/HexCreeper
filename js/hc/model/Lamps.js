@@ -10,7 +10,7 @@
     that it wears or holds, or that lies on the ground in its reach (Maynard, 12-26: see
     playerLamp): off (its off, saved; it's on without it), it's dark and burns nothing, wherever
     it goes, till it's turned on. Else what's lit is worked out from where it is and what's in
-    it. Only for looks, so far, as all light is. */
+    it. */
 (pkg => {
     'use strict';
     

@@ -118,6 +118,9 @@
             counts as 0, so a piece needs two children to rank up). */
         RULES = [
             rexpr('visionRadius', STAT_VARS), // how far a piece of yours sees, of its stats (see Sight.visionOf)
+            // How far off a cell can be seen, of how far who's looking sees (vision) and how light
+            // it is there, 0 to 1 (light: see Light.js)
+            rexpr('sightReach', ['vision', 'light']),
             // How far an unaware enemy sees your pieces, of its stats; how likely (in %) it is
             // to notice one in a turn, of how many hexes off it is (distance), how far it sees
             // (range), its level, and your piece's Stealth's value (stealth); and the XP

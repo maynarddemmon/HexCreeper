@@ -13,9 +13,9 @@
         safe            its file's "safe": true, and no enemy steps or jumps into it, or
                         goes after what's there (see Movement.keptOut): the town
         light           how light it is, 0 (dark) to 1 (daylight), its file's "light" (1 if
-                        not given): how it's drawn (see RenderGL.js, GLOW_LIGHT), what gives
-                        off light pushing back the dark. Only for looks, so far (Maynard,
-                        12-22)
+                        not given): how far off what's there can be seen (Maynard, 12-30: see
+                        Light.js), and how it's drawn (see RenderGL.js, lightOf, GLOW_LIGHT),
+                        what gives off light pushing back the dark
         tint            what color that light is (Maynard, 12-29), its file's "tint",
                         "#rrggbb", as [red, green, blue], 0 to 1 each: white if not given
         daylight        its file's "daylight": true, and it's under the sky: lit by the time

@@ -74,7 +74,7 @@
     // ---------------------------------------------------------------------------
     pkg.Game = new JS.Class('Game', {
         include:[
-            pkg.Terrain, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
+            pkg.Terrain, pkg.Light, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
             pkg.Fixtures, pkg.Bound, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
@@ -404,6 +404,7 @@
         // Remove a single piece from the board.
         removePiece: function(piece) {
             this.pieces.delete(piece.id);
+            this.relight(); // (what it carried: see Light.js)
             this.gameMap.board.delete(this.key(piece.x, piece.y));
             if (this.selectedId === piece.id) {
                 this.selectedId = this.pieces.has(this.playerCoreId) ? this.playerCoreId : null;
@@ -812,6 +813,7 @@
             // (Yours to move again, till its leader next does: see Follow.js)
             if (!this.following) delete p.trailing;
             if (cost !== false && this.pieces.has(p.id)) this.spend(p, cost?.());
+            this.relight(); // (a lantern taken up, or put out: see Light.js)
             if (!this.following) this.afterPlayerAction();
             return true;
         },

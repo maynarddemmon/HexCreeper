@@ -1,6 +1,6 @@
 {
 	"rules":{
-		"visionRadius":"8"
+		"visionRadius":"4"
 	},
 	"tileGenerator":{
 		"type":"proximity",

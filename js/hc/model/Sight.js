@@ -10,9 +10,9 @@
     all (Maynard, 12-23: see Gases.airThrough): along the line, round the eyes, and round
     what's looked at, so what's in thick smoke isn't seen but from next to it, nor sees out;
     where it's only that that hides a cell is known (see isClouded), so the smoke's seen.
-    What's under the sky by day is seen from twice as far (Maynard, 12-29: see sunTimes), by
-    your pieces and enemies alike, in from the dark of a cave too; what's in the cave isn't,
-    from outside. No light but the sun's does that. A line of fire goes over the ground the same
+    How far off a cell can be seen goes by how light it is there (Maynard, 12-30: see Light.js),
+    for your pieces and enemies alike: in broad day from twice as far as in middling light, in the
+    dark from 2 hexes. A line of fire goes over the ground the same
     way, to the middle of what it's aimed at (see lineOfFire). */
 (pkg => {
     'use strict';
@@ -53,18 +53,17 @@
                 // (Not the current map's: what your pieces see is the same whichever it is,
                 // and the game goes from map to map in a turn, see Game.withMap; how far each
                 // sees is in it, which its map's rules may say, and how high its eyes are)
-                // (By day, too, how far the sun lets them see: see sunTimes)
-                sun = this.sunNow(),
-                sigs = players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeOf(p) +
-                    (sun > 1 ? ':' + sun + ':' + this.sunTimes(p.x, p.y) : '')),
-                {looks, airs} = this.world,
-                sightKey = [looks, airs, ...sigs].join(';');
+                eyes = players.map(p => this.nightEyes(p)),
+                sigs = players.map((p, i) => this.key(p.x, p.y) + ':' + this.visionOf(p) + ':' + this.eyeOf(p) + ':' + eyes[i].dim + ':' + eyes[i].dark),
+                // (And how light it is, everywhere: see Light.js)
+                {looks, airs} = this.world, light = this.lightKey(),
+                sightKey = [looks, airs, light, ...sigs].join(';');
             if (sightKey !== this._sightKey) {
                 // (What each of them sees, and how each cell looks, kept while nothing that
                 // may change them does: most often only one has moved. Those on maps not near
                 // the current one too, for when it's theirs again)
-                if (this._seers?.looks !== looks || this._seers.airs !== airs) {
-                    this._seers = {looks, airs, cell:this.cellLooks(players[0]), by:new Map()};
+                if (this._seers?.looks !== looks || this._seers.airs !== airs || this._seers.light !== light) {
+                    this._seers = {looks, airs, light, cell:this.cellLooks(players[0]), by:new Map()};
                 }
                 const {cell, by} = this._seers, sight = new Set(), clouded = new Set();
                 players.forEach((p, i) => {
@@ -92,7 +91,7 @@
             keys of those in its sight, straight, and through bridges: see Terrain.cellsNear),
             hidden (of those that would be but for what's in the air)}. */
         seenFrom: function(p, cell) {
-            const look = {vision:this.visionOf(p), eye:this.eyeOf(p), cell},
+            const look = {...this.lookOf(p), cell},
                 murky = this.world.gases.size > 0, cells = [], hidden = [];
             for (const c of this.cellsNear(p, this.farthestOf(p))) {
                 if (this.canSee(p, c, c.way, look)) {
@@ -135,7 +134,7 @@
             const bridges = this.world.bridges,
                 sight = this.cellsInSight(),
                 players = this.piecesOf('player').filter(p => !this.isAsleep(p)),
-                key = [this.world.looks, this.world.airs, this.sunNow(),
+                key = [this.world.looks, this.world.airs, this.lightKey(),
                     ...players.map(p => this.key(p.x, p.y) + ':' + this.visionOf(p))].join(';');
             if (!bridges.byId.size) return {via:new Map(), from:new Map(), direct:sight};
             if (key !== this._throughKey || sight !== this._throughSight) {
@@ -181,7 +180,7 @@
             for (const p of this.allPiecesOf('player')) {
                 out.push({x:p.x, y:p.y, piece:p});
                 if (!bridges.byId.size) continue;
-                const r = this.visionOf(p);
+                const r = this.farthestOf(p);
                 for (const b of pkg.bridges.near(bridges, p)) {
                     if (b.twin && b.cells.some(c => hexDist(p, c) <= r)) {
                         out.push({x:p.x + b.move[0], y:p.y + b.move[1], piece:p});
@@ -210,26 +209,13 @@
             return radius;
         },
         
-        /*  How many times as far off what's under the sky can be seen now (see Daytime.js: 1 at
-            night); and what's on cell (x, y), by that, if its map is (see GameMap: daylight). */
-        sunNow: function() {return pkg.skyOf(this.turn).sees;},
-        sunTimes: function(x, y) {
-            const sun = this.sunNow();
-            return sun > 1 && this.mapAt(x, y)?.daylight ? sun : 1;
-        },
-        
-        /*  How far piece p could see anything from where it is: its vision (see visionOf), or by
-            day, as far as it sees what's under the sky, if it is, or sees out to it through a
-            level bridge. */
+        /*  How far piece p could see anything from where it is: as far as it could the lightest
+            cell there might be (see Light.lightestNear). */
         farthestOf: function(p) {
-            const sun = this.sunNow(), vision = this.visionOf(p);
-            if (!(sun > 1)) return vision;
-            const lit = this.mapAt(p.x, p.y)?.daylight || pkg.bridges.near(this.world.bridges, p).some(({twin, cells}) =>
-                twin && cells.some(c => hexDist(p, c) <= vision) && twin.cells.some(c => this.mapAt(c.x, c.y)?.daylight));
-            return lit ? Math.floor(vision * sun) : vision;
+            return this.reachesOf(this.visionOf(p), this.nightEyes(p))(this.lightestNear(this.mapAt(p.x, p.y) ?? this.gameMap));
         },
         
-        // Can piece a see cell b, within its vision radius (see visionOf)? Walls along the line
+        // Can piece a see cell b, within how far it could with the light there (see Light.js)? Walls along the line
         // between them shorten the sight past them: what's left of it (the radius less the
         // distance to the wall) is cut to the share the wall lets through (seeThrough).
         // So an opaque wall blocks it; one 50% opaque halves what's left. And the line
@@ -241,13 +227,13 @@
         // way: the way from a to b (see Terrain.wayTo: through a bridge, the cells past its
         // face are on its twin's side). look: how a sees (see lookOf), given by those that ask
         // cell after cell, with what's worked out for each cell remembered (see cellsInSight).
-        // What's under the sky by day is in it from further (see sunTimes). What's in the air
+        // What's in the air
         // cuts it likewise: from a's own cell on, in each between, and half of b's; next to it,
         // or with look's clear, it doesn't.
         canSee: function(a, b, way = this.wayTo(a, b), look = this.lookOf(a)) {
             const dist = way.dist,
                 {cell, eye} = look;
-            let range = look.vision * this.sunTimes(b.x, b.y);
+            let range = look.reach(this.lightAt(b.x, b.y));
             if (range < dist) return false;
             const end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
             const murky = dist > 1 && !look.clear;
@@ -277,12 +263,12 @@
         /*  Whether cell (x, y) would be in your sight but for what's in the air. */
         isClouded: function(x, y) {return !!this.cellsInSight() && !!this._clouded?.has(this.key(x, y));},
         
-        /*  How piece a sees, for canSee: {vision (see visionOf), eye (how high its eyes are:
-            see Terrain.eyeOf), cell(x, y) ({through (see seeThrough), ground (see
+        /*  How piece a sees, for canSee: {reach (how far off it can see a cell so light: see
+            Light.reachesOf), eye (how high its eyes are: see Terrain.eyeOf), cell(x, y) ({through (see seeThrough), ground (see
             sightTop), air (see Gases.airThrough)}), clear (true to see through what's in the
-            air, not given else)}. */
-        lookOf: function(a) {
-            return {vision:this.visionOf(a), eye:this.eyeOf(a), cell:(x, y) => this.cellLook(x, y)};
+            air, not given else)}. vision: how far it sees, its own if not given (see visionOf). */
+        lookOf: function(a, vision = this.visionOf(a)) {
+            return {reach:this.reachesOf(vision, this.nightEyes(a)), eye:this.eyeOf(a), cell:(x, y) => this.cellLook(x, y)};
         },
         
         /** @private How cell (x, y) looks (see lookOf); and a cell(x, y) that remembers it for

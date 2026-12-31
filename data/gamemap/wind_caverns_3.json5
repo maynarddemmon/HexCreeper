@@ -3,7 +3,7 @@
 	// Caverns, wind_caverns_2): the greatest shafts, hardly anything to stand on, and gusts that
 	// throw you two hexes. (Generated for now, to be mostly built by hand, with its boss.)
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.5, "tint":"#ccece6",
+	"light":0.1, "tint":"#ccece6",
 	// The gusts: as often as above, and twice as strong (see js/hc/model/Gusts.js)
 	"gusts":{"every":[6, 10], "cells":2},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)

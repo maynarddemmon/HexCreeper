@@ -4,7 +4,7 @@
 	// rock and the arches between them; winds that never stop blowing, and updrafts strong
 	// enough to stand on, for a turn.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.62, "tint":"#e3f5f2",
+	"light":0.2, "tint":"#e3f5f2",
 	// The gusts: oftener than in the Eolian Caves (see js/hc/model/Gusts.js)
 	"gusts":{"every":[6, 10]},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)

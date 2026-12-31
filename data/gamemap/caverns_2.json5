@@ -1,6 +1,6 @@
 {
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.62, "tint":"#f6f3ea",
+	"light":0.12, "tint":"#f6f3ea",
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)
 	// (And the Skagolir: Maynard, 12-28)
 	"nests":[{"kind":"young_black_stalagmite", "count":1}, {"kind":"young_slime_puddle", "count":1}],

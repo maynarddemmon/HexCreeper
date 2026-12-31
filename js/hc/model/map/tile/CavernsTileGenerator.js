@@ -1226,8 +1226,8 @@
             const k = BLOCK_RADIUS;
             for (const {x, y, piece} of this.mapCells.lookouts()) {
                 // (Neighboring blocks' centers are at least (3k + 2) / 2 steps apart; how
-                // far it sees: see Sight.visionOf)
-                const reach = ceil(2 * (this.game.visionOf(piece) + 2 * k) / (3 * k + 2)),
+                // far it sees: see Sight.farthestOf)
+                const reach = ceil(2 * (this.game.farthestOf(piece) + 2 * k) / (3 * k + 2)),
                     [bi, bj] = this.blocks.of(x, y);
                 for (const b of hex.disk(bi, bj, reach)) this.makeBlock(b.x, b.y);
             }

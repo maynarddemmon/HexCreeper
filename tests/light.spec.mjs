@@ -29,8 +29,9 @@ test('a dark map is drawn darker, as dark as its light says and the darkness pre
         day = await bright(page, at), dark = await bright(page, at, {light:0.5}), half = await bright(page, at, {light:0.5, darkness:50}),
         off = await bright(page, at, {light:0.5, darkness:0});
     dark.forEach((v, i) => {
-        expect(v / day[i]).toBeGreaterThan(0.42);
-        expect(v / day[i]).toBeLessThan(0.58);
+        // (Lighter than it is, so what can be seen there is told apart: see RenderGL.lightOf)
+        expect(v / day[i]).toBeGreaterThan(0.65);
+        expect(v / day[i]).toBeLessThan(0.8);
         expect(half[i]).toBeGreaterThan(v);
         expect(half[i]).toBeLessThan(day[i]);
     });
@@ -105,7 +106,7 @@ test('lava isn\'t dark itself, and lights what\'s round it, less further off', {
 test('every map\'s light is from 0 to 1, the town\'s all the sky\'s', () => {
     for (const {id} of readData('init.json5', {real:true}).maps) {
         const {light = 1} = readData('gamemap/' + id + '.json5', {real:true});
-        expect(light, id).toBeGreaterThan(0);
+        expect(light, id).toBeGreaterThanOrEqual(0);
         expect(light, id).toBeLessThanOrEqual(1);
         if (id === 'town') expect(light).toBe(1);
     }

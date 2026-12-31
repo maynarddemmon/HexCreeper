@@ -106,7 +106,7 @@
       (Maynard, 12-23: the Obsidian Passages' crystals): it waxes and wanes, from dark to its
       full strength and back, over a number of turns between those, each one's its own, from its
       cell, as is where it starts (see pkg.glowLevel). It pushes back the dark on a dark map
-      (see GameMap.light), only for looks: it doesn't count for sight (see glowOf, RenderGL.js).
+      (see GameMap.light), and lights what can be seen (see Light.js, glowOf, RenderGL.js).
       One with a discharge (below) that's spent is dark, its light coming back as it's nearer
       ready.
     - bubbles: true if bubbles swell and pop on it (Maynard, 12-30: a slime puddle; see

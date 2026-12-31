@@ -3,7 +3,7 @@
 	// Wind Caverns, wind_caverns_1): greater shafts, less to stand on, more wind; and updrafts
 	// that come and go.
 	// (How light it is: see js/hc/model/GameMap.js)
-	"light":0.56, "tint":"#d8f1ec",
+	"light":0.15, "tint":"#d8f1ec",
 	// The gusts: oftener than in the Eolian Caves (see js/hc/model/Gusts.js)
 	"gusts":{"every":[6, 10]},
 	// (Where the rust monsters come from: Maynard, 12-27, see js/hc/model/Devourers.js)

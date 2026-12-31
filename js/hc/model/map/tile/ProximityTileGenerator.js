@@ -139,8 +139,8 @@
         // gold and features are placed only 1 quadrant out.
         piecesMoved: function() {
             for (const {x, y, piece, own} of this.mapCells.lookouts()) {
-                // (How far it sees: see Sight.visionOf)
-                const reach = Math.max(1, Math.ceil(this.game.visionOf(piece) / (3 * this.quads.radius + 2))),
+                // (How far it sees: see Sight.farthestOf)
+                const reach = Math.max(1, Math.ceil(this.game.farthestOf(piece) / (3 * this.quads.radius + 2))),
                     [qx, qy] = this.quads.of(x, y);
                 if (own) this.visitedQuads.add(qx + ',' + qy);
                 for (const q of pkg.hex.disk(qx, qy, reach)) this.generateTerrain(q.x, q.y);
