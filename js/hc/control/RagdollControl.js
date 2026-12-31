@@ -30,6 +30,7 @@
             herb:[['steep', 'src']],
             // (Maynard, 12-23: see Lighting.js)
             lighter:[['light', 'src']], torch:[['light', 'tgt']], flame:[['light', 'src'], ['snuff', 'src']],
+            'lying-flame':[['snuff', 'src']],
             liquid:[['drink', 'src']]
         },
         

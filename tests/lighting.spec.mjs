@@ -225,6 +225,58 @@ test('a torch is a poor club, and burns lit; thrown, it lands still burning; hel
     expect(r.forced).toBe('torch');
 });
 
+test('swimming puts out what\'s held or worn, a torch and a lantern, on the step in; neither lights till it\'s out (Maynard, 12-30); a lantern lying in deep water goes out', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore(), out = {},
+            lamp = (it => {
+                g.addItem(it, g.makeItem('oil', 400), true);
+                return it;
+            }),
+            torch = hold('burning_torch'), lantern = lamp(hold('lantern')), lying = lamp(lay('lantern', 1, 0, 5)), dry = lamp(lay('lantern', 1, 5, 0)),
+            lit = () => [torch.kind, !!g.itemGlow(lantern)];
+        Object.assign(g.gameMap.rules, {apPool:'100', skillCheckMin:100, skillCheckMax:100});
+        const deep = (x, y) => g.addToMix(x, y, {water:1.5e6 * hc.TERRAIN_CELL_AREA});
+        deep(p.x + 1, p.y);
+        deep(0, 5);
+        out.before = lit();
+        g.playerAct(p, p.x + 1, p.y);
+        out.swims = g.mustSwim(p.x, p.y, g.heightOf(p));
+        out.after = [...lit(), g.lightOf(p)];
+        out.log = g.combatLog.filter(e => e.kind === 'torch-doused').map(e => e.what);
+        const flint = pack('flint_and_steel', p);
+        p.ap = 100000;
+        out.why = [g.lampProblem(p, lantern.id), g.verbProblem(p, 'light', hc.verbs.itemKey(flint.id), hc.verbs.itemKey(torch.id))];
+        g.burnLamps();
+        out.lying = [!!g.itemGlow(lying), !!g.itemGlow(dry)];
+        return out;
+    });
+    expect(r.before).toEqual(['burning_torch', true]);
+    expect(r.swims).toBe(true);
+    expect(r.after).toEqual(['torch', false, null]);
+    expect(r.log.sort()).toEqual(['burning torch', 'lantern']);
+    expect(r.why).toEqual(['lamp-water', 'torch-water']);
+    expect(r.lying).toEqual([false, true]);
+});
+
+test('a burning torch on the ground can be put out from next to it, by its card in the Inventory (Maynard, 12-30), not from further off', async ({page}) => {
+    await page.setViewportSize({width:1400, height:850});
+    const [near, far] = await page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore();
+        return [lay('burning_torch'), lay('burning_torch', 1, p.x + 3)].map(it => it.id);
+    });
+    expect(await page.evaluate(ids => ids.map(id => hc.app.game.verbProblem(hc.app.game.getPlayerCore(), 'snuff', hc.verbs.itemKey(id))), [near, far]))
+        .toEqual(['', 'missing']);
+    await page.keyboard.press('i');
+    await hexBtn(page, 1).click();
+    await pick(page, near);
+    await expect(verbBtn(page, 'light', 'hex-item')).toHaveCount(0);
+    await verbBtn(page, 'snuff', 'hex-item').click();
+    await expect.poll(() => page.evaluate(() => {
+        const g = hc.app.game, p = g.getPlayerCore();
+        return g.groundAt(p.x + 1, p.y).inventory.items.map(it => it.kind);
+    })).toEqual(['torch']);
+});
+
 test('in the Inventory: Light… from either end, how likely in its sentence, Put out, and the turns left', async ({page}) => {
     await page.setViewportSize({width:1400, height:850});
     const ids = await page.evaluate(() => {

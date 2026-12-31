@@ -40,7 +40,7 @@
             eat:{src:['food'], tgt:null},
             // (A cell's fire, or lava, only a torch is lit at: see _paired)
             light:{src:['lighter', 'flame', 'cell'], tgt:['torch', 'cell', 'fixture']},
-            snuff:{src:['flame'], tgt:null},
+            snuff:{src:['flame', 'lying-flame'], tgt:null},
             // (See Cooking.js)
             cook:{src:['food'], tgt:['cell']},
             // (See Recipes.js: over the fire next to the piece)
@@ -49,7 +49,7 @@
         
         // Why it can't, when no other end would do: which of the reasons says most (the
         // first there is of these, else the first given)
-        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'nofire', 'steep-more', 'steep-little', 'steep-burns', 'ap', 'hands', 'airless', 'alight', 'here'];
+        TELLING = ['over', 'player', 'missing', 'empty', 'wrung', 'full', 'worn-tool', 'nofire', 'steep-more', 'steep-little', 'steep-burns', 'ap', 'hands', 'airless', 'torch-water', 'alight', 'here'];
     
     pkg.verbs = {VERBS, ids:Object.keys(VERBS), itemKey:id => ITEM + id, cellKey:(x, y) => CELL + x + ',' + y, useKey:(x, y) => USE + x + ',' + y};
     
@@ -64,7 +64,8 @@
             not one that holds things (a chest: what's poured on it is on its ground): each
             {key, kind ('flask', 'absorbent', 'food', 'liquid', 'cell', 'fixture'), item (an
             item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. And 'lighter',
-            'torch', 'flame'. */
+            'torch', 'flame', and 'lying-flame', a burning torch on the ground its hands reach,
+            which can only be put out (Maynard, 12-30). */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
@@ -83,6 +84,7 @@
             for (const top of this.reachHolders(p)) {
                 if (top.shop || top.ref.startsWith('party:')) continue;
                 this.eachItem(this.inTop(top), item => {
+                    if (this.isLit(item) && /^(ground|near:)/.test(top.ref)) out.push({key:ITEM + item.id, kind:'lying-flame', item});
                     if (!this.isLiquid(item) && !this.itemKind(item).inventory?.fluids && this.isConsumable(this.itemKind(item))) {
                         out.push({key:ITEM + item.id, kind:'food', item});
                     }

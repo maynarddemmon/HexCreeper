@@ -17,8 +17,8 @@
     A torch burns down as anything decays (its kind's decay: see Decayable.js), an unlit one's
     countdown standing still ("insideOf":[]), so one put out keeps what it had left. It's lit in
     the hand it's in, or a free one, and gives light, held or lying there, less of it over its
-    last "low" turns. It can't be put in anything, and goes out in water over its bearer's head,
-    in what puts a fire out on the ground, and with no air (see tendFlames). Lying on what
+    last "low" turns. It can't be put in anything, and goes out as its bearer swims (see
+    dousedSwimming), in what puts a fire out on the ground, and with no air (see tendFlames). Lying on what
     burns, dropped or thrown there, it sets light to it by the end of the turn (see flamesLie);
     on bare ground, it does nothing but light it. */
 (pkg => {
@@ -77,14 +77,37 @@
         /** @private Whether a flame at (x, y) goes out for want of air. */
         _airless: function(x, y) {return this.breathableAt(x, y) < LEAST_AIR;},
         
-        /*  The current map's torches at a turn's end: each a piece has lit goes out in water
-            over its head, or with no air; one of yours says so, and that it's burning low. */
+        /*  Swimming puts out piece p's burning torches, and its lamps that are lit, those it
+            wears or holds (Maynard, 12-30: see Swimming.swimStep): a lamp's off, as if turned
+            off (see Lamps.js). Logged, if it's yours. */
+        dousedSwimming: function(p) {
+            for (const it of this.wornItems(p)) {
+                const what = this.itemKind(it).name;
+                if (this.isLit(it)) {
+                    this.snuff(it);
+                } else if (this.isLamp(it) && this.itemGlow(it)) {
+                    it.off = true;
+                } else {
+                    continue;
+                }
+                this.relight();
+                if (p.owner === 'player') this.logCombat({kind:'torch-doused', a:this.whoOf(p), what});
+            }
+        },
+        
+        /*  Whether there's enough water on (x, y) to put out a flame lying there. */
+        isDoused: function(x, y) {return this.waterOn(x, y) >= DOUSES;},
+        
+        /*  The current map's torches at a turn's end: each a piece has lit goes out if it's
+            swimming (its lamps too), or with no air; one of yours says so, and that it's
+            burning low. */
         tendFlames: function() {
             for (const p of this.mapPieces()) {
+                if (this.mustSwim(p.x, p.y, this.heightOf(p))) this.dousedSwimming(p);
                 for (const it of this.wornItems(p)) {
                     const {lit} = this.itemKind(it);
                     if (!lit) continue;
-                    const out = this.mustSwim(p.x, p.y, this.heightOf(p)) ? 'torch-doused' : this._airless(p.x, p.y) ? 'torch-airless' : null,
+                    const out = this._airless(p.x, p.y) ? 'torch-airless' : null,
                         what = this.itemKind(it).name;
                     if (out) this.snuff(it);
                     if (p.owner === 'player' && (out || this.decayTurnsLeft(it) === lit.low)) {
@@ -103,7 +126,7 @@
                 const flames = g.inventory.items.filter(it => this.isLit(it));
                 if (!flames.length) continue;
                 const {x, y} = g;
-                if (this.waterOn(x, y) >= DOUSES || this._airless(x, y)) {
+                if (this.isDoused(x, y) || this._airless(x, y)) {
                     this.rememberGround(g);
                     for (const it of flames) this.snuff(it);
                     if (this.inSight(x, y)) this.fx(x, y, i18n('fx-flame-out'), '--place-ink', {});
@@ -170,8 +193,8 @@
         
         /*  Why piece p can't light what thing t names with what s does: '' if it can, else
             'over', 'player', 'worn-tool' (worn out), 'fuel' (nothing there burns, or it's too
-            wet), 'here' (it's standing there), 'alight' (it's burning), 'airless', 'hands' (a
-            torch, with no hand to hold it lit) or 'ap'. */
+            wet), 'here' (it's standing there), 'alight' (it's burning), 'airless', 'torch-water'
+            (a torch, swimming), 'hands' (a torch, with no hand to hold it lit) or 'ap'. */
         lightProblem: function(p, s, t) {
             const torch = t.kind === 'torch', fuel = torch ? null : this.lightable(t.x, t.y, t.kind);
             let retval = '';
@@ -189,6 +212,8 @@
                 retval = 'alight';
             } else if (torch ? this._airless(p.x, p.y) : this._airless(t.x, t.y)) {
                 retval = 'airless';
+            } else if (torch && this.mustSwim(p.x, p.y, this.heightOf(p))) {
+                retval = 'torch-water';
             } else if (torch && !this.inHand(t.item) && !this.freeHands(p).length) {
                 retval = 'hands';
             } else if (!this.canAct(p)) {
@@ -229,7 +254,8 @@
             }
         },
         
-        /*  Piece p puts burning torch it, which it holds, out: for what a transfer costs. */
+        /*  Piece p puts burning torch it, which it holds, or that lies on the ground in its
+            reach (Maynard, 12-30; see Verbs.verbThings), out: for what a transfer costs. */
         snuffProblem: function(p, it) {
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !this.isLit(it) ? 'missing' :
                 this.canAfford(p, this.transferCost(p)) ? '' : 'ap';
@@ -237,6 +263,7 @@
         playerSnuff: function(p, it) {
             return this.doAction(p, !this.snuffProblem(p, it), () => this.transferCost(p), () => {
                 this.snuff(it);
+                this.world.changed(); // (one on the ground, drawn so)
                 this.fx(p.x, p.y, i18n('fx-flame-out'), '--place-ink', {});
             });
         }

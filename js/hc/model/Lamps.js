@@ -9,7 +9,8 @@
     as the last goes; with none it's dark. A piece of yours can turn one off, and on again,
     that it wears or holds, or that lies on the ground in its reach (Maynard, 12-26: see
     playerLamp): off (its off, saved; it's on without it), it's dark and burns nothing, wherever
-    it goes, till it's turned on. Else what's lit is worked out from where it is and what's in
+    it goes, till it's turned on. Swimming with one, or enough water where it lies to put out
+    a fire, turns it off (Maynard, 12-30: see Lighting.dousedSwimming, isDoused). Else what's lit is worked out from where it is and what's in
     it. */
 (pkg => {
     'use strict';
@@ -76,13 +77,14 @@
         
         /*  Why piece p can't turn lamp id off, or on if it's off: '' if it can, else 'over',
             'player' (not yours), 'missing' (see lampAt), 'ap', or to turn it on, 'lamp-worn' (it's
-            worn out) or 'lamp-empty' (it has nothing left to burn). playerLamp does it, if it
+            worn out), 'lamp-empty' (it has nothing left to burn) or 'lamp-water' (it's swimming). playerLamp does it, if it
             can, for the transferCost rule's action points, as putting out a torch costs;
             nothing's needed to light it. Returns whether it did. */
         lampProblem: function(p, id) {
             const it = p?.owner === 'player' ? this.lampAt(p, id) : null;
             return this.over ? 'over' : p?.owner !== 'player' ? 'player' : !it ? 'missing' :
                 it.off && this.isBroken(it) ? 'lamp-worn' : it.off && this.fuelIn(it) < DREGS ? 'lamp-empty' :
+                it.off && this.mustSwim(p.x, p.y, this.heightOf(p)) ? 'lamp-water' :
                 this.canAfford(p, this.transferCost(p)) ? '' : 'ap';
         },
         playerLamp: function(p, id) {
@@ -105,6 +107,11 @@
                 for (const it of g.inventory.items) {
                     if (!this.itemKind(it).burns || it.off || this.fuelIn(it) < DREGS) continue;
                     this.rememberGround(g);
+                    if (this.isDoused(g.x, g.y)) {
+                        it.off = true;
+                        if (this.inSight(g.x, g.y)) this.fx(g.x, g.y, i18n('fx-flame-out'), '--place-ink', {});
+                        continue;
+                    }
                     this._burn(it);
                 }
             }

@@ -167,10 +167,12 @@
             Bodies.tickBodies; saved with it): it doesn't tread too. One with a trait for it
             (Maynard, 12-29: see Traits.js, holdsBreath) takes nothing the first time it fails,
             each swim (breathSpent, till a turn it ends out of deep water: as swam). Logged.
+            What it wears or holds that's burning goes out (see Lighting.dousedSwimming).
             Returns whether it kept afloat (false too if it isn't in over its head: nothing's
             done). */
         swimStep: function(p, tread = false) {
             if (!this.pieces.has(p.id) || this.over || !this.mustSwim(p.x, p.y, this.heightOf(p))) return false;
+            this.dousedSwimming(p);
             const swims = this.canSwimIn(p.x, p.y),
                 check = swims ? this.skillCheck(p, SKILL_SWIMMING, this.swimDifficulty(p), 'success') : null;
             if (swims && !tread) p.swam = true;
