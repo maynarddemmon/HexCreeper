@@ -233,11 +233,12 @@
         },
         
         /*  Whether piece p can use the skill with this id: it's trained, or can be used
-            untrained (or one that leads it lets it: see Boons.js), and for your piece isn't
+            untrained (or one that leads it lets it, see Boons.js, or what it has equipped:
+            a hand scythe, Maynard, 12-31), and for your piece isn't
             npcOnly. */
         canUseSkill: function(p, id) {
             const s = pkg.skills.get(id);
-            return !!s && (this.isTrained(p, id) || s.useUntrained || this.boonLetsUse(p, id)) && !(s.npcOnly && p.owner === 'player');
+            return !!s && (this.isTrained(p, id) || s.useUntrained || this.boonLetsUse(p, id) || this.gearLetsUse(p, id)) && !(s.npcOnly && p.owner === 'player');
         },
         
         /*  Piece p is trained in the skill with this id (not an innate one: it is already). */
@@ -516,6 +517,15 @@
                 const adds = this.itemKind(it).equip?.skills?.[id];
                 return adds && !this.isBroken(it) ? n + adds : n;
             }, 0);
+        },
+        
+        /*  Whether something piece p has equipped lets it use the skill with this id untrained
+            (its equip's untrained), but what's broken. */
+        gearLetsUse: function(p, id) {
+            return this.equipment(p).some(it => {
+                const {equip} = this.itemKind(it);
+                return !!equip?.untrained && Object.hasOwn(equip.skills, id) && !this.isBroken(it);
+            });
         },
         
         /*  What piece p has equipped adds to its stats (its equip's stats: the moonstone

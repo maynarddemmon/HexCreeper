@@ -557,6 +557,29 @@
 				}
 			}
 		},
+		"hand_scythe":{
+			"category":"weapon",
+			"subcategory":"short_blade",
+			"name":"hand scythe",
+			"inventoryIcon":"hand-scythe",
+			"description":"A short, hooked blade for cutting herbs.",
+			"value":5,
+			"material":"steel",
+			"tatters":{"into":"metal_scraps", "chance":50, "count":1},
+			"volume":85,
+			"equipsInto":["hold"],
+			"equip":{
+				"damage":{"slashing":[1, 4]}, "penetration":{"PHYSICAL":1}, "cost":0.25,
+				"skills":{"harvesting":4}
+			}
+		},
+		"hand_scythe_isaura":{
+			"extends":"hand_scythe",
+			"name":"Isaura’s spare hand scythe",
+			"description":"A short, hooked blade for cutting herbs, its handle worn to Isaura’s grip. In your hand, it lets you harvest whether you’ve been taught to or not.",
+			"value":50,
+			"equip":{"untrained":true}
+		},
 		"short_sword":{
 			"category":"weapon",
 			"subcategory":"short_blade",

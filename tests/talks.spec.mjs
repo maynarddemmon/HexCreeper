@@ -491,6 +491,56 @@ test('somebody you\'ve talked with has their name over them on the map, once you
     })).toEqual(['Ada', null]);
 });
 
+test('beenNow (Maynard, 12-31): a greeting each time a conversation opens, by which it is, and not again in the same one', async ({page}) => {
+    const {ada} = PEOPLE, usual = {exits:[
+        {when:'beenNow(\'greet\') == 0', to:'greet'}, {say:'Who are you?', to:'who'}, {say:'Bye.', close:true}
+    ]};
+    expect(await playWith(page, QUESTS, {ada:{...ada, start:'usual', nodes:{
+        usual,
+        greet:{says:[{text:'I\'m Ada.', shown:'npc.talks == 1'}, {text:'You again.', shown:'npc.talks > 1'}], exits:[{when:'true', to:'usual'}]},
+        who:{says:'Nobody.', exits:[{when:'true', to:'usual'}]}
+    }}})).toEqual([]);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore(), her = g.personaPiece('ada'),
+            said = () => g.talks.ada.transcript.splice(0).filter(line => line.by === 'npc').map(line => line.text),
+            ask = () => {
+                g.playerSay(core, her, 1);
+                return said();
+            };
+        return [1, 2, 3].map(() => {
+            g.playerTalk(core, her);
+            return [said(), ask(), ask()];
+        });
+    })).toEqual([
+        [['I\'m Ada.'], ['Nobody.'], ['Nobody.']], [['You again.'], ['Nobody.'], ['Nobody.']], [['You again.'], ['Nobody.'], ['Nobody.']]
+    ]);
+});
+
+test('restarts (Maynard, 12-31): each conversation begins at the start node, wherever the last was left, with its greeting once; what\'s been said is kept', async ({page}) => {
+    const {ada} = PEOPLE,
+        hello = {
+            says:[{text:'I\'m Ada.', shown:'npc.talks == 1'}, {text:'You again.', shown:'npc.talks > 1 && beenNow(\'hello\') == 1'}],
+            exits:[{say:'Any work?', shown:'!been(\'work\')', to:'work'}, {say:'Who are you?', to:'who'}]
+        };
+    expect(await playWith(page, QUESTS, {ada:{...ada, restarts:true, nodes:{
+        hello, who:{says:'Nobody.', exits:[{when:'true', to:'hello'}]}, work:{says:'Perhaps.', exits:[{say:'Well?', to:'hello'}]}
+    }}})).toEqual([]);
+    expect(await page.evaluate(() => {
+        const g = hc.app.game, core = g.getPlayerCore(), her = g.personaPiece('ada'), out = [],
+            say = i => {
+                if (i === null) g.playerTalk(core, her); else g.playerSay(core, her, i);
+                const {lines, options} = g.talkView(core, her);
+                out.push([g.talks.ada.node, lines.at(-1).text, lines.length, options.length]);
+            };
+        // (Left at work, waiting for an answer)
+        for (const i of [null, 0, null, 1, null]) say(i);
+        return out;
+    })).toEqual([
+        ['hello', 'I\'m Ada.', 1, 2], ['work', 'Perhaps.', 3, 1],
+        ['hello', 'You again.', 4, 1], ['hello', 'Nobody.', 6, 1], ['hello', 'You again.', 7, 1]
+    ]);
+});
+
 test('the sheet\'s Personae tab (P there): everybody the piece it\'s of has talked to, and what was said in its conversations, not the rest of yours\'', async ({page}) => {
     await playWith(page);
     await page.evaluate(() => {

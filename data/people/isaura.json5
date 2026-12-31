@@ -1,7 +1,8 @@
 // Isaura, the town's apothecary (Maynard, 12-28; 12-29, with something to say). She keeps
 // the apothecary's counter: what she makes there is its kind's "keeper" in environs.json5
 // (see js/hc/model/Keepers.js), opened by an exit's "open":"work"; its stock, by
-// "open":"shop". What she says is Claude's draft.
+// "open":"shop". She has errands for you (Maynard, 12-31): see data/quests/apothecary.json5.
+// What she says is Claude's draft.
 {
 	"name":"Isaura",
 	"species":"half_elf",
@@ -9,48 +10,101 @@
 	"level":12,
 	// (By the counter they keep: see js/hc/model/Keepers.js)
 	"at":{"map":"town", "fixture":"apothecary_counter"},
-	"start":"hello",
+	"start":"greet",
+	"restarts":true,
 	"nodes":{
-		"hello":{
-			"says":"Isaura. I keep the remedies. Are you hurt, or only curious?",
+		"greet":{
+			"says":[
+				{"text":"Greetings, I’m Isaura. I keep the remedies here in the village. Are you in need of healing, or only curious?", "shown":"npc.talks == 1"},
+				{"text":"Back again? Sit, if you’re bleeding.", "shown":"npc.talks == 2"},
+				{"text":"Welcome back, you know where everything is by now.", "shown":"npc.talks > 2"}
+			],
+			"exits":[{"when":"true", "to":"usual"}]
+		},
+		"usual":{
 			"exits":[
-				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
-				// (Their counter's a shop: from next to it, this opens the Inventory there)
-				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"Who are you?", "to":"about"},
-				{"say":"What should I gather?", "to":"gather"}
+				{
+					"say":"Is there anything you need?",
+					"shown":"been('about') && quests.gather_wormwood.count == 0",
+					"to":"errand"
+				},
+				{
+					"say":"Here’s your wormwood.", "shown":"quests.gather_wormwood.active",
+					"available":"has('wormwood') + has('dried_wormwood') >= 6",
+					"why":"She wants 6 sprigs. You have {has('wormwood') + has('dried_wormwood')}.",
+					"take":{"wormwood":"min(6, has('wormwood'))", "dried_wormwood":"6 - min(6, has('wormwood'))"},
+					"set":{"scratch.isaura_wormwood":true}, "to":"wormwood"
+				},
+				{"say":"Where does the wormwood grow, again?", "shown":"been('where') == 1 && quests.gather_wormwood.active", "to":"where"},
+				{"say":"Is there anything else you need?", "shown":"quests.gather_wormwood.done && quests.cross_chasm.count == 0", "to":"errand_stalks"},
+				{"say":"How do I get across the chasm, again?", "shown":"quests.cross_chasm.active", "to":"across"},
+				{
+					"say":"Here are your crawler stalks.", "shown":"quests.gather_stalks.active",
+					"available":"has('crawler_stalk') >= 4",
+					"why":"She wants 4 stalks. You have {has('crawler_stalk')}.",
+					"take":{"crawler_stalk":4}, "give":[{"kind":"vial", "contents":[{"kind":"healing_draught", "count":50}]}],
+					"set":{"scratch.isaura_stalks":true}, "to":"stalks"
+				},
+				{"say":"What have you to sell?", "shown":"been('about') && !been('step_up') && !npc.shop", "to":"step_up"},
+				{"say":"Let me see your wares.", "shown":"been('about') && npc.shop", "open":"shop", "close":true},
+				{"say":"Who are you?", "shown":"!been('about')", "to":"about"},
+				{"say":"What should I bring you to make medicine from?", "shown":"been('about') && !been('gather')", "to":"gather"},
+				{"say":"I’ve brought things to make medicine from.", "shown":"been('gather')", "open":"work", "close":true},
+				{"say":"Goodbye.", "close":true}
 			]
 		},
 		"step_up":{
 			"says":"What’s made is on the counter. Come closer.",
-			"exits":[
-				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
-				// (Their counter's a shop: from next to it, this opens the Inventory there)
-				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"Who are you?", "to":"about"},
-				{"say":"What should I gather?", "to":"gather"}
-			]
+			"exits":[{"when":"true", "to":"usual"}]
 		},
 		"about":{
 			"says":"I served at the shrine, when there was more to serve. Now I boil leaves. It’s much the same work: people come in frightened, and go out less so.",
-			"exits":[
-				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
-				// (Their counter's a shop: from next to it, this opens the Inventory there)
-				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"What should I gather?", "to":"gather"}
-			]
+			"exits":[{"when":"true", "to":"usual"}]
 		},
 		"gather":{
 			"says":"Wormwood, for the tonic: grey-green, in patches, and it keeps dried. Crawler stalks, two to a draught. And any rag you find: I’ll make bandages of it.",
+			"exits":[{"when":"true", "to":"usual"}]
+		},
+		// Her first errand: wormwood
+		"errand":{
+			"says":"There is, since you ask. I’m down to the last of my wormwood, and my knees don’t care for that road any more. It grows along the way to the chasm. Six sprigs would see me through. Here’s my old scythe to cut it with: you needn’t have been taught. Hold it, and it finds where best to cut.",
 			"exits":[
-				{"say":"I’ve brought things to make medicine of.", "open":"work", "close":true},
-				// (Their counter's a shop: from next to it, this opens the Inventory there)
-				{"say":"What have you to sell?", "shown":"npc.shop", "open":"shop", "close":true},
-				{"say":"What have you to sell?", "shown":"!npc.shop", "to":"step_up"},
-				{"say":"Who are you?", "to":"about"}
+				{"say":"I’ll fetch it.", "give":["hand_scythe_isaura"], "quest":"gather_wormwood", "to":"where"},
+				{"say":"Not today.", "to":"usual", "close":true}
 			]
+		},
+		"where":{
+			"says":"South-east from the square, across the grass, and look on both sides of the road. Grey-green, and bitter enough that you’ll smell it first. Some of it won’t come away clean, and a bush that’s been cut wants half a day to grow back. If it dries in your pack, it’s no matter.",
+			"exits":[{"when":"true", "to":"usual"}]
+		},
+		"wormwood":{
+			"says":"Six. And cut, not torn, which is more than the last one managed. No, keep my old scythe, I've got a newer one Hargrim made for me. I’d only hang it on a nail and feel guilty knowing someone could put it to good use.",
+			"exits":[{"when":"true", "to":"usual"}]
+		},
+		// Her second: crawler stalks, from across the chasm
+		"errand_stalks":{
+			"says":"Something harder, if you’ve the legs for it. Crawler stalks. They grow in the caves, thin ones, but the best I ever had came from the far side of the chasm, where nobody goes to pick them. Four would do.",
+			"exits":[
+				{"say":"How would I get across?", "to":"across_first"},
+				{"say":"I’ll fetch them.", "quest":"cross_chasm", "to":"across"},
+				{"say":"Not today.", "to":"usual", "close":true}
+			]
+		},
+		"across_first":{
+			"says":"You jump. There are pinnacles standing up out of it, one after another, all the way over. I did it when I was young, with a basket on my back. I wouldn’t look down.",
+			"exits":[
+				{"say":"I’ll fetch them.", "quest":"cross_chasm", "to":"across"},
+				{"say":"Not today.", "to":"usual", "close":true}
+			]
+		},
+		"across":{
+			"says":"Follow the wormwood road to its end, then go south along the edge until you see the first of the pinnacles. Jump from one to the next, and rest between if you need to. Take the scythe. And don’t go over loaded like a mule.",
+			"exits":[{"when":"true", "to":"usual"}]
+		},
+		// (Still to come: she asks if you noticed the cave there: see data/quests/apothecary.json5)
+		"stalks":{
+			"says":"Look at them! Fat as my thumb. You went over, then, and came back, too. Here, this is from the last of the old ones. You’ve earned it twice.",
+			"exits":[{"when":"true", "to":"usual"}]
 		}
 	}
 }

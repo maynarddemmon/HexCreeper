@@ -36,7 +36,8 @@
         gold        gold it's given, or below 0, that's taken: a number, or an expression.
         give        things it's given: a list of items (see Items.parseItemList); what it
                     can't carry is at its feet.
-        take        things taken from it: {item id:how many}, as many as it has.
+        take        things taken from it: {item id:how many}, as many as it has; how many is a
+                    number, or an expression (6 of either of two kinds, say; 0 for none).
         set         scratch values set, {"scratch.<name>":expression}, in order.
         message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
                     the game with a narrative message"). The quest log keeps it, with the
@@ -99,7 +100,7 @@
         ID = /^[a-z0-9_]+$/,
         SET_KEY = /^(scratch|npc)\.([A-Za-z_]\w*)$/,
         SCRATCH_TYPES = ['boolean', 'number', 'string'], // what a scratch entry can be
-        BEEN = 'been',   // (a conversation's function: see Talks.js)
+        BEEN = ['been', 'beenNow'],   // (a conversation's functions: see Talks.js)
         
         // How many times over the active nodes' exits are tried in one go (see settleQuests):
         // more than any thread is long at once; past it, the graph is going round in circles.
@@ -187,8 +188,8 @@
             what's wrong. */
         reader = (declared, hasNode, talking = null) => {
             const names = talking ? [...NAMES, 'npc'] : NAMES,
-                functions = talking ? [...FUNCTION_NAMES, BEEN] : FUNCTION_NAMES,
-                ids = talking ? {...IDS, [BEEN]:[talking.hasNode, 'node']} : IDS,
+                functions = talking ? [...FUNCTION_NAMES, ...BEEN] : FUNCTION_NAMES,
+                ids = talking ? {...IDS, ...Object.fromEntries(BEEN.map(name => [name, [talking.hasNode, 'node']]))} : IDS,
                 stores = {scratch:declared, ...talking ? {npc:talking.scratch} : {}},
                 known = path => {
                     const [root, a, b, ...more] = path;
@@ -228,7 +229,7 @@
                 },
                 // What reaching a node or taking an exit does (see above, and for attitude and
                 // quest, which only a conversation's does, Talks.js): {xp, gold and attitude (each
-                // (scope) => n), give (a list of items, parsed), take:[[item id, how many]],
+                // (scope) => n), give (a list of items, parsed), take:[[item id, how many (scope) => n]],
                 // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
                 // null, talk: a person's id or null}
                 effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
@@ -239,8 +240,8 @@
                     if (!things) throw new Error('give should be ' + pkg.Items.parseItemList.says);
                     if (none !== undefined) throw new Error('there\'s no item ' + none);
                     // (Fluids aren't handed over: see Items.takeFrom)
-                    if (!taken.every(([id, n]) => pkg.items.get(id) && !pkg.items.get(id).fluid && isNatNum(n) && n > 0)) {
-                        throw new Error('take should be {an item\'s id (not a fluid\'s):how many}');
+                    if (!taken.every(([id, n]) => pkg.items.get(id) && !pkg.items.get(id).fluid && (typeof n === 'string' || isNatNum(n) && n > 0))) {
+                        throw new Error('take should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
                     }
                     if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
                     if (!(talk === null || typeof talk === 'string')) throw new Error('talk should be a person\'s id');
@@ -249,7 +250,7 @@
                     }
                     if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
-                        xp, gold:amount(gold, 'gold'), give:things, take:taken, attitude:amount(attitude, 'attitude'), quest:points,
+                        xp, gold:amount(gold, 'gold'), give:things, take:taken.map(([id, n]) => [id, amount(n, 'take')]), attitude:amount(attitude, 'attitude'), quest:points,
                         lore:learned, heard:phrases(heard),
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];
@@ -575,8 +576,9 @@
         /** @private What effects (see reader's) take: [[item id, how many]], the gold too, if
             it's below 0, as scope has it. */
         _takes: function({gold, take}, scope) {
-            const coins = Math.round(gold(scope));
-            return coins < 0 ? [[ITEM_GOLD, -coins], ...take] : take;
+            const coins = Math.round(gold(scope)),
+                things = take.map(([id, n]) => [id, Math.round(n(scope))]).filter(([, n]) => n > 0);
+            return coins < 0 ? [[ITEM_GOLD, -coins], ...things] : things;
         },
         
         /** @private Piece p loses what effects take (see _takes), as many as it has, and gets

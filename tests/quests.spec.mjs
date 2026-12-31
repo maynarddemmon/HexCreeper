@@ -515,6 +515,88 @@ test.describe('the game\'s own quests', () => {
         ]);
     });
     
+    test('the apothecary\'s errands (Maynard, 12-31): asked for by talking to her, wormwood, fresh or dried, for which she lends and then gives a hand scythe, that lets anyone harvest; then crawler stalks, from the ledge across the chasm, that takes jumps to get to', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game, c = g.getPlayerCore(), her = g.personaPiece('isaura'), out = {},
+                at = () => g.activeQuests().map(q => q.id).filter(id => id !== 'awake'),
+                put = (x, y) => {
+                    g.world.board.delete(g.key(c.x, c.y));
+                    [c.x, c.y] = [x, y];
+                    g.world.board.set(g.key(x, y), c.id);
+                    g.piecesMoved();
+                    g.settleQuests();
+                },
+                home = () => put(...g.neighbors(her.x, her.y).find(([x, y]) => g.isOpen(x, y) && !g.pieceAt(x, y) && Math.abs(g.riseOf(her.x, her.y, x, y)) < 0.5)),
+                // What there is to say to her, and whether it can be
+                can = way => g.talkView(c, her).options.find((o, i) => ways('isaura')[i] === way)?.why ?? null;
+            delete c.skills.harvesting;
+            c.inventory.items = [];
+            home();
+            g.playerTalk(c, her);
+            out.first = [ways('isaura')[0], at()];
+            sayTo('isaura', 'errand');
+            sayTo('isaura', 'where');
+            const scythe = g.findItem(c, [...c.inventory.items].find(i => i.kind === 'hand_scythe')?.id)?.item ?? null;
+            out.lent = [!!scythe, at(), g.talks.isaura.node, ways('isaura').slice(0, 2)];
+            // In hand, it harvests; put down, not
+            const plain = g.skillValue(c, 'harvesting');
+            out.held = [false, true].map(held => {
+                g.unequip(scythe);
+                c.inventory.items = c.inventory.items.filter(i => i !== scythe);
+                if (held) {
+                    c.inventory.items.push(scythe);
+                    Object.assign(scythe, {equipped:true, at:['doll/chest/arm#0/hand|hold|0']});
+                }
+                return [g.canUseSkill(c, 'harvesting'), g.skillValue(c, 'harvesting') - plain, g.canUseSkill(c, 'butchering')];
+            });
+            // Five aren't enough; six of either sort are, and only they go
+            const give = (kind, n) => g.addItem(c, g.makeItem(kind, n), true);
+            give('wormwood', 2);
+            give('dried_wormwood', 3);
+            out.five = can('wormwood');
+            give('dried_wormwood', 5);
+            out.eight = can('wormwood');
+            sayTo('isaura', 'wormwood');
+            out.given = [g.countOf(c, 'wormwood'), g.countOf(c, 'dried_wormwood'), g.countOf(c, 'hand_scythe'), at(), g.questLog.at(-1).left !== null];
+            // The second: asked, she sends you over the chasm
+            out.next = ways('isaura')[0];
+            sayTo('isaura', 'errand_stalks');
+            sayTo('isaura', 'across');
+            out.sent = [at(), ways('isaura').includes('stalks')];
+            const map = g.gameMap, ledge = map.placeOf('chasm_ledge'), clumps = [...map.fixtures.values()].filter(f => map.has(f.x, f.y) && f.subtype === 'stalk_clump'),
+                by = hc.hex.disk(ledge.x, ledge.y, 1).find(q => g.isOpen(q.x, q.y));
+            // Walked to from where you wake? Not without a jump
+            const seen = new Set([g.key(c.x, c.y)]), todo = [[c.x, c.y]];
+            while (todo.length) {
+                const [x, y] = todo.pop();
+                for (const [nx, ny] of g.neighbors(x, y)) {
+                    if (seen.has(g.key(nx, ny)) || g.isWall(nx, ny) || g.isHole(nx, ny)) continue;
+                    seen.add(g.key(nx, ny));
+                    // (Nothing climbs the mountains)
+                    if (g.climbableAt(nx, ny)) todo.push([nx, ny]);
+                }
+            }
+            out.ledge = [clumps.length, clumps.every(f => hc.hexDist(f, ledge) <= 4), clumps.some(f => seen.has(g.key(f.x, f.y)))];
+            put(by.x, by.y);
+            out.over = at();
+            give('crawler_stalk', 5);
+            home();
+            g.playerTalk(c, her);
+            sayTo('isaura', 'stalks');
+            const vial = [];
+            g.eachItem(c, i => {if (g.liquidIn(i)?.parts.healing_draught) vial.push(i.kind);});
+            out.done = [g.countOf(c, 'crawler_stalk'), vial, at(), ways('isaura')[0]];
+            done(out);
+        })));
+        expect(r).toEqual({
+            first:['errand', []], lent:[true, ['gather_wormwood'], 'usual', ['wormwood', 'where']],
+            held:[[false, 0, false], [true, 4, false]], five:expect.stringContaining('5'), eight:null,
+            given:[0, 4, 1, [], true], next:'errand_stalks', sent:[['cross_chasm'], false],
+            ledge:[9, true, false], over:['gather_stalks'], done:[1, ['vial'], [], 'work']
+        });
+    });
+    
     test('whether the fixture at a place has been destroyed (Maynard, 12-30: the creeper fissure by the cave mouth): gone, or only what it leaves is there', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);

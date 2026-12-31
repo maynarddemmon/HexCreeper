@@ -12,11 +12,12 @@
     directed graph of nodes, as the quests' is (see Quests.js), with one pointer in it. A
     conversation shows the node pointed at: what's been said, and what you can say now. The
     pointer stays where it is between conversations, so what's been told isn't told again
-    unless an exit leads back to it.
+    unless an exit leads back to it. Unless the file has "restarts":true (Maynard, 12-31): then
+    each conversation begins at the start node.
     
     like names a template: a file with "template":true, which is nobody, only scratch and
     nodes for others to start from (those for hire share what's said to take one on), and
-    maybe wanders. A person like one has its scratch entries and nodes, with their own over
+    maybe wanders and restarts. A person like one has its scratch entries and nodes, with their own over
     them: a node of the same id has the template's says and exits unless it gives its own;
     and wanders as it does, unless they've their own (null: they don't).
     
@@ -65,6 +66,9 @@
                         followers (your character can talk to those: see talkerOf)
         npc.shop        whether the one talking is next to the shop they keep (see shopOf)
         been(node)      how many times the pointer's got to a node of theirs
+        beenNow(node)   the same, since this conversation opened (Maynard, 12-31: for a
+                        greeting said once a conversation); the node it was left at, and
+                        opens at, doesn't count, but the start node, begun at, does
     They're worked out as the pointer gets to a node, not kept current (Maynard: "a dialog is
     an immediate thing").
     
@@ -117,7 +121,7 @@
                 // (As the template it's like, with its own over it: see above)
                 const tpl = isObj(own) && own.like !== undefined ? templates[own.like] : null,
                     data = !tpl ? own : {
-                        start:tpl.start, wanders:tpl.wanders, ...own,
+                        start:tpl.start, wanders:tpl.wanders, restarts:tpl.restarts, ...own,
                         scratch:{...tpl.scratch, ...own.scratch},
                         nodes:Object.fromEntries(Object.entries({...tpl.nodes, ...own.nodes})
                             .map(([nid, node]) => [nid, isObj(node) && isObj(tpl.nodes?.[nid]) ? {...tpl.nodes[nid], ...node} : node]))
@@ -220,7 +224,7 @@
                     continue;
                 }
                 made.set(id, {
-                    id, name, species, background, level, scratch, start, nodes,
+                    id, name, species, background, level, scratch, start, restarts:data.restarts === true, nodes,
                     at:{map:at.map, place:at.place ?? null, fixtures, within:at.within ?? 0},
                     hire:hire && {level:hire.level},
                     wanders:wanders && {fixtures:roams, within:wanders.within}
@@ -349,7 +353,8 @@
                     shop:!!this.shopOf(p, who)
                 },
                 pc:pkg.quests.pcOf(this, p),
-                been:id => state.been?.[id] ?? 0
+                been:id => state.been?.[id] ?? 0,
+                beenNow:id => state.now?.[id] ?? 0
             }, p);
         },
         
@@ -365,7 +370,7 @@
             and on. */
         _talkReach: function(who, state, p, id, notes = []) {
             for (let hops = 0; id !== null && hops < HOPS; hops++) {
-                (state.been ??= {})[id] = (state.been[id] ?? 0) + 1;
+                for (const been of [state.been ??= {}, state.now ??= {}]) been[id] = (been[id] ?? 0) + 1;
                 state.node = id;
                 const says = this.questText(who.nodes.get(id).says, this._talkScope(who, state, p));
                 if (says) this._talkLine(state, p, 'npc', says, who.name);
@@ -413,14 +418,15 @@
         
         /*  Your piece p starts a conversation with person q (one with something to say, near
             enough: see People.personAt): their pointer goes to where they start, the first
-            time, and moves on if an exit that's taken by itself has come open since. Returns
+            time (each time, for one whose file restarts: see above), and moves on if an exit that's taken by itself has come open since. Returns
             the conversation as it stands (see talkView), or null if there's none to have. */
         playerTalk: function(p, q) {
             const who = this.talkerOf(p, q);
             if (!who) return null;
             const state = this._talkOf(who.id), from = state.transcript.length;
             state.talks++;
-            const {to, notes} = who.nodes.has(state.node) ? this._talkAuto(who, state, p) : {to:who.start, notes:[]};
+            state.now = {}; // (where the pointer's got to in this conversation; not saved)
+            const {to, notes} = !who.restarts && who.nodes.has(state.node) ? this._talkAuto(who, state, p) : {to:who.start, notes:[]};
             this._talkReach(who, state, p, to, notes);
             this.settleQuests();
             return this.talkView(p, q, from);

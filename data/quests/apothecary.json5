@@ -1,0 +1,54 @@
+// What the apothecary, Isaura, wants fetched (Maynard, 12-31): a thread of its own, begun by
+// talking to her (see data/people/isaura.json5), whatever else you're about. First wormwood,
+// from along the road to the chasm, for which she lends you a hand scythe, and lets you keep
+// it; then crawler stalks, from the ledge across it. Still to come: she asks if you noticed the
+// cave there, and tells you of it (claude/secrets-plan.md in the project). The words are
+// Claude's draft. How a file's laid out: js/hc/model/Quests.js, docs/design/quests.md.
+{
+	"scratch":{
+		"isaura_wormwood":false,
+		"isaura_stalks":false
+	},
+	
+	"start":[],
+	
+	"nodes":{
+		"gather_wormwood":{
+			"title":"Gather wormwood for Isaura",
+			"text":"Isaura, the apothecary, is short of wormwood. It grows along the road that runs south-east from the square to the chasm. With her hand scythe in your hand you can cut it, whether you’ve been taught to or not.",
+			"objectives":[{
+				// (Dried does as well: it dries as you carry it)
+				"name":"Sprigs of wormwood: {min(carried('wormwood') + carried('dried_wormwood'), 6)}/6",
+				"done":"carried('wormwood') + carried('dried_wormwood') >= 6"
+			}, {
+				"name":"Take them to Isaura", "done":"scratch.isaura_wormwood"
+			}],
+			"exits":[{
+				"when":"scratch.isaura_wormwood", "to":[],
+				"log":"Isaura has her wormwood, and you’ve kept her scythe.", "xp":10
+			}]
+		},
+		"cross_chasm":{
+			"title":"Cross the chasm for Isaura",
+			"text":"Isaura wants crawler stalks, and the best of them grow on the far side of the chasm, south-east of the town. Pinnacles of rock stand up out of it, near enough to one another to jump.",
+			"exits":[{
+				"when":"distance('town', 'chasm_ledge') <= 3", "to":"gather_stalks",
+				"log":"You crossed the chasm.", "xp":10
+			}]
+		},
+		"gather_stalks":{
+			"title":"Gather crawler stalks for Isaura",
+			"text":"The ledge across the chasm is thick with crawler stalks. Isaura wants four.",
+			"objectives":[{
+				"name":"Crawler stalks: {min(carried('crawler_stalk'), 4)}/4",
+				"done":"carried('crawler_stalk') >= 4"
+			}, {
+				"name":"Take them to Isaura", "done":"scratch.isaura_stalks"
+			}],
+			"exits":[{
+				"when":"scratch.isaura_stalks", "to":[],
+				"log":"Isaura has her crawler stalks.", "xp":15
+			}]
+		}
+	}
+}

@@ -319,7 +319,7 @@
                 words, or ''. */
             gearText = equip => [
                 ...Object.entries(equip?.skills ?? {}).map(([id, n]) =>
-                    i18n('rag-gear-skill', pkg.skills.get(id)?.name ?? id, (n > 0 ? '+' : '') + n)),
+                    i18n(equip.untrained ? 'rag-gear-untrained' : 'rag-gear-skill', pkg.skills.get(id)?.name ?? id, (n > 0 ? '+' : '') + n)),
                 ...Object.entries(equip?.stats ?? {}).map(([s, n]) => i18n('rag-gear-skill', i18n('stat-' + s), (n > 0 ? '+' : '') + n)),
                 equip?.grip && equip.grip.slip !== 1 ? i18n('rag-grip-slip', Math.round(100 * (1 - equip.grip.slip))) : '',
                 equip?.grip && equip.grip.moveCost !== 1 ? i18n('rag-grip-cost', equip.grip.moveCost) : ''

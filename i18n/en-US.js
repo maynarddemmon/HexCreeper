@@ -924,6 +924,7 @@ myt.I18N.setDictionary({
 "rag-damage":"Damage: $0",
 "rag-armor":"Armor: $0",
 "rag-gear-skill":"$0 $1",
+"rag-gear-untrained":"$0 $1, trained or not",
 "rag-grip-slip":"$0% less likely to slip",
 "rag-grip-cost":"steps cost $0 times as much, but on ice",
 "tip-say-menu":"Choose from what could be it.",

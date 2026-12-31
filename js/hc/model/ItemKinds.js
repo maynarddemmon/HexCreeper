@@ -30,7 +30,9 @@
                    it adds to the piece's (0 if not given); cost: the action points
                    equipping it (or unequipping it) takes, in place of the equipCost
                    rule's (at least 0.1); skills: what it adds to the value of each of its
-                   piece's skills, by id (see Skills.gearBonus); grip: how it holds the
+                   piece's skills, by id (see Skills.gearBonus); untrained (true):
+                   those can be used untrained too, with it equipped (a hand scythe:
+                   Maynard, 12-31; see Skills.canUseSkill); grip: how it holds the
                    ground (crampons: Maynard, 12-22; see Prone.gripOf), {slip (what it
                    multiplies the chance to slip by), moveCost (what it multiplies a step's
                    cost by, but onto ice: a surface that's icy)}. One that's equipped
@@ -630,7 +632,8 @@
             const equip = isObj(v) ? {
                     damage:v.damage ?? null, penetration:v.penetration ?? 0,
                     armor:v.armor ?? 0, resistance:v.resistance ?? 0, cost:v.cost ?? null, attacks:parseAttacks(v.attacks),
-                    requires:parseRequires(v.requires), skills:v.skills ?? null, stats:v.stats ?? null, grip:parseGrip(v.grip)
+                    requires:parseRequires(v.requires), skills:v.skills ?? null, stats:v.stats ?? null, grip:parseGrip(v.grip),
+                    ...v.untrained === undefined ? {} : {untrained:v.untrained}
                 } : null;
             if (!equip) return at.bad('should be an object ({damage, armor, ...})', v), undefined;
             // (Without its kind's equipsInto, it can't be equipped, but it has what it does:
@@ -646,6 +649,8 @@
                 ['resistance', isAmounts(equip.resistance), 'should be a number, or {damage type:number}'],
                 ['skills', equip.skills === null || (isObj(equip.skills) && Object.values(equip.skills).every(Number.isFinite)),
                     'should be {skill id:number}'],
+                ['untrained', equip.untrained === undefined || typeof equip.untrained === 'boolean' && isObj(equip.skills),
+                    'should be true or false, with "skills"'],
                 ['stats', equip.stats === null || (isObj(equip.stats) && Object.entries(equip.stats).every(([s, n]) => STATS.includes(s) && Number.isFinite(n))),
                     'should be {stat:number}'],
                 ['grip', equip.grip !== undefined, 'should be {slip (0 to 1), moveCost (at least 0.1)}'],

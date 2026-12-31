@@ -243,7 +243,7 @@ test('a fire in the middle of the square, that never goes out, hot enough to coo
             wormwood.every(f => Math.min(...hole.map(h => g.cellDist(f, h))) < Math.min(...hole.map(h => g.cellDist(core, h))))];
         return out;
     });
-    expect(r).toEqual({pits:1, start:35, cooks:true, kept:35, square:true, doused:true, again:35, round:true, wormwood:[8, true, true, true]});
+    expect(r).toEqual({pits:1, start:35, cooks:true, kept:35, square:true, doused:true, again:35, round:true, wormwood:[12, true, true, true]});
 });
 
 test('the cave mouth: a level bridge, 2 long, to the Caverns\' entrance, far out from their start down a winding tunnel; your core walks through it', async ({page}) => {

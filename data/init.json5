@@ -153,7 +153,7 @@
 	
 	// The files of the quests' graph, each data/quests/<id>.json5: all their nodes are one
 	// graph (see js/hc/model/Quests.js and docs/design/quests.md).
-	"quests":["start"],
+	"quests":["start", "apothecary"],
 	
 	// The people with something of their own to say, each data/people/<id>.json5: who they
 	// are, where they stand, and their conversation (see js/hc/model/Talks.js and

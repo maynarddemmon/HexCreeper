@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- A person's file can have `"restarts":true` (Maynard, 12-31): each conversation with them begins at the start node, not where the last was left.
+- In a person's file, `beenNow(node)` is `been(node)` for this conversation only (Maynard, 12-31), for a greeting each time you talk to them.
+- **The apothecary's errands** (Maynard, 12-31: "a second (independent) quest that you start from the apothecary NPC"): ask Isaura if there's anything she needs. First 6 sprigs of wormwood, fresh or dried, from along the road to the chasm (four more bushes of it there); then 4 crawler stalks, from the ledge across the chasm, thick with them now. She lends you a **hand scythe**, and lets you keep it: a dagger, that in your hand lets you harvest untrained, and adds 4 to Harvesting.
+- What an item's `equip` adds to skills can let them be used untrained (`"untrained":true`); what something said, or a quest, takes can be an expression.
 - **Things can be put into a hole** (Maynard, 12-31: "to 'put' something into a chasm to get rid of it"), a chasm, or lava, on the hex next to you: they're gone for good, so it waits for Do it.
 - **Draw blood…** (Maynard, 12-31: "to cut yourself with a blade so you can get some blood"), on the card of any weapon with an edge or a point: a vial's worth at least, into a flask, over an altar, or onto the ground, for the HP it takes. Zem's quest says so.
 
