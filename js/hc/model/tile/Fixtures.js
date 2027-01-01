@@ -529,16 +529,17 @@
             could (see SkillUses.treatActions), 'pick-pocket' (an enemy: see
             Stealth.canPickPocket), then the actions it can do to the fixture there
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
-            canHarvest), 'take-ladder' (see Ladders.js), 'butcher:<item id>' for each corpse there it can butcher (see
+            canHarvest), 'take-ladder' (see Ladders.js), 'pull-lever' (see Elevators.js), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
             ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has the points:
             each by hand, so only in reach (see Terrain.reachOf). At its own cell, only
-            bandaging itself, harvesting, butchering and taking down a ladder. */
+            bandaging itself, harvesting, butchering, taking down a ladder and pulling a lever. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
             const f = this.fixtureAt(x, y),
                 butcher = this.butcherables(p, x, y).map(it => pkg.SkillUses.BUTCHER + it.id);
-            const ladder = this.ladderToTake(p, x, y) ? ['take-ladder'] : []; // (see Ladders.js)
+            // (See Ladders.js, Elevators.js)
+            const ladder = [...this.ladderToTake(p, x, y) ? ['take-ladder'] : [], ...this.leverAt(p, x, y) ? ['pull-lever'] : []];
             if (x === p.x && y === p.y) return [...this.treatActions(p, p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...ladder, ...butcher];
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
@@ -579,6 +580,7 @@
             if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));
             if (name === 'harvest') return this.playerHarvest(p, this.fixtureAt(x, y));
             if (name === 'take-ladder') return this.playerTakeLadder(p, x, y);
+            if (name === 'pull-lever') return this.playerPullLever(p, x, y);
             if (name.startsWith(pkg.SkillUses.BUTCHER)) {
                 return this.playerButcher(p, x, y, Number(name.slice(pkg.SkillUses.BUTCHER.length)));
             }

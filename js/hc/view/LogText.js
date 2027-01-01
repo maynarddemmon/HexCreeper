@@ -156,6 +156,9 @@
                 case 'fixture-lost': text = i18n('log-fixture-lost', e.what, e.hole); break;
                 // (Pushed or pulled: see Hauling.js)
                 case 'haul': text = i18n('log-haul-' + e.how + (e.success ? '' : '-fail'), a, lowerFirst(e.what), e.roll, e.chance); break;
+                // (See Elevators.js)
+                case 'elevator': text = i18n(e.ends ? 'log-elevator-stops' : e.up ? 'log-elevator-up' : 'log-elevator-down', e.what); break;
+                case 'lever': text = i18n(e.up ? 'log-lever-up' : 'log-lever-down', a, e.what); break;
                 // (See Ladders.js)
                 case 'ladder-set':
                 case 'ladder-take': text = i18n('log-' + e.kind, a, e.what); break;

@@ -92,6 +92,16 @@
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), slide:hour}));
         }
         
+        /*  Open ground on its cell (x, y) is a hex of its map's elevator name (see Elevators.js),
+            as high as that is. */
+        setElevator(x, y, name) {
+            const e = this.map.elevators.get(name);
+            if (!e) return void console.warn('Layout: no elevator', name, 'in its file\'s elevators: it stays where it is');
+            const [wx, wy] = this.at(x, y);
+            e.cells.push([wx, wy]);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top:e.top, elevator:name}));
+        }
+        
         // ---- Buffers (see Flow.js: Running water) ----
         /*  Its map has a buffer named name of fluid, holding ml mL, unless it has one so
             named already. */

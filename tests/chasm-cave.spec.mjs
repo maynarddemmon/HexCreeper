@@ -390,3 +390,30 @@ test('the way back up from there: with the ladder that lies on its shelf, three 
     const once = [true, [0.6], true, true];
     expect(r).toEqual({took:true, up:[once, once, once], jump:[true, true, false], back:false, shelf:10.2});
 });
+
+test('by the foot of the slide to level 5, a lift: its lever on it, up 43.2 m to a drift to the tunnel to level 2, no step of it a climb; down it again; no other way onto it from above till then', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(() => {
+        const m = g.maps.get('chasm_cave'), e = m.elevators.get('lift'), out = {cells:e.cells.length}, foot = m.placeOf('way_basalt'), top = m.placeOf('way_down'),
+            lever = [...g.world.fixtures.values()].find(f => f.works === 'lift'), on = e.cells.find(([x, y]) => g.adjacent({x, y}, lever)),
+            easy = w => !!w && w.slice(1).every(([x, y], i) => !g.isClimb(g.climbRiseOf(...w[i], x, y, g.heightOf(c)), c));
+        out.to = easy(way({x:foot.x - 1, y:foot.y}, {x:on[0], y:on[1]}));
+        out.above = g.fallDamage(43, ...on) > 50;
+        put(...on);
+        const hp = g.hpOf(c);
+        c.ap = 1e6;
+        out.pull = g.playerPullLever(c, lever.x, lever.y);
+        out.turns = 0;
+        do {
+            g.tickElevators();
+            out.turns++;
+        } while (g.elevatorMoves(e) && out.turns < 50);
+        out.at = [top_(c.x, c.y), g.hpOf(c) === hp];
+        out.out = easy(way({x:on[0], y:on[1]}, {x:top.x - 1, y:top.y}));
+        g.playerPullLever(c, lever.x, lever.y);
+        for (let i = 0; i < 8; i++) g.tickElevators();
+        out.down = top_(c.x, c.y);
+        return out;
+    });
+    expect(r).toEqual({cells:3, to:true, above:true, pull:true, turns:8, at:[0.3, true], out:true, down:-42.9});
+});

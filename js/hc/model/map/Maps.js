@@ -410,6 +410,8 @@
                     teleporters:pkg.teleporters.parse(data.teleporters, where),
                     fixtures:pkg.parsePlacedFixtures(data.fixtures, where),
                     buffers:pkg.parseBuffers(data.buffers, where),
+                    // (The ground that moves: see Elevators.js)
+                    elevators:pkg.parseElevators(data.elevators, where),
                     // (Whether enemies are kept out: see GameMap.safe)
                     safe:data.safe === undefined ? false :
                         typeof data.safe === 'boolean' ? data.safe : (console.warn(where, 'safe should be true or false'), false),

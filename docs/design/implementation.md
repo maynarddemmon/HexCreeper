@@ -9,6 +9,7 @@
   - `TraitPoints.js`: buying traits with levels (see [Traits](traits.md));
   - `Hauling.js`: pushing and pulling what's loose (see [Pushing and pulling](hauling.md));
   - `Ladders.js`: setting up ladders, climbing by them and taking them down (see [Ladders](ladders.md));
+  - `Elevators.js`: platforms that go up and down, and their levers (see [Elevators](elevators.md));
   - `Slides.js`: ground that slopes, and takes what's on it down (see [Slides](slides.md));
   - `Secrets.js`: what isn't what it looks like till it's found (see [Secrets](secrets.md)); `hc.secrets.parse`, a file's;
   - `Stealth.js`: which enemies have noticed your pieces, and how they come to (see [Stealth](stealth.md));

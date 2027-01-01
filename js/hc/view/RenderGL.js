@@ -131,6 +131,9 @@
         // darker"): how much lighter and darker they are where nothing slides, and at the
         // slowest and the fastest, of its color
         CHEVRON = {STILL:0.06, LEAST:0.14, MOST:0.34},
+        // An elevator's rings (see Elevators.js; the shader's: AS its way down, past a slide's
+        // hours), and how strong they are, of 1
+        RINGS = {AS:13, STRONG:0.55},
         // The furthest below the focus that more's drawn round the view for (see viewRect), m
         DEEPEST = 30,
         // How thick a ramp's or a bridge's deck is (see addDeck), in meters
@@ -619,7 +622,7 @@
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
             edge = dataColor(kind.borderColor, '--solid-edge'),
-            alpha = ['door', 'portcullis', 'sconce', 'ladder'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
+            alpha = ['door', 'portcullis', 'sconce', 'ladder', 'lever'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
             points = alpha < 1 ? clearPoints : solidPoints,
             // (How strong its shadow is: a portcullis's bars and frame, each drawn as it is, are
             // solid, however much is seen between them, Maynard, 12-30)
@@ -636,7 +639,7 @@
                 }, 0)) || 1,
                 low = foot.map(([px, py]) => [cx + px, cy + py, z0 + from]),
                 // (The glow of a crack over it)
-                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' && !['portcullis', 'sconce', 'ladder'].includes(kind.shape) ? 0.01 : 0)]);
+                high = foot.map(([px, py]) => [cx + px * k, cy + py * k, z1 + (color === 'edge' && !['portcullis', 'sconce', 'ladder', 'lever'].includes(kind.shape) ? 0.01 : 0)]);
             for (let i = 0; h > 0.01 && i < foot.length; i++) {
                 const j = (i + 1) % foot.length,
                     dx = foot[j][0] - foot[i][0], dy = foot[j][1] - foot[i][1], l = Math.hypot(dx, dy) || 1;
@@ -1111,8 +1114,10 @@
             b[o + 55] = Math.round(casts * 255);
             cellStrengths.add(b[o + 55]);
             // (A slide's chevrons: the way it goes, and how strong they are: see Slides.js)
-            b[o + 72] = kind === 'ground' && !unseen && t?.slide && !ramp ? t.slide : 0;
-            b[o + 73] = b[o + 72] ? chevronOf(x, y) : 0;
+            // or an elevator's rings (see Elevators.js, RINGS)
+            const lifts = kind === 'ground' && !unseen && !ramp && !!t?.elevator;
+            b[o + 72] = lifts ? RINGS.AS : kind === 'ground' && !unseen && t?.slide && !ramp ? t.slide : 0;
+            b[o + 73] = lifts ? 255 * RINGS.STRONG : b[o + 72] ? chevronOf(x, y) : 0;
             fs[f + 14] = tile[0];
             fs[f + 15] = tile[1];
             // (A deck's, and an updraft's, where they hold you: see addDeck, addWind)

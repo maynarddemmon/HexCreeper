@@ -89,7 +89,7 @@
                 retval = 'piece';
             } else if (!own && !this.inReach(p, x, y)) {
                 retval = 'nowhere';
-            } else if (this.world.fixedCells.has(this.key(x, y)) || !solid) {
+            } else if (this.world.fixedCells.has(this.key(x, y)) || !solid || t?.elevator) {
                 retval = 'fixed';
             } else if ((this.liquidOn(x, y)?.mm ?? 0) > DEEP_MM) {
                 retval = 'deep';

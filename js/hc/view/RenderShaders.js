@@ -255,7 +255,7 @@
             layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
             layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
             layout(location=10) in vec4 i_light; // the light there is there, and whether it's out of sight (see RenderGL.layLight)
-            layout(location=11) in uvec2 i_slide; // a slide's way down (an hour, 1 to 12; 0: none), and how strong its chevrons are, of 255
+            layout(location=11) in uvec2 i_slide; // a slide's way down (an hour, 1 to 12; 0: none), and how strong its chevrons are, of 255; 13, an elevator's rings
             uniform vec2 u_normals[6];
             out vec3 v_at;
             out vec2 v_local;
@@ -272,7 +272,7 @@
                 v_local = a_v.xy * (1.0 + u_grow);
                 v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_light = i_light; v_mask = i_mask; v_tile = i_tile;
                 float a = (float(i_slide.x) * 30.0 - 90.0) * 0.0174532925;
-                v_slide = vec3(cos(a), sin(a), i_slide.x > 0u ? float(i_slide.y) / 255.0 : 0.0);
+                v_slide = vec3(i_slide.x == 13u ? vec2(0.0) : vec2(cos(a), sin(a)), i_slide.x > 0u ? float(i_slide.y) / 255.0 : 0.0);
                 v_normal = a_v.z < 0.5 ? vec2(0.0) : u_normals[int(a_v.w)];
                 v_px = u_px / gl_Position.w;
                 v_cut = i_at.w > 0.5 || i_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
@@ -310,7 +310,18 @@
                     }
                     // (A slide's chevrons, pointing down it: bands of its color, lighter and
                     // darker, three a hex, joining up from one to the next)
-                    if (v_slide.z > 0.0) {
+                    // (An elevator's rings (Maynard, 12-31): a groove round it, just in from its edge,
+                    // and another, near its middle)
+                    if (v_slide.z > 0.0 && v_slide.xy == vec2(0.0)) {
+                        float out_ = 0.0, soft = clamp(1.0 / (v_px * u_dpr), 0.004, 0.06);
+                        for (int e = 0; e < 6; e++) out_ = max(out_, dot(v_local, u_normals[e]));
+                        float groove = 0.0;
+                        for (int i = 0; i < 2; i++) {
+                            float at = i == 0 ? 0.4 : 0.2;
+                            groove = max(groove, 1.0 - smoothstep(0.014, 0.014 + soft, abs(out_ - at)));
+                        }
+                        c *= 1.0 - v_slide.z * groove;
+                    } else if (v_slide.z > 0.0) {
                         float down = dot(v_local, v_slide.xy), off = abs(dot(v_local, vec2(-v_slide.y, v_slide.x))),
                             at = fract((down + off * 0.7) * 3.0), soft = clamp(3.0 / (v_px * u_dpr), 0.01, 0.25),
                             band = smoothstep(0.0, soft, at) - smoothstep(0.5, 0.5 + soft, at);

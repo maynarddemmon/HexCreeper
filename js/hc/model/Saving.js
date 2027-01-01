@@ -197,6 +197,8 @@
                 corePath:m.corePath.map(c => [...c]),
                 initiativeTurn:m.initiativeTurn,
                 ...m.gust ? {gust:{...m.gust}} : {}, // (its wind: see Gusts.js)
+                // (Where its elevators are: see Elevators.js; the rest is its file's, and its cells')
+                ...m.elevators.size ? {elevators:Object.fromEntries([...m.elevators].map(([id, {to, way, top, rested}]) => [id, {to, way, top, rested}]))} : {},
                 // (Whether each switchable teleporter is on: the rest is its file's)
                 teleportersOn:Object.fromEntries([...m.teleporters.byId.values()].filter(t => t.switchable)
                     .map(t => [t.id, t.on]))
@@ -320,6 +322,11 @@
             this.gasesFromObj(o.gases, m, world);
             m.initiativeTurn = Number.isInteger(o.initiativeTurn) ? o.initiativeTurn : null;
             m.gust = Number.isInteger(o.gust?.at) && (o.gust.from === null || pkg.hex.dirs[o.gust.from]) ? {at:o.gust.at, from:o.gust.from} : null;
+            for (const [id, {to, way, top, rested}] of Object.entries(pkg.isObj(o.elevators) ? o.elevators : {})) {
+                const e = m.elevators.get(id);
+                if (e && e.stops[to] !== undefined && [1, -1].includes(way) && [top, rested].every(Number.isInteger)) Object.assign(e, {to, way, top, rested});
+            }
+            if (m.elevators.size) for (const t of terrain) if (t.elevator && m.has(t.x, t.y)) m.elevators.get(t.elevator)?.cells.push([t.x, t.y]);
             for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {
                 if (typeof b?.fluid === 'string' && Number.isFinite(b.ml) && b.ml >= 0) m.buffers.set(name, {fluid:b.fluid, ml:b.ml});
             }

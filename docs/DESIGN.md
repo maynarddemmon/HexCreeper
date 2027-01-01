@@ -20,6 +20,7 @@ Each topic is a file in `design/`:
 - [Stealth: who's noticed whom](design/stealth.md)
 - [Pushing and pulling](design/hauling.md): moving a chest, a table and the like, a hex at a time.
 - [Ladders](design/ladders.md): carried in a hand, set up against a wall, and 3 m off the climb.
+- [Elevators](design/elevators.md): ground that goes up and down, by a timing pattern, a lever, or the weight on it.
 - [Slides](design/slides.md): ground that slopes, and takes what's on it down.
 - [Secrets](design/secrets.md): doors, ways through and chests that aren't what they look like till they're found.
 - [Skills](design/skills.md)

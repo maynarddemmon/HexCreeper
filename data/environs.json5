@@ -557,6 +557,7 @@
 	//     there, and stays. weight: how much it weighs, in grams, with nothing in it (0 if not given).
 	//   ladder: what item it is, taken down (see js/hc/model/Ladders.js); its height's what it
 	//     takes off a climb.
+	//   lever: true if it works an elevator (see js/hc/model/Elevators.js).
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
 	//     name":value or formula}, "onStep":true, "label":"..."}}: what a piece of yours
@@ -1087,6 +1088,24 @@
 			"ladder":"ladder",
 			"fillColor":"#a07c50",
 			"borderColor":"#8a6a42"
+		},
+		// What works an elevator, the one its place in a map's layout says ("works": Maynard, 12-31,
+		// see js/hc/model/Elevators.js)
+		"lever":{
+			"type":"feature",
+			"name":"Lever",
+			"description":"An iron bar as long as your arm, set in a box of stone. It works something.",
+			"height":1,
+			"shape":"lever", "size":0.3,
+			"orientable":true,
+			"composition":"iron",
+			"coverage":5,
+			"defense":5,
+			"moveCost":1,
+			"lever":true,
+			"state":{"thrown":false},
+			"fillColor":"#6f675c",
+			"borderColor":"#b08d57"
 		},
 		"table":{
 			"type":"feature",

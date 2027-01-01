@@ -36,7 +36,11 @@
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
               and a map's (see LayoutTileGenerator.js) start, stream, depth, spring, drain
-              and bridge; a placed one's
+              and bridge, and
+                elevator a hex of this one of the map's elevators (its name: Maynard, 12-31, see
+                         Elevators.js), as high as that stands
+                works    the elevator its fixture, a lever, works (its name);
+              a placed one's
                 entrance true: a tunnel may come in to it here, on open ground
                 contents what its fixture (one that holds things: a chest) holds, in place
                          of its kind's: a list of items, as a kind's contents are (see
@@ -69,7 +73,7 @@
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'start',
-            'stream', 'depth', 'spring', 'drain', 'bridge'
+            'stream', 'depth', 'spring', 'drain', 'bridge', 'elevator', 'works'
         ],
         PLACED_KEYS = [
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'entrance',
@@ -79,8 +83,8 @@
         AGGRO = [8, 12], // ...and how far from it one of your pieces can be for it to go after it
         
         // (See ownOf, below)
-        ownOf = e => e.facing === undefined && !e.signs ? null :
-            {...e.facing === undefined ? {} : {facing:e.facing}, ...e.signs ? {signs:structuredClone(e.signs)} : {}},
+        ownOf = e => e.facing === undefined && !e.signs && !e.works ? null :
+            {...e.facing === undefined ? {} : {facing:e.facing}, ...e.signs ? {signs:structuredClone(e.signs)} : {}, ...e.works ? {works:e.works} : {}},
         
         // A whole number of cells, or [min, max], as [min, max]; or null if it isn't.
         spanOf = v => Number.isInteger(v) && v >= 0 ? [v, v] :
@@ -210,6 +214,13 @@
                 if (e.spring && e.drain) bad('drain', 'can\'t be with a spring');
                 if (e.bridge !== undefined && !(typeof e.bridge === 'string' && pkg.fixtures.get(e.bridge)?.ramp)) {
                     bad('bridge', 'should be a kind of fixture that\'s a ramp (a bridge\'s deck)');
+                }
+                // (What moves up and down, and what works it: see Elevators.js)
+                if (e.elevator !== undefined && !(typeof e.elevator === 'string' && !!e.elevator && !e.wall && !e.hole && !e.stream && !e.bridge && !e.slide)) {
+                    bad('elevator', 'should be an elevator\'s name, on open ground (not with a wall, a hole, a stream, a bridge or a slide)');
+                }
+                if (e.works !== undefined && !(typeof e.works === 'string' && !!e.works && typeof e.fixture === 'string' && pkg.fixtures.get(e.fixture)?.lever)) {
+                    bad('works', 'should be an elevator\'s name, with a fixture that\'s a lever');
                 }
                 if (e.bridge && (e.wall || e.fixture)) bad('bridge', 'can\'t be with a wall or another fixture');
             }
@@ -427,6 +438,7 @@
                     top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
                 if (terrain && (top || e.solid)) cells.setGround(x, y, e.solid ?? null, top);
                 if (terrain && e.slide) cells.setSlide(x, y, e.slide);
+                if (terrain && e.elevator) cells.setElevator(x, y, e.elevator);
                 if (fixture && e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
                     const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, ownOf(e));
                     // (Its own contents and lock: see above)

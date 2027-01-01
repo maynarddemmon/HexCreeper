@@ -78,6 +78,9 @@
         // A ladder (see ladderOf): how far out from its cell's middle its top is, and its foot, and how
         // wide apart its rails are, and how thick they are, of a hex; and how far apart its rungs, m
         LADDER = {TOP:0.47, FOOT:0.06, WIDE:0.34, RAIL:0.045, RUNG:0.032, APART:0.33},
+        // A lever (see leverOf): its box's size, half of it each way (world units), and height (m);
+        // and its arm's, half as wide, how far out its end leans, how high that is, and its knob's
+        LEVER = {BOX:[0.16, 0.1], HIGH:0.25, ARM:0.028, OUT:0.2, UP:0.95, KNOB:0.055, PARTS:4},
         // A portcullis (see portcullisOf): how wide its frame's posts are, and its bars (world
         // units: a hex is one across), how high its lintel is, and how far its bars
         // stick out of its top, drawn up (meters); and how many bars a cell has
@@ -219,6 +222,19 @@
             return out;
         },
         
+        /*  A lever's parts, feature t's, as footprintsOf's: its box, and its arm leaning the way it
+            faces, or thrown, back, a length at a time, with a knob on its end. */
+        leverOf = t => {
+            const a = dirAngle(t.facing ?? 0), cos = Math.cos(a), sin = Math.sin(a), s = t.state?.thrown ? -1 : 1,
+                box = (u, du, dv) => [[u - du, -dv], [u + du, -dv], [u + du, dv], [u - du, dv]].map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]),
+                out = [[box(0, ...LEVER.BOX), LEVER.HIGH]], n = LEVER.PARTS, rise = (LEVER.UP - LEVER.HIGH) / n;
+            for (let i = 0; i < n; i++) {
+                out.push([box(s * LEVER.OUT * (i + 0.5) / n, LEVER.OUT / n / 2 + LEVER.ARM / 2, LEVER.ARM), LEVER.HIGH + rise * (i + 1), 'edge', LEVER.HIGH + rise * i]);
+            }
+            out.push([box(s * LEVER.OUT, LEVER.KNOB, LEVER.KNOB), LEVER.UP + 0.1, null, LEVER.UP]);
+            return out;
+        },
+        
         /*  The footprints of feature t (its kind's, kind), each the points round it (world
             units, from its cell's middle), with how high it stands (meters; how much of its
             height: see Fixtures.fixtureHeight), and, for one in its kind's edge color, 'edge':
@@ -259,6 +275,7 @@
                 }
                 case 'sconce': return sconceOf(t, kind, h);
                 case 'ladder': return ladderOf(t, h);
+                case 'lever': return leverOf(t);
                 case 'portcullis': return portcullisOf(t, kind, turn, h);
                 case 'door': {
                     const thick = DOOR_THICK / 2;

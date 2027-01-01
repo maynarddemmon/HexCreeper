@@ -113,6 +113,8 @@
                 game.checkChance(p, pkg.SKILL_LOCKPICKING, f.lockDifficulty ?? 0), Math.round(game.lockPickBreak(p)))];
         } else if (name === 'take-ladder') {
             [label, tip] = [i18n('btn-take-ladder'), i18n('tip-take-ladder')];
+        } else if (name === 'pull-lever') {
+            [label, tip] = [i18n('btn-pull-lever'), i18n('tip-pull-lever', game.mapAt(x, y).elevators.get(f.works).name)];
         } else if (name === 'harvest') {
             [label, tip] = [i18n('btn-harvest'), i18n('tip-harvest', kind.name,
                 game.checkChance(p, pkg.SKILL_HARVESTING, kind.harvest.difficulty))];
@@ -410,7 +412,7 @@
                 // What's there to Use, by its hex's dir (Maynard, 12-19: a row of its own, its
                 // card with what can be done to it): a fixture you know of that can be acted on
                 // (a door, a chest), harvested (a mushroom patch) or taken down (a ladder:
-                // Maynard, 12-31), or a teleporter that can be
+                // Maynard, 12-31) or pulled (a lever), or a teleporter that can be
                 // switched; or (Maynard, 12-22) one to pour onto, or take from, or pray at, an
                 // altar, a font (see Verbs.verbThings): {key ('use:x,y'), dir, x, y, label (its
                 // name), icon, state (in words: "shut, locked", "on", "defiled", "holy water"),
@@ -420,7 +422,7 @@
                 for (const h of opts.viewOnly ? [] : hexes) {
                     const f = game.fixtureAt(h.x, h.y), kind = f ? game.fixtureType(f) : null,
                         t = game.teleporterAt(h.x, h.y),
-                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest || !!kind.ladder),
+                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest || !!kind.ladder || kind.lever && !!f.works),
                         switched = !acted && !!t?.switchable && (!game.cellsInSight() || game.gameMap.seenCells.has(game.key(h.x, h.y)));
                     const poured = things.some(t => t.key === useKey(h.x, h.y));
                     if (!acted && !switched && !poured) continue;

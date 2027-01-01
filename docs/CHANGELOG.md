@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **Elevators** (Maynard, 12-31; see [Elevators](design/elevators.md)): platforms of one or more hexes that go up and down with all that's on them, by a timing pattern, a lever, or the weight on them. A map's `"elevators"`, and `"elevator"` and `"works"` in its layout's legend; the `lever` fixture.
+- **A lift back from level 5**, by the foot of its slide in the chasm's cave, up to the tunnel to level 2. It needs a new game.
 - **A ladder's set up and taken down from the Inventory** too (Maynard, 12-31): Set up… on its card, then the hex; and its own row on its hex, to take it down.
 - **A jump goes up in an arc** (Maynard, 12-31), over what's under it; over a chasm the piece dipped into it.
 - **Ladders** (Maynard, 12-31; see [Ladders](design/ladders.md)): carry one in a hand, set it up against a wall from a meter high (Shift+U) or let it down from above, and it takes 3 m off the climb, for anyone. Take it down from its foot or its top, and use it again. Not together with a pole.

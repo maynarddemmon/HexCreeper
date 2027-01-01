@@ -36,6 +36,7 @@
         bridges         its level bridges (see Bridges.js: index), from its file's: their
                         cells are always walls of the level_bridge solid (see stampFixed),
                         which nothing else can change or take away
+        elevators       its ground that moves up and down (see Elevators.js), from its file's
         teleporters     its teleporters (see Teleporters.js: index), from its file's: their
                         cells are always open ground (not a wall or a hole), with no fixture
                         and nothing on the ground (see stampFixed)
@@ -315,6 +316,7 @@
             this.teleporters = pkg.teleporters.index(def?.teleporters ?? [], this.id, this.bridges.at, this.origin);
             this.placedFixtures = def?.fixtures ?? [];
             this.buffers = new Map(Object.entries(def?.buffers ?? {}).map(([name, b]) => [name, {...b}]));
+            this.elevators = pkg.elevatorsOf(def?.elevators, this.frame()); // (see Elevators.js)
             for (const b of this.bridges.byId.values()) world.addBridge(this, b);
             for (const t of this.teleporters.at.values()) world.addTeleporter(t);
             this.tileGenerator = this.spawnGenerator = this.localizedSpawnGenerator = this.enemyAI = null;

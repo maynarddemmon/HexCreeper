@@ -70,6 +70,17 @@
                 .filter(Boolean).join(STATUS_SEPARATOR);
         },
         
+        // The elevator cell (x, y) is a hex of (see Elevators.js), in words: what it's called, and
+        // what it's doing, or will, as far as you can see; '' for none
+        elevatorText = (x, y) => {
+            const e = game.elevatorAt(x, y);
+            if (!e) return '';
+            const {name, up, moves, turns, weight} = game.elevatorWords(e), named = pkg.capitalize(name), way = 'status-elevator-' + (up ? 'up' : 'down');
+            return !game.inSight(x, y) ? i18n('status-elevator', named) : moves ? i18n(way, named, formatHeight(moves)) :
+                weight !== null ? i18n('status-elevator-weight', named, weight) :
+                turns === null ? i18n('status-elevator', named) : turns === 1 ? i18n(way + '-one', named) : i18n(way + '-in', named, turns);
+        },
+        
         // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
         // as the liquid they make if a liquid name other than the catch-all's ("*") fits
         // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
@@ -306,7 +317,7 @@
                         // (What it is and how high on a line, then what lies on
                         // it, then what standing on it does)
                         what = statusLines([named, high, low].filter(Boolean).join(STATUS_SEPARATOR),
-                            slideText(hx, hy, sel), lyingText(hx, hy), footing);
+                            slideText(hx, hy, sel), elevatorText(hx, hy), lyingText(hx, hy), footing);
                     status = status ? statusLines(status, what) : statusLines(what, about);
                 }
                 // What's on the ground there (see Items.js): out of sight, as it was last
