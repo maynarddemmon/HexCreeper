@@ -29,6 +29,7 @@
         // many characters wide it is before it goes on to another line, how far out from its
         // pole its board ends (world units: RenderGL's SIGN), and how far past that it starts (px)
         SIGN_TEXT = {LEAST:14, MOST:22, WIDE:26, FROM:0.56, GAP:6},
+        JUMP_OVER = 0.15,            // how far over what it vaults a piece is drawn (see jumpZ), meters
         COOKING_ICON = 'cooking-pot',         // over food on a fire (see drawFood)
         UNARMED_ICON = 'hand-fist',           // and with no weapon in hand (see drawEffects)
         LEVEL_UP_RINGS = 3,
@@ -84,11 +85,13 @@
         // drawn (LINK_STUB), fading out and cut straight, so you can tell a piece is linked
         // to something you can't see, but not quite where. `strong`: wider (LINK_STRONG).
         drawLink = (from, to, color, chain, hidden, rFrom, rTo, strong = false) => {
-            let [ax, ay] = cellCenter(from.x, from.y),
-                [bx, by] = cellCenter(to.x, to.y);
-            // (Its ends as far out as the pieces there are big: see View.pointScale)
-            rFrom *= V.pointScale(from.x, from.y);
-            rTo *= V.pointScale(to.x, to.y);
+            // (One jumping, as high up as it is: see placeOf)
+            const {x:fx, y:fy, z:fz = V.pointZ(fx, fy)} = from, {x:tx, y:ty, z:tz = V.pointZ(tx, ty)} = to;
+            let [ax, ay] = worldToScreen(...pkg.hex.center(fx, fy), fz),
+                [bx, by] = worldToScreen(...pkg.hex.center(tx, ty), tz);
+            // (Its ends as far out as the pieces there are big: see View.scaleAt)
+            rFrom *= scaleAt(fz);
+            rTo *= scaleAt(tz);
             const len = Math.hypot(bx - ax, by - ay);
             if (len <= rFrom + rTo) return; // (touching, or nearly, as they move)
             // Along the link (from `from`), and across it
@@ -433,20 +436,37 @@
         (x, y) (fractional, on its way), where that is on the screen: {x, y, s (its top's
         middle, and a hex's size there), foot (its foot from that: {dx, dy, k (its size, of
         its top's)}, see PieceTypes.drawSide)}. [wx, wy], if given, is where in the world it's
-        seen (through a bridge). None of it higher than where the board's cut off. */
-    const bodyOf = (p, x, y, [wx, wy] = pkg.hex.center(x, y)) => {
-        const z = V.pointZ(x, y), zt = Math.max(z, Math.min(cutZ(), z + game.heightOf(p))),
+        seen (through a bridge); z, how high up its foot is (meters), if not on what's there (jumping:
+        see placeOf). None of it higher than where the board's cut off. */
+    const bodyOf = (p, x, y, [wx, wy] = pkg.hex.center(x, y), z = V.pointZ(x, y)) => {
+        const zt = Math.max(z, Math.min(cutZ(), z + game.heightOf(p))),
             [fx, fy] = worldToScreen(wx, wy, z), [tx, ty] = worldToScreen(wx, wy, zt);
         return {x:tx, y:ty, s:cam.size * scaleAt(zt), foot:{dx:fx - tx, dy:fy - ty, k:scaleAt(z) / scaleAt(zt)}};
     };
     
     /*  Piece p's token as the WebGL board has it (see RenderGL.js, for its shadow), standing
-        at cell (x, y), seen (dx, dy) cells from there (through a bridge): {x, y (world), z,
+        at cell (x, y), its foot up meters high (see bodyOf), seen (dx, dy) cells from there (through a
+        bridge): {x, y (world), z,
         h (meters), r, light (what it carries gives off: see Equipment.lightOf), map (the
         one it's in)}. */
-    const standing = (p, x, y, dx = 0, dy = 0) => {
+    const standing = (p, x, y, dx = 0, dy = 0, z = V.pointZ(x, y)) => {
         const [wx, wy] = pkg.hex.center(x + dx, y + dy);
-        return {x:wx, y:wy, z:V.pointZ(x, y), h:game.heightOf(p), r:tokenRadius(p), light:game.lightOf(p), map:game.mapAt(p.x, p.y)};
+        return {x:wx, y:wy, z, h:game.heightOf(p), r:tokenRadius(p), light:game.lightOf(p), map:game.mapAt(p.x, p.y)};
+    };
+    
+    /*  How high up piece p's foot is, in meters, e of the way (0 to 1) through a jump from cell
+        from to cell to ([x, y]; Maynard, 12-31: between pinnacles it "should make a vertical arc.
+        Instead it dips down into the crevice"): on the arc of something thrown from the one
+        to the other, whose top's as far over the higher of them as the piece can jump (see
+        Terrain.jumpHeightOf), and over what's between, if that's higher still (vaulting). */
+    const jumpZ = (p, from, to, e) => {
+        const z0 = V.pointZ(...from), z1 = V.pointZ(...to), top = Math.max(z0, z1), drop = Math.abs(z1 - z0),
+            [mx, my] = [0, 1].map(i => (from[i] + to[i]) / 2),
+            // (Between two cells, over the lower of them, as it's one of the two it jumps over)
+            over = Math.min(V.pointZ(Math.floor(mx), Math.ceil(my)), V.pointZ(Math.ceil(mx), Math.floor(my))),
+            up = Math.max(game.jumpHeightOf(p), over - top + JUMP_OVER),
+            k = drop + 2 * up + 2 * Math.sqrt(up * (drop + up));
+        return Math.min(cutZ(), z0 + (z1 - z0) * e + k * e * (1 - e));
     };
     
     // How big piece p's token is round, of a cell
@@ -575,8 +595,9 @@
         const motionsOf = new Map(),
             places = new Map(),
             
-            // Where a piece is drawn, {x, y, scale, seen}: along the first of its moves still
+            // Where a piece is drawn, {x, y, scale, seen, z}: along the first of its moves still
             // to play that's in sight at either end, eased, growing and shrinking for a jump,
+            // and up over what's under it and down again (z: how high its foot is, see jumpZ),
             // or before that move starts, where it starts; with none, where it is (so a move
             // entirely out of sight isn't animated). seen: whether to draw it (an enemy
             // shows only in sight, or on its way into or out of it).
@@ -604,6 +625,7 @@
                             x:m.from[0] + (m.to[0] - m.from[0]) * e,
                             y:m.from[1] + (m.to[1] - m.from[1]) * e,
                             scale:m.jump ? 1 + ANIM.JUMP_GROW * Math.sin(Math.PI * t) : 1,
+                            ...m.jump ? {z:jumpZ(p, m.from, m.to, e)} : {},
                             seen:true
                         };
                     }
@@ -747,7 +769,7 @@
                 const place = placeOf(p), k = game.key(p.x, p.y), here = portalFrom.get(k);
                 if (!place.seen || !here && (portal.has(k) || game.mapAt(p.x, p.y) !== game.gameMap)) continue;
                 const [x, y] = place.cross ? [p.x, p.y] : [place.x, place.y],
-                    token = standing(p, x, y, here ? here[0] - p.x : 0, here ? here[1] - p.y : 0);
+                    token = standing(p, x, y, here ? here[0] - p.x : 0, here ? here[1] - p.y : 0, place.z);
                 // (Going through a bridge, its light's there already, but no shadow)
                 tokens.push(place.cross ? {...token, r:0} : token);
             }
@@ -940,7 +962,7 @@
                 continue;
             }
             if (!inView(place.x, place.y) || !place.seen) continue;
-            const body = bodyOf(p, place.x, place.y), {foot, s:ps} = body,
+            const body = bodyOf(p, place.x, place.y, undefined, place.z), {foot, s:ps} = body,
                 sp = game.effects.find(f => f.spawn && f.x === p.x && f.y === p.y);
             let {x:sx, y:sy} = body, scale = place.scale;
             if (sp) { const a = clamp((now - sp.t0) / 250, 0, 1); scale *= 0.3 + 0.7 * a; }
@@ -972,7 +994,7 @@
             ctx.restore();
             // (For the pointer: see View.tokenAt)
             const r = ps * tokenRadius(p);
-            V.tokens.push({p, through:through?.id ?? null, x:sx, y:sy, r, fx:sx + foot.dx, fy:sy + foot.dy, fr:r * foot.k, at:[place.x, place.y]});
+            V.tokens.push({p, through:through?.id ?? null, x:sx, y:sy, r, fx:sx + foot.dx, fy:sy + foot.dy, fr:r * foot.k, at:[place.x, place.y], z:place.z ?? V.pointZ(place.x, place.y)});
             
             const fl = flashAt.get(game.key(p.x, p.y));
             if (fl) {
@@ -1116,7 +1138,7 @@
             // there, if there is one.)
             const follow = game.pieces.get(f.follow), p = follow ?? game.pieceAt(f.x, f.y),
                 at = follow ? placeOf(follow) : f,
-                {x:sx, y:sy, s} = p ? bodyOf(p, at.x, at.y) :
+                {x:sx, y:sy, s} = p ? bodyOf(p, at.x, at.y, undefined, at.z) :
                     (([x, y]) => ({x, y, s:cam.size * V.pointScale(at.x, at.y)}))(cellCenter(at.x, at.y));
             if (f.text) {
                 ctx.globalAlpha = 1 - age;

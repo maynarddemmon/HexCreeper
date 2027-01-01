@@ -127,6 +127,13 @@
         return {label, tip};
     };
     
+    /*  What setting up the ladder piece p holds at t (see Ladders.ladderTargets) would leave to
+        climb there, in words (the board's mode and the Inventory both say it). */
+    pkg.ladderText = (p, t) => {
+        const {wall, left, chance} = game.ladderLeaves(p, t), high = pkg.formatHeight(wall);
+        return left ? i18n('status-ladder-left', high, pkg.formatHeight(left), chance) : i18n('status-ladder-all', high);
+    };
+    
     /*  What praying to god (its id) is, for piece p, in words: what the god is, and whether
         an altar next to p is its (the piece menu's Pray… and the Inventory's say it). */
     pkg.prayTip = (p, id) => {
@@ -146,7 +153,7 @@
         const
             // ---- Verbs' words (Maynard, 12-19: see the verbs below, and Verbs.js) ----
             /*  The end act (see verbs) still lacks, 'src' or 'tgt', or null. */
-            askOf = act => !act.src ? 'src' : (act.verb === 'put' || act.verb === 'treat' || act.verb === 'pray' || VERBS[act.verb]?.tgt) && !act.tgt ? 'tgt' : null,
+            askOf = act => !act.src ? 'src' : (act.verb === 'put' || act.verb === 'treat' || act.verb === 'pray' || act.verb === 'ladder' || VERBS[act.verb]?.tgt) && !act.tgt ? 'tgt' : null,
             
             /*  Where a hex is from p, in words (dir: see DIRS): "under you", "east of you". */
             ofYou = dir => dir < 0 ? i18n('say-of-here') : i18n('say-of', i18n('dir-' + dir)),
@@ -402,7 +409,8 @@
                 }
                 // What's there to Use, by its hex's dir (Maynard, 12-19: a row of its own, its
                 // card with what can be done to it): a fixture you know of that can be acted on
-                // (a door, a chest) or harvested (a mushroom patch), or a teleporter that can be
+                // (a door, a chest), harvested (a mushroom patch) or taken down (a ladder:
+                // Maynard, 12-31), or a teleporter that can be
                 // switched; or (Maynard, 12-22) one to pour onto, or take from, or pray at, an
                 // altar, a font (see Verbs.verbThings): {key ('use:x,y'), dir, x, y, label (its
                 // name), icon, state (in words: "shut, locked", "on", "defiled", "holy water"),
@@ -412,7 +420,7 @@
                 for (const h of opts.viewOnly ? [] : hexes) {
                     const f = game.fixtureAt(h.x, h.y), kind = f ? game.fixtureType(f) : null,
                         t = game.teleporterAt(h.x, h.y),
-                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest),
+                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest || !!kind.ladder),
                         switched = !acted && !!t?.switchable && (!game.cellsInSight() || game.gameMap.seenCells.has(game.key(h.x, h.y)));
                     const poured = things.some(t => t.key === useKey(h.x, h.y));
                     if (!acted && !switched && !poured) continue;
@@ -421,7 +429,7 @@
                         label = fixed ? game.fixtureName(f) : i18n('rag-use-teleporter');
                     snap.uses.set(h.dir, {
                         key:useKey(h.x, h.y), dir:h.dir, x:h.x, y:h.y, label,
-                        icon:!fixed ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : acted ? 'door-closed' :
+                        icon:!fixed ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : kind.ladder ? 'ladder' : acted ? 'door-closed' :
                             game.isAltar(f) ? 'sparkles' : kind.holds ? 'droplet' : 'package',
                         state:held ? game.liquidName(game.liquidOfShares(held.shares, 1)) : fixed ? game.fixtureDescription(f).join(', ') : i18n(t.on ? 'rag-use-on' : 'rag-use-off'),
                         volumeText:held ? pkg.formatVolume(held.ml) : '',
@@ -1029,6 +1037,63 @@
                 };
             },
             
+            // ---- Set up a ladder (Maynard, 12-31: "It should be possible to setup and take the
+            // ladder from the inventory screen"; see Ladders.js, as the piece menu's. Taking it
+            // down is a Use: see uses) ----
+            
+            /*  The ladder the key names, something p carries or can get at, or null. */
+            ladderAt = key => {
+                const it = key?.startsWith('item:') ? snap?.items.get(+key.slice(5))?.item : null;
+                return it && game.itemKind(it).ladder ? it : null;
+            },
+            
+            /*  Where the ladder p holds goes, on the hex the key names ('hex:<dir>': see
+                Ladders.ladderTargets), or null. */
+            ladderTo = key => {
+                const h = key?.startsWith('hex:') ? snap.hexes.find(q => q.dir === +key.slice(4)) : null;
+                return h ? game.ladderTargets(p, true).find(t => t.x === h.x && t.y === h.y) ?? null : null;
+            },
+            
+            /*  Whether t (see ladderTo) is down from p, where the ladder would be let down to. */
+            ladderDown = t => t.at.x === t.x && t.at.y === t.y,
+            
+            /*  What can be begun with the ladder the key names, as the verbs' starts says: Set
+                up…; off, saying why, if it's not in p's hand, or there's nowhere for it. */
+            ladderStarts = key => {
+                const it = opts.viewOnly || snap?.items.get(+key.slice(5))?.actions.buy != null ? null : ladderAt(key);
+                return it ? [{
+                    verb:'ladder', role:'src', key, label:i18n('btn-verb-ladder-src'), tip:i18n('tip-ladder'), problem:why(game.ladderProblem(p, it))
+                }] : [];
+            },
+            
+            /*  Where it could go, as the verbs' ends says: the hexes round p. */
+            ladderEnds = () => ({
+                role:'tgt',
+                map:new Map(snap.hexes.map(h => ['hex:' + h.dir, ladderTo('hex:' + h.dir)]).filter(([, t]) => t).map(([key, t]) => [key, {
+                    ok:game.canSetLadder(p), text:game.canSetLadder(p) ? '' : why('ap'), label:i18n(ladderDown(t) ? 'btn-end-ladder-down' : 'btn-end-ladder'),
+                    tip:pkg.ladderText(p, t)
+                }]))
+            }),
+            
+            /*  act (ladder) as a sentence, as the verbs' say says: "Lean the ladder in your
+                right hand on the wall east of you." */
+            ladderSay = (act, pre) => {
+                const a = pre ? {...act, tgt:pre} : act, it = ladderAt(a.src), t = it && a.tgt ? ladderTo(a.tgt) : null;
+                if (!it || game.ladderProblem(p, it) || (a.tgt && !t)) return null;
+                const where = t ? ofYou(+a.tgt.slice(4)) : '', fills = {
+                        src:{slot:'src', text:phrase(a.src, 'src'), filled:true},
+                        tgt:t ? {slot:'tgt', text:i18n(ladderDown(t) ? 'say-ground' : 'say-wall', where), filled:true, pre:!!pre} :
+                            {slot:'tgt', text:i18n('say-something'), filled:false, ask:true}
+                    },
+                    parts = i18n(t && ladderDown(t) ? 'say-ladder-down' : 'say-ladder').split(/(\{\w+\})/).filter(Boolean)
+                        .map(part => /^\{\w+\}$/.test(part) ? fills[part.slice(1, -1)] : {text:part});
+                return {
+                    parts, text:parts.map(part => part.filled === false ? '[' + part.text + ']' : part.text).join(''),
+                    ask:t ? null : 'tgt', complete:!!t, problem:'', cost:t ? cost(game.actionCost(p)) : '', most:0, ml:0,
+                    note:t ? pkg.ladderText(p, t) : ''
+                };
+            },
+            
             // ---- Use (Maynard, 12-19: what the board's Use does, done from the Inventory,
             // each at once, nothing to choose) ----
             
@@ -1211,7 +1276,7 @@
                     in words, or '')}]. */
                 starts:key => {
                     const thing = /^(item|cell|use):/.test(key) ? game.verbThing(p, key) : null;
-                    return [...prayStarts(key), ...!thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
+                    return [...prayStarts(key), ...ladderStarts(key), ...!thing ? [] : STARTS[thing.kind].filter(([verb, role]) => game.verbFits(p, verb, role, thing))
                         .map(([verb, role]) => {
                             // (A cell, to pour onto: its ground; to take from, what's there; or
                             // a fixture, itself)
@@ -1239,6 +1304,7 @@
                     if (act.verb === 'put') return putEnds(act);
                     if (act.verb === 'treat') return treatEnds(act);
                     if (act.verb === 'pray') return prayEnds();
+                    if (act.verb === 'ladder') return ladderEnds();
                     const map = new Map();
                     for (const e of game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)) {
                         map.set(e.key, {
@@ -1266,6 +1332,7 @@
                     if (act.verb === 'put') return putSay(act, pre);
                     if (act.verb === 'treat') return treatSay(act, pre);
                     if (act.verb === 'pray') return praySay(act, pre);
+                    if (act.verb === 'ladder') return ladderSay(act, pre);
                     const def = VERBS[act.verb], ask = askOf(act),
                         a = pre && ask ? {...act, [ask]:pre, ml:null} : act,
                         gone = key => !!key && !game.verbThing(p, key);
@@ -1324,8 +1391,8 @@
                     if (!ask) return act;
                     // (The altar's god, to begin with)
                     if (act.verb === 'pray') return {...act, tgt:'god:' + altarAt(act.src)?.god};
-                    const ok = act.verb === 'put' || act.verb === 'treat' ?
-                        [...(act.verb === 'put' ? putEnds : treatEnds)(act).map].filter(([, e]) => e.ok).map(([key]) => ({key})) :
+                    const ok = act.verb === 'put' || act.verb === 'treat' || act.verb === 'ladder' ?
+                        [...({put:putEnds, treat:treatEnds, ladder:ladderEnds})[act.verb](act).map].filter(([, e]) => e.ok).map(([key]) => ({key})) :
                         [...game.verbEnds(p, act.verb, ask, ask === 'src' ? act.tgt : act.src)].filter(e => !e.problem);
                     return ok.length === 1 ? {...act, [ask]:ok[0].key} : null;
                 },
@@ -1352,6 +1419,12 @@
                     }
                     if (act.verb === 'pray') {
                         const done = game.playerPray(p, act.tgt.slice(4));
+                        if (done) afterTurn();
+                        afterAction();
+                        return done;
+                    }
+                    if (act.verb === 'ladder') {
+                        const t = ladderTo(act.tgt), done = !!t && game.playerSetLadder(p, t.x, t.y);
                         if (done) afterTurn();
                         afterAction();
                         return done;

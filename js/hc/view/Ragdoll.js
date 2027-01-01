@@ -417,7 +417,8 @@
                 for (const [key, end] of self._ends.map) {
                     if (!end.ok) continue;
                     const info = key.startsWith('item:') ? snap.items.get(+key.slice(5)) : null,
-                        at = info ? (info.mine ? info.at.find(ref => rects.has(ref)) : snap.holders.get(info.top)?.dir) :
+                        // (A hex itself: where a ladder's to go)
+                        at = key.startsWith('hex:') ? +key.slice(4) : info ? (info.mine ? info.at.find(ref => rects.has(ref)) : snap.holders.get(info.top)?.dir) :
                             snap.hexes.find(h => snap.cells.get(h.dir)?.key === key || snap.uses.get(h.dir)?.key === key)?.dir;
                     if (at == null) continue;
                     const place = typeof at === 'string' ? 'slot:' + at : 'hex:' + at;

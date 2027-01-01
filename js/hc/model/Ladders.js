@@ -65,10 +65,11 @@
             return (p?.inventory?.items ?? []).find(it => this.itemKind(it).ladder && this.inHand(it) && !this.isBroken(it)) ?? null;
         },
         
-        /*  Where piece p could set up the ladder it holds: [{x, y (the hex to choose: what it
-            leans on, or from above, where it goes), at ({x, y}, where it goes), facing}]. */
-        ladderTargets: function(p) {
-            const it = this.canAct(p) && !this.isProne(p) ? this.ladderOf(p) : null;
+        /*  Where piece p could set up the ladder it holds, now, or able or not (any), if it had
+            the action points and stood: [{x, y (the hex to choose: what it leans on, or from
+            above, where it goes), at ({x, y}, where it goes), facing}]. */
+        ladderTargets: function(p, any = false) {
+            const it = any || this.canAct(p) && !this.isProne(p) ? this.ladderOf(p) : null;
             if (!it) return [];
             const {height} = pkg.fixtures.get(this.itemKind(it).ladder), out = [],
                 fits = (x, y) => this.isOpen(x, y) && !this.isHole(x, y) && !this.world.fixtures.has(this.key(x, y)) && !this.slideAt(x, y) &&
@@ -86,6 +87,23 @@
             return out;
         },
         canSetLadder: function(p) {return this.ladderTargets(p).length > 0;},
+        
+        /*  Why piece p can't set up ladder it, one it carries or can get at: '' if it can, else
+            'ladder-hold' (it's not in its hand), 'ladder-wall' (there's nowhere for it),
+            'ladder-prone' (it's lying down), or 'ap'. */
+        ladderProblem: function(p, it) {
+            return this.ladderOf(p)?.kind !== it.kind || !this.inHand(it) ? 'ladder-hold' : !this.ladderTargets(p, true).length ? 'ladder-wall' :
+                this.isProne(p) ? 'ladder-prone' : this.canSetLadder(p) ? '' : 'ap';
+        },
+        
+        /*  What the ladder piece p holds, set up at t (see ladderTargets), would leave of the
+            climb there: {wall (how high it is, meters), left (what's left of it, 0 if that's no
+            climb), chance (of p's making it, %)}. */
+        ladderLeaves: function(p, t) {
+            const wall = Math.abs(this.riseOf(p.x, p.y, t.x, t.y)), {height} = pkg.fixtures.get(this.itemKind(this.ladderOf(p)).ladder),
+                left = wall - height, climb = left > this.stepHeightOf(p) / this.vaultStepOf(p) + EPS;
+            return {wall, left:climb ? left : 0, chance:climb ? this.climbChance(p, left) : 100};
+        },
         
         /*  Piece p of yours sets up the ladder it holds, choosing (x, y) (see ladderTargets), for
             an action. Returns whether it did. */

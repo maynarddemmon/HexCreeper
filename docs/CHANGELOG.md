@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **A ladder's set up and taken down from the Inventory** too (Maynard, 12-31): Set up… on its card, then the hex; and its own row on its hex, to take it down.
+- **A jump goes up in an arc** (Maynard, 12-31), over what's under it; over a chasm the piece dipped into it.
 - **Ladders** (Maynard, 12-31; see [Ladders](design/ladders.md)): carry one in a hand, set it up against a wall from a meter high (Shift+U) or let it down from above, and it takes 3 m off the climb, for anyone. Take it down from its foot or its top, and use it again. Not together with a pole.
 - **A way back up from the pool** under the chasm's cave: a ladder lies by it, and three ledges go up to a jump from the lower tier. The shelf is 0.6 m higher. It needs a new game.
 - **Ways down to levels 5 and 8** from the cave across the chasm (Maynard, 12-31; see [Maps](design/maps.md)): an S of a slide goes down from the platform to a lower tier, under the jumps to level 2. Off that, a jump or two west, a long steep slide to the Basalt Caverns; and east, a leap into a deep pool, and a swim, to the second Obsidian Passages. The slide to level 3 is in four short stretches now, so it can be climbed again. It needs a new game.

@@ -22,6 +22,45 @@ test('moves are recorded to animate: a step as a step, a jump as a jump', async 
     expect(r.jump).toEqual([[true, [0, 1], [-2, 1], true, true]]);
 });
 
+test('a jump goes up over what\'s under it and down again (Maynard, 12-31: between pinnacles it dipped into the chasm): over a pit, down a cliff', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), V = hc.view, [x, y] = [c.x, c.y],
+            ground = (i, m) => g.gameMap.terrain.set(g.key(x + i, y), g.makeTerrain(x + i, y, {solid:'limestone_wall', top:m * 10})),
+            // (How high it's drawn, at so many parts of the way, to a tenth of a meter)
+            arc = (to, n = 8) => {
+                g.motions = [];
+                g.motionFx(c, [x, y], [x + to, y], true);
+                const m = g.motions[0], out = [];
+                for (let i = 1; i < n; i++) {
+                    g.motions = [m];
+                    V.render(m.t0 + m.dur * i / n);
+                    out.push(V.tokens.find(t => t.p === c).z);
+                }
+                return out;
+            }, high = g.jumpHeightOf(c), near = (a, b) => Math.abs(a - b) < 0.05, out = {};
+        ground(0, 3);
+        ground(1, -9);
+        ground(2, 3);
+        g.world.changed();
+        const over = arc(2);
+        out.over = [Math.min(...over) > 3, near(Math.max(...over), 3 + high), near(over[0], over[6])];
+        ground(2, -5);
+        g.world.changed();
+        const down = arc(2, 40), top = down.indexOf(Math.max(...down));
+        out.down = [near(down[top], 3 + high), down.every((z, i) => z > -5 && (!i || (i <= top ? z >= down[i - 1] : z <= down[i - 1])))];
+        // (A step is along the ground still)
+        g.motions = [];
+        ground(1, 3);
+        g.world.changed();
+        g.motionFx(c, [x, y], [x + 1, y]);
+        const m = g.motions[0];
+        V.render(m.t0 + m.dur / 2);
+        out.step = V.tokens.find(t => t.p === c).z;
+        return out;
+    });
+    expect(r).toEqual({over:[true, true, true], down:[true, true], step:3});
+});
+
 test('in the enemies\' turn a squad\'s actions play one after another, but steps by different pieces of it at once, and squads at once', async ({page}) => {
     const r = await page.evaluate(() => {
         const g = hc.app.game, {MOVE_MS} = hc.cfg.ANIM;

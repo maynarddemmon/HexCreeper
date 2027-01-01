@@ -1,6 +1,6 @@
 /* global g, c, put, ground, hold */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, openMenu, menuItem, cellOnPage, readData, T} from './helpers.mjs';
+import {startGame, clearBoard, openMenu, menuItem, cellOnPage, pick, verbBtn, hexBtn, said, sayClosed, readData, T} from './helpers.mjs';
 
 /*  Ladders (Maynard, 12-31; see js/hc/model/Ladders.js): "what it does is ... cut 3m off the climb
     check. You can put it against a wall that is at least one third it's height. You can't combine
@@ -157,6 +157,60 @@ test('the menu\'s, only holding one; its mode lights the walls, says what\'s lef
     await expect(page.getByText(T('status-ladder-left', '4 m', '1 m', 0).slice(0, 40))).toBeVisible();
     await page.mouse.click(...at);
     expect(await page.evaluate(() => [g.world.fixtures.get(g.key(0, 0))?.subtype, !!g.ladderOf(c), hc.view.mode?.id ?? null])).toEqual(['ladder', false, null]);
+});
+
+test('from the Inventory too (Maynard, 12-31): Set up… on the ladder, the hexes it could go to lit, said as a sentence, one of them clicked; and its row on its hex, to take it down', async ({page}) => {
+    await page.setViewportSize({width:1400, height:850});
+    const pickLadder = async () => pick(page, await page.evaluate(() => g.ladderOf(c).id));
+    await page.evaluate(() => {
+        g.gameMap.rules.apPool = '10';
+        ground(1, 0, 4);
+        ground(-1, 0, 2);
+        hold('ladder');
+        c.ap = g.apMax(c);
+        hc.view.draw();
+    });
+    const at = () => page.evaluate(() => [g.world.fixtures.get(g.key(0, 0))?.facing ?? null, !!g.ladderOf(c), g.apMax(c) - c.ap]);
+    await page.keyboard.press('i');
+    await pickLadder();
+    await verbBtn(page, 'ladder').click();
+    await expect(said(page)).toContainText('on [something].');
+    // (East; it says so, pointed at)
+    await hexBtn(page, 1).hover();
+    await expect.poll(() => said(page).textContent()).toContain('on the higher ground east of you.');
+    await hexBtn(page, 1).click();
+    await sayClosed(page);
+    expect(await at()).toEqual([1, false, 100]);
+    // (Its own hex: a row there, and its card)
+    await hexBtn(page, -1).click();
+    const row = page.locator('.hc-rag-lrow.use');
+    await expect(row).toContainText('Ladder');
+    await page.locator('.hc-rag-card [data-act="use"][data-name="take-ladder"]').click();
+    await expect.poll(at).toEqual([null, true, 200]);
+    // (Only one way it could go: at once)
+    await page.evaluate(() => {
+        ground(-1, 0, 0);
+        hc.app.refresh?.();
+    });
+    await page.keyboard.press('i');
+    await page.keyboard.press('i');
+    await pickLadder();
+    await verbBtn(page, 'ladder').click();
+    await expect.poll(at).toEqual([1, false, 300]);
+    // (Nowhere: why)
+    const why = await page.evaluate(() => {
+        g.takeOut(c, hold('ladder'));
+        g.world.fixtures.clear();
+        ground(1, 0, 0);
+        const it = hold('ladder'), none = g.ladderProblem(c, it);
+        ground(1, 0, 4);
+        const ok = g.ladderProblem(c, it);
+        c.ap = 0;
+        const ap = g.ladderProblem(c, it);
+        g.unequip(it);
+        return [none, ok, ap, g.ladderProblem(c, it)];
+    });
+    expect(why).toEqual(['ladder-wall', '', 'ap', 'ladder-hold']);
 });
 
 test('the data\'s: 3 m tall, for a hand, too bulky for a pack; one lies by the pool in the chasm\'s cave', async () => {
