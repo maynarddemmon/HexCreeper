@@ -551,8 +551,9 @@
 	//     much of its cell that takes (0.7 if not given; 1, edge to edge); taper, how much
 	//     smaller its top is (0 if not given; 1, a point); depth, a rect's, across its line
 	//     (0.35 if not given).
-	//   loose: true if it goes down a slide it's on, with what's in it (see js/hc/model/Slides.js);
-	//     else it's built in, or grown there, and stays.
+	//   loose: true if it can be moved, with what's in it: it goes down a slide it's on, and can be
+	//     pushed and pulled (see js/hc/model/Slides.js and Hauling.js); else it's built in, or grown
+	//     there, and stays. weight: how much it weighs, in grams, with nothing in it (0 if not given).
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
 	//     name":value or formula}, "onStep":true, "label":"..."}}: what a piece of yours
@@ -714,7 +715,7 @@
 			"height":0.5,
 			"shape":"rect", "size":0.9, "depth":0.2,
 			"composition":"pinewood",
-			"loose":true,
+			"loose":true, "weight":30000,
 			"hp":5,
 			"coverage":20,
 			"defense":8,
@@ -830,7 +831,7 @@
 			"height":0.4,
 			"shape":"rect", "size":0.9, "depth":0.12,
 			"composition":"oakwood",
-			"loose":true,
+			"loose":true, "weight":25000,
 			"coverage":20,
 			"moveCost":1.5,
 			"fillColor":"#6b4a2b",
@@ -847,7 +848,7 @@
 			"height":0.6,
 			"shape":"rect", "size":0.6, "depth":0.4,
 			"composition":"oakwood",
-			"loose":true,
+			"loose":true, "weight":40000,
 			"hp":20,
 			// (Maynard, 12-26: harder to break open than its oak's 5, so there's a use for a lock pick)
 			"hardness":8,
@@ -884,7 +885,7 @@
 		// to open or break, more in them, and better made (see items.json5: itemQualities).
 		// Mostly the first map of each cave has plain ones, the second these, the third ornate
 		"iron_bound_chest":{
-			"extends":"chest",
+			"extends":"chest", "weight":60000,
 			"name":"Iron-bound chest",
 			"description":"An oak chest bound in iron, for something worth keeping.",
 			"hp":40,
@@ -911,7 +912,7 @@
 			"borderColor":"#8d949c"
 		},
 		"ornate_chest":{
-			"extends":"chest",
+			"extends":"chest", "weight":55000,
 			"name":"Ornate chest",
 			"description":"A chest of dark ironwood, carved all over, its corners and hasp gilt. Somebody thought a lot of what's in it.",
 			"composition":"ironwood",
@@ -944,7 +945,7 @@
 			"height":1.8,
 			"shape":"rect", "size":0.75, "depth":0.35,
 			"composition":"oakwood",
-			"loose":true,
+			"loose":true, "weight":60000,
 			"hp":15,
 			"coverage":70,
 			"defense":3,
@@ -1009,7 +1010,7 @@
 			"height":1.1,
 			"shape":"circle", "size":0.45,
 			"composition":"iron",
-			"loose":true,
+			"loose":true, "weight":45000,
 			"hp":20,
 			"coverage":20,
 			"defense":0,
@@ -1059,7 +1060,7 @@
 			"height":0.8,
 			"shape":"circle", "size":0.75,
 			"composition":"pinewood",
-			"loose":true,
+			"loose":true, "weight":25000,
 			"hp":10,
 			"coverage":30,
 			"defense":7,

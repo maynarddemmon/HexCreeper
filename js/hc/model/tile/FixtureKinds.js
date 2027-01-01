@@ -80,8 +80,9 @@
       many bands of its border color go round a rect (default 0: an iron-bound chest's 4).
     - variants: {kind:chance}: what else a map's maker may lay in its place (Maynard, 12-29: a
       young tree, or an old one, for a tree), each on so many % of them (see variantOf).
-    - loose: whether it goes down a slide it's on (default false: it's built in, or grown
-      there; Maynard, 12-31, see Slides.js);
+    - loose: whether it can be moved (default false: it's built in, or grown there; Maynard,
+      12-31): it goes down a slide it's on, and can be pushed and pulled (see Slides.js and
+      Hauling.js); and weight, how much it weighs, in grams, with nothing in it (default 0);
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
       5 (an index into hex.dirs), which splits the six cells round it into its front
       (facing and the next direction round), its sides (the next, and the one opposite:
@@ -531,7 +532,7 @@
                     borderColor:e.borderColor || null,
                     shape:e.shape ?? 'hex', size:Array.isArray(e.size) ? e.size[1] : e.size ?? 0.7,
                     sizes:Array.isArray(e.size) ? [...e.size] : null, variants:e.variants == null ? null : parseVariants(e.variants), taper:e.taper ?? 0, depth:e.depth ?? 0.35,
-                    orientable:e.orientable ?? false, loose:e.loose ?? false,
+                    orientable:e.orientable ?? false, loose:e.loose ?? false, weight:e.weight ?? 0,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
                     glow:parseGlow(e.glow, e.portal === undefined ? names : [...names, 'far']),
@@ -604,6 +605,7 @@
                     ['taper', num(own.taper) && own.taper >= 0 && own.taper <= 1, 'should be a number from 0 to 1'],
                     ['orientable', typeof own.orientable === 'boolean', 'should be true or false'],
                     ['loose', typeof own.loose === 'boolean', 'should be true or false'],
+                    ['weight', num(own.weight) && own.weight >= 0, 'should be a number, at least 0 (grams)'],
                     ['actions', !state || !!own.actions,
                         'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],
                     ['describe', !!own.describe, `should be a list of {when (a formula of ${names.join(', ')}), text}`],

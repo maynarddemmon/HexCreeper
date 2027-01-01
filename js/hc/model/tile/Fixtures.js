@@ -325,6 +325,28 @@
             }
         },
         
+        /*  Fixture f goes to (x, y), with what's in it (it's slid, or been pushed: see Slides.js and
+            Hauling.js): open ground on its map, with no other fixture. */
+        moveFixture: function(f, x, y) {
+            const {fixtures} = this.gameMap;
+            this.rememberFixture(f.x, f.y);
+            fixtures.delete(this.key(f.x, f.y));
+            this.rememberFixture(x, y);
+            [f.x, f.y] = [x, y];
+            fixtures.set(this.key(x, y), f);
+        },
+        
+        /*  Fixture f goes into the hole on (x, y), and it and what's in it are gone; said so, if
+            it's in sight. */
+        loseFixture: function(f, x, y) {
+            this.rememberFixture(f.x, f.y);
+            this.gameMap.fixtures.delete(this.key(f.x, f.y));
+            if (!this.inSight(f.x, f.y)) return;
+            const what = this.fixtureType(f).name;
+            this.fx(f.x, f.y, i18n('fx-lost', what), '--miss', {});
+            this.logCombat({kind:'fixture-lost', what, hole:this.surfaceOf(this.terrainAt(x, y))?.name?.toLowerCase() ?? ''});
+        },
+        
         /*  The words for fixture f's state now (its kind's describe: see describe; and that
             it's spent, a creature generator: see Spawners.isSpent), in order, e.g. ["shut",
             "barred"]. */

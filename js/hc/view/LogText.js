@@ -153,6 +153,9 @@
                 case 'slid': text = i18n(e.cells === 1 ? 'log-slid-one' : 'log-slid', a, e.cells); break;
                 case 'slid-in': text = i18n('log-slid-in', a, e.hole); break;
                 case 'slid-off': text = i18n(e.hp ? 'log-slid-off' : 'log-slid-off-unhurt', a, formatHeight(e.height), e.hp); break;
+                case 'fixture-lost': text = i18n('log-fixture-lost', e.what, e.hole); break;
+                // (Pushed or pulled: see Hauling.js)
+                case 'haul': text = i18n('log-haul-' + e.how + (e.success ? '' : '-fail'), a, lowerFirst(e.what), e.roll, e.chance); break;
                 case 'item-slid-in': text = i18n('log-item-slid-in', e.what, e.hole); break;
                 // (A ramp or bridge gone from under it: see Fixtures.rampFell)
                 case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;

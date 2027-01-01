@@ -598,6 +598,17 @@
 		"slideFalls":64,
 		"slideHexes":"Math.min(6, Math.round(degrees / 15))",
 		"slideDifficulty":"degrees / 3 - 40 + slip",
+		// Climbing up one is a Climbing check for every hex (see climbDifficulty, and slick adds to
+		// it). Made, the piece holds on, and isn't slid down at the end of that turn: of slideHolds
+		// turns, the one it climbed in counted.
+		"slideHolds":1,
+		
+		// Pushing or pulling something loose, a chest or a table, a hex (see js/hc/model/Hauling.js;
+		// Maynard, 12-31): the chance (%), of the piece's stats, its weight with what's in it (kg),
+		// how far up it's going (m), how slick it is there (oil 30), and pull, 1 if it's pulled, 0
+		// pushed: a quarter less (Maynard, 12-31). At strength 10, pushed: 85% for 40 kg, 50% for 75,
+		// 25% for 100, none from 125 (pulled, 63%, 37% and 18%); at 16, 62% for 100.
+		"haulChance":"min(95, 100 * (1.25 - weight * (1 + 2 * up) * (1 - slip / 60) / (10 * str))) * (1 - 0.25 * pull)",
 		
 		// Knocked back (see js/hc/model/Knockback.js; Maynard, 12-23): how many cells a piece
 		// goes, rounded, of those its damage type knocks (below: "knock"; cells, rolled) and

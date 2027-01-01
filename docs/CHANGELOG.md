@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **Push or Pull…** (P; Maynard, 12-31; see [Pushing and pulling](design/hauling.md)): a chest, a cabinet, a table or a brazier can be moved a hex, for an action, by a roll of strength against what it weighs with what's in it, pulling harder than pushing. Into a chasm, down a slide, or across a doorway.
+- **Climbing up a slide** (Maynard, 12-31): every hex up one is a Climbing check; made, you hold on, and don't slide back that turn. Failed, you slide as usual.
 - **Chests, cabinets, tables and braziers slide** (Maynard, 12-31), with what's in them, down a slide and into whatever's at the end of it: a fixture kind's `loose`.
 - **Slides** (Maynard, 12-31; see [Slides](design/slides.md)): ground that slopes, marked with chevrons, in any of twelve directions. At a turn's end it takes pieces, items and liquids down, the steeper the further: a hex a turn for each 15 degrees, and nothing under 15. Water, slime, oil or ice on it makes it faster, and harder to climb. Past 45 degrees it takes a Climbing check to come down unhurt. `"slide"` in a layout's legend.
 - **A way down to level 3** from the cave across the chasm (Maynard, 12-31): three jumps east of its platform, a slide, and no way back up. It needs a new game.

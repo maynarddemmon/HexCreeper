@@ -36,9 +36,12 @@
     of how badly it failed: see SkillUses.fallHeight). Steeper than the slideFalls rule's it isn't
     sliding, but falling: the fall's damage, and no check. A slide's end over a hole drops it in.
     
-    Climbing up one is as climbing anything (see Terrain.climbsOf), harder by how slick it is;
-    but at the turn's end it's slid back, so as a rule there's no getting up one of more than
-    a hex or two. Stepping down onto one is no climb.
+    Climbing up one, or up out of it, is a Climbing check however low the step (see
+    Terrain.climbsOf), harder by how slick it is. Made, the piece holds on there (Maynard, 12-31:
+    "if you succeed then don't slide down that turn. If you fail your climb check then you slide
+    down as usual"): it doesn't slide at the end of that turn, or of as many as the slideHolds
+    rule says, that one counted (see holdOn). Failing one, trying for another hex, lets go.
+    Stepping down onto one is no climb.
     
     Items on the ground slide as pieces do, but not over a lip; what slides into a hole is gone.
     So do fixtures that are loose (their kind's loose: a chest, a table, a brazier; see
@@ -236,6 +239,27 @@
             return !path.every(c => this.hasSeen(this.key(...c))) ? '' : hole ? 'hole' : falls && this.fallDamage(falls, ...path.at(-1)) > 0 ? 'fall' : '';
         },
         
+        // ---- Climbing ----
+        /*  Whether going from (ax, ay) up to (bx, by) is climbing a slide for piece p: up onto one
+            that would take it down, or up out of one. */
+        climbsSlide: function(p, ax, ay, bx, by) {
+            return (this.slideAt(ax, ay) > 0 || this.slideAt(bx, by) > 0) && this.riseOf(ax, ay, bx, by) > EPS &&
+                (this.slideSpeed(bx, by, p) > 0 || this.slideSpeed(ax, ay, p) > 0);
+        },
+        
+        /*  Piece p has made a climb: on a slide, it holds on where it is (see above; holds: {x, y,
+            turn}, saved with it). Or failed one (made false): it lets go. */
+        holdOn: function(p, made = true) {
+            if (made && this.slideAt(p.x, p.y)) p.holds = {x:p.x, y:p.y, turn:this.turn}; else delete p.holds;
+        },
+        
+        /*  Whether piece p is holding on where it is at the end of the turn that's turn now (the
+            turn after: see Game.endPlayerTurn). */
+        holdsOn: function(p) {
+            const h = p.holds;
+            return !!h && h.x === p.x && h.y === p.y && this.turn - h.turn <= this.gameMap.rules.slideHolds;
+        },
+        
         // ---- A turn's end ----
         /** @private Whether the fixture on the slide on (x, y) can go way (see slideWays). */
         _slideTakes: function(x, y, way) {
@@ -251,7 +275,7 @@
             const {ids} = this._slidden,
                 moverOf = (q, p) => ({p, f:p ? null : q, x:q.x, y:q.y, side:p?.slid ?? 0, t:0, path:[[q.x, q.y]], took:[], seen:new Set([this.key(q.x, q.y)]), steep:0, most:0, slick:0, fell:0, hole:false}),
                 movers = [
-                    ...this.mapPieces().filter(p => !ids.has(p.id) && this.slideSpeed(p.x, p.y, p) > 0).map(p => moverOf(p, p)),
+                    ...this.mapPieces().filter(p => !ids.has(p.id) && this.slideSpeed(p.x, p.y, p) > 0 && !this.holdsOn(p)).map(p => moverOf(p, p)),
                     ...this.fixturesToTick().loose.filter(f => this.slideSpeed(f.x, f.y) > 0 && !this.secretAt(f.x, f.y)).map(f => moverOf(f, null))
                 ];
             if (movers.length) {
@@ -310,7 +334,7 @@
                     continue;
                 }
                 const takes = TENTHS / speed, degrees = degreesOf(way.drop), {slideHurts, slideFalls} = this.gameMap.rules;
-                if (m.p) at.delete(this.key(m.x, m.y)); else this._slideFixture(m.f, way);
+                if (m.p) at.delete(this.key(m.x, m.y)); else if (way.hole) this.loseFixture(m.f, way.x, way.y); else this.moveFixture(m.f, way.x, way.y);
                 if (!m.p) {
                     // (Nothing hurts it)
                 } else if (!way.hole && degrees > slideFalls) {
@@ -331,24 +355,6 @@
                 // (Down a hole, or fallen: that's as far as it goes)
                 if (m.hole || m.fell || !this.slideAt(m.x, m.y)) going.delete(m);
             }
-        },
-        
-        /** @private Fixture f slides to way (see slideWays), with what's in it; into a hole, it's gone. */
-        _slideFixture: function(f, way) {
-            const {fixtures} = this.gameMap;
-            this.rememberFixture(f.x, f.y);
-            fixtures.delete(this.key(f.x, f.y));
-            if (way.hole) {
-                if (this.inSight(f.x, f.y)) {
-                    const what = this.fixtureType(f).name;
-                    this.fx(f.x, f.y, i18n('fx-lost', what), '--miss', {});
-                    this.logCombat({kind:'item-slid-in', what, hole:this.surfaceOf(this.terrainAt(way.x, way.y))?.name?.toLowerCase() ?? ''});
-                }
-                return;
-            }
-            this.rememberFixture(way.x, way.y);
-            [f.x, f.y] = [way.x, way.y];
-            fixtures.set(this.key(f.x, f.y), f);
         },
         
         /** @private Mover m (see tickSlides) has slid: it's put where it got to, and what that

@@ -242,6 +242,46 @@ test('past 45 degrees of its own, a Climbing check for the turn: made, unhurt; f
     expect(r.slick).toEqual([['climbing', 7]]);
 });
 
+test('climbing up it is a check for each hex, however low; made, it holds on and isn\'t slid back that turn; failed, or the turn after, it slides as usual', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const out = {}, cells = slide(6, 0.3), is = () => cells.findIndex(q => q[0] === c.x && q[1] === c.y), check = g.skillCheck;
+        let made = true;
+        g.skillCheck = () => ({success:made, roll:made ? 1 : 90, chance:50});
+        g.gameMap.rules.slideHolds = 1;
+        const climb = i => {
+            c.ap = 1e6;
+            g.act(c, ...cells[i]);
+            return is();
+        };
+        put(...cells[7]);
+        // (0.3 m up: no climb, anywhere else)
+        out.asks = [g.isClimb(0.3, c), g.climbsOf([[c.id, ...cells[6]]]).length];
+        out.up = [climb(6), climb(5)];
+        // (A hex a turn: held, then not)
+        out.held = Array.from({length:2}, () => {
+            turns(1);
+            return is();
+        });
+        // (Two in a turn, the second failed: it stays where the first got it, and slides)
+        put(...cells[6]);
+        out.two = [climb(5), (made = false, climb(4))];
+        turns(1);
+        out.slid = is();
+        // (More turns of it, by the rule)
+        g.gameMap.rules.slideHolds = 3;
+        made = true;
+        put(...cells[5]);
+        climb(4);
+        out.longer = Array.from({length:4}, () => {
+            turns(1);
+            return is();
+        });
+        g.skillCheck = check;
+        return out;
+    });
+    expect(r).toEqual({asks:[false, 1], up:[6, 5], held:[5, 6], two:[5, 5], slid:6, longer:[4, 4, 4, 5]});
+});
+
 test('steeper than 2 m a hex it\'s a fall, with no check; and into a hole, the end of it', async ({page}) => {
     const r = await page.evaluate(() => {
         const out = {}, cells = slide(2, 0.6, {end:-1.7}), hp = g.hpOf(c);
@@ -311,7 +351,7 @@ test('a loose fixture slides with what\'s in it, in the way of who\'s behind it;
         out.gone = [[...fixtures.values()].length, g.combatLog.slice(log).map(l => l.kind)];
         return out;
     });
-    expect(r).toEqual({both:[[4, 3], [6, 5]], kept:[true, false, true], stopped:[4, 3], gone:[0, ['item-slid-in']]});
+    expect(r).toEqual({both:[[4, 3], [6, 5]], kept:[true, false, true], stopped:[4, 3], gone:[0, ['fixture-lost']]});
     const {fixtures} = readData('environs.json5', {real:true});
     expect(['chest', 'table', 'wooden_door', 'altar', 'wall_torch'].map(id => !!fixtures[id].loose)).toEqual([true, true, false, false, false]);
 });

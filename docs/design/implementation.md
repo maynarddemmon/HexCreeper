@@ -7,6 +7,7 @@
   - `Terrain.js`: what's on a cell, which everything asks rather than reading the terrain records (`terrainAt`, `isWallRecord` / `isHoleRecord` / `isGroundRecord`, `isWall` / `isHole`, `wallAt`, `solidOf`, `surfaceOf`, `surfaceAt`, `surfaceFrom`, `baseSurface`, `mixAt`; generators, through `MapCells`: `terrain`, `hasTerrain`, `isWall`, `isHole`, `setWall`, `setHole`, `setSurface`, `clearTerrain`), `isOpen`, `blocksJumps`, `moveCostAt`, the records (`makeTerrain`, `makeWall` / `makeHole` / `makeGround`, `putSurface`), `canBreak` / `damageWall`, the barriers (`barrierAt`, `meanDamageThrough`, `canBreakBarrier`, `enemyBreak`) and `distanceField`; and what a piece's hands reach (`reachOf`, `inReach`, and `cellsAround`, its cell and those next to it, in reach by hand or only down: what digging, shovelling, pouring, wringing, collecting and workshops use);
   - `Sight.js`: `cellsInSight`, `canSee`, `seeThrough`, `inSight`;
   - `TraitPoints.js`: buying traits with levels (see [Traits](traits.md));
+  - `Hauling.js`: pushing and pulling what's loose (see [Pushing and pulling](hauling.md));
   - `Slides.js`: ground that slopes, and takes what's on it down (see [Slides](slides.md));
   - `Secrets.js`: what isn't what it looks like till it's found (see [Secrets](secrets.md)); `hc.secrets.parse`, a file's;
   - `Stealth.js`: which enemies have noticed your pieces, and how they come to (see [Stealth](stealth.md));

@@ -140,6 +140,28 @@
             }
         },
         
+        // Push or pull: something loose next to the selected piece (from, its cell, once it's chosen),
+        // to where (see Hauling.js)
+        haul:{
+            status:(sel, mode) => {
+                const f = mode.from && game.fixtureAt(mode.from.x, mode.from.y);
+                if (!f || !sel) return i18n('status-haul');
+                const what = game.fixtureType(f).name.toLowerCase(), weight = formatWeight(game.fixtureWeight(f)),
+                    t = V.hover && game.haulTargets(sel, f).find(q => sameCell(q, V.hover));
+                return t ? i18n('status-haul-' + (t.hole ? 'hole' : t.how), what, game.haulChance(sel, f, t), weight) : i18n('status-haul-to', what, weight);
+            },
+            cells:(sel, {from}) => {
+                const f = from && game.fixtureAt(from.x, from.y);
+                return f ? game.haulTargets(sel, f) : game.haulables(sel).map(({x, y}) => ({x, y}));
+            },
+            click:(sel, c, {from}) => {
+                const f = from && game.fixtureAt(from.x, from.y);
+                if (f && game.haulTargets(sel, f).some(q => sameCell(q, c))) return game.playerHaul(sel, f, c.x, c.y);
+                if (game.haulables(sel).some(q => sameCell(q, c))) V.mode = {id:'haul', from:{x:c.x, y:c.y}};
+                return false;
+            }
+        },
+        
         // Shovel: from a cell (from, once it's chosen: see dig, above), then onto another (see
         // Digging.js)
         shovel:{

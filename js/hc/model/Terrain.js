@@ -458,8 +458,8 @@
             piece going from where posOf(id) has it ([x, y]: where it is, if not given; the
             enemies' planning gives where it would be): [{id, rise, difficulty}] (see
             climbDifficulty), each piece's whose step is a climb for it (see isClimb; in a
-            liquid, see Swimming.climbRiseOf); not down a slide (see Slides.slidesDown), and up
-            one, or out of it, harder by how slick it is. */
+            liquid, see Swimming.climbRiseOf); not down a slide (see Slides.slidesDown); up one, or
+            out of it, however low it is, and harder by how slick it is (see Slides.climbsSlide). */
         climbsOf: function(moves, posOf = id => {
             const q = this.pieces.get(id);
             return [q.x, q.y];
@@ -467,7 +467,7 @@
             const out = [];
             for (const [id, x, y] of moves) {
                 const p = this.pieces.get(id), from = posOf(id), rise = this.climbRiseOf(...from, x, y, this.heightOf(p));
-                if (!this.isClimb(rise, p) || rise < 0 && this.slidesDown(...from, x, y)) continue;
+                if (!this.climbsSlide(p, ...from, x, y) && (!this.isClimb(rise, p) || rise < 0 && this.slidesDown(...from, x, y))) continue;
                 const slick = rise < 0 ? 0 : Math.max(...[from, [x, y]].map(c => this.slideAt(...c) ? this.slideSlick(...c, p) : 0));
                 out.push({id, rise, difficulty:this.climbDifficulty(rise) + slick});
             }

@@ -216,6 +216,20 @@
                     enabled:() => can('dig')() || can('shovel')(),
                     run:choose('dig')
                 },{
+                    // (Only with something loose next to it: Maynard, 12-31, see Hauling.js. With
+                    // only the one, it's chosen already)
+                    id:'haul', key:'p',
+                    label:() => i18n('btn-haul'),
+                    tip:() => i18n('tip-haul'),
+                    shown:() => !!sel() && game.haulables(sel()).length > 0,
+                    enabled:can('haul'),
+                    run:() => {
+                        cancelModes();
+                        const all = game.haulables(sel());
+                        V.mode = {id:'haul', ...all.length === 1 ? {from:{x:all[0].x, y:all[0].y}} : {}};
+                        draw();
+                    }
+                },{
                     // (Maynard, 12-31: see Secrets.js)
                     id:'search', key:'F',
                     label:() => i18n('btn-search'),

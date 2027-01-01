@@ -67,7 +67,9 @@
             // (Praying doesn't either: it always could, Maynard, 12-20, see Prayer.js)
             pray:{can:'canPray', keepsTurn:false},
             // (Nor searching, as it always can: see Secrets.js)
-            search:{can:'canSearch', keepsTurn:false}
+            search:{can:'canSearch', keepsTurn:false},
+            // (Nor pushing or pulling something: see Hauling.js)
+            haul:{can:'canHaul', keepsTurn:false}
         },
         KEEPS_TURN = Object.keys(PIECE_ACTIONS).filter(id => PIECE_ACTIONS[id].keepsTurn);
     
@@ -78,7 +80,7 @@
         include:[
             pkg.Terrain, pkg.Light, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
-            pkg.Fixtures, pkg.Bound, pkg.Secrets, pkg.Slides, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.CaveLights, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Bound, pkg.Secrets, pkg.Slides, pkg.Hauling, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.CaveLights, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Wander, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,
@@ -518,6 +520,8 @@
                     this.applyMoves(piece, m.moves);
                     this.stepped(m.moves, prone);
                 }
+                // (Up a slide, it holds on there, or lets go: see Slides.js)
+                if (climb?.rise > 0 && this.pieces.has(climb.id)) this.holdOn(climber, check.success);
                 for (const c of climbs) {
                     const q = this.pieces.get(c.id);
                     if (q && !this.traitHas(q, 'unwinded')) this.addEffect(q, EFFECT_EXHAUSTED, this.climbExhaustion(c.rise));
