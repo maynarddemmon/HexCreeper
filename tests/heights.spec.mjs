@@ -497,9 +497,9 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             varied:new Set(tops).size > 8, climbs
         });
     })));
-    expect(r.names).toEqual(['altar', 'basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'downstairs',
-        'ice_bridge']);
-    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(r.names).toEqual(['altar', 'basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'chasm_way',
+        'downstairs', 'ice_bridge']);
+    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
     expect(r.faces.length).toBe(10);
     expect(r.faces.every(top => top === 0)).toBe(true);
     expect(r.varied).toBe(true);
