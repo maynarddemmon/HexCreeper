@@ -32,6 +32,7 @@
 | `distance(map, name)` | How many hexes your character is from it (the nearest cell of it), as the crow flies, seen or not: `distance('town', 'cave_mouth') <= 5`. In a conversation, the one talking. Infinity if there's nothing by that name, or its map isn't in play |
 | `offered(map, place, liquid)` | mL of a liquid poured on the fixture at a place |
 | `sanctified(map, place)` | Whether the altar at a place is |
+| `found(map, place)` | Whether what's hidden at a place has been found, or nothing's hidden there (see [Secrets](secrets.md)). False if there's no such place, or its map isn't in play |
 | `knows(lore)` | Whether that lore's been learned |
 | `lost(person)` | Whether that person joined you, and is no more (one for hire who died yours) |
 | `destroyed(map, place)` | Whether the fixture at a place has been: there's none now, or only what one leaves (a broken door, a stump). False if there's no such place, or its map isn't in play. On a map laid out by hand a place is named in its legend: the town's `"K":{"place":"cave_fissure", …}`, the creeper fissure below the cave mouth |

@@ -23,6 +23,7 @@
         /*  What follows the quests' state does, and what hums is heard (see above). */
         settleBound: function() {
             if (this.over) return;
+            this.settleSecrets(); // (those you've been told of: see Secrets.js)
             let scope = null;
             for (const m of this.maps.values()) {
                 for (const f of this.fixturesToTick(m).bound) {

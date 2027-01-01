@@ -181,22 +181,23 @@
         },
         
         /*  How far it is to targets for squad, by its own risks and jumps, through what
-            breakers can break (see Terrain.distanceField). With fields (what this gave other
+            breakers can break, or what's hidden that squad knows of (see Secrets.js, Terrain.distanceField). With fields (what this gave other
             squads for the same targets and breakers, this turn), one of those, if that squad
             jumped as high and what's risky on the way (few cells are) costs this one about as
             much: working one out is slow. */
         fieldTo: function(targets, squad, breakers, fields = []) {
             const g = this.game, cost = this.hazardCost(squad), jump = this.jumpOf(squad),
+                root = squad.find(p => !g.parent(p)) ?? squad[0], known = root ? g.knownToSquad(root) : null, knows = known ? [...known].join() : '',
                 alike = ({x, y, v}) => cost(x, y) === v || Math.abs(cost(x, y) - v) <= ALIKE;
-            let same = fields.find(f => ['high', 'far', 'over'].every(k => f.jump[k] === jump[k]) && f.risky.every(alike));
+            let same = fields.find(f => f.knows === knows && ['high', 'far', 'over'].every(k => f.jump[k] === jump[k]) && f.risky.every(alike));
             if (!same) {
                 const risky = new Map(),
                     field = g.distanceField(targets, FAR, true, breakers, (x, y) => {
                         const v = cost(x, y);
                         if (!g.isHarmless(x, y)) risky.set(g.key(x, y), {x, y, v});
                         return v;
-                    }, jump);
-                fields.push(same = {jump, risky:[...risky.values()], field});
+                    }, jump, null, known);
+                fields.push(same = {jump, knows, risky:[...risky.values()], field});
             }
             return same.field;
         },
@@ -320,7 +321,9 @@
                         return n + most;
                     }, 0);
                 for (const root of roots) {
-                    const squad = this.game.group(root), field = this.fieldTo(players, squad, enemies, fields);
+                    const squad = this.game.group(root);
+                    this.game.squadLooks(root, squad); // (at what's hidden in the way: see Secrets.js)
+                    const field = this.fieldTo(players, squad, enemies, fields);
                     fieldBy.set(root, field);
                     nearness.set(root, nearest(squad, field));
                 }

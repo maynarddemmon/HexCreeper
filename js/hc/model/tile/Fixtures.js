@@ -260,6 +260,8 @@
             One that goes off (a discharge with a fuse) does, broken. */
         hurtFixture: function(f, dmg, attacker = null, attack = null) {
             let broken = false;
+            // (What it hides, if it isn't what it looks like, is found: see Secrets.js)
+            if (this.strikeSecret(f.x, f.y, attacker)) return false;
             if (dmg > 0) this.rememberFixture(f.x, f.y);
             if (dmg > 0) {
                 // (What it had left, as spores, if it has them: see Gases.js)
@@ -301,6 +303,7 @@
             decay's) in its place, revealed if f was. What was in it falls on the ground
             there. */
         removeFixture: function(f, into = this.fixtureType(f).destroyInto, leaves = this.fixtureType(f).leaves) {
+            if (this.strikeSecret(f.x, f.y)) return; // (burnt, say: see Secrets.js)
             const kind = this.fixtureType(f),
                 k = this.key(f.x, f.y),
                 // (Whether what's on a ramp was in sight before it went: its fall's told even
@@ -676,6 +679,9 @@
             }
             for (const type of [FIXTURE_HARM, FIXTURE_HEAL]) {
                 for (const g of pieces) {
+                    // (A trap hidden in the floor goes off all the same: see Secrets.js)
+                    const s = g.owner === 'player' ? this.secretAt(g.x, g.y) : null;
+                    if (s?.fixture?.type === type) this.findSecret(s);
                     const f = g.owner === 'player' && this.pieces.has(g.id) ? this.gameMap.fixtures.get(this.key(g.x, g.y)) : null;
                     if (f?.type === type && !this.over) this.useFixture(f);
                 }
@@ -771,7 +777,7 @@
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [], hiding = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -783,9 +789,10 @@
                     if (kind.keeper) keepers.push(f);
                     if (kind.spring || kind.drain) works.push(f);
                     if (f.follows || f.hums) bound.push(f); // (see Bound.js)
+                    if (kind.reveal.mode === 'hidden') hiding.push(f); // (see Secrets.js)
                     if (kind.immunities && f.hp != null) frail.push(f); // (see Gases.gasFixtures)
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound, hiding};
             }
             return m._toTick;
         },

@@ -279,6 +279,14 @@
 			"abilityExpr":"cha",
 			"useUntrained":true
 		},
+		// (Maynard, 12-31: see js/hc/model/Secrets.js and Stealth.js)
+		"perception":{
+			"name":"Perception",
+			"description":"Noticing what's hidden: doors in walls, traps, and those lying in wait. Always on, better the nearer you are and the lighter it is; Search looks harder, round you.",
+			"group":"other",
+			"abilityExpr":"wis",
+			"useUntrained":true
+		},
 		"luck":{
 			"name":"Luck",
 			"description":"Things going your way. What you learn with no skill of yours to favor goes here.",

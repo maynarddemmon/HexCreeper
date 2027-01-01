@@ -5,7 +5,7 @@ import {startGame, clearBoard, button, cellOnPage, menuItem, openMenu, T} from '
 // piece standing has it). (Attach and Detach only with more than one piece: Maynard, 12-25; Dig is Shovel too, with a shovel.)
 const IDS = [
     ['sheet', 'H'], ['skills', '⇧K'], ['traits', '⇧T'], ['inventory', 'I'], ['quests', '⇧Q'], ['goto', 'G'], ['explore', 'O'], ['swap', 'V'], ['jump', 'J'],
-    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
+    ['attack', 'F'], ['throw', 'T'], ['use', 'U'], ['dig', '⇧D'], ['search', '⇧F'], ['pray', '⇧P'], ['rally', 'R'], ['rest', '⇧R'],
     ['sleep', '⇧S'], ['prone', '⇧L'], ['attach', 'L'], ['detach', 'B']
 ], ITEMS = IDS.map(([id, key]) => T(id === 'prone' ? 'btn-lay-down' : 'btn-' + id) + ` (${key})`);
 
@@ -39,12 +39,12 @@ test('clicking the selected piece again opens its menu beside it, with what it c
     // It always has a character sheet (first), its skills (Maynard, 12-18) and an inventory, and can always go to a cell or explore. a
     // can swap with the core and jump; there's nothing to use (Attack and Throw are there
     // anyway: with nothing to throw, it says so); its fists can't dig granite, and it has no
-    // shovel; it can pray (Maynard, 12-20); it isn't hurt, so
+    // shovel; it can search (Maynard, 12-31) and pray (Maynard, 12-20); it isn't hurt, so
     // it can't rally, but can rest and sleep (a turn has gone by: its fatigue's under its
     // upper), and lie down; it has a leader, so it can't attach, but can detach (Maynard, 12-25: back in
     // the menu with more than one piece).
     expect(disabled).toEqual([
-        false, false, false, false, false, false, false, false, false, false, false, true, true, false, true, false, false, false, true, false
+        false, false, false, false, false, false, false, false, false, false, false, true, true, false, false, true, false, false, false, true, false
     ]);
     // Beside the piece.
     const [px, py] = await cellOnPage(page, 1, 0),

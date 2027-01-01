@@ -43,6 +43,20 @@
 		"perceptionRadius":"1 + Math.floor(4 * (wis / 3))",
 		"noticeChance":"100 * Math.pow(1 - (distance - 1) / range, Math.min(1.5, 0.12 * Math.max(0, stealth))) - stealth",
 		"stealthXp":"chance / 20",
+		// An enemy that's lurking is spotted by noticeChance too, a roll a turn, with this for
+		// its Stealth (Maynard, 12-31): what yours has in Perception (its value) counts against
+		// it. 5 is what one with wisdom 10 has untrained. Spotting one earns Perception spotXp, of
+		// the chance it had.
+		"hiddenFrom":"stealth + 5 - perception",
+		"spotXp":"(100 - chance) / 50",
+		// Finding what's hidden, a door in a wall, say, or a trap (Maynard, 12-31: see
+		// js/hc/model/Secrets.js): the chance (in %), of a piece's Perception (its value), how
+		// hard it is to find (20, if it doesn't say), how far off (hexes, at least 1), how light it
+		// is there (0 to 1, to its eyes), and whether it's searching (1) or passing by (0).
+		// Searching is worth 15, about twice the chance. In broad day, wisdom 10 untrained (5):
+		// 25% next to it, 13% 5 hexes off, 5% 10 off, 50% searching; with 20: 50, 30, 13 and 74%.
+		// 10 less in pitch black.
+		"searchChance":"100 * logistic(perception - difficulty - 3 * (distance - 1) - 10 * (1 - light) + 15 * searching, 0.07)",
 		// How hard an enemy's pocket is to pick (a Stealth check, with a trait for it), of its
 		// level and stats
 		"pickPocketDifficulty":"2 + level + wis / 2",
@@ -160,7 +174,7 @@
 		// skill not here). An untrained skill's level is this, not 0, plus what it's earned.
 		"untrainedPenalties":{
 			"short_blades":-3, "long_blades":-3, "axes":-3, "clubs":-2, "staves":-3, "polearms":-3, "unarmed":-3,
-			"stealth":-10, "bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
+			"stealth":-10, "perception":-5, "bows":-5, "slings":-5, "throwing":-2, "dodge":-1, "shields":-3,
 			// (For lighting a fire, all it does untrained: Maynard, 12-23)
 			"camping":-20,
 			// (Anyone can cook a little)

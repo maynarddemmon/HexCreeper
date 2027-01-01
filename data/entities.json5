@@ -1362,7 +1362,7 @@
 				"int":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["harvesting","leatherworking"],
+			"trained":["harvesting","leatherworking","perception"],
 			"favored":["bows","butchering"],
 			"items":[
 				"breeches","leather_boots","short_bow","leatherworker_kit",
@@ -1382,7 +1382,7 @@
 				"wis":[0, -1, 0],
 				"wil":[0, -1, 0]
 			},
-			"trained":["short_blades","throwing"],
+			"trained":["short_blades","throwing","perception"],
 			"favored":["lockpicking","stealth"],
 			"items":[
 				"breeches","leather_gloves",
@@ -1562,7 +1562,7 @@
 				"str":[0, -1, 0],
 				"cha":[0, -1, 0]
 			},
-			"trained":["harvesting","fletching"],
+			"trained":["harvesting","fletching","perception"],
 			"favored":["bows","stealth"],
 			"items":[
 				"breeches","leather_boots",

@@ -104,6 +104,8 @@
                     lit = (game.fusesLit ?? 0) !== nav.fusesLit,
                     // (Food on a fire is done: Maynard, 12-23, see Cooking.js)
                     cooked = (game.foodReady ?? 0) !== nav.foodReady,
+                    // (Something hidden found, or all but: Maynard, 12-31, see Secrets.js)
+                    hidden = (game.secretsFound ?? 0) !== nav.secretsFound,
                     // (The wind rising, where it would put one over a ledge, say: see Gusts.js)
                     windy = [nav.id, ...nav.ids].some(id => game.pieces.has(id) && game.windThreatens(game.pieces.get(id)));
                 nav.enemies = enemies;
@@ -111,8 +113,9 @@
                 nav.heat = new Map(game.heatTaken);
                 nav.fusesLit = game.fusesLit ?? 0;
                 nav.foodReady = game.foodReady ?? 0;
+                nav.secretsFound = game.secretsFound ?? 0;
                 return game.over ? 'nav-over' : hurt ? 'nav-hurt' : lit ? 'nav-lit' : cooked ? 'nav-cooked' : windy ? 'nav-wind' :
-                    seen ? 'nav-enemy' : '';
+                    seen ? 'nav-enemy' : hidden ? 'nav-hidden' : '';
             },
             
             /*  The way on for piece p, going where nav says: a route, null if there's none
@@ -319,7 +322,7 @@
                     // (ids: those that come along with it, all that's linked below it)
                     nav = {
                         kind, target, held:0, wary:0, id:p.id, enemies:enemiesInSight(), hp:playerHp(), heat:new Map(game.heatTaken),
-                        fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0,
+                        fusesLit:game.fusesLit ?? 0, foodReady:game.foodReady ?? 0, secretsFound:game.secretsFound ?? 0,
                         timer:null, ids:game.group(p).filter(q => q !== p).map(q => q.id)
                     };
                     navStep();

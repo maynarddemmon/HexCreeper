@@ -710,7 +710,8 @@
         a signpost's own (Maynard, 12-24: see Signs.js); with "contents" (as a kind's) what it
         holds, in place of its kind's, and with "locked", whether it is; with "follows",
         {state name:condition}, what of its state the quests' state decides, and "hums", what it
-        hums to who's next to it (Maynard, 12-30: see Bound.js). One that
+        hums to who's next to it (Maynard, 12-30: see Bound.js); with "secret", what it's hidden
+        as till it's found (Maynard, 12-31: see Secrets.js). One that
         doesn't make sense (a kind that isn't known) is left out, with a warning (where
         says whose). */
     pkg.parsePlacedFixtures = (list, where) => {
@@ -733,6 +734,7 @@
             const kind = pkg.isObj(f) && typeof f.fixture === 'string' ? pkg.fixtures.get(f.fixture) : null,
                 ok = !!kind && pkg.isObj(f.at) && isText(f.at.place ?? f.at.bridge) && !(f.at.place && f.at.bridge) &&
                     (f.follows === undefined || follows(kind, f.follows)) && (f.hums === undefined || isText(f.hums)) &&
+                    (f.secret === undefined || !!pkg.secrets.parse(f.secret, why => console.warn(where, 'a fixture\'s secret', why))) &&
                     (f.buffer === undefined || (typeof f.buffer === 'string' && !!f.buffer)) &&
                     (f.rate === undefined || (Number.isFinite(f.rate) && f.rate >= 0)) &&
                     // (An altar's god, what it opens onto, and whether it starts sanctified:
@@ -762,7 +764,8 @@
             return {
                 fixture:f.fixture, ...f.at.bridge ? {bridge:f.at.bridge} : {place:f.at.place}, ...Object.keys(own).length ? {own} : {},
                 ...f.contents === undefined ? {} : {contents:parseItemList(f.contents)},
-                ...f.locked === undefined ? {} : {locked:f.locked}
+                ...f.locked === undefined ? {} : {locked:f.locked},
+                ...f.secret === undefined ? {} : {secret:{...f.secret}}
             };
         });
     };

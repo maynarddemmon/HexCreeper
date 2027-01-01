@@ -95,6 +95,10 @@
                 case 'quest': text = i18n('log-quest', e.what); break;
                 case 'quest-left': case 'heard': text = e.text; break;
                 case 'hums': text = i18n('log-hums', lowerFirst(e.what), e.text); break; // (see Bound.js)
+                // (Something that wasn't what it looked like: see Secrets.js)
+                case 'secret': text = a ? i18n('log-secret', a, lowerFirst(e.what)) : i18n('log-secret-nobody', lowerFirst(e.what)); break;
+                case 'feels-off': text = i18n('log-feels-off', a); break;
+                case 'search': text = i18n('log-search', a); break;
                 case 'lore': text = i18n('log-lore', e.what); break;
                 // (What changes hands, from or to somebody or nobody in particular: see
                 // Quests.js; and skills tried in conversation, see Talks.js)

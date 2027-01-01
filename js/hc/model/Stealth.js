@@ -35,14 +35,15 @@
     does, coming for you once it notices you. Once a turn, after the enemies', each has a
     roll to be spotted, by whichever of your pieces has the best chance (see spotChance: the
     noticeChance rule's too, of how far your piece sees, by its wisdom, and the enemy's
-    Stealth, with what its trait adds). It shows itself too as it attacks (its first blow
+    Stealth, with what its trait adds, against your piece's Perception: the hiddenFrom
+    rule's), which earns that the spotXp rule's XP. It shows itself too as it attacks (its first blow
     gets what its traits have for one unawares: see Combat.sneakExtra), if it's hurt, and if
     a piece of yours walks into it (see bumpInto). Once seen, it's seen for good. */
 (pkg => {
     'use strict';
     
     const {I18N:{get:i18n}} = myt,
-        {SKILL_STEALTH, ITEM_GOLD, XP_UNIT, clamp, rollD100} = pkg,
+        {SKILL_STEALTH, SKILL_PERCEPTION, ITEM_GOLD, XP_UNIT, clamp, rollD100} = pkg,
         HOWS = ['post', 'roam', 'settle', 'leash'];
     
     pkg.Stealth = new JS.Module('Stealth', {
@@ -91,7 +92,8 @@
             if (this.isAsleep(p)) return 0;
             const {look, range} = this._looksFor(p, e), distance = this.cellDist(p, e);
             if (distance > range) return 0;
-            const stealth = this.stealthOf(e),
+            // (By how perceptive it is, too: Maynard, 12-31)
+            const stealth = this.rule('hiddenFrom', {stealth:this.stealthOf(e), perception:this.skillValue(p, SKILL_PERCEPTION)}),
                 chance = Math.floor(this.rule('noticeChance', {distance, range, stealth, level:p.level})) || 0;
             return chance > 0 && this.canSee(p, e, this.wayTo(p, e), look) ? clamp(chance, 0, 100) : 0;
         },
@@ -107,7 +109,10 @@
                     const chance = this.spotChance(p, e);
                     if (chance > best) [best, by] = [chance, p];
                 }
-                if (by && rollD100(this.rngFor('spot', e.id, this.turn)) <= best) this.spot(e, by);
+                if (by && rollD100(this.rngFor('spot', e.id, this.turn)) <= best) {
+                    this.spot(e, by);
+                    this.earnXp(by, SKILL_PERCEPTION, Math.max(0, Math.round(XP_UNIT * this.rule('spotXp', {chance:best}))) || 0);
+                }
             }
         },
         

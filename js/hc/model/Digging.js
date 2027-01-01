@@ -146,6 +146,7 @@
             bottom; it knocks off its debris onto the cell (see Terrain.dropDebris). Returns
             how many steps it went down. */
         damageFloor: function(x, y, attacker, crit = false) {
+            if (this.strikeSecret(x, y, attacker)) return 0; // (what's hidden under it: see Secrets.js)
             const solid = this.floorSolidAt(x, y),
                 dmg = solid ? this.hitDamage(attacker, null, crit,
                     this.guardOf(solid.dr, attacker, null, this._floorAgainst(x, y))).total : 0;

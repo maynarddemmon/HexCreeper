@@ -73,6 +73,8 @@
                                             cell of it): distance('town', 'cave_mouth') <= 5
         offered(map, place, liquid)         mL of it poured on the fixture at a place
         sanctified(map, place)              whether the altar there is
+        found(map, place)                   whether what's hidden at a place has been found (see
+                                            Secrets.js), or nothing's hidden there
         knows(lore)                         whether that lore's been learned
         lost(person)                        whether that person joined you, and is no more
         destroyed(map, place)               whether the fixture there has been: there's none, or
@@ -142,6 +144,11 @@
             destroyed:(g, _p, map, place) => {
                 const f = fixtureAt(g, map, place);
                 return !!g.maps.get(map)?.placeOf(place) && (!f || pkg.fixtures.list().some(kind => kind.destroyInto === f.subtype));
+            },
+            // (Nor then)
+            found:(g, _p, map, place) => {
+                const c = g.maps.get(map)?.placeOf(place);
+                return !!c && !g.secretAt(c.x, c.y);
             },
             knows:(g, _p, id) => Object.hasOwn(g.lore, id),
             // (One for hire who was yours as they died: see Recruits.js)
@@ -274,10 +281,11 @@
             return b?.cells?.length ? b.cells : t && t.x !== null ? [t] : [m?.placeOf(name)].filter(Boolean);
         },
         
-        // The fixture at a place (see GameMap.placeOf) of a map in play, if any.
+        // The fixture at a place (see GameMap.placeOf) of a map in play, if any: one hidden
+        // there, if one is (see Secrets.js).
         fixtureAt = (g, map, place) => {
-            const m = g.maps.get(map), c = m?.placeOf(place);
-            return c ? m.fixtures.get(g.key(c.x, c.y)) ?? null : null;
+            const m = g.maps.get(map), c = m?.placeOf(place), s = c && g.secretAt(c.x, c.y);
+            return s ? s.fixture : c ? m.fixtures.get(g.key(c.x, c.y)) ?? null : null;
         },
         
         // A node's state before it's reached (see Game.questNodes).

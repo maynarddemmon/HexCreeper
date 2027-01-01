@@ -12,6 +12,11 @@
 	"perceptionRadius":"30",
 	"noticeChance":"100",
 	"stealthXp":"0",
+	// (Perception, which is newer than most of them: nothing for it, and nothing hidden found by
+	// looking; secrets.spec has its own)
+	"hiddenFrom":"stealth",
+	"spotXp":"0",
+	"searchChance":"0",
 	"pickPocketDifficulty":"8",
 	"rankBase":1,
 	"creationPoints":2,

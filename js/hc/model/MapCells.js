@@ -122,6 +122,10 @@
         /*  Locks fixture f (one with a lock), or unlocks it (see Fixtures.lockFixture). */
         lockFixture(f, locked, rng) {this.game.lockFixture(f, locked, rng);}
         
+        /*  Hides what's on its cell (x, y), its terrain and its fixture, as spec says (see
+            Secrets.hideCell). */
+        hide(x, y, spec, rng) {this.game.hideCell(...this.at(x, y), spec, rng);}
+        
         // ---- What's on the ground (see Items.js) ----
         /*  Whether there's anything on the ground on its cell (x, y). */
         hasGround(x, y) {return !!this.game.groundAt(...this.at(x, y))?.inventory.items.length;}

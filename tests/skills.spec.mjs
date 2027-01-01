@@ -36,7 +36,7 @@ test('the data: every skill in a group, every item that\'s held, thrown or armor
     expect(r).toEqual({groups:[], items:[], none:['crampons', 'moonstone_shard', 'ring_of_fire', 'ring_of_ice', 'necklace_of_acid_resistance'], backgrounds:[], luck:true, code:expect.arrayContaining(['luck', 'dodge', 'tinkering'])});
     expect(r.code.filter(id => !readData('skills.json5').skills[id])).toEqual([]);
     expect(problems.warnings).toEqual([]);
-    expect(Object.keys(readData('skills.json5').skills)).toHaveLength(33);
+    expect(Object.keys(readData('skills.json5').skills)).toHaveLength(34);
 });
 
 test('a skill the code uses that the data hasn\'t is warned of', async ({page}) => {
@@ -370,7 +370,7 @@ test.describe('on a cleared board', () => {
                 'leatherworking', 'lockpicking', 'tinkering', 'weaponsmithing'],
             last = list => [...list.slice(-unusable.length)].sort();
         const ids = await page.locator('[data-skill]').evaluateAll(rows => rows.map(r => r.dataset.skill));
-        expect(ids.length).toBe(31);
+        expect(ids.length).toBe(32);
         expect(ids).not.toContain('bite');
         expect(last(ids)).toEqual(unusable);
         expect(await texts('lockpicking', ['level', 'value'])).toEqual(Array(2).fill(T('sheet-skill-none')));

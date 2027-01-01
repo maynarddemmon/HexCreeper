@@ -18,6 +18,7 @@ Each topic is a file in `design/`:
 - [Stats and combat](design/combat.md)
 - [Traits, and buying them](design/traits.md)
 - [Stealth: who's noticed whom](design/stealth.md)
+- [Secrets](design/secrets.md): doors, ways through and chests that aren't what they look like till they're found.
 - [Skills](design/skills.md)
 - [Action points](design/action-points.md)
 - [Status effects](design/status-effects.md)

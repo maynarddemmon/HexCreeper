@@ -190,6 +190,8 @@
                 currents:this.currentsToObj(m),
                 // (The clouds in the air: see Gases.js)
                 gases:this.gasesToObj(m),
+                // (What's hidden on its cells: see Secrets.js)
+                secrets:[...this.world.of(this.world.secrets, m)].map(s => structuredClone(s)),
                 // (What's in its buffers now: see Flow.js, Running water)
                 buffers:Object.fromEntries([...m.buffers].map(([name, b]) => [name, {...b}])),
                 corePath:m.corePath.map(c => [...c]),
@@ -294,6 +296,10 @@
             for (const k of unpackKeys(o.settling)) world.settling.add(k);
             this.quietFromObj(o.quiet, m, world);
             this.rememberedFromObj(o, m, world);
+            // (What's hidden: see Secrets.js; none in a save from before it, Maynard, 12-31)
+            for (const s of isArr(o.secrets) ? o.secrets : []) {
+                if (pkg.secrets.isSecret(s) && m.has(s.x, s.y)) world.secrets.set(this.key(s.x, s.y), structuredClone(s));
+            }
             // (What your pieces last saw on the ground out of sight: see Items.seenGroundAt;
             // none from a save from before it)
             for (const g of isArr(o.rememberedGround) ? o.rememberedGround : []) {

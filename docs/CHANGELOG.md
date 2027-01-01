@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **Perception, and Search** (Maynard, 12-31; see [Secrets](design/secrets.md)): a new skill, of wisdom, that finds what's hidden. Passing by, your party has one roll for each hidden thing, kept, and finds it once one of them is near enough, perceptive enough or has light enough; just short of it, they feel that something's off. **Search** (Shift+F), for an action, looks harder at a piece's own hex and those round it. It finds traps too, which nothing did but stepping on them, and helps spot the kobolds and creepers that hide. The hunter, the thief and the forest warden are trained in it. Enemies don't know what's hidden either, till a squad that's after you finds it for itself.
+- **Secrets** (Maynard, 12-31: "A wall is revealed to be a door…"; see [Secrets](design/secrets.md)): a cell can be hidden as something it isn't, a wall, a rock or bare floor, till it's found: by being told of it (a condition of the quests'), or by what hides it being struck, dug into or burnt. `"secret"` in a layout's legend, or on a fixture a map's file puts at a place; `found(map, place)` for a quest or a conversation to ask. Nothing in the game's maps is secret yet.
 - What's harvested to no avail grows back sooner (Maynard, 12-31): in 50 to 100 turns, for mushrooms, crawler stalks and wormwood (a fixture kind's `harvest`'s `regrowOnFail`).
 - The apothecary sells no wormwood till you've brought her the 6 sprigs she asks for (Maynard, 12-31): a shop can stock things by how the quests stand (`later`).
 - In a conversation, what you can say stays put at the bottom while what's been said scrolls; and each day has a rule across from it (Maynard, 12-31).

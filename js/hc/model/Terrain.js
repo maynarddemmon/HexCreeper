@@ -637,6 +637,8 @@
             (Solids.js), if there is one; what's spilled round it can run there (see
             Flow.settleAround). */
         damageWall: function(wall, attacker, attack = null, crit = false) {
+            // (What it hides, if it isn't what it looks like, is found: see Secrets.js)
+            if (this.strikeSecret(wall.x, wall.y, attacker)) return false;
             const solid = this.solidOf(wall),
                 dmg = this.hitDamage(attacker, attack, crit, this.guardOf(solid?.dr ?? Infinity, attacker, attack,
                     {solid:true, material:solid?.material})).total;
@@ -658,6 +660,7 @@
         /*  Wall (its terrain record) is broken: open ground of its solid (its map's plain
             ground, if it was ore: see Veins.js) in its place, as damageWall says. */
         openWall: function({x, y, solid}) {
+            if (this.strikeSecret(x, y)) return; // (see Secrets.js)
             const top = (this.inMountain({x, y, solid}) ? this.footOf(x, y) : (this.mapAt(x, y) ?? this.gameMap).reliefAt(x, y)) || null;
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y,
                 {solid:this.oreOf({solid}) ? null : solid, top, mix:pkg.surfaceMix(pkg.solids.get(solid)?.leaves)}));
@@ -723,10 +726,11 @@
         meanDamageThrough: function(p, dr) {return this.meanThrough(p, null, this.guardOf(dr, p));},
         
         /*  Whether enemy piece p, next to (x, y), could break the barrier there (do it any
-            damage). */
+            damage), or knows of a secret there it can go through (see Secrets.js). */
         canBreakBarrier: function(p, x, y) {
-            const b = this.barrierAt(x, y);
-            return !!b && p.owner !== 'player' && this.adjacent(p, {x, y}) && this.meanDamageThrough(p, b.dr) > 0;
+            const known = this.secretKnownTo(p, x, y), b = known ? null : this.barrierAt(x, y);
+            return (!!known || !!b) && p.owner !== 'player' && this.adjacent(p, {x, y}) &&
+                (!!known || this.meanDamageThrough(p, b.dr) > 0);
         },
         
         /*  Enemy piece p strikes the barrier at (x, y), for an action, if it can (see
@@ -734,8 +738,10 @@
         enemyBreak: function(p, x, y) {
             const done = this.canAfford(p) && this.canBreakBarrier(p, x, y);
             if (done) {
-                const b = this.barrierAt(x, y);
-                if (b.solid) {
+                const known = this.secretKnownTo(p, x, y), b = this.barrierAt(x, y);
+                if (known) {
+                    this.findSecret(known, p);
+                } else if (b.solid) {
                     this.damageWall(b.target, p);
                 } else {
                     this.damageFixture(b.target, p);
@@ -767,9 +773,11 @@
         // (see GameMap: safe) are kept out of it, a source there and all: enemies don't go
         // in, or after what's there. With to ({cells ([{x, y}]), over}), only till it's known how
         // far each of those is, and over more (what's further is left out): all that's needed
-        // for pieces there to go by it. Worked out in tenths, so it can go by whole numbers,
+        // for pieces there to go by it. known, the cells (a Set of their keys) whose secrets they
+        // know of (see Secrets.js), or null: they can go through those, an action dearer, as
+        // through a door. Worked out in tenths, so it can go by whole numbers,
         // and given in actions.
-        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0, to = null) {
+        distanceField: function(sources, radius = 30, openDoors = false, breakers = [], risk = null, jumpHeight = 0, to = null, known = null) {
             const {high:jumpHigh, far:vaultFar, over:vaultOver} = typeof jumpHeight === 'number' ? {high:jumpHeight, far:0, over:1} : jumpHeight;
             const anySafe = this.world.maps.some(m => m?.safe),
                 kept = (x, y) => anySafe && !!this.world.mapAt(x, y)?.safe;
@@ -783,7 +791,11 @@
                 TENTHS = 10,
                 // The hits the best of breakers would take to break barrier b, or Infinity
                 hitsFor = new Map(), // dr -> the best of breakers' mean damage through it
+                // (Something hidden that they know the way through: see known)
+                HIDDEN = {hidden:true},
+                hides = known ? (x, y) => known.has(this.key(x, y)) : () => false,
                 hitsTo = b => {
+                    if (b === HIDDEN) return 1;
                     if (!hitsFor.has(b.dr)) {
                         hitsFor.set(b.dr, Math.max(0, ...breakers.map(p => this.meanDamageThrough(p, b.dr))));
                     }
@@ -805,8 +817,9 @@
                     let v = infos.get(nk);
                     if (v === undefined) {
                         const out = kept(x, y),
-                            top = out ? null : this.openTop(x, y),
-                            barrier = breakers.length && top === null && !out ? this.barrierAt(x, y) : null,
+                            hidden = !out && hides(x, y),
+                            top = out || hidden ? null : this.openTop(x, y),
+                            barrier = hidden ? HIDDEN : breakers.length && top === null && !out ? this.barrierAt(x, y) : null,
                             kind = out ? SOLID :
                                 top !== null ? ((risk ? risk(x, y) === Infinity : this.isHarm(x, y)) ? 0 : OPEN) :
                                 openDoors && this.stepOpens(x, y) ? OPEN :
@@ -910,7 +923,7 @@
                         const info = infoAt(x, y),
                             top = info >> 2,
                             surface = top + (this.liquidOn(x, y)?.mm ?? 0) * STEPS / 1000,
-                            barrier = (info & 3) === BARRIER ? this.barrierAt(x, y) : null,
+                            barrier = (info & 3) !== BARRIER ? null : hides(x, y) ? HIDDEN : this.barrierAt(x, y),
                             onto = TENTHS * this.moveCostAt(x, y),
                             // (What it costs over that, by risk: a jump onto it too)
                             hazard = risk && (info & 3) === OPEN ? risk(x, y) : 0,

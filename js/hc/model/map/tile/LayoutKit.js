@@ -24,6 +24,9 @@
                          given), facing this way (0 to 5, an orientable one's; at random if
                          not given)
                 signs    what its fixture's signs say, a signpost's (see Signs.js)
+                secret   what it looks like till it's found, all of the above being hidden
+                         (Maynard, 12-31: {"appearsAs", "height", "when"}, see Secrets.js):
+                         open ground only, without a stream or a bridge
                 place    a place by this name is here (where its file's bridges,
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
@@ -60,11 +63,11 @@
         HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'place', 'start',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'place', 'start',
             'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
         PLACED_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'place', 'entrance',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'place', 'entrance',
             'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
         ],
         WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
@@ -117,6 +120,13 @@
                     bad('signs', 'needs a fixture that has signs (a signpost)');
                 } else {
                     extra.signs = pkg.signs.parse(e.signs, why => bad('signs', why));
+                }
+            }
+            if (e.secret !== undefined) {
+                if (e.wall || e.hole || e.stream || e.bridge || e.start || e.entrance) {
+                    bad('secret', 'should be on open ground (not with a wall, a hole, a stream, a bridge, the start or an entrance)');
+                } else {
+                    extra.secret = pkg.secrets.parse(e.secret, why => bad('secret', why));
                 }
             }
             if (placed) {
@@ -403,6 +413,8 @@
                     if (e.contents) cells.fillFixture(f, e.contents, rng);
                     if (e.locked !== undefined) cells.lockFixture(f, e.locked, rng);
                 }
+                // (Once it's all there; a cell made already, a bridge's say, hides nothing)
+                if (terrain && fixture && e.secret) cells.hide(x, y, e.secret, rng);
             }
         },
         

@@ -42,7 +42,8 @@
         placedFixtures  the fixtures its file puts at places (see Fixtures.js,
                         parsePlacedFixtures; placeWaiting): [{fixture, place (or bridge: in front of it), own (if
                         anything's its own: a spring's buffer and rate), contents and
-                        locked (a chest's, if given)}]
+                        locked (a chest's, if given), secret (what it's hidden as, if it is: see
+                        Secrets.js)}]
         buffers         its buffers, name -> {fluid, ml}: what its springs draw on and its
                         sinks give back to (see Flow.js: Running water; parseBuffers), from
                         its file's, as they are now (saved)
@@ -150,6 +151,8 @@
             rememberedFixtures  key -> the fixture on a cell as your pieces last saw it (a
                         copy, without what's in it; null: none), for one out of sight whose
                         fixture has changed since (Maynard, 12-20: see Fixtures.seenFixtureOn)
+            secrets     key -> what's hidden on a cell that isn't what it looks like (Maynard,
+                        12-31: see Secrets.js)
             gases       key -> {x, y, parts:{gas id:%}, fallen}: the clouds in the air over
                         cells (see Gases.js)
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
@@ -208,6 +211,7 @@
             this.remembered = new Map();
             this.rememberedGround = new Map();
             this.rememberedFixtures = new Map();
+            this.secrets = new Map();
             this.gases = new Map();
             this.probes = new Map();
             this.airs = 0; // (goes up each time what's in the air changes: see Sight.cellsInSight)
@@ -443,13 +447,22 @@
                 console.warn('Map', this.id, 'fixture', pf.fixture, 'left out: its place, (' + k + '), is taken');
                 return;
             }
-            this._openAt(c.x, c.y, game);
-            this.fixtures.delete(k);
+            // (On a cell that's hidden already, by its layout's legend, it's what's hidden there)
+            const secret = this.world.secrets.get(k);
+            if (!secret) {
+                this._openAt(c.x, c.y, game);
+                this.fixtures.delete(k);
+            }
             const f = ownFixture(game.makeFixture(c.x, c.y, pf.fixture, game.rngFor('rolls', k, 'placed')), pf.own ?? {});
             // (Its own contents and lock: a cave's hoard, Maynard, 12-24)
             if (pf.contents) game.fillFixture(f, pf.contents, game.rngFor('rolls', k, 'contents'));
             if (pf.locked !== undefined) game.lockFixture(f, pf.locked, game.rngFor('rolls', k, 'lock'));
-            this.fixtures.set(k, f);
+            if (secret) {
+                secret.fixture = f;
+            } else {
+                this.fixtures.set(k, f);
+                if (pf.secret) game.hideCell(c.x, c.y, pf.secret, game.rngFor('rolls', k, 'secret'));
+            }
         },
         
         /** @private Cell (x, y) is open ground now, if it wasn't, as high as it's made there (by

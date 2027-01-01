@@ -216,6 +216,13 @@
                     enabled:() => can('dig')() || can('shovel')(),
                     run:choose('dig')
                 },{
+                    // (Maynard, 12-31: see Secrets.js)
+                    id:'search', key:'F',
+                    label:() => i18n('btn-search'),
+                    tip:() => i18n('tip-search'),
+                    enabled:can('search'),
+                    run:() => done(game.playerSearch(sel()))
+                },{
                     // Pray… (Maynard, 12-20: see Prayer.js), to a god chosen from a menu
                     // beside the piece (the prayChoice mode: see CHOICES)
                     id:'pray', key:'P',

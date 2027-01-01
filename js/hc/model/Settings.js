@@ -129,6 +129,13 @@
             rexpr('perceptionRadius', STAT_VARS),
             rexpr('noticeChance', ['distance', 'range', 'stealth', VAR_LEVEL]),
             rexpr('stealthXp', ['chance']),
+            // How stealthy an enemy that's lurking is to one of yours, for noticeChance, of its
+            // Stealth and your piece's Perception; and the XP that earns for spotting one, of how
+            // likely it was (see Stealth.js: Maynard, 12-31)
+            rexpr('hiddenFrom', ['stealth', 'perception']),
+            rexpr('spotXp', ['chance']),
+            // How likely (in %) a piece is to find what's hidden (see Secrets.js: Maynard, 12-31)
+            rexpr('searchChance', ['perception', 'difficulty', 'distance', 'light', 'searching']),
             rexpr('pickPocketDifficulty', STAT_VARS),
             rnum('rankBase', 1, 10),        // the rank of a piece without two children (see Boons.js)
             // Character creation (see Characters.characterProblem): the stat points a character
