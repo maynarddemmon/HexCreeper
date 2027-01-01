@@ -213,6 +213,25 @@ test('from the Inventory too (Maynard, 12-31): Set up… on the ladder, the hexe
     expect(why).toEqual(['ladder-wall', '', 'ap', 'ladder-hold']);
 });
 
+test('from above too, its foot too far down to reach (Maynard, 1-1: it wasn\'t there): its row on its hex in the Inventory, to take it up by its top', async ({page}) => {
+    await page.setViewportSize({width:1400, height:850});
+    await page.evaluate(() => {
+        g.gameMap.rules.apPool = '10';
+        ground(0, 0, 3.6);
+        hold('ladder');
+        c.ap = g.apMax(c);
+        g.playerSetLadder(c, 1, 0);
+        hc.view.draw();
+    });
+    await page.keyboard.press('i');
+    await hexBtn(page, 1).click();
+    await expect(page.locator('.hc-rag-lrow.use')).toContainText('Ladder');
+    await expect(page.getByText(T('inv-below'))).toBeVisible();
+    await page.locator('.hc-rag-card [data-act="use"][data-name="take-ladder"]').click();
+    await expect.poll(() => page.evaluate(() => [g.world.fixtures.has(g.key(1, 0)), !!g.ladderOf(c)])).toEqual([false, true]);
+    await expect(page.locator('.hc-rag-lrow.use')).toHaveCount(0);
+});
+
 test('the data\'s: 3 m tall, for a hand, too bulky for a pack; one lies by the pool in the chasm\'s cave', async () => {
     const {items} = readData('items.json5', {real:true}), it = items.ladder, {fixtures} = readData('environs.json5', {real:true});
     expect([it.bulky, it.pole, it.equipsInto, it.ladder]).toEqual([true, undefined, ['hold'], 'ladder']);

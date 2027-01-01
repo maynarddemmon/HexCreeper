@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **A ladder below you can be taken up from the Inventory** (Maynard, 1-1), as with Use, if its top's in reach: its row wasn't shown on a hex too far down to reach into.
 - **The cave across the town's chasm is found from inside** (Maynard, 1-1): searching reaches through a level bridge, and what's hidden can be easier to find from behind it (`"behind"`).
 - **A slab on its lower tier goes down to the pool** (Maynard, 1-1) with whoever steps on it, one of the two hexes of bones, and up again once they're off it. The ladder's still the way back up. It needs a new game.
 - **Pressure plates** (Maynard, 1-1; see [Elevators](design/elevators.md)): what's on one sends its elevator, wherever that is. `"plate"` in a layout's legend.

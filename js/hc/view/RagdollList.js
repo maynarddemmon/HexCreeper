@@ -146,7 +146,9 @@
                 // (Below: its liquid can be reached, and what floats there, not what's on its
                 // bottom: see Flasks.reachesLiquid)
                 if (h.note) wide(note(src && h.note === 'inv-below' ? 'inv-below-liquid' : h.note, key), key);
-                if (h.note ? h.items.length : h.place !== false || h.items.length || lead.length) {
+                // (Nor anything there, but what's there to Use: a ladder, its foot below, its top in
+                // reach, Maynard, 1-1)
+                if (h.note ? h.items.length || lead.length : h.place !== false || h.items.length || lead.length) {
                     // (Nothing said to be there under what's to drink where nothing can be
                     // put, a font's; nor under its cell's row, Maynard, 12-20, which says
                     // whether anything's there, as a container's does)
