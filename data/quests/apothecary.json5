@@ -41,7 +41,7 @@
 		},
 		"cross_chasm":{
 			"title":"Cross the chasm for Isaura",
-			"text":"Isaura wants crawler stalks, and the best of them grow on the far side of the chasm, south-east of the town. Pinnacles of rock stand up out of it, near enough to one another to jump.",
+			"text":"Isaura wants crawler stalks, and the best of them grow on the far side of the chasm, south-east of the village. Pinnacles of rock stand up out of it, near enough to one another to jump.",
 			"exits":[{
 				"when":"distance('town', 'chasm_ledge') <= 3", "to":"gather_stalks",
 				"log":"You crossed the chasm.", "xp":10

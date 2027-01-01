@@ -1,6 +1,6 @@
 # HexCreeper
 
-A turn-based dungeon crawler on a hex grid. You make a character in a town beside the mountains, buy what you can afford, and go down into the caves under them, alone or with followers you've hired. *(Working title, until it has a theme.)*
+A turn-based dungeon crawler on a hex grid. You make a character in a village beside the mountains, buy what you can afford, and go down into the caves under them, alone or with followers you've hired. *(Working title, until it has a theme.)*
 
 **▶ Play it here: [maynarddemmon.github.io/HexCreeper](https://maynarddemmon.github.io/HexCreeper/)**
 
@@ -13,9 +13,9 @@ It runs in a desktop browser with WebGL 2. Save keeps one game in the browser; E
 - **Combat** is a roll of your weapon's skill against the target's defense, with damage by type, armor, critical hits and fumbles, flanking, high ground, reach, throwing and shooting.
 - **Enemies have to notice you**: they stay put or roam till one sees you, and Stealth lets you get closer first.
 - **Enemies come in squads** (goblins, kobolds, orcs, ogres and worse) that plan together: they flank, keep out of what would hurt them, hang back to shoot, and break up when their leader falls.
-- **The town** has shops, a fire to cook on, and a tavern with a bar and a barkeep who knows everybody for hire in town. From level 4 you can hire them for gold or talk them into coming. They follow you and fight by themselves, or do as you say.
+- **The village** has shops, a fire to cook on, and a tavern with a bar and a barkeep who knows everybody for hire in the village. From level 4 you can hire them for gold or talk them into coming. They follow you and fight by themselves, or do as you say.
 - **Leaders make those they lead better**, by their background, while they're near enough. So who leads whom matters, on both sides.
-- **The caves** are 24 maps, most of them joined so you can see and walk straight from one into the next: the Caverns, the Basalt Caverns, the Obsidian Passages and the Eolian Caves, three maps each, with the Ice, Fire, Crystal and Wind Caverns branching off them. Each has an altar to find and sanctify, which opens a quick way back to town.
+- **The caves** are 24 maps, most of them joined so you can see and walk straight from one into the next: the Caverns, the Basalt Caverns, the Obsidian Passages and the Eolian Caves, three maps each, with the Ice, Fire, Crystal and Wind Caverns branching off them. Each has an altar to find and sanctify, which opens a quick way back to the village.
 - **The world is made of stuff.** Walls break, liquids flow and mix, fire spreads, smoke hides and chokes, and wind blows you off ledges. You see only what your party can see, and the caves are dark without a lantern.
 
 **Help**, in the game's header, has the full rules and controls.

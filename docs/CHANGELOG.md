@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **The town is a village** wherever the game says it (Maynard, 1-1): the help, quests, what people say. In the data and code it's still `town`.
 - **Armor-piercing arrows** (Maynard, 1-1): an arrow's damage, but they go through 5 points of armor for an arrow's 1, for what a bow hardly scratched (a Skarumam). The general store has a few, they turn up now and then on the Caverns' second and third levels, and Fletching makes 5 of a wood scrap and 2 metal scraps. With both kinds, a bow shoots the plain ones until you switch: Shift+B, or Ammo in the piece's menu, for nothing, in attack mode too.
 - **Hunters start with a dagger**, in a scabbard (Maynard, 1-1). Enemy archers don't.
 - **The door to the undercroft is iron, and barred from the inside** (Maynard, 1-1): out of an altar down there, you can unbar it and come up into the town; from the town there's no easy way in when a game starts. In a game saved before this, it's the door it was.

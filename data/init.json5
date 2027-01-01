@@ -115,11 +115,11 @@
 		},{
 			"id":"chasm_cave",
 			"name":"The Chasm Cave",
-			"description":"A winding passage down from the far side of the town's chasm, to where the floor stops."
+			"description":"A winding passage down from the far side of the village's chasm, to where the floor stops."
 		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
-			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."
+			"description":"Cellars and tunnels under the village, and a hall of altars, each opening onto one in the caverns."
 		},{
 			"id":"ice_caverns_1",
 			"name":"Upper Ice Caverns",

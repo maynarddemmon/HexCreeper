@@ -707,7 +707,7 @@ myt.I18N.setDictionary({
 "btn-part-sure":"Part ways: sure?",
 "tip-part":"$0 leaves you for good, with everything they carry.",
 "hire-followers":"Your followers",
-"hire-here":"For hire, about the town (talk to them)",
+"hire-here":"For hire, about the village (talk to them)",
 "hire-listed":"$0: $1. Attitude $2.",
 "status-talk":"Step into them to talk.",
 "log-pray":"$0 prays to $1.",

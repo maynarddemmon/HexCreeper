@@ -1344,7 +1344,7 @@
 		"hiring_board":{
 			"type":"feature",
 			"name":"Adventurers for Hire",
-			"description":"A board in the tavern, notes pinned all over it: who's in town and looking for work. Step into it to read it.",
+			"description":"A board in the tavern, notes pinned all over it: who's in the village and looking for work. Step into it to read it.",
 			"height":1.8,
 			"shape":"square", "size":0.8,
 			"composition":"pinewood",

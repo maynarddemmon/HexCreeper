@@ -92,7 +92,7 @@
 			"says":[
 				{"text":"Then it’s as I feared, and it starts further down.", "shown":"!destroyed('town', 'cave_fissure')"},
 				{"text":"Did you, now? Then we’ll sleep the better for it, and I thank you. But there’ll be others. It starts further down.", "shown":"destroyed('town', 'cave_fissure')"},
-				"There’s a temple in the upper caverns, white marble, older than the town itself. Its altar’s been left untended for generations, and what it once kept at bay isn’t held back anymore I fear. Find it."
+				"There’s a temple in the upper caverns, white marble, older than the village itself. Its altar’s been left untended for generations, and what it once kept at bay isn’t held back anymore I fear. Find it."
 			],
 			"exits":[
 				{"say":"And when I’ve found it?", "to":"blood"},

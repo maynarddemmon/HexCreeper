@@ -21,12 +21,12 @@
 			"talk":"zem",
 			"exits":[{
 				"when":"scratch.zem_asked", "to":"find_cave",
-				"log":"Zem, an elder of the town, asked you to find the cave."
+				"log":"Zem, an elder of the village, asked you to find the cave."
 			}]
 		},
 		"find_cave":{
-			"title":"Find the cave north of town",
-			"text":"Far north of town, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
+			"title":"Find the cave north of the village",
+			"text":"Far north of the village, a cave leads down into the dark. Find your way there and deal with what is emerging from it.",
 			"exits":[{
 				"when":"distance('town', 'cave_mouth') <= 3", "to":"report_to_zem",
 				"log":"You found the cave mouth.", "xp":25

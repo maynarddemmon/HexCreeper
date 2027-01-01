@@ -28,7 +28,7 @@
 			]
 		},
 		"work":{
-			"says":"Half the town, these days. Those in here, those out by the fire, or the rest of them?",
+			"says":"Half the village, these days. Those in here, those out by the fire, or the rest of them?",
 			"exits":[
 				{"say":"Those in here.", "to":"in_here"},
 				{"say":"Those by the fire.", "to":"by_fire"},
@@ -60,7 +60,7 @@
 			]
 		},
 		"the_rest":{
-			"says":"Dagna, Fenn, Burl, Ilse, Quill, Wren and Garran, about the town. Who do you want to know about?",
+			"says":"Dagna, Fenn, Burl, Ilse, Quill, Wren and Garran, about the village. Who do you want to know about?",
 			"exits":[
 				{"say":"Tell me about Dagna.", "to":"about_dagna"},
 				{"say":"Tell me about Fenn.", "to":"about_fenn"},
