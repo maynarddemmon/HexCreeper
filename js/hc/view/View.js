@@ -146,9 +146,11 @@
             Maynard, 12-11: was 19, two round it),
             or as it was, with none. It eases to a new one over PAN_MS (see stepFocus), but
             goes straight there when the camera's put somewhere (panTo, not animated) or
-            stopped (stopPan). {z (now), from, to, t0 (when it set out), snap (to go straight
-            there next step)}. */
-        focus = {z:0, from:0, to:0, t0:0, snap:true},
+            stopped (stopPan). Ground that's gliding (see glideZ) takes it along, as it's drawn.
+            {z (now), from, to, t0 (when it set out), snap (to go straight there next step), at
+            (the cells it was worked out from last, and how far over where they are they were
+            drawn: {cells, over})}. */
+        focus = {z:0, from:0, to:0, t0:0, snap:true, at:{cells:'', over:0}},
         FOCUS_REACH = 1,
         focusTarget = () => {
             const game = V.game,
@@ -156,21 +158,28 @@
                 fog = cfg.VISION.fog;
             if (!seen) return null;
             const {x:cx, y:cy} = pkg.hex.cellAtWorld(cam.x, cam.y);
-            let sum = 0, n = 0;
+            let sum = 0, n = 0, over = 0;
             for (const {x, y} of pkg.hex.disk(cx, cy, FOCUS_REACH)) {
                 if (fog && !seen.has(pkg.cellKey(x, y))) continue;
                 const t = game.seenTerrainAt(x, y);
                 if ((game.mapAt(x, y) ?? game.gameMap).classOf(t) !== 'ground') continue;
                 sum += (t?.top ?? 0) / STEPS;
+                over += glideZ(x, y);
                 n++;
             }
-            return n ? sum / n : null;
+            return n ? {z:(sum + over) / n, over:over / n, cells:[cx, cy, n].join()} : null;
         },
         
         /*  Steps the focus (see focus) to time now, after the camera's pan (see stepPan).
             Returns true while it's still easing. */
         stepFocus = now => {
-            const f = focus, to = focusTarget();
+            const f = focus, target = focusTarget(), to = target?.z ?? null;
+            if (target && target.cells === f.at.cells && (target.over || f.at.over)) {
+                // (The ground under the view going up or down: with it, whatever it's easing from)
+                f.from += to - f.to;
+                f.to = to;
+            }
+            if (target) f.at = target;
             if (to !== null && to !== f.to) Object.assign(f, {from:f.z, to, t0:now});
             if (f.snap) Object.assign(f, {from:f.to, snap:false});
             const t = mathMin(1, mathMax(0, (now - f.t0) / pkg.cfg.PAN_MS));
@@ -214,7 +223,8 @@
             nothing away. Out of sight, as it was last seen (Maynard, 12-20: a wall broken
             there, see Terrain.seenTerrainAt). On another map, seen through a bridge, as high as it
             is from the current one (see World.liftTo). Kept till what may change it does: what's on a
-            cell, what's seen, what's remembered of it, or the fog. */
+            cell, what's seen, what's remembered of it, or the fog. And ground on its way up or
+            down, where it's got to (see glideZ). */
         heights = {cache:new Map(), world:null, map:null, version:-1, seen:-1, fog:null, kept:-1},
         heightOf = (x, y) => {
             const game = V.game,
@@ -240,7 +250,25 @@
                 z += liftOf(x);
                 h.cache.set(k, z);
             }
-            return z;
+            return z + glideZ(x, y);
+        },
+        
+        /*  How far over where it is the ground on cell (x, y) is drawn in this frame, meters: an
+            elevator's, on its way (see Animation.glideFx). Not on a cell drawn as it was last
+            seen. And the frame (now), and whether anything's gliding in it (on). */
+        glide = {now:0, on:false},
+        glideZ = (x, y) => {
+            if (!glide.on) return 0;
+            const k = pkg.cellKey(x, y);
+            return V.game.world.remembered.has(k) ? 0 : V.game.glideOf(k, glide.now);
+        },
+        /*  A frame begins at time now: what's gliding in it. Returns whether anything still is. */
+        stepGlides = now => {
+            const {glides} = V.game;
+            glide.now = now;
+            glide.on = false;
+            for (const [k, q] of glides) if (now < q.t0 + q.dur) glide.on = true; else glides.delete(k);
+            return glide.on;
         },
         
         /*  How much higher what's on x's map is drawn than it says, meters: see heightOf. */
@@ -486,6 +514,8 @@
                 focus.snap = true;
             },
             stepFocus,
+            stepGlides,
+            glideZ,
             // How high the focus is now, in meters (see focus)
             focusZ: () => focus.z,
             cameraHeight,

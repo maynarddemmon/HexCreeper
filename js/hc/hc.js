@@ -272,6 +272,7 @@
                 speed:100,
                 MOVE_MS:250,
                 SLIDE_MS:600, // (a turn's sliding: see Slides.js)
+                GLIDE_MS:700, // (a turn's way of an elevator: see Elevators.js)
                 JUMP_MS:500,
                 JUMP_GROW:0.35,
                 BUMP_MS:250,

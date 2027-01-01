@@ -13,6 +13,6 @@
   - on the platform, it sends it on to its next stop, or, while it's moving, back;
   - anywhere else, it calls it to the stop nearest as high as the lever, or, if it's there, sends it on.
   - Enemies don't pull them. They walk onto a platform as onto any ground.
-- **Seen:** two grooves round each of its hexes (`RenderGL`'s `RINGS`). Pointed at, it says what it's doing, or when it will (`status-elevator-…`). The log says as it starts and stops, in sight. It's drawn a turn's way further each turn, not gliding.
+- **Seen:** two grooves round each of its hexes (`RenderGL`'s `RINGS`). Pointed at, it says what it's doing, or when it will (`status-elevator-…`). The log says as it starts and stops, in sight. It's drawn gliding a turn's way (Maynard, 1-1; `ANIM.GLIDE_MS`, `Animation.glideFx`, `View.glideZ`), what's on it and the camera with it: gathering way from a stand, then on from wherever it's drawn as the next turn ends. The board's scene is made again each frame while it does.
 - It can't be dug. Saved with its map (`GameMap.elevators`): where it is, where it's going, and how long it's stood; its hexes, by their terrain records' `elevator`.
 - **Where there's one:** the lift by the foot of the slide to level 5, in the chasm's cave (see [Maps](maps.md)).

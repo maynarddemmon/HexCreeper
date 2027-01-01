@@ -180,6 +180,40 @@ test('the status line says what it\'s doing, the log that it starts and stops, i
     expect(await page.evaluate(() => [m.elevators.get('lift').to, g.fixtureAt(0, 1).state.thrown, c.ap])).toEqual([0, true, 100]);
 });
 
+test('it\'s drawn going there, not all at once (Maynard, 1-1), with what\'s on it and the camera over it; the next turn goes on from where it\'s drawn; not with animation off', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const V = hc.view, {ANIM} = hc.cfg, out = {}, e = lift({stops:[0, 6], speed:3, waits:[1, null]}, [[1, 0], [2, 0]]),
+            at = f => {
+                const q = g.glides.get(g.key(1, 0));
+                V.render(q.t0 + q.dur * f);
+                return [V.heightOf(1, 0), V.tokens.find(t => t.p === c).z, V.heightOf(0, 0)].map(v => Math.round(v * 1000) / 1000);
+            };
+        put(1, 0);
+        V.draw();
+        ANIM.on = false;
+        turn(2);
+        out.off = [g.glides.size, top_(1, 0)];
+        Object.assign(e, {to:0, way:-1, top:0, rested:0});
+        g.moveElevator(e, 0);
+        ANIM.on = true;
+        turn(2);
+        out.top = top_(1, 0);
+        out.goes = [0, 0.25, 0.5, 0.75].map(at);
+        // (From halfway: where it's drawn now, to the next turn's)
+        const q = g.glides.get(g.key(1, 0)), now = performance.now;
+        performance.now = () => q.t0 + q.dur / 2;
+        turn();
+        out.next = [0, 0.5].map(at);
+        performance.now = now;
+        // (Done: at rest, where it is)
+        g.glides.forEach(v => {v.t0 -= 10000;});
+        V.render(performance.now());
+        out.rest = [V.heightOf(1, 0), g.glides.size];
+        return out;
+    });
+    expect(r).toEqual({off:[0, 3], top:3, goes:[[0, 0, 0], [0.469, 0.469, 0], [1.5, 1.5, 0], [2.531, 2.531, 0]], next:[[1.5, 1.5, 0], [4.875, 4.875, 0]], rest:[6, 0]});
+});
+
 test('the chasm\'s cave has one, by the foot of the slide to level 5, its lever on it', async () => {
     const map = readData('gamemap/chasm_cave.json5', {real:true}), legend = Object.values(map.tileGenerator.layout.legend);
     expect(map.elevators.lift.stops).toEqual([-42.9, 0.3]);

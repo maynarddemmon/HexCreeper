@@ -128,6 +128,7 @@
                 if (this.elevatorMoves(e)) {
                     const from = e.top, goal = e.stops[e.to];
                     this.moveElevator(e, goal > from ? Math.min(goal, from + e.speed) : Math.max(goal, from - e.speed));
+                    this.glideFx(e.cells, (e.top - from) / STEPS, !was);
                     const ends = !this.elevatorMoves(e);
                     if ((ends || !was) && e.cells.some(c => this.inSight(...c))) {
                         this.logCombat({kind:'elevator', what:e.name, up:e.top > from, ends, starts:!was});

@@ -2,6 +2,10 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2027-01-01
+
+- **Elevators glide** (Maynard, 1-1) as they go up and down, with what's on them; they jumped a turn's way at a time.
+
 ## 2026-12-31
 
 - **Elevators** (Maynard, 12-31; see [Elevators](design/elevators.md)): platforms of one or more hexes that go up and down with all that's on them, by a timing pattern, a lever, or the weight on them. A map's `"elevators"`, and `"elevator"` and `"works"` in its layout's legend; the `lever` fixture.

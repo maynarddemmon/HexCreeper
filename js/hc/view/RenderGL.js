@@ -999,7 +999,7 @@
                 lies = column && shows !== plain ? dataColor(shows?.fillColor, '--bg') : null,
                 under = !own || alpha < 1 || rgbaOf(own)[3] < 1,
                 tinted = under && visited(x, y),
-                m = kind === 'ground' && t?.top ? t.top / STEPS : 0,
+                m = kind === 'ground' && t?.top ? t.top / STEPS + V.glideZ(x, y) : 0,
                 tint = m && Math.sign(m) * Math.min(K.RELIEF_TINT_MAX, K.RELIEF_TINT * Math.abs(m)),
                 dim = !!sight && !sight.has(k),
                 fixture = game.seenFixtureOn(x, y, k),
@@ -1457,7 +1457,7 @@
     const dayLit = () => game.world.maps.some(m => m?.daylight) ? pkg.skyOf(game.turn).light.map(v => Math.round(v * 100)).join() : '';
     const madeFrom = (...more) => [
             game.world.version, game.stepHeightOf(game.getPlayerCore() ?? null), game.world.remembered.size, game.gameMap.id, game.gameMap.seenCells.size, game.cellsInSight(),
-            cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, ...shadowSign(), dayLit(), cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, ...more
+            cfg.VISION.fog, cfg.DARKNESS, SHADOW.on, ...shadowSign(), dayLit(), cam.size >= GRID_MIN_SIZE, cam.size < K.HEAP_MIN_SIZE, V.dpr, game.glides.size ? performance.now() : 0, ...more
         ],
         madeSame = key => !!scene.key && key.every((q, i) => q === scene.key[i]);
     

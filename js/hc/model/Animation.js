@@ -79,6 +79,7 @@
         // out of sight, a bump out of sight), so it holds nothing up.
         clearAnimation: function() {
             this.motions = [];
+            this.glides = new Map(); // cell key -> how its ground's still to go (see glideFx)
             this.track = null;            // the squad (its leader's id) acting, or null for you
             this.trackEnds = new Map();   // track -> when its next action may start
             this.tracksFrom = 0;          // when a track's first action may start (see tracksAfter)
@@ -135,6 +136,29 @@
                 });
                 this.actionTakes(this.fxDelay + dur);
             }
+        },
+        
+        /*  The ground on cells ([[x, y]]) has gone up by meters (down: less than 0), to be drawn
+            going there (Maynard, 1-1: "fix the animation so the elevators move smoothly up and
+            down"; see Elevators.js, View.heightOf), over GLIDE_MS: starts, from a stand, so it
+            gathers way; else it goes on at once from wherever it's drawn now, and only slows. */
+        glideFx: function(cells, meters, starts) {
+            const now = performance.now();
+            for (const [k, q] of this.glides) if (now >= q.t0 + q.dur) this.glides.delete(k);
+            if (!ANIM.on || this.offView || !cells.some(c => this.inSight(...c))) return;
+            for (const [x, y] of cells) {
+                const k = this.key(x, y);
+                this.glides.set(k, {off:this.glideOf(k, now) - meters, starts, t0:now, dur:pkg.animMs(ANIM.GLIDE_MS)});
+            }
+        },
+        
+        /*  How far over where it is the ground on the cell with key k is drawn at now (meters,
+            below 0 if it's under it): it's on its way there (see glideFx). */
+        glideOf: function(k, now) {
+            const q = this.glides.get(k);
+            if (!q) return 0;
+            const t = Math.max(0, Math.min(1, (now - q.t0) / q.dur));
+            return q.off * (q.starts ? 1 - t * t * (3 - 2 * t) : (1 - t) ** 2);
         },
         
         // When everything animating will have finished.

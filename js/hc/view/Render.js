@@ -504,6 +504,7 @@
         // map (see Game.getSelected); and on the piece, if it's following it (see follow)
         V.reframe();
         V.stepFollow();
+        const gliding = V.stepGlides(now);
         const panning = V.stepPan(now),
             focusing = V.stepFocus(now);
         ctx.setTransform(V.dpr, 0, 0, V.dpr, 0, 0);
@@ -520,7 +521,7 @@
         V.effectTip?.();
         
         game.effects = game.effects.filter(f => now - f.t0 < (f.dur ?? FX_MS));
-        if (game.effects.length || game.motions.length || panning || focusing) {
+        if (game.effects.length || game.motions.length || panning || focusing || gliding) {
             V.again();
         } else if ((turning.on || turning.bubbles || turning.glow) && !turning.timer) {
             // (Turning teleporters, bubbles on running water or lights on the screen: drawn again,
