@@ -811,6 +811,12 @@
             for (const [x, y] of this.neighbors(p.x, p.y)) this.tidyGround(x, y);
         },
         
+        /*  What list gives (see rollItems), rolled by rng, lies on the ground at (x, y). */
+        rollGround: function(x, y, list, rng) {
+            this.rollItems(this.groundAt(x, y, true), list, rng);
+            this.tidyGround(x, y); // (it may give nothing)
+        },
+        
         /*  The ground at (x, y) is let go of if there's nothing on it. */
         tidyGround: function(x, y) {
             if (!this.groundAt(x, y)?.inventory.items.length) this.gameMap.ground.delete(this.key(x, y));

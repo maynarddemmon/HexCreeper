@@ -323,7 +323,7 @@ test('hovering a status effect\'s icon says what it is, and for how many more tu
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.addEffect(c, 'exhausted', 3);
-        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        // (A weapon in hand, so it has no fist over it: see RenderPieces.drawIcons)
         const dagger = g.makeItem('dagger');
         g.addItem(c, dagger);
         dagger.equipped = true;
@@ -350,7 +350,7 @@ test('an icon\'s tooltip follows what\'s drawn under the pointer, though it hasn
     await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore();
         g.addEffect(c, 'exhausted', 3);
-        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        // (A weapon in hand, so it has no fist over it: see RenderPieces.drawIcons)
         const dagger = g.makeItem('dagger');
         g.addItem(c, dagger);
         dagger.equipped = true;
@@ -410,7 +410,7 @@ test('effects with the same icon (the cooldowns\' hourglass) share one, its tool
         const g = hc.app.game, c = g.getPlayerCore();
         g.addEffect(c, 'restless', 3);
         g.addEffect(c, 'wakeful', 1);
-        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        // (A weapon in hand, so it has no fist over it: see RenderPieces.drawIcons)
         const dagger = g.makeItem('dagger');
         g.addItem(c, dagger);
         dagger.equipped = true;

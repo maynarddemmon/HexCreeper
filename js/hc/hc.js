@@ -304,7 +304,7 @@
                 FRAME_MS:50
             },
             
-            // Bubbles drifting on running water (see RenderGL.layBubbles): whether
+            // Bubbles drifting on running water (see RenderAir.layBubbles): whether
             // they're drawn (a preference), and how often the board's drawn again while
             // they're on the screen (ms; teleporters turning, the oftener).
             BUBBLES:{

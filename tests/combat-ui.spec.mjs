@@ -18,6 +18,7 @@ test('attacks, kills, xp and harm go into the combat log, which shows its last l
         g.playerAct(c, 1, 0);
         g.gameMap.rules.hitMax = 100;               // then a kill
         g.playerAct(c, 1, 0);
+        hc.view.draw();                             // (as the app does after an action: the log's drawn with the board)
         return g.combatLog.map(({turn, ...e}) => [turn === g.turn, e]);
     });
     const you = {owner:'player', core:true, name:'Tess'}, it = {owner:'enemy', core:false};
@@ -44,6 +45,7 @@ test('K shows and hides the combat log, and it stays that way', async ({page}) =
         const g = hc.app.game, c = g.getPlayerCore();
         g.addPiece('core', 'enemy', 1, 0);
         g.playerAct(c, 1, 0);
+        hc.view.draw();
     });
     const line = page.getByText(T('log-destroyed', readName('entities.json5', 'enemies', 'creeper')));
     await expect(line).toBeVisible();
@@ -70,6 +72,7 @@ test('the combat log or, hidden, a button in its place, at the board\'s bottom l
         const g = hc.app.game, c = g.getPlayerCore();
         g.addPiece('core', 'enemy', 1, 0);
         g.playerAct(c, 1, 0);
+        hc.view.draw();
     });
     await expect(none).toBeHidden();
     // Its ✕ only while it's pointed at, at its top right
@@ -148,7 +151,7 @@ test('a piece\'s HP bar shows what critical wounds have taken off its max at its
 
 test('a piece\'s status effects show as icons above it, where its bars are below', async ({page}) => {
     // How many white pixels (the icon's strokes: --effect-icon) are in the square where the
-    // first icon goes above the piece at (x, y) (see Render.js: drawEffects).
+    // first icon goes above the piece at (x, y) (see RenderPieces.js: drawIcons).
     // (Drawn first, and with no pan going on, so the piece is where it's looked for.)
     const whiteAbove = (x, y) => page.evaluate(([x, y]) => {
         const V = hc.view, g = hc.app.game, s = V.cam.size,

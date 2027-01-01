@@ -7,8 +7,8 @@
             isLight, mixOf, iconPicture
         } = pkg.ragdollKit;
     
-    /*  What's dropped or put on hex h (see RagdollControl's hexesOf) goes to: {key (the
-        target's: see RagdollControl's planFor), drop (whether anything can)}: the piece of
+    /*  What's dropped or put on hex h (see RagdollSnapshot's hexesOf) goes to: {key (the
+        target's: see RagdollPlans' planFor), drop (whether anything can)}: the piece of
         yours on it, to give it to (Maynard, 12-26: it went on the ground under it), else its
         ground. */
     const hexTarget = h => h.party ? {key:'holder:' + h.party, drop:true} : {key:'hex:' + h.dir, drop:!!h.ground};

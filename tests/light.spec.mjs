@@ -29,7 +29,7 @@ test('a dark map is drawn darker, as dark as its light says and the darkness pre
         day = await bright(page, at), dark = await bright(page, at, {light:0.5}), half = await bright(page, at, {light:0.5, darkness:50}),
         off = await bright(page, at, {light:0.5, darkness:0});
     dark.forEach((v, i) => {
-        // (Lighter than it is, so what can be seen there is told apart: see RenderGL.lightOf)
+        // (Lighter than it is, so what can be seen there is told apart: see RenderKit.lightOf)
         expect(v / day[i]).toBeGreaterThan(0.65);
         expect(v / day[i]).toBeLessThan(0.8);
         expect(half[i]).toBeGreaterThan(v);

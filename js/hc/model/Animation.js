@@ -129,7 +129,7 @@
                 start = way?.bridge ? [way.to.x, way.to.y] : from;
             this.motions = this.motions.filter(m => now < m.t0 + m.dur && !(this.track == null && m.id === p.id));
             if (ANIM.on && !this.offView && (p.owner === 'player' || !this.isLurking(p) && (this.inSight(...from) || this.inSight(...to)))) {
-                // (cross: from the cell it was on, through a bridge: see Render.drawCrossings)
+                // (cross: from the cell it was on, through a bridge: see RenderPieces.drawCrossings)
                 this.motions.push({
                     id:p.id, from:start, to, jump, t0:this.actionStart() + this.fxDelay, dur,
                     ...(way?.bridge ? {cross:from} : {})

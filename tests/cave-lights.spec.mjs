@@ -41,6 +41,25 @@ for (const id of ['caverns_1', 'caverns_2', 'caverns_3']) {
     });
 }
 
+test('no light, nor what eats ore, is put on floor that does something: a slide, an elevator, its plate, or what hides something', async ({page}) => {
+    await startGame(page, {realData:true});
+    await load(page, 'caverns_3', 3);
+    const r = await page.evaluate(() => {
+        const m = g.gameMap, {terrain} = m, all = m._walkable, own = new Map();
+        // (One cell in five of it so, each in one of the ways)
+        all.forEach(([x, y], i) => {
+            const k = g.key(x, y), t = g.terrainAt(x, y), way = i / 5 % 4;
+            g.gameMap.fixtures.delete(k);
+            if (i % 5 || g.world.board.has(k) || !g.isOpen(x, y)) return;
+            own.set(k, way);
+            if (way === 3) g.hideCell(x, y, {}); else terrain.set(k, g.makeTerrain(x, y, {...t, ...[{slide:3}, {elevator:'x'}, {plate:'x'}][way]}));
+        });
+        const before = new Set(m.fixtures.keys()), n = g.layLights(m), nests = g.placeNests(m), laid = [...m.fixtures.keys()].filter(k => !before.has(k));
+        return {some:n > 1, nests:nests.length, laid:laid.length === n + nests.length, on:laid.filter(k => own.has(k)).length, ways:new Set(own.values()).size};
+    });
+    expect(r).toEqual({some:true, nests:expect.any(Number), laid:true, on:0, ways:4});
+});
+
 test('a band of goblins or orcs comes into the dark with a torch among them, that they never let burn out, and that goes out as its bearer falls; kobolds have none, nor goblins by day', async ({page}) => {
     await startGame(page, {realData:true});
     await load(page, 'caverns_2', 2);

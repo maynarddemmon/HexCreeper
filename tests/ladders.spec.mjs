@@ -114,6 +114,22 @@ test('it takes 3 m off the climb by it, up or down: the chance, what it costs an
     expect(r).toEqual({before:[[4], 5], up:[[1], 2], other:[[4], 5], down:[[-1], 1.5], reaches:[[], 1.3], over:[[], 1], field:[1, 4], glass:[false, true], glassField:[1, 4]});
 });
 
+test('what it leaned on gone down past its foot, an elevator say, it\'s no help getting down there; up again, it is', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const out = [], cut = m => {
+            ground(1, 0, m);
+            return [g.ladderCut(g.riseOf(0, 0, 1, 0), 0, 0, 1, 0), g.ladderCut(g.riseOf(1, 0, 0, 0), 1, 0, 0, 0)].map(n => Math.round(10 * n) / 10);
+        };
+        ground(1, 0, 4);
+        hold('ladder');
+        c.ap = 200;
+        out.push(g.playerSetLadder(c, 1, 0));
+        for (const m of [4, -4, 0, 4]) out.push(cut(m));
+        return out;
+    });
+    expect(r).toEqual([true, [1, -1], [-4, 4], [0, 0], [1, -1]]);
+});
+
 test('not with a pole too: whichever\'s better', async ({page}) => {
     const r = await page.evaluate(() => {
         const pole = [...hc.items.byId.values()].find(k => k.pole).id, out = {}, climbs = () => g.climbsOf([[c.id, 1, 0]]).map(q => Math.round(10 * q.rise) / 10), step = g.stepHeightOf(c);

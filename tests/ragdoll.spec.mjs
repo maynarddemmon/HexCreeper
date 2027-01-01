@@ -6,7 +6,7 @@
     equipping into a slot chosen (Equipment.equipAtProblem), and taking off what's worn
     into somewhere else at once (Reach.takeOffProblem). */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putFixture, pick, T, sheetTab, tabBtn, putBtn, endBtn, said, saidText, sayClosed} from './helpers.mjs';
+import {startGame, clearBoard, putFixture, pick, T, sheetTab, tabBtn, putBtn, endBtn, pointAtEnd, dragOver, said, saidText, sayClosed} from './helpers.mjs';
 
 /* global give, lay, bram, ana */
 
@@ -45,11 +45,11 @@ const setUp = async page => {
 
 // Drags from one locator to another, with Shift if asked (or, with hold, stops over it)
 const dragTo = async (page, from, to, {shift = false, hold = false} = {}) => {
-    const a = await from.boundingBox(), b = await to.boundingBox();
+    const a = await from.boundingBox();
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
     await page.mouse.down();
     await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, {steps:3});
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, {steps:6});
+    await dragOver(page, to);
     if (hold) return;
     if (shift) await page.keyboard.down('Shift');
     await page.mouse.up();
@@ -680,7 +680,7 @@ test('a box and the row of what\'s in it are one selection (Maynard, 12-16): wha
     expect((await dialog(page)).selA.item).toBe(ids.quiver);
     const dagger = +await page.locator('.hc-rag-lrow[data-side="a"]', {hasText:'dagger'}).first().getAttribute('data-item');
     await expect(endBtn(page, dagger)).toHaveText(T('btn-end-put-equip'));
-    await endBtn(page, dagger).hover();
+    await pointAtEnd(page, dagger);
     await expect(said(page)).toContainText('Equip the dagger in your small backpack in your left hand.');
     await endBtn(page, dagger).click();
     await sayClosed(page);
@@ -1024,9 +1024,7 @@ test('a stack dragged onto another of its kind joins it (Maynard, 12-20), as man
     await putBtn(page, ids.east).click();
     await expect(endBtn(page, ids.mine)).toHaveText(T('btn-end-put-stack'));
     await expect(endBtn(page, ids.named)).toHaveCount(0);
-    // (Done opening: the list under the sentence moves down as it does)
-    await expect(page.locator('.hc-rag.sliding')).toHaveCount(0);
-    await endBtn(page, ids.mine).hover();
+    await pointAtEnd(page, ids.mine);
     await expect(said(page)).toContainText(T('say-put-stack').replace('{amt}', T('say-count', 3) + ' ')
         .replace('{src}', 'the arrows on the ground east of you').replace('{tgt}', 'the arrows in your quiver'));
     await endBtn(page, ids.mine).click({modifiers:['Shift']});

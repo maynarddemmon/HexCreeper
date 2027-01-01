@@ -25,7 +25,15 @@
         FIRE_LEAST = 6, // less of a fire than this (%) gives none (as it's drawn: see RenderGL.js, FLAME)
         COVERED = 0.5,  // how much of its cell what's spilled there covers, at least, to light it
         STEPS = 40,     // how finely light's told apart (see reachesOf)
-        none = {at:new Map(), most:0};
+        none = {at:new Map(), most:0},
+        
+        // Whether lists a and b are of the same things, in the same order
+        alike = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]),
+        
+        // How light cell k is on a map as light as own, by what's there (still) and what's carried
+        // (each key -> how bright)
+        lit = (own, still, carried, k) => 1 - (1 - own) * (1 - Math.max(still.get(k) ?? 0, carried.get(k) ?? 0));
+    let keys = 0; // the last lightKey given
     
     pkg.Light = new JS.Module('Light', {
         /*  How light map m is of itself, 0 to 1. */
@@ -36,22 +44,43 @@
         /*  How light it is on cell (x, y), 0 to 1 (see above). */
         lightAt: function(x, y) {
             const m = this.mapAt(x, y), own = this.ambientOf(m);
-            if (own >= 1) return 1;
-            const k = this.key(x, y), glow = Math.max(this._lightsOf(m).at.get(k) ?? 0, this._carried().at.get(k) ?? 0);
-            return 1 - (1 - own) * (1 - glow);
+            return own >= 1 ? 1 : lit(own, this._lightsOf(m).at, this._carried().at, this.key(x, y));
         },
         
-        /*  What changes whenever how light it is somewhere may have: for what's worked out from
-            it to know when to work it out again. */
-        lightKey: function() {
-            return this._stillKey() + '|' + this._carriers().map(({p}) => p.x + ',' + p.y).join(';');
+        /*  The same, as a function to ask it of many cells with, while nothing changes:
+            light(x, y). */
+        lights: function() {
+            const of = new Map(), carried = this._carried().at; // (map -> how light it is, and by what)
+            return (x, y) => {
+                const m = this.mapAt(x, y);
+                let v = of.get(m);
+                if (!v) {
+                    const own = this.ambientOf(m);
+                    of.set(m, v = {own, still:own >= 1 ? none.at : this._lightsOf(m).at});
+                }
+                return v.own >= 1 ? 1 : lit(v.own, v.still, carried, this.key(x, y));
+            };
         },
         
-        /*  How the light may be other than by what's carried from place to place: something done,
-            a turn gone by, or what's on the cells. */
+        /*  A number that changes whenever how light it is somewhere on the map cell c ({x, y})
+            is in, or those it's bridged to, may have: for what's worked out from it to know
+            when to work it out again. */
+        lightKey: function(c) {
+            const m = this.mapAt(c.x, c.y) ?? this.gameMap, near = this.nearMaps(m), of = [], was = m._lightKey;
+            for (const n of near) of.push(this._lightsOf(n), this.ambientOf(n));
+            for (const {p, glow} of this._carriers()) {
+                if (near.some(n => n.id === p.mapId)) of.push(p.x, p.y, glow.radius, glow.strength);
+            }
+            return was && alike(was.of, of) ? was.key : (m._lightKey = {of, key:++keys}).key;
+        },
+        
+        /** @private A number that stays the same while nothing has happened that may have changed a
+            light but where what's carried is: nothing done, no turn gone by, and nothing new
+            on the cells. */
         _stillKey: function() {
-            const {looks, airs} = this.world;
-            return looks + '|' + airs + '|' + this.turn + '|' + (this.lit ?? 0);
+            const {looks, airs} = this.world, {turn} = this, done = this.lit ?? 0, was = this._still;
+            if (was && was.looks === looks && was.airs === airs && was.turn === turn && was.done === done) return was.key;
+            return (this._still = {looks, airs, turn, done, key:++keys}).key;
         },
         
         /*  What gives light may have changed, but not where it is, or the terrain: a lantern
@@ -60,30 +89,29 @@
         
         /** @private The pieces that carry a light, [{p, glow}] (see Equipment.lightOf). */
         _carriers: function() {
-            const key = this._stillKey() + '|' + this.pieces.size;
-            if (this._carrying?.key !== key) {
+            const key = this._stillKey(), {size} = this.pieces;
+            if (this._carrying?.key !== key || this._carrying.size !== size) {
                 const list = [];
                 for (const p of this.pieces.values()) {
                     const glow = this.lightOf(p);
                     if (glow) list.push({p, glow});
                 }
-                this._carrying = {key, list};
+                this._carrying = {key, size, list};
             }
             return this._carrying.list;
         },
         
         /** @private The light of what pieces carry: {at (key -> how bright, 0 to 1), most (the
-            brightest)}. */
+            brightest)}, worked out again only when one of them's moved, or what's in its way
+            may have. */
         _carried: function() {
-            const list = this._carriers();
+            const list = this._carriers(), {looks} = this.world, was = this._carriedLight;
             if (!list.length) return none;
-            const key = this.lightKey();
-            if (this._carriedLight?.key !== key) {
-                const at = new Map();
-                for (const {p, glow} of list) this._shine([p], glow.radius, glow.strength, at);
-                this._carriedLight = {key, at, most:Math.max(...at.values())};
-            }
-            return this._carriedLight;
+            const of = list.flatMap(({p, glow}) => [p.x, p.y, glow.radius, glow.strength]);
+            if (was?.looks === looks && alike(was.of, of)) return was;
+            const at = new Map();
+            for (const {p, glow} of list) this._shine([p], glow.radius, glow.strength, at);
+            return this._carriedLight = {looks, of, at, most:Math.max(...at.values())};
         },
         
         /*  Whether piece p is given away by a light it carries (Maynard, 12-30: "you can't really
@@ -96,21 +124,39 @@
         },
         
         /** @private The light of what's in map m (see _carried): its fixtures, what lies or is
-            spilled there, and its fires. */
+            spilled there, and its fires. Worked out again only when one of them has changed,
+            or what's in the way may have. */
         _lightsOf: function(m) {
-            const key = this._stillKey();
-            if (m._lights?.key === key) return m._lights;
-            const at = new Map(), {world} = this,
-                // (Those alike together, however many cells of lava: "radius|strength" -> cells)
-                alike = new Map(),
-                add = (c, {radius, strength}, share = 1) => {
-                    const s = strength * share, k = radius + '|' + s;
-                    if (!(s > 0)) return;
-                    if (!alike.has(k)) alike.set(k, {radius, strength:s, cells:[]});
-                    alike.get(k).cells.push(c);
+            const key = this._stillKey(), {looks} = this.world, was = m._lights;
+            if (was?.key === key) return was;
+            const of = this._lightSources(m);
+            if (was?.looks === looks && alike(was.of, of)) {
+                was.key = key;
+                return was;
+            }
+            // (Those alike together, however many cells of lava)
+            const at = new Map(), sorts = new Map(); // ("radius|strength" -> {radius, strength, cells})
+            let most = 0;
+            for (let i = 0; i < of.length; i += 4) {
+                const [x, y, radius, strength] = of.slice(i, i + 4), k = radius + '|' + strength;
+                if (!sorts.has(k)) sorts.set(k, {radius, strength, cells:[]});
+                sorts.get(k).cells.push({x, y});
+            }
+            for (const {cells, radius, strength} of sorts.values()) {
+                this._shine(cells, radius, strength, at);
+                most = Math.max(most, Math.min(1, strength * BRIGHT));
+            }
+            return m._lights = {key, looks, of, at, most};
+        },
+        
+        /** @private What gives light in map m (see _lightsOf), one after another: [x, y, radius,
+            strength, ...]. */
+        _lightSources: function(m) {
+            const out = [], {world} = this,
+                add = ({x, y}, {radius, strength}, share = 1) => {
+                    if (strength * share > 0) out.push(x, y, radius, strength * share);
                 };
-            for (const f of m.own(world.fixtures)) {
-                if (!this.fixtureType(f).glow.length) continue;
+            for (const f of this.fixturesToTick(m).glowing) {
                 const glow = this.glowOf(f);
                 if (glow) add(f, glow, glow.wave ? pkg.glowLevel(glow.wave, this.turn) : 1);
             }
@@ -120,13 +166,10 @@
                     if (glow) add(h, glow);
                 }
             }
-            const glowing = pkg.items.list().filter(i => i.fluid && i.glow);
-            if (glowing.length) {
-                for (const t of m.own(world.terrain)) {
-                    if (!t.mix) continue;
-                    for (const {id, glow, spill} of glowing) {
-                        if (t.mix[id] > 0 && t.mix[id] / (pkg.TERRAIN_CELL_AREA * 1000) >= COVERED * (spill?.full ?? 1)) add(t, glow);
-                    }
+            for (const t of m.own(world.glowing)) {
+                for (const id in t.mix) {
+                    const {fluid, glow, spill} = pkg.items.get(id) ?? {};
+                    if (fluid && glow && t.mix[id] / (pkg.TERRAIN_CELL_AREA * 1000) >= COVERED * (spill?.full ?? 1)) add(t, glow);
                 }
             }
             for (const c of world.gases.values()) {
@@ -136,8 +179,7 @@
                     if (flame && n >= FIRE_LEAST) add(c, flame, Math.sqrt(Math.min(1, n / 100)));
                 }
             }
-            for (const {cells, radius, strength} of alike.values()) this._shine(cells, radius, strength, at);
-            return m._lights = {key, at, most:Math.max(0, ...alike.values().map(a => Math.min(1, a.strength * BRIGHT)))};
+            return out;
         },
         
         /** @private Lights of this radius and strength on each of cells ([{x, y}]) light what's

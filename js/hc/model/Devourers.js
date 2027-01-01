@@ -282,7 +282,7 @@
             const kinds = (m.def?.nests ?? []).flatMap(({kind, count}) => Array(count).fill(kind)), out = [];
             if (!kinds.length) return out;
             const home = {x:m.origin[0], y:m.origin[1]},
-                clear = (x, y) => m.has(x, y) && m.isMade(x, y) && this.isOpen(x, y) && !this.world.fixtures.has(this.key(x, y)) &&
+                clear = (x, y) => m.has(x, y) && m.isMade(x, y) && this.isOpen(x, y) && !this.floorDoes(x, y) && !this.world.fixtures.has(this.key(x, y)) &&
                     !this.liquidOn(x, y) && !this.groundAt(x, y)?.inventory.items.length,
                 all = [...this.distanceField([home], ANYWHERE)].map(([k, d]) => [...pkg.keyCell(k), d]),
                 cells = all.filter(([x, y]) => clear(x, y) && this.neighbors(x, y).every(([nx, ny]) => clear(nx, ny))),

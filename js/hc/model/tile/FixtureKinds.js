@@ -121,7 +121,7 @@
       One with a discharge (below) that's spent is dark, its light coming back as it's nearer
       ready.
     - bubbles: true if bubbles swell and pop on it (Maynard, 12-30: a slime puddle; see
-      RenderGL.layBoils), in its glow's color, or its fillColor, paler.
+      RenderAir.layBoils), in its glow's color, or its fillColor, paler.
     - immunities: {damage type or category:%}, as a species' (see Damage.js): how likely it is
       to ignore an attack's damage of each type (Maynard, 12-30: a slime puddle, all but fire,
       cold, shock and radiant). One with these, and hp, is harmed by what's in the air over it

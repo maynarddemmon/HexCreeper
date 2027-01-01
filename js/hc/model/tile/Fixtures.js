@@ -274,8 +274,7 @@
                 if (f.hp <= 0) {
                     const kind = this.fixtureType(f);
                     if (kind.breaksInto?.length) {
-                        this.rollItems(this.groundAt(f.x, f.y, true), kind.breaksInto,
-                            this.rngFor('rolls', this.key(f.x, f.y), 'breaks', this.turn));
+                        this.rollGround(f.x, f.y, kind.breaksInto, this.rngFor('rolls', this.key(f.x, f.y), 'breaks', this.turn));
                     }
                     this.removeFixture(f);
                     this.fx(f.x, f.y, '', '--solid', {burst:true});
@@ -798,13 +797,13 @@
             creature generators), discharges (what strikes at what comes near: see
             Discharges.js), boards (who's for hire: see Recruits.js), keepers (what somebody's
             always by: see Keepers.js), loose (what slides: see Slides.js), works (the springs and drains: see
-            Flow.waterworksStep)}, found again only when
+            Flow.waterworksStep), glowing (what may give off light: see Light.js)}, found again only when
             its fixtures have changed (see World.fixturesVersion: Maynard, 12-13, so a turn
             needn't look at every one, the town's trees and all). */
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [], hiding = [], loose = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [], hiding = [], loose = [], glowing = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
@@ -816,11 +815,12 @@
                     if (kind.keeper) keepers.push(f);
                     if (kind.spring || kind.drain) works.push(f);
                     if (kind.loose) loose.push(f);
+                    if (kind.glow.length) glowing.push(f);
                     if (f.follows || f.hums) bound.push(f); // (see Bound.js)
                     if (kind.reveal.mode === 'hidden') hiding.push(f); // (see Secrets.js)
                     if (kind.immunities && f.hp != null) frail.push(f); // (see Gases.gasFixtures)
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound, hiding, loose};
+                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound, hiding, loose, glowing};
             }
             return m._toTick;
         },

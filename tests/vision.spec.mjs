@@ -361,10 +361,13 @@ test('what your pieces see is worked out again only for those it may have change
         look('walled up', () => set(3, 0, g.makeWall(3, 0)));
         look('a wall gone', () => set(3, 2, g.makeTerrain(3, 2, {top:2})));
         look('smoke', () => g.addGas(2, 1, 'smoke', 90));
+        look('nothing but done', () => g.relight());
+        look('a turn gone by', () => {g.turn++;});
         look('one asleep', () => c.effects.push({id:'sleeping', turns:5}));
         return {...out, fog:hc.cfg.VISION.fog};
     });
     expect(r.fog).toBe(true);
     expect(r.same).toEqual(r.same.map(() => true));
-    expect(r.looked).toEqual([['a wall', 2], ['one moved', 1], ['blood spilled', 0], ['walled up', 2], ['a wall gone', 2], ['smoke', 2], ['one asleep', 0]]);
+    expect(r.looked).toEqual([['a wall', 2], ['one moved', 1], ['blood spilled', 0], ['walled up', 2], ['a wall gone', 2], ['smoke', 2],
+        ['nothing but done', 0], ['a turn gone by', 0], ['one asleep', 0]]);
 });

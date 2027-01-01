@@ -5,7 +5,7 @@
     let ctx = pkg.view.ctx;
     pkg.view.retarget.add(c => {ctx = c;});
     
-    /*  What the board's drawing shares (see Render.js, RenderCells.js and RenderTerrain.js):
+    /*  What the board's drawing shares (see Render.js, and the others named Render…):
         colors, hex geometry and shading, kept in pkg.renderKit. */
     const V = pkg.view,
         {cam, css, scaleAt, cellZ, draw} = V,
@@ -23,7 +23,7 @@
         // A color from data (any CSS color, or a --variable), or the fallback --variable.
         dataColor = (c, fallback) => c ? (c.startsWith('--') ? css(c) : c) : css(fallback),
         
-        // Status effect icons (see drawEffects): an effect kind's icon, one of img/icons'
+        // Status effect icons (see RenderPieces.drawIcons): an effect kind's icon, one of img/icons'
         // (Lucide's, drawn on a 24 by 24 grid), by name, as a Path2D to stroke, once it's
         // loaded (undefined until then, null if it can't be).
         iconPaths = new Map(),
@@ -188,6 +188,26 @@
             return v;
         },
         
+        // A color as the shaders have it: each 0 to 1
+        rgb = c => {
+            const [r, g, b, a] = rgbaOf(c);
+            return [r / 255, g / 255, b / 255, a];
+        },
+        
+        // The light there is on map m (see GameMap: light, tint, and by the time of day:
+        // daylight), [red, green, blue], 0 to 1, as dark, and as far from white, as the
+        // darkness preference has it. A dark map's drawn lighter than it is, this at the least:
+        // what can't be seen for the dark isn't in sight (Maynard, 12-30: see Light.js), and
+        // what is should be told apart
+        DAYLIGHT = [1, 1, 1],
+        SHOWN_LEAST = 0.45,
+        lightOf = m => {
+            const {light:own = 1, tint = DAYLIGHT, daylight = false} = m ?? {},
+                light = SHOWN_LEAST + (1 - SHOWN_LEAST) * own,
+                sky = daylight ? pkg.skyOf(V.game.turn).light : DAYLIGHT;
+            return tint.map((v, i) => 1 - (1 - light * v * sky[i]) * pkg.cfg.DARKNESS / 100);
+        },
+        
         /*  Color c (any CSS color) as a side facing the way (nx, ny) (a unit vector on the
             board) is in the light: as RenderGL.js's sideOf has the board's. */
         sideColor = (c, nx, ny) => {
@@ -225,7 +245,7 @@
         
         // Whether a teleporter's turning in this frame (see RenderCells.js: drawTeleporter),
         // whether bubbles are drifting on running water in it (bubbles: see
-        // RenderGL.layBubbles), whether a light's swelling or writhing (glow: see
+        // RenderAir.layBubbles), whether a light's swelling or writhing (glow: see
         // RenderGL.glowsNow), and the timer to draw the next, if one's set (see
         // Render.js: render)
         turning = {on:false, bubbles:false, glow:false, timer:null};
@@ -233,6 +253,6 @@
     // (What the other files of the board's drawing use: see pkg.renderKit)
     pkg.renderKit = {
         FOG_DIM, dataColor, iconPath, solidFillAlpha, shadowLight, shadowSign, shadowDir, CORNERS, NORMALS, HEX_RADIUS,
-        HEX_APOTHEM, HEX_AREA, hullOf, polyArea, cutToHex, rgbaOf, sideColor, sizeAt, turning, addPoly
+        HEX_APOTHEM, HEX_AREA, hullOf, polyArea, cutToHex, rgbaOf, rgb, DAYLIGHT, lightOf, sideColor, sizeAt, turning, addPoly
     };
 })(hc);

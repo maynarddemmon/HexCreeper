@@ -544,6 +544,14 @@
             return t;
         },
         
+        /*  Whether the floor on (x, y) is there for something, so what's put about a map as it's
+            made keeps off it: it slides, it's an elevator's or its pressure plate, or something's
+            hidden there (see Slides.js, Elevators.js, Secrets.js). */
+        floorDoes: function(x, y) {
+            const {slide, elevator, plate} = this.terrainAt(x, y) ?? {};
+            return !!(slide || elevator || plate) || !!this.secretAt(x, y);
+        },
+        
         /*  Terrain records for (x, y) (see above), on map m (the cell's): a wall of solid (its
             top at m's ceiling, with the solid's HP), or for a solid with a height (a boulder,
             rubble), a column: open ground of the solid that many meters above m's base (below
@@ -705,7 +713,7 @@
                         whole = Math.floor(n) + (rng() < n - Math.floor(n) ? 1 : 0);
                     return {kind, count:[whole, whole], contents:[]};
                 });
-            this.rollItems(this.groundAt(x, y, true), list, rng);
+            this.rollGround(x, y, list, rng);
         },
         
         // ---- Barriers ----

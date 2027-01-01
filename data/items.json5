@@ -259,8 +259,8 @@
 	//              spillHoldDrop, and js/hc/model/Flow.js); the fluids on a cell
 	//              drawn as one, their colors blended by how deep each is, their shares added
 	//              up; over the surface the cell would have without them, lit as the board
-	//              is, a highlight and a shadow round its edge (see js/hc/view/Render.js:
-	//              drawSpill)
+	//              is, a highlight and a shadow round its edge (see
+	//              js/hc/view/RenderTerrain.js: drawSpill)
 	//   soaks:     for a loose material, the share of its depth of liquid it soaks up
 	//              (gravel a tenth), which doesn't run (see Flow.js)
 	//   category:  what sort of thing it is: one of "itemCategories" (below). An inventory

@@ -245,10 +245,10 @@ test('saved and loaded, it\'s as it was, and goes on; can\'t be dug; a file\'s t
             one:{stops:[1]}, same:{stops:[1, 1]}, slow:{stops:[0, 1], speed:0}, waits:{stops:[0, 1], waits:[1]}, light:{stops:[0, 1], weight:0}, odd:{stops:[0, 1], goes:1}, ok:{stops:[0, 1], waits:[null, 4]}
         }, 'Map x'));
         console.warn = warn;
-        out.said = said.length;
+        out.said = [said.length, said.at(-1)];
         return out;
     });
-    expect(r).toEqual({same:true, top:[40, 40], next:[60, 60], dig:'fixed', left:['ok'], said:6});
+    expect(r).toEqual({same:true, top:[40, 40], next:[60, 60], dig:'fixed', left:['ok'], said:[6, 'Map x elevator odd left out: has goes, which isn\'t something an elevator has']});
 });
 
 test('the status line says what it\'s doing, the log that it starts and stops, in sight; its lever from the Inventory too', async ({page}) => {

@@ -76,6 +76,21 @@ test('a wall still standing drops its debris on the open cell next to it nearest
     expect(r).toEqual([false, {rock:2, pebbles:8}, {}, true, {rock:2, pebbles:8}]);
 });
 
+test('a blow that knocks nothing off leaves no ground kept with nothing on it', async ({page}) => {
+    await putFixture(page, 1, 0, 'broken_barricade', {hp:20});
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), rngFor = g.rngFor;
+        g.gameMap.rules.damageRoll = '5';
+        g.rngFor = function(what, ...more) {return what === 'debris' ? () => 0.999 : rngFor.call(this, what, ...more);};
+        const f = g.fixtureAt(1, 0), debris = g.fixtureType(f).material.debris, was = debris.map(d => d.perDamage);
+        debris.forEach(d => {d.perDamage = 0.001;});
+        g.damageFixture(f, c);
+        debris.forEach((d, i) => {d.perDamage = was[i];});
+        return [f.hp, window.groundKinds(1, 0), g.groundAt(1, 0) ?? null];
+    });
+    expect(r).toEqual([19, {}, null]);
+});
+
 test('a broken wooden fixture leaves no Wood Scraps fixture, just what was knocked off it', async ({page}) => {
     await putFixture(page, 1, 0, 'broken_barricade', {hp:2});
     const r = await page.evaluate(() => {

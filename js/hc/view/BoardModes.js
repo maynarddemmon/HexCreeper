@@ -8,7 +8,7 @@
             status(sel, mode)    what the status line says while it's on (see StatusText.js)
             cells(sel, mode)     the cells it can choose, [{x, y}], shown on the board as
                                  moves, the selected piece's own cell under them (see
-                                 Render.js), if it shows them that way
+                                 RenderMarks.js), if it shows them that way
             click(sel, c, mode)  a click on cell c: the mode's over first (it may start
                                  another, or go on, as Shovel does); true if the piece did
                                  something (see GameView.afterTurn), else false
@@ -20,7 +20,7 @@
         Maynard, 12-29).
         
         So a new mode is an entry here, a way to start it, and anything it draws of its own
-        (see Render.js: a jump's colors and ghost, attack's range and label,
+        (see RenderMarks.js, modeMarks: a jump's colors and ghost, attack's range and cells,
         attach and swap's rings). */
     const {I18N:{get:i18n}} = myt,
         

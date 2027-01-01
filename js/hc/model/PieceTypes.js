@@ -49,7 +49,7 @@
         /*  Draws the side of a piece's token, a cylinder as tall as it is (Maynard, 12-22), as
             much of it as shows: its top round (cx, cy), radius r, its foot off that by
             (foot.dx, foot.dy), foot.k times as big, both on the screen (see
-            Render.bodyOf). In color (any CSS color), lit all round as the board's sides are. */
+            RenderPieces.bodyOf). In color (any CSS color), lit all round as the board's sides are. */
         drawSide = (ctx, cx, cy, r, {dx, dy, k}, color) => {
             const d = Math.hypot(dx, dy), rf = r * k;
             if (d + rf <= r + 0.25 || d <= Math.abs(r - rf)) return;

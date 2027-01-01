@@ -362,7 +362,7 @@
                 // a wound of it, pick the lock of the fixture there, harvest it, butcher a corpse
                 // there, or the actions it can do to the fixture there (see Fixtures.useActions
                 // and playerUse), each in the Inventory's words (Maynard, 12-19: see
-                // RagdollControl's useWords)
+                // RagdollWords' useWords)
                 useChoice:{
                     at:(p, mode) => mode,
                     items:(p, {x, y}) => game.useActions(p, x, y).map(name => ({

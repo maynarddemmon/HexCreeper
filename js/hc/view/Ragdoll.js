@@ -247,7 +247,7 @@
             (see InventoryControl's optionsFor, and RagdollControl):
                 viewOnly     only to see (Maynard, 12-18: creating a character), nothing
                     done: no hexes, no drags, no actions
-                hex          the hex to select at first (its dir: see RagdollControl's
+                hex          the hex to select at first (its dir: see RagdollSnapshot's
                     hexesOf), if not the piece's own (Maynard, 12-16: a chest stepped into)
                 load()       what the piece carries, for the load bar at the top
                     (see StatusText.encumbranceShown), or null for none

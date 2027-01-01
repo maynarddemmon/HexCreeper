@@ -157,7 +157,7 @@
             });
             
             // Over a status effect's icon, its tooltip: what it is, and for how long (see
-            // Render's drawEffects), where the pointer last was (V.pointer, on the canvas, or
+            // RenderPieces' drawIcons), where the pointer last was (V.pointer, on the canvas, or
             // null); again after each frame (see Render.js), as the icons there may have
             // changed under a pointer that hasn't moved (an effect ended, a weapon dropped).
             V.effectTip = () => {

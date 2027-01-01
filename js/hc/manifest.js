@@ -242,8 +242,15 @@ JS.Packages(file => {
     file(VIEW_ROOT + 'RenderCells.js').provides('hc.renderCells').requires('hc.renderKit');
     file(VIEW_ROOT + 'RenderTerrain.js').provides('hc.renderTerrain').requires('hc.renderCells');
     file(VIEW_ROOT + 'RenderShaders.js').provides('hc.renderShaders').requires('hc.renderTerrain');
-    file(VIEW_ROOT + 'RenderGL.js').provides('hc.glBoard').requires('hc.renderShaders');
-    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires('hc.renderTerrain', 'hc.glBoard');
+    file(VIEW_ROOT + 'RenderAir.js').provides('hc.renderAir').requires('hc.renderShaders');
+    file(VIEW_ROOT + 'RenderGL.js').provides('hc.glBoard').requires('hc.renderAir');
+    file(VIEW_ROOT + 'RenderMarks.js').provides('hc.renderMarks').requires('hc.renderKit');
+    file(VIEW_ROOT + 'RenderLinks.js').provides('hc.renderLinks').requires('hc.renderKit');
+    file(VIEW_ROOT + 'RenderPieces.js').provides('hc.renderPieces').requires('hc.renderKit');
+    file(VIEW_ROOT + 'RenderEffects.js').provides('hc.renderEffects').requires('hc.renderPieces');
+    file(VIEW_ROOT + 'Render.js').provides('hc.view.render').requires(
+        'hc.glBoard','hc.renderMarks','hc.renderLinks','hc.renderPieces','hc.renderEffects'
+    );
     file(VIEW_ROOT + 'GameView.js').provides('hc.GameView').requires('hc.view.render','hc.LabeledValue');
     file(VIEW_ROOT + 'StatusText.js').provides('hc.statusText').requires('hc.view','hc.liquids','hc.theme');
     file(VIEW_ROOT + 'InfoPanel.js').provides('hc.InfoPanel').requires('hc.view','hc.Btn','hc.statusText','hc.logText');
@@ -283,7 +290,13 @@ JS.Packages(file => {
     
     // The App's workings, split out of it (see App.js)
     file(CONTROL_ROOT + 'AutoPilot.js').provides('hc.AutoPilot').requires('hc.view');
-    file(CONTROL_ROOT + 'RagdollControl.js').provides('hc.ragdollOptions').requires('hc.view','hc.Slots');
+    file(CONTROL_ROOT + 'RagdollWords.js').provides('hc.ragdollWords').requires('hc.view','hc.Slots','hc.Verbs');
+    file(CONTROL_ROOT + 'RagdollSnapshot.js').provides('hc.ragdollSnapshot').requires('hc.view','hc.Slots','hc.Verbs');
+    file(CONTROL_ROOT + 'RagdollPlans.js').provides('hc.ragdollPlans').requires('hc.view');
+    file(CONTROL_ROOT + 'RagdollActs.js').provides('hc.ragdollActs').requires('hc.view','hc.Slots');
+    file(CONTROL_ROOT + 'RagdollControl.js').provides('hc.ragdollOptions').requires(
+        'hc.view','hc.Verbs','hc.ragdollWords','hc.ragdollSnapshot','hc.ragdollPlans','hc.ragdollActs'
+    );
     file(CONTROL_ROOT + 'InventoryControl.js').provides('hc.InventoryControl').requires(
         'hc.view','hc.ragdollOptions','hc.ITEM_GOLD','hc.statusText','hc.logText'
     );

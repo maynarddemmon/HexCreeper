@@ -1,7 +1,7 @@
 /*  Recipes (Maynard, 12-23; see Recipes.js, recipes.json5): wormwood steeped in water on a fire,
     by First Aid, trained, makes the tonic that cures parasites; badly, a bitter brew. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, pick, verbBtn, said, endBtn} from './helpers.mjs';
+import {startGame, clearBoard, pick, verbBtn, said, endBtn, pointAtEnd} from './helpers.mjs';
 
 /* global hold, flaskOf, turns, there, roll, steep, holds */ // (the page's: see beforeEach)
 
@@ -163,7 +163,7 @@ test('in the Inventory: Steep…, its odds in its sentence, from the herb or the
     await pick(page, ids.herbs);
     await verbBtn(page, 'steep').click();
     await expect(said(page)).toContainText('Steep the sprigs of dried wormwood in your small backpack in [something].');
-    await endBtn(page, ids.vial).hover();
+    await pointAtEnd(page, ids.vial);
     await expect(said(page)).toContainText(/, on the fire next to you \(wormwood tonic: 1 of it, \d+% to go well, 15–20 turns\)\./);
     await endBtn(page, ids.vial).click();
     await expect.poll(() => page.evaluate(() => there())).toEqual([['vial', 'raw', [['bitter_brew', 50]]]]);

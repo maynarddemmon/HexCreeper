@@ -6,10 +6,10 @@
         {SPRING, GLYPH_IN, B, DRAG_START, cap, rowSelector, glyphHtml} = pkg.ragdollKit;
     
     /*  The Inventory's pointer (Maynard, 12-20: split out of Ragdoll.js, which includes
-        it): what's under it as a target, things dragged and dropped (see RagdollControl's
+        it): what's under it as a target, things dragged and dropped (see RagdollPlans'
         planFor), the tooltips saying what they'd do, and clicks. */
     pkg.RagdollPointer = new JS.Module('RagdollPointer', {
-        /** @private The target at the page point (x, y), its key (see RagdollControl's
+        /** @private The target at the page point (x, y), its key (see RagdollPlans'
             planFor), or null: what's there, or, if that's no target for what's moving,
             what it's in (Maynard, 12-16: a container's row that can't take it, Carrying
             round it, where a shop's things are bought). */
@@ -144,7 +144,7 @@
             return cap(b.title) + ': ' + (info ? info.name + (info.held ? ' (' + i18n('rag-held') + ')' : '') : i18n('rag-empty'));
         },
         
-        /** @private What's at a hex (h: see RagdollControl's hexesOf), as the status says
+        /** @private What's at a hex (h: see RagdollSnapshot's hexesOf), as the status says
             it with the pointer over its cell on the board (Maynard, 12-19: see
             StatusText.statusAt), its tooltip; with which way it is, for screen readers
             (full, a line each part). */
@@ -171,7 +171,7 @@
         
         /** @private A press on something that can be dragged: a box with something in it,
             a row, a card's glyph (Maynard, 12-16); what's in a shop too, to buy it (see
-            RagdollControl's carryPlan). */
+            RagdollPlans' carryPlan). */
         _pointerDown: function(e) {
             if (e.button || this._opts?.viewOnly) return;
             const el = e.target.closest('[data-item]'),

@@ -104,6 +104,82 @@ test('what\'s lit is seen from far across the dark, and not what\'s between; its
     expect(r).toEqual({fire:true, by:true, between:false, dark:0, near:true, wall:[true, 0]});
 });
 
+test('what lights a place is worked out again only as one of the lights changes, or what\'s in its way; and it\'s as it is then, and in a saved game', async ({page}) => {
+    const r = await page.evaluate(() => {
+        dim(0);
+        const at = (x, y) => [c.x + x, c.y + y], k = (x, y) => g.key(...at(x, y)), out = [],
+            {_shine} = g, lit = q => [[6, 0], [-6, 0], [0, -14]].map(([x, y]) => q.lightAt(...at(x, y)) > 0);
+        let shone = 0;
+        g._shine = function(...args) {
+            shone++;
+            return _shine.apply(this, args);
+        };
+        // (Each as something a piece does, which may have changed any light: see Game.doAction)
+        const look = (did, does) => {
+            does();
+            g.relight();
+            shone = 0;
+            g.cellsInSight();
+            const copy = new hc.Game(), now = lit(g);
+            out.push([did, shone > 0, ...now]);
+            copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+            copy.gameMap.light = 0;
+            if (lit(copy).join() !== now.join()) out.push('not so, saved');
+        };
+        look('nothing', () => {});
+        look('a brazier', () => g.gameMap.fixtures.set(k(6, 1), g.makeFixture(...at(6, 1), 'brazier')));
+        look('nothing more', () => {});
+        look('a turn gone by', () => {g.turn++;});
+        look('blood spilled', () => g.addToMix(...at(2, 2), {blood:300}));
+        look('lava poured', () => g.gameMap.terrain.set(k(-6, 1), g.makeTerrain(...at(-6, 1), {mix:{lava:90000}, still:true})));
+        look('a torch dropped', () => g.addItem(g.groundAt(...at(0, -15), true), g.makeItem('burning_torch'), true));
+        look('the lava gone', () => g.gameMap.terrain.set(k(-6, 1), g.makeTerrain(...at(-6, 1), {})));
+        look('the brazier gone', () => g.gameMap.fixtures.delete(k(6, 1)));
+        return out;
+    });
+    expect(r).toEqual([
+        ['nothing', false, false, false, false],
+        ['a brazier', true, true, false, false],
+        ['nothing more', false, true, false, false],
+        ['a turn gone by', false, true, false, false],
+        ['blood spilled', false, true, false, false],
+        ['lava poured', true, true, true, false],
+        ['a torch dropped', true, true, true, true],
+        ['the lava gone', true, true, false, true],
+        ['the brazier gone', true, false, false, true]
+    ]);
+});
+
+test('a torch that goes out, or a lamp, as a turn ends gives no light from then on', async ({page}) => {
+    const r = await page.evaluate(() => {
+        dim(0);
+        const out = {}, lay = (kind, x) => {
+                const it = g.makeItem(kind);
+                if (kind === 'lantern') g.addItem(it, g.makeItem('oil', hc.items.get(kind).burns.rate), true);
+                g.addItem(g.groundAt(c.x + x, c.y, true), it, true);
+                return it;
+            },
+            lights = () => [9, -9].map(x => +g.lightAt(c.x + x, c.y).toFixed(2)),
+            torch = lay('burning_torch', 9);
+        // (Something looks by them, early in the new turn)
+        const {tickFixtures} = g;
+        g.tickFixtures = function() {
+            tickFixtures.call(this);
+            this.lightAt(c.x, c.y);
+        };
+        lay('lantern', -9);
+        g.relight();
+        out.was = lights();
+        g.addToMix(c.x + 9, c.y, {water:20000});
+        g.endPlayerTurn();
+        out.now = [torch.kind, ...lights()];
+        return out;
+    });
+    expect(r.was[0]).toBeGreaterThan(0.5);
+    expect(r.was[1]).toBeGreaterThan(0.1);
+    expect(r.now).toEqual(['torch', 0, 0]);
+});
+
 test('enemies see by the light too: you with a lantern from further than without, one of them with a torch far off', async ({page}) => {
     const r = await page.evaluate(() => {
         dim(0);

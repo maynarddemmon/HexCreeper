@@ -119,10 +119,20 @@
             return Object.fromEntries(Object.entries(p.vitals).map(([id, stat]) => [id, stat.toData()]));
         },
         
-        /*  Vitals from data (see vitalsToData), for piece p: their bounds its rules'. */
-        vitalsFromData: function(p, data) {
-            p.vitals = Object.fromEntries(Object.entries(data).map(([id, d]) => [id, NumericStat.fromData(d)]));
-            this.syncVitals(p);
+        /*  Pieces' vitals from data (see vitalsToData; [[piece, data], ...], the whole game's, its
+            rules in place): all of them have theirs before any's bounds are worked out, those
+            that lead first, as what they can do for those they lead goes by how they are (see
+            Boons.boonSize), and can come into how much one can carry, and so its stats. */
+        vitalsFromData: function(list) {
+            for (const [p, data] of list) {
+                p.vitals = Object.fromEntries(Object.entries(data).map(([id, d]) => [id, NumericStat.fromData(d)]));
+            }
+            const depthOf = p => {
+                let n = 0;
+                for (let a = this.parent(p); a; a = this.parent(a)) n++;
+                return n;
+            };
+            for (const {p} of list.map(([p]) => ({p, depth:depthOf(p)})).sort((a, b) => a.depth - b.depth)) this.syncVitals(p);
         },
         
         /*  A copy of piece p's vitals (bounds and all). */

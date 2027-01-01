@@ -119,7 +119,7 @@
         buttonRow = buttons => `<div class="hc-rag-acts">${buttons.join(`<span class="sep">${SEP}</span>`)}</div>`,
         
         /*  A note (an I18N key, or [key, ...its values]) in HTML, things dragged onto it
-            going into what key names, if anything (see RagdollControl's planFor). */
+            going into what key names, if anything (see RagdollPlans' planFor). */
         note = (text, key = null) => `<p class="hc-rag-note"${key ? ` data-drop="${esc(key)}"` : ''}>` +
             `${esc(Array.isArray(text) ? i18n(...text) : i18n(text))}</p>`,
         
@@ -195,7 +195,7 @@
         MENU_GROUPS = [['you', ['holder:piece']], ['slot', ['slot:']], ['item', ['item:']], ['holder', ['holder:']],
             ['hex', ['hex:', 'use:', 'cell:']], ['god', ['god:']]],
         
-        /*  An item's glyph (glyph: {color, icon, count}: see RagdollControl), in HTML: its
+        /*  An item's glyph (glyph: {color, icon, count}: see RagdollSnapshot.js), in HTML: its
             color, its icon on it (Maynard, 12-16: see Items.inventoryIcon), and how many,
             if more than one. */
         glyphHtml = glyph => `<span class="hc-rag-glyph${isLight(glyph.color) ? ' light' : ''}"` +
@@ -219,7 +219,7 @@
             }
         }),
         
-        /*  Where everything on the doll goes (doll: see RagdollControl's dollOf): {regions
+        /*  Where everything on the doll goes (doll: see RagdollSnapshot's dollOf): {regions
             (each with x, y, w, h, inset (its boxes', from its left), and list: its boxes,
             with what's added to them, in order), rects (a box's ref → {x, y, w, h, ...the
             box, tag: its name, under it}), w (the canvas's width), h (its height), hexX, hexY

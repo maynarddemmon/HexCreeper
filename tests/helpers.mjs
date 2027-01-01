@@ -268,6 +268,25 @@ export const verbBtn = (page, verb, area = 'item', role = null) =>
 // (Put…, Maynard, 12-19, on the card of the thing id: what Move… was)
 export const putBtn = (page, id) => page.locator(`.hc-rag-card[data-card="${id}"] [data-verb="put"][data-role="src"]`);
 export const endBtn = (page, key) => page.locator(`.hc-rag-abtn[data-end="${typeof key === 'number' ? 'item:' + key : key}"]`);
+// (Pointed at once the sentence over them is done sliding open: they move down as it does, out
+// from under the pointer)
+export const pointAtEnd = async (page, key) => {
+    await expect(page.locator('.hc-rag.sliding')).toHaveCount(0);
+    await endBtn(page, key).hover();
+};
+// (Something being dragged, moved over what `to` locates, its middle, or dx px from its left: again
+// while it moves, as a list scrolls itself under what's dragged by its edge)
+export const dragOver = async (page, to, dx = null) => {
+    const spot = async () => {
+        const b = await to.boundingBox();
+        return [b.x + (dx ?? b.width / 2), b.y + b.height / 2];
+    };
+    await expect(async () => {
+        const at = await spot();
+        await page.mouse.move(...at, {steps:6});
+        expect((await spot()).map(Math.round)).toEqual(at.map(Math.round));
+    }).toPass();
+};
 export const said = page => page.locator('.hc-rag-sent');
 // (Its words, with how much as typed in its field, Maynard, 12-20, in its place: to poll)
 export const saidText = page => said(page).evaluate(el => {

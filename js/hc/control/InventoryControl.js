@@ -321,7 +321,7 @@
                             }];
                         }
                         // (The open ground next to p with nothing on it, only somewhere to put
-                        // things, isn't here: see RagdollControl's hexesOf)
+                        // things, isn't here: see RagdollSnapshot's hexesOf)
                         const tops = game.reachHolders(p),
                             party = tops.filter(top => top.ref.startsWith('party:'));
                         // (Below p, down a climb, somewhere to put things, what's there out of

@@ -459,14 +459,15 @@
             // (Not one that's not yours any more: a game saved before 12-30 could have one you'd
             // parted with)
             this.selectedId = this.pieces.get(o.selectedId)?.owner === 'player' ? o.selectedId : this.playerCoreId;
-            // (Their vitals' bounds are the rules', so once they're in.)
-            for (const p of o.pieces) this.vitalsFromData(this.pieces.get(p.id), p.vitals);
+            this.joinBridges();
+            // (Their vitals' bounds are the rules', so once they're in; and how far off those that
+            // lead them are comes into it, through bridges too: see Boons.js)
+            this.vitalsFromData(o.pieces.map(p => [this.pieces.get(p.id), p.vitals]));
             // (The golden path, as long as its map's rules keep it: see extendCorePath)
             for (const [i, m] of maps.entries()) {
                 m.corePath = o.maps[i].corePath.filter(c => isArr(c) && c.length === 2 && c.every(Number.isInteger))
                     .map(c => [...c]).slice(-(m.rules.corePathLength + 1));
             }
-            this.joinBridges();
             // (The maps bridged to those with a piece of yours, if they weren't in play: a
             // game saved before stepping through a bridge made them, see Movement.applyMoves)
             this.makeBridged();

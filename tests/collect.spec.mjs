@@ -140,6 +140,27 @@ test('a full stack starts another only in what it\'s in, while there\'s room; lo
     });
 });
 
+test('into a pouch in a pack, no more goes than the pack has room for too', async ({page}) => {
+    await setUp(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), pack = give('backpack');
+        g.playerEquip(c, pack.id);
+        const pouch = give('belt_pouch', 1, pack), darts = give('dart', 1, pouch), left = () => g.groundAt(1, 0) ? g.countOf(g.groundAt(1, 0), 'dart') : 0;
+        g.toggleAutocollect(c, darts.id);
+        c.ap = g.apMax(c);
+        ground(1, 0, 'dart', 10);
+        // (Room in the pouch, and in your arms, but the pack takes two more's weight)
+        const limits = g.inventoryLimits, weight = g.inventoryTotals(pack).weight + 2.5 * g.itemKind(darts).weight;
+        g.inventoryLimits = function(h) {return h === pack ? {...limits.call(this, h), weight} : limits.call(this, h);};
+        g.autoCollect();
+        const out = [darts.count, left()];
+        g.inventoryLimits = limits;
+        g.autoCollect();
+        return [...out, darts.count, left()];
+    });
+    expect(r).toEqual([3, 8, 11, 0]);
+});
+
 test('a quiver whose darts are all thrown goes on collecting them: Explore gathers them back into it (Maynard, 12-26)', async ({page}) => {
     await setUp(page);
     const r = await page.evaluate(() => {

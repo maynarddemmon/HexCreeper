@@ -45,7 +45,7 @@
             m._walkable ??= [...this.distanceField([home], ANYWHERE).keys()].map(pkg.keyCell); // (see Spawners.cellsAbroad)
             const clear = (x, y) => {
                     const k = this.key(x, y);
-                    return m.has(x, y) && m.isMade(x, y) && this.isOpen(x, y) && !world.fixtures.has(k) && !world.board.has(k) &&
+                    return m.has(x, y) && m.isMade(x, y) && this.isOpen(x, y) && !this.floorDoes(x, y) && !world.fixtures.has(k) && !world.board.has(k) &&
                         !world.nearBridges.has(k) && !world.teleporters.has(k) && !this.liquidOn(x, y) && !world.ground.get(k)?.inventory.items.length;
                 },
                 free = m._walkable.filter(([x, y]) => clear(x, y)), wallsBy = ([x, y]) => [0, 1, 2, 3, 4, 5].filter(d => {

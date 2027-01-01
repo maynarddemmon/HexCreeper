@@ -170,11 +170,12 @@
             onto stack (one of collectingStacks'), now (see nextCollect): as many as there
             are, but no more than the stack, and what it's in, have room for (a new stack
             where p carries things: than there's room for there, like's not in a hand), nor
-            more than p can carry (see Reach.carrierRoom). */
+            more than p can carry, or what it's in is in (a pouch in a pack: see
+            Reach.carrierRoom). */
         collectCount: function(p, stack, from) {
             const it = from.item,
                 k = this.itemKind(it),
-                room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, 'piece');
+                room = this.carrierRoom(p, {...from, top:{ref:'ground'}}, stack.holder === p ? 'piece' : stack.holder.id);
             if (stack.start) {
                 // (A stack to start needs room for one, as well: see Items.fitCount)
                 return Math.min(it.count, k.stack, this.fitCount(stack.holder, it), room,

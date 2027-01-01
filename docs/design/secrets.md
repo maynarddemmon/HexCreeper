@@ -19,7 +19,7 @@
 - **The enemies don't know** (Maynard: "Treat a tree of enemies just like a party"): a squad that's after you has a roll of its own, kept likewise (`looks`, by its leader's id), for what's hidden in the way. Once it knows of it (`knownToSquad`), its routes go through it, an action dearer, as through a door (`Terrain.distanceField`'s `known`), and one of it coming to it opens it (`enemyBreak`), for everybody.
 - **Where there are any**: the mouth of the cave across the town's chasm (see [Maps](maps.md)): 30 from the ledge, −15 from inside, so wisdom 10 untrained finds it searching from inside about 9 times in 10, and passing by about 2 in 3.
 - **Struck, dug into or burnt**, what hides it gives it up, whole: the blow's spent on that. A trap hidden in the floor goes off when it's stepped on, all the same.
-- What's in the way (a chest) can't come up under a piece: it's found once that's gone.
+- What's in the way (a chest) can't come up under a piece, nor anything under what's been put there since (a ladder, a chest slid onto it): it's found once that's gone.
 - **`found(map, place)`**, for a quest or a conversation: whether what's hidden at a place has been found (or nothing's hidden there).
 - What's hidden doesn't change with time till it's found: what's in a chest doesn't age, nor does anything grow back.
 - A map that's been made already in a saved game has the secrets it was made with.

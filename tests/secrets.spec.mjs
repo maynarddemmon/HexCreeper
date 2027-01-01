@@ -135,6 +135,41 @@ test('what\'s in the way, found under a piece, waits till it\'s gone', async ({p
     expect(r).toEqual([false, null, null, 'chest']);
 });
 
+test('nor does it take the place of what\'s been put there since: a ladder set up on it, a chest slid onto it, or pushed; found as it is, it\'s there once that\'s gone', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const out = [], kind = n => look(n).fixture, k = n => g.key(at(n).x, at(n).y),
+            put = (n, subtype) => g.gameMap.fixtures.set(k(n), Object.assign(g.makeFixture(at(n).x, at(n).y, subtype, () => 0.5), {revealedAt:0}));
+        // (A hidden chest, a hidden way through, and a chest that looks like a rock, which is no more in its own way)
+        hide(1, {fixture:'chest'});
+        hide(2, {});
+        hide(3, {fixture:'chest'}, {appearsAs:'stalagmite'});
+        for (const n of [1, 2]) put(n, 'table');
+        out.push([1, 2, 3].map(n => g.findSecret(g.secretAt(at(n).x, at(n).y), c)), [1, 2, 3].map(kind));
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        for (const q of [g, copy]) {
+            for (const n of [1, 2]) q.gameMap.fixtures.delete(k(n));
+            q.settleSecrets();
+            out.push([[1, 2, 3].map(n => q.gameMap.fixtures.get(k(n))?.subtype ?? null), q.world.secrets.size]);
+        }
+        // (What's pushed onto one finds it, and goes no further: see Hauling.js)
+        g.gameMap.fixtures.clear();
+        hide(2, {fixture:'chest'});
+        put(1, 'table');
+        c.stats.str = 100;
+        g.combatRoll = () => 0;
+        g.gameMap.rules.haulChance = '100';
+        g.playerHaul(c, g.fixtureAt(at(1).x, at(1).y), at(2).x, at(2).y);
+        out.push([1, 2].map(kind));
+        return out;
+    });
+    expect(r).toEqual([
+        [false, false, true], ['table', 'table', 'chest'],
+        [['chest', null, 'chest'], 0], [['chest', null, 'chest'], 0],
+        ['table', 'chest']
+    ]);
+});
+
 test('in a file: an entry of a layout\'s legend, and a fixture at a place, can be secret; a quest can ask if it\'s found; what makes no sense is left out, said why', async ({page}) => {
     const r = await page.evaluate(() => {
         const warnings = [], warn = console.warn;

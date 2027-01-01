@@ -38,7 +38,9 @@
                 leans = (f, x, y) => {
                     if (!f || !this.fixtureType(f).ladder || f.revealedAt == null) return false;
                     const [tx, ty] = this.step(f.x, f.y, ...DIRS[f.facing ?? 0]);
-                    return tx === x && ty === y;
+                    // (If that's still over it: what it was set up against may have gone down
+                    // since, an elevator)
+                    return tx === x && ty === y && this.riseOf(f.x, f.y, x, y) > 0;
                 };
             return leans(a, bx, by) ? a : leans(b, ax, ay) ? b : null;
         },

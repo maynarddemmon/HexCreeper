@@ -107,7 +107,7 @@
                 return m.rgb * (1.0 - up * up) * (1.0 - up * up);
             }
             // Color c at p, facing the way n, where the light there is anyway is ambient (each
-            // color's, 0 to 1: its map's, see RenderGL.lightOf), in that and theirs: they bring back what the dark
+            // color's, 0 to 1: its map's, see RenderKit.lightOf), in that and theirs: they bring back what the dark
             // hides, and add their own color
             vec3 glowOn(vec3 c, vec3 p, vec3 n, vec3 ambient) {
                 vec3 sum = warmthAt(p, n);
@@ -479,7 +479,7 @@
             out vec4 color;
             void main() {
                 // (One that swells and pops: a dome, darker at its rim, a light on it, then a ring
-                // going out and fading: see RenderGL.layBoils)
+                // going out and fading: see RenderAir.layBoils)
                 if (v_tile.x < -1.5) {
                     float r = length(gl_PointCoord - 0.5) * 2.0, pop = v_tile.y, round = 1.0 - smoothstep(0.88, 1.0, r);
                     vec3 dome = v_color.rgb * mix(vec3(1.0), vec3(0.3, 0.55, 0.3), smoothstep(0.5, 1.0, r));

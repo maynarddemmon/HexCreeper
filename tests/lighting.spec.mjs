@@ -2,7 +2,7 @@
     check, hard untrained; a flame's sure. A torch burns down while it's lit, keeps what it had
     left put out, can't be packed lit, and sets light to what it lies on. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, pick, verbBtn, endBtn, said, sayClosed, hexBtn} from './helpers.mjs';
+import {startGame, clearBoard, pick, verbBtn, endBtn, pointAtEnd, said, sayClosed, hexBtn} from './helpers.mjs';
 
 /* global lay, hold, pack, ends, roll, verb, cell */ // (the page's: see beforeEach)
 
@@ -296,7 +296,7 @@ test('in the Inventory: Light… from either end, how likely in its sentence, Pu
     // (And the wood on a hex, once it's looked at)
     await expect(page.locator('.hc-rag-abtn[data-end]')).toHaveText(['Light this']);
     await hexBtn(page, 1).hover();
-    await endBtn(page, ids.torch).hover();
+    await pointAtEnd(page, ids.torch);
     await expect(said(page)).toContainText(/^Light the torch in your .+ with the flint and steel in your .+ \(\d+% to catch\)\./);
     await page.keyboard.press('Escape');
     // The torch, its card: with the one thing there is to light it, at once
@@ -310,7 +310,7 @@ test('in the Inventory: Light… from either end, how likely in its sentence, Pu
     await hexBtn(page, 1).click();
     await verbBtn(page, 'light', 'hex-item').click();
     await expect(said(page)).toContainText('Light the 5 wood scraps east of you with [something]');
-    await endBtn(page, ids.torch).hover();
+    await pointAtEnd(page, ids.torch);
     await expect(said(page)).toContainText(/^Light the 5 wood scraps east of you with the burning torch in your right hand\. [^%]+$/);
     await endBtn(page, ids.torch).click();
     await expect.poll(() => page.evaluate(() => {

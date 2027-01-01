@@ -257,7 +257,7 @@
         
         /*  The name of piece q, if it's somebody with something to say that any of yours has
             talked with (one who's joined you since, too), to show over it (Maynard, 12-30:
-            see Render.drawName); else null. */
+            see RenderPieces.drawName); else null. */
         metName: function(q) {
             return typeof q?.persona === 'string' && this.talks[q.persona]?.talks > 0 ?
                 q.name || pkg.personae.get(q.persona)?.name || null : null;

@@ -68,7 +68,11 @@
         },
         
         // Neighbor order matches edge order: edge i joins corner i and i+1.
-        DIRS = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]];
+        DIRS = [[1, -1], [1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1]],
+        
+        // Worked out once, as they're the same round every cell (see hex.around, between)
+        arounds = [],        // by n
+        betweens = new Map(); // by how far over, as a cell's key
     
     /*  Hex grid geometry: axial (q, r) cells stored as (x, y), pointy-top, 6 neighbors,
         hex distance. World units: one cell is 1 unit across (flat-to-flat). */
@@ -85,6 +89,9 @@
             return cubeRound(wx - r / 2, r);
         },
         disk,
+        // The cells within n steps of any cell, in disk's order, by how far over each is from it
+        // and how many steps: [{x, y, dist}]. Kept: not to be changed.
+        around: n => arounds[n] ??= disk(0, 0, n).map(({x, y}) => ({x, y, dist:hexDist(x, y)})),
         // The cells a straight line from cell a to cell b passes through, a and b
         // included. A line running exactly along an edge between two cells touches both:
         // nudge (1 or -1) picks which side it is counted on.
@@ -98,6 +105,23 @@
             return out;
         },
         lineCellInto,
+        // What's between any cell and the one (x, y) over from it, along the line between them: for
+        // each step of it but its ends, the cell on the one side and on the other (see line; nudge 1,
+        // then -1), by how far over each is from the first: [x, y, x, y, ...]. Kept: not to be changed.
+        between: (x, y) => {
+            const k = pkg.cellKey(x, y);
+            let out = betweens.get(k);
+            if (!out) {
+                const n = hexDist(x, y), from = {x:0, y:0}, to = {x, y}, at = [0, 0];
+                out = new Int16Array(4 * Math.max(0, n - 1));
+                for (let i = 1; i < n; i++) {
+                    out.set(lineCellInto(from, to, n, i, 1, at), 4 * (i - 1));
+                    out.set(lineCellInto(from, to, n, i, -1, at), 4 * (i - 1) + 2);
+                }
+                betweens.set(k, out);
+            }
+            return out;
+        },
         // Numeric keys for cells, for searches that look at a lot of them: {key(x, y),
         // cell(k) -> [x, y]}. Within 16384 steps of (cx, cy) a key is a small whole number,
         // which costs nothing to make; farther off (anywhere in the world, every map's
@@ -196,6 +220,45 @@
     pkg.keyCell = k => {
         const x = Math.round(k / KEY_SPAN);
         return [x, k - x * KEY_SPAN];
+    };
+    
+    /*  What's been worked out for cells, near each other for the most part: get(x, y) (undefined if
+        nothing has), set(x, y, v), and clear(), which forgets all of it at once. Those within SPAN / 2
+        of the first since then are in an array, far quicker to get at than by a key. */
+    const SPAN = 256;
+    pkg.CellMemo = class {
+        constructor() {
+            Object.assign(this, {values:new Array(SPAN * SPAN), made:new Int32Array(SPAN * SPAN), now:0, x0:null, y0:null, rest:new Map()});
+            this.clear();
+        }
+        
+        clear() {
+            this.now++;
+            this.x0 = null;
+            this.rest.clear();
+        }
+        
+        /** @private Where (x, y)'s is in the array, or -1 if it's too far off. */
+        _at(x, y) {
+            if (this.x0 === null) [this.x0, this.y0] = [x - SPAN / 2, y - SPAN / 2];
+            const i = x - this.x0, j = y - this.y0;
+            return i >= 0 && i < SPAN && j >= 0 && j < SPAN ? i * SPAN + j : -1;
+        }
+        
+        get(x, y) {
+            const at = this._at(x, y);
+            return at < 0 ? this.rest.get(pkg.cellKey(x, y)) : this.made[at] === this.now ? this.values[at] : undefined;
+        }
+        
+        set(x, y, v) {
+            const at = this._at(x, y);
+            if (at < 0) {
+                this.rest.set(pkg.cellKey(x, y), v);
+            } else {
+                this.values[at] = v;
+                this.made[at] = this.now;
+            }
+        }
     };
     
     // Grid distance (steps between cells) and straight-line distance squared.

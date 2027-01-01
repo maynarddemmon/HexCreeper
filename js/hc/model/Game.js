@@ -909,6 +909,7 @@
             each(() => this.tickElevators()); // (and up and down: see Elevators.js)
             each(() => this.burnLamps()); // (see Lamps.js)
             each(() => this.tendFlames()); // (torches: see Lighting.js)
+            this.relight(); // (any of those, or a lamp, may have gone out, or dimmer: see Light.js)
             if (each(() => {
                 this.gameMap.spawnGenerator.turnEnded();
                 this.tickSpawners(); // (its creature generators: see Spawners.js)

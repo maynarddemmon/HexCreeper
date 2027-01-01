@@ -51,7 +51,8 @@
                 'waits should be a whole number of turns, at least 1, or null, or a list of those, one for each stop' :
             e.weight != null && !(Number.isFinite(e.weight) && e.weight > 0) ? 'weight should be a number above 0 (kg)' :
             e.name !== undefined && !(typeof e.name === 'string' && e.name) ? 'name should be its name' :
-            Object.keys(e).find(k => !['stops', 'speed', 'waits', 'weight', 'name'].includes(k)) ?? '';
+            (k => k === undefined ? '' : `has ${k}, which isn't something an elevator has`)(
+                Object.keys(e).find(k => !['stops', 'speed', 'waits', 'weight', 'name'].includes(k)));
     
     /*  A map file's elevators v (see above), those that make sense, the rest warned of. */
     pkg.parseElevators = (v, where) => {

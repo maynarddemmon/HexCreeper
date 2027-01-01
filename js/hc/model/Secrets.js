@@ -48,8 +48,8 @@
     or a quest can ask whether one's been found: found(map, place).
     
     A secret is plain data, saved with the game: {x, y, solid (whether it appears as one),
-    terrain (with solid: the cell's own, null for plain ground), fixture (what's there, or null),
-    when, difficulty, behind, resetPassiveCheck, looks (who's had a look: {party or a squad's root's id:
+    terrain (with solid: the cell's own, null for plain ground), as (the kind of the fixture it
+    appears as, if it's one), fixture (what's there, or null), when, difficulty, behind, resetPassiveCheck, looks (who's had a look: {party or a squad's root's id:
     {roll, at (the turn they last had it in sight), felt, knows}})}. */
 (pkg => {
     'use strict';
@@ -127,18 +127,20 @@
                 w.terrain.set(k, height === undefined ? this.makeWall(x, y, appearsAs) :
                     this.makeTerrain(x, y, {solid:appearsAs, top:Math.round(height * STEPS)}));
             } else if (appearsAs) {
-                w.fixtures.set(k, this.makeFixture(x, y, pkg.variantOf(appearsAs, rng), rng, FIXTURE_FEATURE));
+                s.as = pkg.variantOf(appearsAs, rng);
+                w.fixtures.set(k, this.makeFixture(x, y, s.as, rng, FIXTURE_FEATURE));
             }
             w.secrets.set(k, s);
         },
         
         /*  Secret s is found (by, the piece that did, or null): what's hidden takes the place
             of what it appeared as, said so if it's in sight. What's in the way can't come up
-            under a piece: it's found once that's gone. Returns whether it was. */
+            under a piece, nor anything under what's been put there since (a ladder set up on
+            it, a chest slid onto it): it's found once that's gone. Returns whether it was. */
         findSecret: function(s, by = null) {
-            const w = this.world, k = this.key(s.x, s.y), f = s.fixture;
+            const w = this.world, k = this.key(s.x, s.y), f = s.fixture, there = w.fixtures.get(k);
             if (w.secrets.get(k) !== s) return false;
-            if (f && w.board.has(k) && !(this.fixtureValue(f, 'moveCost') > 0)) {
+            if (f && w.board.has(k) && !(this.fixtureValue(f, 'moveCost') > 0) || there && there.subtype !== s.as) {
                 s.found = true;
                 return false;
             }

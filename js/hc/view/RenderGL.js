@@ -38,8 +38,8 @@
         K = pkg.renderKit,
         {TILE_SPAN, SHADOW_LEVELS, GLOWS_MOST, PROGRAMS} = pkg.renderShaders,
         {
-            CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, dataColor, rgbaOf, shadowDir, shadowLight, shadowSign, solidFillAlpha,
-            dirAngle, SCONCE, footprintsOf, turning
+            CORNERS, NORMALS, HEX_APOTHEM, HEX_RADIUS, DAYLIGHT, dataColor, rgbaOf, rgb, lightOf, shadowDir, shadowLight, shadowSign, solidFillAlpha,
+            dirAngle, SCONCE, footprintsOf, turning, PUFF_FLOATS, FLAME, WIND, layBubbles, layBoils, cloudOf, layPuffs
         } = K,
         
         // The atlas (see tileFor): how big it is, px; and the least and most a hex on one of its
@@ -69,57 +69,6 @@
         CASTERS_REACH = 9,
         NO_PORTAL = new Map(),
         
-        // Bubbles on running water (see layBubbles): SIZE, how big one is at its biggest,
-        // across (world units: a cell is one across; none drawn where that's less than a
-        // pixel); LIFE, how long one lasts (s, give or take a quarter), and DRIFT, how far it
-        // drifts in that at the most (a share of a cell: faster, it lasts less); SLOWEST, the
-        // slowest it drifts (cells a second: slower, none, as in a pool); SPREAD, how far from
-        // the middle of its cell, at the most, the middle of its drift is; COUNT, how many
-        // there are on a cell, and MORE, with at least MORE_MM a turn running through it;
-        // LEAST, the least running through a cell that has them (mm a turn); TINT, how much
-        // of the liquid's color they are (the rest white), and ALPHA, how strong at their
-        // biggest
-        BUBBLE = {
-            SIZE:0.06, LIFE:2, DRIFT:0.5, SLOWEST:0.03, SPREAD:0.18, COUNT:2, MORE:3, MORE_MM:1, LEAST:0.05, TINT:0.35, ALPHA:0.8
-        },
-        // Bubbles swelling and popping on what bubbles (see layBoils; Maynard, 12-30: a slime
-        // puddle), COUNT of them on it at the most, each in its turn: SIZE, how big one gets,
-        // across (world units), LESS, how much smaller some are; LIFE, how long from one to the
-        // next in its place (s, give or take a quarter), of which it swells for SWELLS of it,
-        // pops, a ring going out to WIDER its size, for POPS, and is gone for the rest; REACH,
-        // how far out toward the edge they are; TINT, how much of its color (its glow's, if it
-        // glows) they are (the rest white); LIT, how bright they are at the least, in the dark (what bubbles glows); ALPHA,
-        // how strong. AS, what a point's tile is to say it's one of these (see DOT_FS)
-        BOIL = {COUNT:6, SIZE:0.2, LESS:0.55, LIFE:2.8, SWELLS:0.68, POPS:0.12, WIDER:1.45, REACH:0.85, TINT:0.6, LIT:0.9, ALPHA:0.9, AS:-2},
-        /*  What's in the air over a cell (see layPuffs; Maynard, 12-23), drawn as PUFFS soft
-            round puffs of it: SIZE, how big each is (m across), and MORE, how much bigger
-            some are; SPREAD, how far from the cell's middle they are; LOW and HIGH, how far
-            up over its ground; OVER, from how far up they're over the pieces there, in place
-            of under them; DRIFT, how far each wanders, and PACE, how fast; DENSE, how much of
-            the ground, and OVERS, of the pieces, the thickest hides; TURN_MS, how long it
-            takes to come to what a turn's made of it. */
-        PUFF = {
-            PUFFS:5, SIZE:1.45, MORE:0.4, SPREAD:0.42, LOW:0.2, HIGH:1.7, OVER:1, DRIFT:0.14, PACE:0.35, DENSE:0.88, OVERS:0.5, TURN_MS:450
-        },
-        PUFF_FLOATS = 10,
-        // Fire (see layPuffs; Maynard, 12-23), drawn as FLAMES small puffs of it a cell, as PUFF
-        // has them, leaping JUMP m up and down PACE times a second or so, swaying SWAY m and
-        // swelling by PULSE of its size as it does (all of it slower and less than it was, its
-        // ragged edge's CHURN too, in RenderShaders.js: Maynard, 12-23); AS, what a puff's light
-        // is to say it's a flame, and gives its own; LEAST, the least there is of it to be seen, %
-        FLAME = {FLAMES:9, SIZE:0.5, MORE:0.35, SPREAD:0.4, LOW:0.1, HIGH:1.1, OVER:0.75, JUMP:0.07, PACE:0.6, SWAY:0.03, PULSE:0.07, AS:2, LEAST:6, LIGHT:5},
-        // Winds (see layPuffs, Winds.js; Maynard, 12-23): a steady one's STREAKS a cell, each LONG
-        // cells long, crossing it PACE times a second or so, LOW to HIGH m over it, as strong as
-        // DENSE; an updraft's RINGS, each rising from DEEP m under where it holds you to OVER m
-        // above, RISE times a second or so, growing as it goes, as strong as BRIGHT; one dying
-        // down, or still, DYING or STILL of that; and its hex, as strong as HEX, or with a mark
-        // on it (a step you could take), MARKED, in the mark's color. A wind that carries you
-        // off (a teleporter's look: see Teleporters.js), SHAFT rings, from the ground to
-        // SHAFT_TO m up, SHAFT_WIDE across at the foot and the top, going UP or DOWN, in those
-        // colors. AS, what a puff's light is to say it's a streak, a ring, or a hex
-        WIND = {STREAKS:2, LONG:1.15, PACE:0.55, LOW:0.15, HIGH:1.1, DENSE:0.42, COLOR:[0.9, 0.95, 0.97],
-            RINGS:4, BRIGHT:0.36, DEEP:2.5, OVER:0.5, RISE:0.32, DYING:0.5, STILL:0.12, HEX:0.12, MARKED:0.5,
-            SHAFT:6, SHAFT_TO:3.4, SHAFT_WIDE:[0.95, 0.6], SHAFT_PACE:0.28, SHAFT_BRIGHT:0.36, UP:[0.72, 0.95, 0.78], DOWN:[0.62, 0.74, 1], AS_STREAK:3, AS_RING:4, AS_HEX:5},
         // A signpost's boards (see addFixture, Signs.js; Maynard, 12-24): how far each reaches
         // out from the pole's middle (world units), how high it is (m), and how thick
         SIGN = {LONG:0.56, HIGH:0.24, THICK:0.038},
@@ -505,24 +454,13 @@
     // Adds triangles to a mesh: pts, [[x, y, z]...], three each, from the scene's middle
     // The light there is where what's being added to the scene is, [red, green, blue], 0 to 1
     // (its map's: see build)
-    const DAYLIGHT = [1, 1, 1], SHOWN_LEAST = 0.45;
     let ambient = DAYLIGHT;
     // Puts it at bytes[o] on; out of sight (dim), where the fog's over it too, not as dark
     const layLight = (bytes, o, dim) => {
             for (let i = 0; i < 3; i++) bytes[o + i] = Math.round(255 * (dim ? (1 + ambient[i]) / 2 : ambient[i]));
             bytes[o + 3] = dim ? 255 : 0;
         },
-        // Map m's (see GameMap: light, tint, and by the time of day: daylight), as dark, and
-        // as far from white, as the darkness preference has it
-        lightOf = m => {
-            const {light:own = 1, tint = DAYLIGHT, daylight = false} = m ?? {},
-                // (A dark map's drawn lighter than it is: what can't be seen for the dark isn't
-                // in sight, Maynard, 12-30, see Light.js, and what is should be told apart)
-                light = SHOWN_LEAST + (1 - SHOWN_LEAST) * own,
-                sky = daylight ? pkg.skyOf(game.turn).light : DAYLIGHT;
-            return tint.map((v, i) => 1 - (1 - light * v * sky[i]) * cfg.DARKNESS / 100);
-        },
-        // How bright that is, 0 to 1
+        // How bright map m's is (see RenderKit.lightOf), 0 to 1
         ambientOf = m => {
             const [r, g, b] = lightOf(m);
             return 0.3 * r + 0.59 * g + 0.11 * b;
@@ -575,12 +513,6 @@
             const [r, g, b, a] = rgbaOf(c);
             return [r, g, b, a * alpha * 255];
         };
-    
-    // A color as the shaders have it
-    const rgb = c => {
-        const [r, g, b, a] = rgbaOf(c);
-        return [r / 255, g / 255, b / 255, a];
-    };
     
     // The turn a light that waxes and wanes was last in sight, for each out of it (dim), so it
     // stays as bright as it was then (Maynard, 12-23: one asleep saw a font fill, and these
@@ -1198,8 +1130,8 @@
             (c, sx, sy, s) => K.drawPortal([sx, sy], s, kind.size)),
         addRings = q => layTile(ringsTile(q), q.cx, q.cy, q.z, q.dim, NO_MARK);
     
-    /*  The pieces' tokens (see Render.standing), as meshes, for the shadows they cast: they're
-        drawn over it all themselves, wherever they are, on the canvas (see Render.js), so
+    /*  The pieces' tokens (see RenderPieces.standing), as meshes, for the shadows they cast: they're
+        drawn over it all themselves, wherever they are, on the canvas (see RenderPieces.js), so
         they're only in the light's picture (Maynard, 12-22). */
     const TOKEN_SIDES = 12, TOKEN_LOOK = {dim:false, color:NO_MARK, mark:NO_MARK, strength:1},
         layTokens = tokens => {
@@ -1217,96 +1149,13 @@
             }
         };
     
-    // A number from 0 to 1, always the same for a, b and c (whole numbers): a bubble's
-    const chanceOf = (a, b, c) => {
-        let n = Math.imul(a ^ 0x9E3779B9, 0x85EBCA6B) ^ Math.imul(b + 0x632BE5AB, 0xC2B2AE35) ^ Math.imul(c, 0x27D4EB2F);
-        n = Math.imul(n ^ (n >>> 15), 0x2C1B3C6D);
-        n = Math.imul(n ^ (n >>> 12), 0x297A2D39);
-        return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
-    };
-    
-    /*  Bubbles drifting on running water, at time now (ms), as points, the way what runs
-        through its cell goes (current: [x, y], mm a turn: see World.currents), as fast as the
-        current runs, as many cells a second as it does a turn (see Swimming.currentSpeed:
-        what a current can push at most). Each grows and fades in, drifts, then shrinks and
-        fades out, its drift somewhere about the cell's middle, somewhere else each time
-        round. Where it is and how big is all of the time and the cell, so nothing's kept.
-        Pale in the liquid's color, and only where the liquid is (see DOT_FS). */
-    const layBubbles = now => {
-        dotPoints.n = 0;
-        if (BUBBLE.SIZE * cam.size < 1) return;
-        for (const {k, map, spill, current:[vx, vy], cx, cy, z, tile} of scene.flows ?? []) {
-            const flux = Math.hypot(vx, vy);
-            if (flux < BUBBLE.LEAST || z > cutZ()) continue;
-            const speed = game.currentSpeed(flux, spill.depth * 1000, map);
-            if (speed < BUBBLE.SLOWEST) continue;
-            const lit = pkg.items.get(spill.main)?.glow ? DAYLIGHT : lightOf(map),
-                [r, g, b] = rgbaOf(spill.color).slice(0, 3).map((n, i) => (255 + (n - 255) * BUBBLE.TINT) * lit[i]),
-                cell = pkg.hashString(String(k)) >>> 0;
-            for (let i = 0, n = flux >= BUBBLE.MORE_MM ? BUBBLE.MORE : BUBBLE.COUNT; i < n; i++) {
-                const life = Math.min(BUBBLE.LIFE, BUBBLE.DRIFT / speed) * (0.75 + 0.5 * chanceOf(cell, i, 1)),
-                    p = now / 1000 / life + chanceOf(cell, i, 2), round = Math.floor(p), phase = p - round,
-                    a = 2 * Math.PI * chanceOf(cell, i, 3 + 2 * round),
-                    d = BUBBLE.SPREAD * Math.sqrt(chanceOf(cell, i, 4 + 2 * round)),
-                    along = speed * life * (phase - 0.5), swell = Math.sin(Math.PI * phase),
-                    bx = d * Math.cos(a) + vx / flux * along, by = d * Math.sin(a) + vy / flux * along,
-                    o = dotPoints.next(), f = o / 4, {bytes, f:fs} = dotPoints;
-                fs[f] = cx + bx;
-                fs[f + 1] = cy + by;
-                fs[f + 5] = tile ? tile[0] + (bx / TILE_SPAN + 0.5) * scene.tilePx / tiles.atlas : -1;
-                fs[f + 6] = tile ? tile[1] + (by / TILE_SPAN + 0.5) * scene.tilePx / tiles.atlas : -1;
-                fs[f + 2] = z + 0.01;
-                fs[f + 3] = BUBBLE.SIZE * swell;
-                bytes[o + 16] = r;
-                bytes[o + 17] = g;
-                bytes[o + 18] = b;
-                bytes[o + 19] = 255 * BUBBLE.ALPHA * swell;
-                turning.bubbles = true;
-            }
-        }
-    };
-    
-    /*  Bubbles on what bubbles (see BOIL), at time now (ms), as points, after those on running
-        water: each swells where it is, fast and then slower, stands, and pops, a ring going out
-        from it; then another comes up somewhere else on it. All of it by the time and the cell,
-        so nothing's kept. Returns how many. */
-    const layBoils = now => {
-        const from = dotPoints.n;
-        if (BOIL.SIZE * cam.size < 2) return 0;
-        for (const {k, map, color, foot, cx, cy, z} of scene.boils ?? []) {
-            if (z > cutZ()) continue;
-            const lit = lightOf(map), cell = pkg.hashString(String(k)) >>> 0,
-                rgb255 = rgbaOf(color).slice(0, 3).map((n, i) => (255 + (n - 255) * BOIL.TINT) * Math.max(BOIL.LIT, lit[i]));
-            turning.bubbles = true;
-            for (let i = 0; i < BOIL.COUNT; i++) {
-                const p = now / 1000 / (BOIL.LIFE * (0.75 + 0.5 * chanceOf(cell, i, 1))) + chanceOf(cell, i, 2), round = Math.floor(p), phase = p - round,
-                    pop = (phase - BOIL.SWELLS) / BOIL.POPS;
-                if (pop >= 1) continue;
-                const big = BOIL.SIZE * (1 - BOIL.LESS * chanceOf(cell, i, 3 + 3 * round)),
-                    size = big * (pop > 0 ? 1 + (BOIL.WIDER - 1) * pop : Math.sqrt(Math.min(1, phase / BOIL.SWELLS))),
-                    [fx, fy] = foot[Math.floor(foot.length * chanceOf(cell, i, 4 + 3 * round))],
-                    // (All of it on it, as big as it gets)
-                    d = Math.max(0, BOIL.REACH - big / 2 / Math.hypot(fx, fy)) * Math.sqrt(chanceOf(cell, i, 5 + 3 * round)),
-                    o = dotPoints.next(), f = o / 4, {bytes, f:fs} = dotPoints;
-                fs[f] = cx + fx * d;
-                fs[f + 1] = cy + fy * d;
-                fs[f + 2] = z;
-                fs[f + 3] = size;
-                fs[f + 5] = BOIL.AS;
-                fs[f + 6] = Math.max(0, pop);
-                rgb255.forEach((v, j) => {bytes[o + 16 + j] = v;});
-                bytes[o + 19] = 255 * BOIL.ALPHA;
-            }
-        }
-        return dotPoints.n - from;
-    };
     
     /*  The scene's lights (see GLOW_LIGHT) as they are at time now (ms), those that reach
         view ([x0, y0, x1, y1], world), no more than GLOWS_MOST, the nearest the middle of
         it first: each swelling slowly, or restless, flickering, or steady; and one that waxes
         and wanes (wave: see Fixtures.glowOf) as bright as it is this turn, come to it from
         the last turn's over WAVE_MS from when the turn was first drawn. tokens: the
-        pieces there, some with a light on them (light: see Render.standing). */
+        pieces there, some with a light on them (light: see RenderPieces.standing). */
     const waveNow = {turn:null, at:0};
     const glowsNow = (now, [x0, y0, x1, y1], tokens) => {
         const {turn} = game;
@@ -1337,118 +1186,6 @@
         });
     };
     
-    // What cloud parts ({gas id:%}: see Gases.js) looks like: how much it hides (0 to 1), and
-    // its color, each gas's by how much of that's its
-    const cloudOf = parts => {
-        const list = Object.entries(parts).map(([id, n]) => [pkg.gases.get(id), n]).filter(([gas]) => !!gas),
-            of = list.filter(([gas]) => !gas.flame), fire = list.find(([gas]) => gas.flame),
-            all = of.reduce((n, [gas, v]) => n + gas.murk * v, 0) || 1,
-            color = [0, 0, 0];
-        for (const [gas, n] of of) rgb(dataColor(gas.color, '--solid')).slice(0, 3).forEach((v, i) => {color[i] += v * gas.murk * n / all;});
-        return {hides:1 - of.reduce((n, [gas, v]) => n * (1 - game.murkOf(gas, v)), 1), color,
-            // (How hot a fire: see Fires.js)
-            fire:fire && fire[1] >= FLAME.LEAST ? {hot:Math.min(1, fire[1] / 100), color:rgb(dataColor(fire[0].color, '--solid')).slice(0, 3)} : null};
-    };
-    
-    /*  Lays the scene's clouds at time now, in view ([x0, y0, x1, y1], world) as puffs (see
-        PUFF) for the shaders: {n, under (how many of them are under the pieces, the first of
-        them), data}, or null if there are none. Each cell's thickens or thins to what this
-        turn made of it, and stirs, with moves animated. */
-    const layPuffs = (now, [x0, y0, x1, y1]) => {
-        const {clouds, cloudsWere:were, winds = []} = scene;
-        if (!clouds?.size && !were?.size && !winds.length) return null;
-        const u = ANIM.on && were ? clamp((performance.now() - scene.turnAt) / PUFF.TURN_MS, 0, 1) : 1, t = ANIM.on ? now / 1000 : 0,
-            under = [], over = [], past = PUFF.SIZE,
-            // (Each puff's strength: how many lie over any one place hide as much as they should)
-            strength = (hides, most) => 1 - (1 - most * hides) ** 0.42,
-            burn = (c, hot) => {
-                if (hot < 0.02 || c.x < x0 - past || c.x > x1 + past || c.y < y0 - past || c.y > y1 + past) return;
-                const many = Math.max(2, Math.round(FLAME.FLAMES * Math.min(1, 0.1 + hot)));
-                for (let i = 0; i < many; i++) {
-                    const s = c.seed * 5.71 + i * 2.399, own = Math.sin(s * 78.233) * 43758.5453, one = own - Math.floor(own),
-                        r = FLAME.SPREAD * Math.sqrt((i + 0.5) / many) * Math.min(1, 0.4 + hot), beat = 2 * Math.PI * (t * FLAME.PACE * (0.7 + 0.6 * one) + one),
-                        h = FLAME.LOW + (FLAME.HIGH * hot - FLAME.LOW) * ((i * 4) % many + 0.5) / many + FLAME.JUMP * Math.sin(beat), high = h >= FLAME.OVER;
-                    (high ? over : under).push([
-                        c.x - scene.x + r * Math.cos(s) + FLAME.SWAY * Math.sin(1.7 * beat), c.y - scene.y + r * Math.sin(s) + FLAME.SWAY * Math.cos(1.3 * beat),
-                        c.z + Math.max(0.05, h), (FLAME.SIZE + FLAME.MORE * one) * (0.4 + 0.85 * Math.sqrt(hot)) * (1 + FLAME.PULSE * Math.sin(beat)), ...c.fire.color, high ? 0.55 : 0.9, one, FLAME.AS
-                    ]);
-                }
-            },
-            // (A wind's streaks, or an updraft's rings: see WIND)
-            blow = w => {
-                if (w.x < x0 - past || w.x > x1 + past || w.y < y0 - past || w.y > y1 + past) return;
-                const rnd = n => {
-                        const v = Math.sin(w.seed * 5.71 + n * 78.233) * 43758.5453;
-                        return v - Math.floor(v);
-                    },
-                    dense = WIND.DENSE * (w.dim ? 0.5 : 1);
-                if (w.shaft) {
-                    const color = w.shaft > 0 ? WIND.UP : WIND.DOWN, [foot, head] = WIND.SHAFT_WIDE,
-                        strong = WIND.SHAFT_BRIGHT * (w.dim ? 0.5 : 1) * (w.on ? 1 : 0.3);
-                    under.push([w.x - scene.x, w.y - scene.y, w.z + 0.02, 2 * HEX_RADIUS, ...color, 0.6 * strong, 0, WIND.AS_HEX]);
-                    for (let i = 0; i < WIND.SHAFT; i++) {
-                        const run = ((w.on ? t : 0) * WIND.SHAFT_PACE + i / WIND.SHAFT) % 1, at = w.shaft > 0 ? run : 1 - run, z = 0.05 + WIND.SHAFT_TO * at,
-                            // (Swaying as it goes, more the higher)
-                            turn = t * 1.7 + 5 * at + w.seed;
-                        (z > 0.8 ? over : under).push([
-                            w.x - scene.x + 0.1 * at * Math.cos(turn), w.y - scene.y + 0.1 * at * Math.sin(turn), w.z + z, foot + (head - foot) * at, ...color,
-                            strong * Math.sin(Math.PI * (0.12 + 0.88 * at)), 0, WIND.AS_RING
-                        ]);
-                    }
-                } else if (w.lift === undefined) {
-                    for (let i = 0; i < WIND.STREAKS; i++) {
-                        const at = (t * WIND.PACE * (0.8 + 0.5 * rnd(i + 1)) + rnd(i + 11)) % 1, along = at - 0.5, side = rnd(i + 21) - 0.5,
-                            z = WIND.LOW + (WIND.HIGH - WIND.LOW) * rnd(i + 31);
-                        (z >= PUFF.OVER ? over : under).push([
-                            w.x - scene.x + along * w.ux - 0.85 * side * w.uy, w.y - scene.y + along * w.uy + 0.85 * side * w.ux, w.z + z,
-                            WIND.LONG, ...WIND.COLOR, dense * Math.sin(Math.PI * at), Math.atan2(w.uy, w.ux), WIND.AS_STREAK
-                        ]);
-                    }
-                } else {
-                    const marked = w.mark[3] > 0;
-                    under.push([
-                        w.x - scene.x, w.y - scene.y, w.z, 2 * HEX_RADIUS, ...marked ? w.mark.slice(0, 3).map(v => v / 255) : WIND.COLOR,
-                        (marked ? WIND.MARKED : WIND.HEX * w.lift) * (w.dim ? 0.5 : 1), 0, WIND.AS_HEX
-                    ]);
-                    for (let i = 0; i < WIND.RINGS; i++) {
-                        const at = ((w.moves ? t : 0) * WIND.RISE + rnd(1) + i / WIND.RINGS) % 1, z = -WIND.DEEP + (WIND.DEEP + WIND.OVER) * at;
-                        (z > 0.2 ? over : under).push([
-                            w.x - scene.x, w.y - scene.y, w.z + z, 0.45 + 0.55 * at, ...WIND.COLOR,
-                            WIND.BRIGHT * (w.dim ? 0.5 : 1) * w.lift * Math.sin(Math.PI * at), 0, WIND.AS_RING
-                        ]);
-                    }
-                }
-            },
-            lay = (c, hides) => {
-                if (hides < 0.01 || c.x < x0 - past || c.x > x1 + past || c.y < y0 - past || c.y > y1 + past) return;
-                for (let i = 0; i < PUFF.PUFFS; i++) {
-                    const s = c.seed * 7.13 + i * 2.399, up = ((i * 2) % PUFF.PUFFS + 0.5) / PUFF.PUFFS,
-                        r = PUFF.SPREAD * Math.sqrt((i + 0.5) / PUFF.PUFFS), h = PUFF.LOW + (PUFF.HIGH - PUFF.LOW) * up,
-                        own = Math.sin(s * 12.9898) * 43758.5453, one = own - Math.floor(own), high = h >= PUFF.OVER;
-                    (high ? over : under).push([
-                        c.x - scene.x + r * Math.cos(s) + PUFF.DRIFT * Math.sin(t * PUFF.PACE * (0.7 + one) + s),
-                        c.y - scene.y + r * Math.sin(s) + PUFF.DRIFT * Math.cos(t * PUFF.PACE * (1.3 - one) + 2 * s),
-                        c.z + h, PUFF.SIZE + PUFF.MORE * one, ...c.color, strength(hides, high ? PUFF.OVERS : PUFF.DENSE), one, c.light
-                    ]);
-                }
-            };
-        for (const [k, c] of clouds) {
-            const w = u < 1 ? were.get(k) : null, was = w?.hides ?? 0, hot = w?.fire?.hot ?? 0;
-            lay(c, was + (c.hides - was) * (w || u < 1 ? u : 1));
-            if (c.fire) burn(c, hot + (c.fire.hot - hot) * (w || u < 1 ? u : 1)); else if (w?.fire) burn(w, hot * (1 - u));
-        }
-        if (u < 1) {
-            for (const [k, c] of were) {
-                if (clouds.has(k)) continue;
-                lay(c, c.hides * (1 - u));
-                if (c.fire) burn(c, c.fire.hot * (1 - u));
-            }
-        }
-        for (const w of winds) blow(w);
-        const all = [...under, ...over];
-        if (ANIM.on && P === BOARD && all.length) turning.glow = true;
-        return all.length ? {n:all.length, under:under.length, data:new Float32Array(all.flat())} : null;
-    };
     
     // ---- Drawing ----
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
@@ -1577,10 +1314,14 @@
                 tileFor(q.key, q.x, q.y, q.z, null, (c, sx, sy, s) => drawFlat(q.on, now, sx, sy, s));
             }
         }
-        layBubbles(now);
-        const boils = layBoils(now), drifts = dotPoints.n - boils;
+        dotPoints.n = 0;
+        layBubbles(dotPoints, scene, tiles.atlas, now);
+        const drifts = dotPoints.n;
+        layBoils(dotPoints, scene, now);
+        const boils = dotPoints.n - drifts;
         layTokens(tokens);
-        const glows = glowsNow(now, view, tokens), puffs = layPuffs(now, view);
+        const glows = glowsNow(now, view, tokens), puffs = layPuffs(scene, now, view);
+        if (puffs && ANIM.on && P === BOARD) turning.glow = true;
         
         const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
         // (The board's as big as it is; the Inventory's hexes on a corner of it)

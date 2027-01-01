@@ -541,7 +541,7 @@
             addCellPath,
             
             /*  The pieces' tokens as they were drawn last, the last drawn on top (see
-                Render.js), for the pointer: [{p, through (the id of the bridge it was drawn
+                RenderPieces.js), for the pointer: [{p, through (the id of the bridge it was drawn
                 through, or null), x, y, r (its top, on the screen), fx, fy, fr (its foot), at ([x, y],
                 the cell it's drawn on, fractional on its way)}]. */
             tokens:[],

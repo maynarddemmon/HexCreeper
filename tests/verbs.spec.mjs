@@ -1,11 +1,11 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, pick, putTerrain, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
+import {startGame, clearBoard, T, pick, putTerrain, verbBtn, endBtn, pointAtEnd, dragOver, said, saidText, sayClosed, pourAll, atOnce, hexBtn, putBtn, invRow, invBtn, putFixture, sheetTab, cellOnPage} from './helpers.mjs';
 
 // Verbs (Maynard, 12-19: see Verbs.js): what's done with one thing to another, begun from
 // either end; and the Inventory's sentence and Action column for them (see Ragdoll.js,
 // _renderSay; RagdollControl's verbs). The liquids': pour, fill, soak, wring, drink; and
 // Put (Move… as was; Take, Drop, Equip, Buy, Sell and the rest are Put with one end
-// implied: see RagdollControl's planFor).
+// implied: see RagdollPlans' planFor).
 
 test.beforeEach(async ({page}) => {
     await page.setViewportSize({width:1400, height:850});
@@ -101,7 +101,7 @@ test('the sentence tells two of a kind apart by where they are, or what\'s in th
     await pick(page, ids.canteen);
     await verbBtn(page, 'pour').click();
     const points = async (key, words) => {
-        await endBtn(page, key).hover();
+        await pointAtEnd(page, key);
         await expect(said(page)).toContainText(words);
     };
     // (Two canteens carried as they are: what's in each)
@@ -142,7 +142,7 @@ test('begun from where it goes: a hex\'s ground, Pour onto…, what to pour chos
     await verbBtn(page, 'pour', 'hex-item').click();
     await expect(said(page)).toContainText('Pour [something] onto the ground south-east of you.');
     await expect(endBtn(page, id)).toHaveText(T('btn-end-pour-src'));
-    await endBtn(page, id).hover();
+    await pointAtEnd(page, id);
     await expect(said(page)).toContainText('Pour 0.9 L of water from your canteen onto the ground south-east of you.');
     await endBtn(page, id).click();
     await pourAll(page);
@@ -283,7 +283,7 @@ test('Put… (Maynard, 12-19: Move… as a verb): said, every place it could go 
     await expect(endBtn(page, ids.pack)).toHaveText(T('btn-end-put-in'));
     await expect(page.locator('.hc-rag-ltot[data-side="a"] [data-end]')).toHaveCount(0);
     // (Pointed at: what it would be)
-    await endBtn(page, ids.pack).hover();
+    await pointAtEnd(page, ids.pack);
     await expect(said(page)).toContainText('Put your dagger into the small backpack on your back.');
     await endBtn(page, ids.pack).click();
     await sayClosed(page);
@@ -365,12 +365,11 @@ test('a shop: Sell… on its heading, Sell on what it buys; dragged onto its lis
     expect(await gold()).toBeGreaterThan(r.gold);
     // The darts' row, dragged onto the shop's list (its title: Maynard, 12-20, the hex's list
     // one grid, its parts' titles rows of it): how many?
-    const before = await gold(), from = await invRow(page, r.darts).boundingBox(),
-        to = await page.locator('[data-side="b"] .hc-rag-sech').last().boundingBox();
+    const before = await gold(), from = await invRow(page, r.darts).boundingBox();
     await page.mouse.move(from.x + 40, from.y + from.height / 2);
     await page.mouse.down();
     await page.mouse.move(from.x + 50, from.y + from.height / 2 + 10, {steps:3});
-    await page.mouse.move(to.x + 60, to.y + to.height / 2, {steps:6});
+    await dragOver(page, page.locator('[data-side="b"] .hc-rag-sech').last(), 60);
     await page.mouse.up();
     await expect.poll(() => saidText(page)).toMatch(/^Sell 6 of your darts for \d+ gold\./);
     // (Too few to fetch a coin: why, and Do it off)

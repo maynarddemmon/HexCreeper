@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, putTerrain, readData, T, pick, verbBtn, endBtn, said, saidText, sayClosed, pourAll, atOnce, hexBtn} from './helpers.mjs';
+import {startGame, clearBoard, putTerrain, readData, T, pick, verbBtn, endBtn, pointAtEnd, said, saidText, sayClosed, pourAll, atOnce, hexBtn} from './helpers.mjs';
 
 /*  Liquids (mixes of fluids: what they're called, what holds them, what joins them, what
     drinking them does) and bodies (blood, and blood alcohol: how drunk a piece is). See
@@ -408,7 +408,7 @@ test('the Inventory fills a flask from what\'s chosen, a button on each source, 
     await expect(said(page)).toContainText('Fill your flask with [something].');
     await expect(verbBtn(page, 'fill')).toHaveClass(/lit/);
     await expect(endBtn(page, 'cell:-1,0')).toHaveText(T('btn-end-fill-src'));
-    await endBtn(page, 'cell:-1,0').hover();
+    await pointAtEnd(page, 'cell:-1,0');
     await expect(said(page)).toContainText('Fill your flask with 0.25 L of water from the stream west of you.');
     await expect(said(page)).toContainText(T('say-cost', 0.5));
     await page.keyboard.press('Escape');
@@ -470,7 +470,7 @@ test('Pour: into another flask, as a transfer (as much as fits), or onto the gro
     await expect(endBtn(page, ids.canteen)).toHaveCount(0);
     await expect(endBtn(page, ids.pouch)).toHaveCount(0);
     await expect(endBtn(page, 'cell:0,0')).toHaveText(T('btn-end-pour-tgt-cell'));
-    await endBtn(page, ids.flask).hover();
+    await pointAtEnd(page, ids.flask);
     await expect(said(page)).toContainText('Pour 0.25 L of water from your canteen into your flask.');
     await expect(said(page)).toContainText(T('say-cost', 0.25));
     await page.keyboard.press('Escape');

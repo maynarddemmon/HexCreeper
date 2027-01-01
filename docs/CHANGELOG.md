@@ -4,6 +4,14 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Fixed: some saved games couldn't be loaded**: those with somebody led by a farmhand (whose boon lends a strong back) who'd joined after them, your own character put under one, say. Such a save loads now.
+- Fixed: what auto-collects into a pouch inside a pack filled it past what the pack can hold.
+- Fixed: what's found hidden in a floor took the place of whatever had been put there since, a ladder set up on it or a chest slid onto it, and that was lost: now it comes up once that's gone. Nor are a cave's lights and ore eaters' stalagmites put on a slide, an elevator or a pressure plate.
+- Fixed: a ladder whose elevator had gone down past its foot took 3 m off the climb down there.
+- Fixed: a torch or a lamp that went out as a turn ended could go on lighting the place, and what you saw by it, till your next action.
+- **Render.js split** (no change in how anything's drawn): drawing the board was one function of 590 lines. It's 30 now, its parts in order, each in a file by what it draws: what's marked for the selected piece, and its range (`view/RenderMarks.js`), the golden path and links (`RenderLinks.js`), the pieces and what goes over them (`RenderPieces.js`), and what happens (`RenderEffects.js`). `Render.js` is 530 lines, from 1,545. Out of `RenderGL.js` too: what moves by itself, clouds, fire, winds and bubbles (`RenderAir.js`).
+- **RagdollControl.js split** (no change in behavior): what the Inventory shows and does was one function of 1,290 lines. What there is to show is `control/RagdollSnapshot.js`, what it's called in the sentence `RagdollWords.js`, where a thing can go and how it gets there `RagdollPlans.js`, and putting, treating, praying and setting up a ladder `RagdollActs.js`, each the same four parts as the game's verbs (what starts it, its ends, what it says, doing it), where each had a case of its own in five places. `RagdollControl.js` is 290 lines. How a sentence's words and its gaps are put together was written out five times, and is once.
+- **Turns in the caves take under half as long**: since the dark came to matter, how light it is was worked out again, and what each of your pieces sees with it, over and over as nothing had changed. It's the same to the last digit, only kept while it holds.
 - **A ladder below you can be taken up from the Inventory** (Maynard, 1-1), as with Use, if its top's in reach: its row wasn't shown on a hex too far down to reach into.
 - **The cave across the town's chasm is found from inside** (Maynard, 1-1): searching reaches through a level bridge, and what's hidden can be easier to find from behind it (`"behind"`).
 - **A slab on its lower tier goes down to the pool** (Maynard, 1-1) with whoever steps on it, one of the two hexes of bones, and up again once they're off it. The ladder's still the way back up. It needs a new game.

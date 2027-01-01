@@ -172,7 +172,7 @@
         
         /*  Puts what list (see Items.parseItemList) gives, rolled with rng, on the ground on its
             cell (x, y). */
-        rollGround(x, y, list, rng) {this.game.rollItems(this.game.groundAt(...this.at(x, y), true), list, rng);}
+        rollGround(x, y, list, rng) {this.game.rollGround(...this.at(x, y), list, rng);}
         
         // ---- What's on a cell ----
         /*  The piece on its cell (x, y), or null. */

@@ -14,14 +14,13 @@
                         goes after what's there (see Movement.keptOut): the town
         light           how light it is, 0 (dark) to 1 (daylight), its file's "light" (1 if
                         not given): how far off what's there can be seen (Maynard, 12-30: see
-                        Light.js), and how it's drawn (see RenderGL.js, lightOf, GLOW_LIGHT),
-                        what gives off light pushing back the dark
+                        Light.js), and how it's drawn (see RenderKit.lightOf), what gives off
+                        light pushing back the dark (see RenderShaders.js, GLOW_LIGHT)
         tint            what color that light is (Maynard, 12-29), its file's "tint",
                         "#rrggbb", as [red, green, blue], 0 to 1 each: white if not given
         daylight        its file's "daylight": true, and it's under the sky: lit by the time
                         of day too, its shadows falling from the sun and the moon (see
-                        Daytime.js: Maynard, 12-29), and by day seen from
-                        further off (see Sight.sunTimes): the town
+                        Daytime.js: Maynard, 12-29): the town
         tileGenerator, spawnGenerator, enemyAI   its components (see MapComponent.js),
                         made by the game once the map is its current one
         localizedSpawnGenerator   what gives its creature generators their turns (see
@@ -68,15 +67,18 @@
         if given, is called whenever what's on a cell changes, with what was there and what
         is, if it's one put there (see World.version). slotOf(v), if given, is which map's slot
         v is in: then what's in each is kept by itself too (slots: slot -> key -> v), for
-        going through one map's without all the rest's (see World.of). */
+        going through one map's without all the rest's (see World.of). noted(k, v), if given, is
+        called for each thing put there, loaded ones too, or taken away (with no v): for keeping
+        track of some of them (see World.glowing). */
     class Fixed extends Map {
-        constructor(fixed, {allows = () => false, keep = () => false, changed = null, slotOf = null} = {}) {
+        constructor(fixed, {allows = () => false, keep = () => false, changed = null, slotOf = null, noted = null} = {}) {
             super();
-            Object.assign(this, {fixed, allows, keep, changed, slotOf, slots:slotOf ? [] : null});
+            Object.assign(this, {fixed, allows, keep, changed, slotOf, noted, slots:slotOf ? [] : null});
         }
         
         _put(k, v) {
             if (this.slots) (this.slots[this.slotOf(v)] ??= new Map()).set(k, v);
+            this.noted?.(k, v);
             return super.set(k, v);
         }
         
@@ -90,11 +92,13 @@
             if (!this.has(k) || this.fixed.has(k) && this.keep(k)) return false;
             if (this.slots) this.slots[this.slotOf(this.get(k))]?.delete(k);
             super.delete(k);
+            this.noted?.(k);
             this.changed?.();
             return true;
         }
         
         clear() {
+            if (this.noted) for (const k of this.keys()) this.noted(k);
             super.clear();
             if (this.slots) this.slots.length = 0;
             this.changed?.();
@@ -116,6 +120,15 @@
     // on it as with a: it's as high, and of the same solid (see Sight.sightTop, seeThrough).
     const looksSame = (a, b) => a?.top === b?.top && a?.solid === b?.solid;
     
+    // Whether something in mix ({part:mL}) is a fluid that gives off light (lava).
+    const glows = mix => {
+        for (const id in mix) {
+            const kind = pkg.items.get(id);
+            if (kind?.glow && kind.fluid) return true;
+        }
+        return false;
+    };
+    
     /*  The world: every map in play, side by side (map in slot n has its cell (0, 0) at (n
         * MAP_SPACING, 0)), and what's on every cell, by its key (a number: see Grid.js,
         cellKey) wherever it is. So a level bridge between two maps is one as between two places
@@ -124,6 +137,8 @@
             maps        slot -> its map
             terrain     key -> {x, y, solid, top, hp, surface}: what each cell is (see
                         Terrain.js), its map's plain ground where there's none
+            glowing     key -> its terrain, of each cell with a fluid on it that gives off light,
+                        however little (see Light.js)
             fixtures    key -> {x, y, type, subtype, ...}: what's on open floor (see
                         Fixtures.js)
             ground      key -> {x, y, inventory}: what's on the ground (see Items.js)
@@ -142,7 +157,7 @@
                         the way it went (world units: half of what it gave each cell round
                         it and what each gave it, each the way from the one to the other);
                         a quiet stream's as it was when it went quiet (see Flow.flowStep),
-                        for the view (see RenderGL.layBubbles)
+                        for the view (see RenderAir.layBubbles)
             remembered  key -> the terrain record of a cell as your pieces last saw it (null:
                         plain ground), for one out of sight what lies on which has changed
                         since, or its wall (Maynard, 12-20: struck or broken; see
@@ -192,13 +207,17 @@
             // (A bridge's cell is only ever a wall of the level_bridge solid, which stays; a
             // teleporter's, open ground: see GameMap.classOf)
             const classOf = t => t ? this.mapAt(t.x, t.y)?.classOf(t) : null;
+            this.glowing = new Map();
             // (Not by slot too: there's far more of it than of the rest, and it's hardly ever
             // gone through)
             this.terrain = new Fixed(this.fixedCells, {
                 allows:(k, t) => bridgeAt.has(k) ? t?.solid === pkg.bridges.BRIDGE_SOLID && classOf(t) === 'wall' :
                     classOf(t) === 'ground',
                 keep:k => bridgeAt.has(k),
-                changed:(was, now) => this.changed(!now || !looksSame(was, now))
+                changed:(was, now) => this.changed(!now || !looksSame(was, now)),
+                noted:(k, t) => {
+                    if (t?.mix && glows(t.mix)) this.glowing.set(k, t); else this.glowing.delete(k);
+                }
             });
             this.fixturesVersion = 0;
             this.fixtures = new Fixed(this.fixedCells, {

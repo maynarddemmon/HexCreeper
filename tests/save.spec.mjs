@@ -389,6 +389,40 @@ test('when the last save was is known without reading it, each turn: a big one t
     expect(r).toEqual([null, false, true, true, true, 0, null, false, undefined]);
 });
 
+test('a game can be loaded where somebody\'s led by one hired after them who lends them a strong back, or any other order', async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    const r = await page.evaluate(() => {
+        const g = hc.app.game, c = g.getPlayerCore(), out = {}, of = () => Object.fromEntries([...g.pieces.values()].map(p => [p.id, JSON.stringify(p.vitals)])),
+            [early, farmhand, late] = ['soldier', 'farmhand', 'urchin'].map((b, i) => g.addFollower(c, c.x + 1 + i, c.y, {species:'human', backgrounds:[b]}));
+        farmhand.stats.cha = 16;
+        // Your character, and two more, led by the farmhand, with as much as they can carry with the help
+        farmhand.parentId = null;
+        for (const p of g.pieces.values()) delete p.fixedHp;
+        for (const p of [c, early, late]) {
+            p.stats.str = 10;
+            const alone = (p.parentId = null, g.inventoryLimits(p).weight), led = (p.parentId = farmhand.id, g.inventoryLimits(p).weight);
+            (out.carries ??= []).push(led > alone);
+            for (let n = Math.floor(led * 0.9 / g.itemWeight(g.makeItem('long_sword'))); n > 0; n--) g.addItem(p, g.makeItem('long_sword'), true);
+        }
+        for (const p of g.pieces.values()) {
+            g.setNeed(p, 'thirst', 100);
+            g.syncVitals(p);
+            g.setHp(p, Infinity);
+        }
+        g.settleBoons();
+        for (const p of g.pieces.values()) g.syncVitals(p);
+        const was = of();
+        out.led = [c, early, late].every(p => g.parent(p) === farmhand) && c.id < farmhand.id;
+        const o = JSON.parse(JSON.stringify(g.exportToObj()));
+        g.importFromObj(o);
+        out.same = Object.entries(of()).filter(([id, v]) => was[id] !== v).map(([id, v]) => [v, was[id]]);
+        out.pieces = g.pieces.size;
+        return out;
+    });
+    expect(r).toEqual({carries:[true, true, true], led:true, same:[], pieces:4});
+});
+
 test('a game too big for localStorage is saved, and carried on (Maynard, 12-30: a save that\'s been to every map could outgrow it)', async ({page}) => {
     await startGame(page);
     expect(await page.evaluate(() => {

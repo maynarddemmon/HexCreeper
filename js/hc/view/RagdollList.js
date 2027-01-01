@@ -75,7 +75,7 @@
         /** @private All the piece carries (Maynard, 12-16: as the list the Inventory was,
             what's equipped first; Maynard, 12-19, no title over it), its rows (see _list),
             what's selected of it lit up and opened; what's dropped on any of them taken, or
-            bought from a shop (see RagdollControl's carryPlan). At their foot, what it
+            bought from a shop (see RagdollPlans' carryPlan). At their foot, what it
             carries in all (Maynard, 12-20: was its headings; see _totalsRow), how many
             things, their weight and volume against its limits, and its Action, where what's
             being done could end with it (Put away, Take, Treat yourself: Maynard, 12-19, see
@@ -194,7 +194,7 @@
             return out;
         },
         
-        /** @private What's in the thing info is (see RagdollControl's infoOf), each's
+        /** @private What's in the thing info is (see RagdollSnapshot's infoOf), each's
             info, in its order. */
         _within: function(info) {
             return (info.rows ?? []).map(r => this._snap.items.get(r.id)).filter(Boolean);
@@ -211,7 +211,7 @@
         },
         
         /** @private The ids of what's in the thing id, at any depth (as its rows are: see
-            RagdollControl's infoOf, contents). */
+            RagdollSnapshot's infoOf, contents). */
         _descendants: function(id) {
             const items = this._snap.items, out = [];
             for (const x of items.get(id)?.contents ?? []) {
@@ -221,12 +221,12 @@
             return out;
         },
         
-        /** @private A list of things (infos, as InventoryControl's rows: see RagdollControl's
+        /** @private A list of things (infos, as InventoryControl's rows: see RagdollSnapshot's
             infoOf), its rows in a grid (Maynard, 12-20: see _renderAreas), as the list the
             Inventory was (Maynard, 12-16): a row for each thing (see _row), sorted as its
             headings say (Item, Weight, Volume: see sortRows), and what's in each expanded
             one under it, indented; or if there's nothing, empty (an I18N key), saying so.
-            Things dragged onto it go into what key names, if anything (see RagdollControl's
+            Things dragged onto it go into what key names, if anything (see RagdollPlans'
             planFor, and _dropAt); gold: whether the names are in your pieces' color.
             Clicking a row selects it, as pick ('a', yours, see _selA; 'b', the hex's, see
             _selB) says; the thing chosen (its id) is lit up (Maynard, 12-16: as what's
@@ -296,7 +296,7 @@
             };
         },
         
-        /** @private A hex's cell as a row (cell: see RagdollControl's describe, cells;
+        /** @private A hex's cell as a row (cell: see RagdollSnapshot's describe, cells;
             Maynard, 12-19): its ground, to pour onto, and what lies there or a font there
             holds, to take from ("Stream (east) · water", how much of it; else "Ground
             (east)": Maynard, 12-20, which way it is in it, its title), first in its hex's
@@ -323,7 +323,7 @@
             }, ...lit ? [this._cellCard(cell)] : []];
         },
         
-        /** @private What's there to Use on a hex (use: see RagdollControl's describe, uses;
+        /** @private What's there to Use on a hex (use: see RagdollSnapshot's describe, uses;
             Maynard, 12-19) as a row: a door, a chest, a mushroom patch, a teleporter, its
             icon and name, its state after it ("Wooden door (shut, locked)": the name kept
             whole as it's cut short, not crowded out), depth deep (Maynard, 12-20: on a
@@ -508,7 +508,7 @@
             return out;
         },
         
-        /** @private What's selected (info: see RagdollControl's infoOf), opened under its
+        /** @private What's selected (info: see RagdollSnapshot's infoOf), opened under its
             row, depth deep (Maynard, 12-19: what can be done with it right there, not
             somewhere else): its actions (see _actionsOf: Maynard, 12-16, all of them, the
             rows having none; as the list's were, underlined, between separators, those

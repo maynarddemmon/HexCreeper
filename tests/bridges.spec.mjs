@@ -437,7 +437,7 @@ test('bars and effect icons by a bridge\'s face aren\'t hidden by what\'s drawn 
         const g = hc.app.game, c = g.getPlayerCore();
         put(c, 1, -2);
         g.addEffect(c, 'exhausted', 3);
-        // (A weapon in hand, so it has no fist over it: see Render.drawEffects)
+        // (A weapon in hand, so it has no fist over it: see RenderPieces.drawIcons)
         const dagger = g.makeItem('dagger');
         g.addItem(c, dagger);
         dagger.equipped = true;

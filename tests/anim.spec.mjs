@@ -162,7 +162,7 @@ test('Animate pieces is a preference: in Settings, kept for the whole app, not s
 
 test('an enemy\'s move out of your sight takes no time; one into sight does', async ({page}) => {
     const r = await page.evaluate(() => {
-        const g = hc.app.game, {MOVE_MS} = hc.cfg.ANIM;
+        const g = hc.app.game;
         // The first cell north that's out of sight, and the one past it.
         let k = 1;
         while (g.inSight(0, -k)) k++;
@@ -175,12 +175,15 @@ test('an enemy\'s move out of your sight takes no time; one into sight does', as
             : [];
         g.gameMap.enemyAI.attrs.planRange = 1000;
         g.motions = [];
+        // (The clock stopped, so how long they take to think doesn't count)
         const t0 = performance.now();
+        performance.now = () => t0;
         g.enemyPhase();
+        delete performance.now;
         // Its first step, from (0, -k - 1) to (0, -k), is all out of sight: no time; its
         // second, into sight, plays at once, as if the first weren't there.
         const ms = g.motions.filter(m => m.id === hidden.id);
-        return {seen:[g.inSight(0, -k - 1), g.inSight(0, -k)], moves:ms.map(m => m.to[1] + k), soon:ms[0].t0 - t0 < MOVE_MS / 2, edge:g.motions.some(m => m.id === edge.id)};
+        return {seen:[g.inSight(0, -k - 1), g.inSight(0, -k)], moves:ms.map(m => m.to[1] + k), soon:ms[0].t0 === t0, edge:g.motions.some(m => m.id === edge.id)};
     });
     expect(r).toEqual({seen:[false, false], moves:[1], soon:true, edge:false});
 });

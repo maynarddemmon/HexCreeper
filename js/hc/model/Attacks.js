@@ -394,7 +394,7 @@
             nearest first (one, for a reach); close: {to, blocked} for the distances (from 1)
             inside its least range, where it's harder (or with blocked, it can't attack at all),
             or null if there are none. For the board's range lines and tint (see
-            Render.drawRange). */
+            RenderMarks.drawRange). */
         rangeBands: function(p, throwing = null) {
             const weapon = this.equippedIn(p, 'weapon'),
                 {melee, ranged:shot} = this.isUnusable(p, weapon) ? {} : this.weaponAttacks(p),

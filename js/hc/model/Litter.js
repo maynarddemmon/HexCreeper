@@ -66,8 +66,7 @@
                     // (Taken out: the last put in its place)
                     const i = Math.floor(rng() * free.length), [x, y] = free[i], last = free.pop();
                     if (i < free.length) free[i] = last;
-                    this.rollItems(this.groundAt(x, y, true), items, rng);
-                    this.tidyGround(x, y); // (nothing rolled)
+                    this.rollGround(x, y, items, rng);
                     laid++;
                 }
             }
