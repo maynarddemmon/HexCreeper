@@ -828,6 +828,20 @@
 			"description":"A plain wooden door. It can be barred from behind.",
 			"lock":{"chance":0}
 		},
+		// The door to the undercroft (Maynard, 1-1): barred from inside when a game starts, so the
+		// way in isn't easy then, and whoever comes out of an altar down there can unbar it. Iron:
+		// it doesn't burn, and it takes more than what you start with to break
+		"undercroft_door":{
+			"extends":"town_door",
+			"name":"Iron door",
+			"description":"A heavy iron door, with a bar on the undercroft's side of it.",
+			"composition":"iron",
+			"hp":60,
+			"state":{"open":false, "barred":true, "locked":false},
+			"destroyInto":"",
+			"fillColor":"#5c6168",
+			"borderColor":"#33373c"
+		},
 		"broken_door":{
 			"type":"feature",
 			"name":"Broken door",
@@ -1184,6 +1198,7 @@
 				{"kind":"quiver"},
 				{"kind":"sling_stone", "count":[10, 20]},
 				{"kind":"arrow", "count":[10, 20]},
+				{"kind":"piercing_arrow", "count":[5, 10]},
 				{"kind":"crossbow", "chance":50},
 				{"kind":"bolt", "count":[10, 20]},
 				// (What's metal is at the blacksmith's, and leather armor and clothing at the

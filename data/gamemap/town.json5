@@ -56,8 +56,8 @@
 				",":{"solid":"path"},
 				// a building's walls, 5 m high: they can't be climbed
 				"#":{"solid":"town_wall", "height":5},
-				// the door at the stair's foot, facing up it
-				"k":{"solid":"stone_wall", "fixture":"town_door", "chance":100, "facing":4},
+				// the door at the stair's foot, facing up it, barred on the other side (Maynard, 1-1)
+				"k":{"solid":"stone_wall", "fixture":"undercroft_door", "chance":100, "facing":4},
 				// the way into the undercroft, at the stair's foot, behind its door: a level bridge, 1 long
 				"u":{"place":"undercroft"},
 				// a building's floor

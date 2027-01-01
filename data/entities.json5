@@ -1366,6 +1366,8 @@
 			"favored":["bows","butchering"],
 			"items":[
 				"breeches","leather_boots","short_bow","leatherworker_kit",
+				// (Maynard, 1-1: for when it comes to blows; its archers have only their bows)
+				{"kind":"small_scabbard", "contents":[{"kind":"dagger"}], "enemy":{"chance":0}},
 				{"kind":"quiver", "contents":[{"kind":"arrow", "count":20}]},
 				{"kind":"centipede_jerky", "count":1, "enemy":{"count":1, "chance":10}}
 			]

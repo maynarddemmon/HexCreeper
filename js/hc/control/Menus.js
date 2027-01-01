@@ -168,6 +168,21 @@
                     enabled:() => !game.over && sel()?.owner === 'player',
                     run:choose('attack')
                 },{
+                    // (Maynard, 1-1: armor-piercing arrows, or plain ones: see Attacks.switchAmmo.
+                    // In attack mode too, which it leaves as it is)
+                    id:'ammo', key:'B',
+                    label:() => i18n('btn-ammo'),
+                    tip:() => {
+                        const other = game.otherAmmo(sel());
+                        return other ? i18n('tip-ammo', game.itemKind(other.now).plural, game.itemKind(other.next).plural, other.left) : '';
+                    },
+                    shown:() => !!game.otherAmmo(sel()),
+                    enabled:() => !game.over && !!game.otherAmmo(sel()),
+                    run:() => {
+                        game.switchAmmo(sel());
+                        draw();
+                    }
+                },{
                     id:'throw', key:'t',
                     label:() => i18n('btn-throw'),
                     tip:() => i18n('tip-throw', sel() ? formatAp(game.unpackCost(sel())) : ''),

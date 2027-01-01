@@ -100,12 +100,13 @@ test('panning only moves the camera, with a bridge in view too; a change to the 
         const V = hc.view, {scene} = hc.glBoard, out = [], g = hc.app.game, c = g.getPlayerCore(),
             k = g.world.bridges.byId.get('town/undercroft').cells[0],
             frame = () => {V.render(performance.now()); return scene.builds;};
-        // (In front of the stair's door, open, what's through the bridge seen)
+        // (In front of the stair's door, unbarred and open, what's through the bridge seen)
         for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
         g.gameMap.board.delete(g.key(c.x, c.y));
         Object.assign(c, {x:k.x - 2, y:k.y});
         g.gameMap.board.set(g.key(c.x, c.y), c.id);
         g.piecesMoved();
+        g.fixtureAt(k.x - 1, k.y).state.barred = false;
         c.ap = 900;
         g.playerAct(c, k.x - 1, k.y);
         g.motions = [];
@@ -205,7 +206,11 @@ test('the stair\'s open door is whole where it reaches over the bridge, what\'s 
         Object.assign(c, {x:k.x - 2, y:k.y});
         g.gameMap.board.set(g.key(c.x, c.y), c.id);
         g.piecesMoved();
-        // (A step opens the door, the next goes into its cell)
+        // (A wooden one for the iron one there, barred: its brown's easy to tell from the stone.
+        // A step opens it, the next goes into its cell)
+        const {facing} = g.fixtureAt(k.x - 1, k.y);
+        g.gameMap.fixtures.set(g.key(k.x - 1, k.y), {...g.makeFixture(k.x - 1, k.y, 'town_door'), facing, revealedAt:g.turn});
+        g.world.changed();
         for (let i = 0; i < 2; i++) {
             c.ap = 900;
             g.playerAct(c, k.x - 1, k.y);

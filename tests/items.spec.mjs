@@ -984,7 +984,7 @@ test('every item kind has an icon (Maynard, 12-16): its own, else its subcategor
             kinds:hc.items.list().filter(k => k.category !== 'doll').map(k => [k.id, k.inventoryIcon]),
             some:Object.fromEntries([
                 'dagger', 'long_sword', 'club', 'quarterstaff', 'spear', 'dart', 'sling', 'short_bow', 'crossbow', 'pickaxe',
-                'arrow', 'sling_stone', 'bolt', 'leather_armor', 'leather_boots', 'chain_shirt', 'iron_helm', 'wooden_shield',
+                'arrow', 'piercing_arrow', 'sling_stone', 'bolt', 'leather_armor', 'leather_boots', 'chain_shirt', 'iron_helm', 'wooden_shield',
                 'canteen', 'flask', 'mushroom_jerky', 'bandage', 'tinker_kit', 'rock', 'pebbles', 'backpack', 'small_sack',
                 'quiver', 'robe', 'gold_coin', 'small_corpse', 'bones',
                 'small_scabbard', 'huge_scabbard', 'crossbow_holster', 'carrying_strap', 'silver_ring', 'gold_ring', 'brooch'
@@ -1000,7 +1000,7 @@ test('every item kind has an icon (Maynard, 12-16): its own, else its subcategor
         dagger:'dagger', long_sword:'sword', club:'club', quarterstaff:'staff', spear:'spear', dart:'dart', sling:'sling',
         short_bow:'bow-arrow', crossbow:'crossbow', pickaxe:'pickaxe',
         // (Ammo by its subcategory: stone, arrow, bolt)
-        arrow:'arrow', sling_stone:'stone', bolt:'bolt',
+        arrow:'arrow', piercing_arrow:'arrow', sling_stone:'stone', bolt:'bolt',
         // (Armor by subcategory; boots and a helm their own)
         leather_armor:'padded-coat', leather_boots:'boot', chain_shirt:'breastplate', iron_helm:'helm', wooden_shield:'shield',
         canteen:'droplet', flask:'flask-round', mushroom_jerky:'muffin', bandage:'bandage', tinker_kit:'wrench', rock:'stone',

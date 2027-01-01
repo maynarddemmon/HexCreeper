@@ -62,7 +62,8 @@
 	// js/hc/model/tile/Fixtures.js, addLoot): things to see and make a fire by
 	"loot":[
 		{"kind":"torch", "count":[1, 2], "chance":40},
-		{"kind":"flint_and_steel", "chance":15}
+		{"kind":"flint_and_steel", "chance":15},
+		{"kind":"piercing_arrow", "count":[4, 8], "chance":20}
 	],
 	// What's waiting in the lower caverns: the caverns' own (see
 	// js/hc/model/map/spawn/CavernsSpawnGenerator.js), with kobolds in packs, and their

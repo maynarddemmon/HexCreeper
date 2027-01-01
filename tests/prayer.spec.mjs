@@ -304,7 +304,7 @@ test('the way down: a stair by a building in the town, a step at a time, through
         for (const [x, y] of queue) {
             for (const [nx, ny] of g.neighbors(x, y)) {
                 const q = g.key(nx, ny);
-                if (from.has(q) || g.mapAt(nx, ny) !== g.gameMap || !(g.isOpen(nx, ny) || g.gameMap.fixtures.get(q)?.subtype === 'town_door') ||
+                if (from.has(q) || g.mapAt(nx, ny) !== g.gameMap || !(g.isOpen(nx, ny) || g.gameMap.fixtures.get(q)?.subtype.endsWith('_door')) ||
                     Math.abs(g.riseOf(x, y, nx, ny)) > 0.31) continue;
                 from.set(q, [x, y]);
                 queue.push([nx, ny]);
@@ -318,6 +318,8 @@ test('the way down: a stair by a building in the town, a step at a time, through
         [c.x, c.y] = way[0];
         g.gameMap.board.set(g.key(c.x, c.y), c.id);
         g.piecesMoved();
+        // (Its door's barred from the other side till you've been through: see the next test)
+        g.gameMap.fixtures.get(g.key(...door)).state.barred = false;
         for (let i = 1, n = 0; n < 24 && c.mapId === 'town'; n++) {
             c.ap = 900;
             const through = i >= way.length ? hc.bridges.cross(g.world.bridges, c.x, c.y, 1, 0) : null,
@@ -330,12 +332,60 @@ test('the way down: a stair by a building in the town, a step at a time, through
             door:g.maps.get('town').fixtures.get(g.key(...door))?.subtype});
     })));
     expect(r.b).toEqual([1, 'undercroft']);
-    expect(r.door).toBe('town_door');
+    expect(r.door).toBe('undercroft_door');
     expect(r.found).toBe(true);
     // (Down 2 m and more over its last eight steps, the door at its foot, at the undercroft's level)
     expect(r.down).toBeGreaterThan(2);
     expect(r.high).toBeCloseTo(-6.9);
     expect(r.map).toBe('undercroft');
+});
+
+test('the door down there is barred from inside (Maynard, 1-1): no way in from the town, nor for what you start with to break; out of the undercroft, you unbar it, and it stays so', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 3, null);
+        const g = hc.app.game, k = g.world.bridges.byId.get('town/undercroft').cells[0], c = g.getPlayerCore(), town = g.maps.get('town'),
+            door = town.fixtures.get(g.key(k.x - 1, k.y)), out = {state:{...door.state}},
+            to = (x, y) => {
+                g.world.board.delete(g.key(c.x, c.y));
+                [c.x, c.y] = [x, y];
+                c.mapId = g.mapAt(x, y).id;
+                g.world.board.set(g.key(x, y), c.id);
+                g.piecesMoved();
+                c.ap = 900;
+            },
+            acts = () => g.useActions(c, door.x, door.y).map(a => a.action ?? a);
+        for (const e of g.allPiecesOf('enemy')) g.removePiece(e);
+        // From the stair's foot: nothing to do to it, a step does nothing, and nothing any
+        // background starts with but a pickaxe gets through it, but for a lucky blow
+        to(k.x - 2, k.y);
+        out.outside = [acts(), g.playerAct(c, door.x, door.y), g.stepOpens(door.x, door.y)];
+        out.broken = hc.backgrounds.list().filter(b => b.playable).filter(({id}) => {
+            const p = g.addPiece('core', 'player', k.x - 3, k.y, null, 'human');
+            g.makeCharacter(p, {name:'X', description:'', species:'human', backgrounds:[id], stats:g.baselineStats('human', [id])});
+            g.equipAll(p);
+            const can = g.canBreakFixture(p, door);
+            g.removePiece(p);
+            return can;
+        }).map(b => b.id);
+        // From the undercroft, at the end of its bridge
+        const {x, y} = g.world.bridges.byId.get('town/undercroft').twin.cells[0];
+        to(x + 1, y);
+        out.map = c.mapId;
+        out.inside = acts();
+        out.unbarred = g.playerUse(c, door.x, door.y, 'unbar');
+        c.ap = 900;
+        out.opened = [g.playerAct(c, door.x, door.y), door.state.open];
+        c.ap = 900;
+        out.through = [g.playerAct(c, door.x, door.y), c.x === door.x && c.y === door.y && c.mapId === 'town'];
+        to(k.x - 2, k.y);
+        out.after = [acts().length > 0, door.state.barred];
+        done(out);
+    })));
+    expect(r).toEqual({
+        state:{open:false, barred:true, locked:false}, outside:[[], false, false], broken:['miner'], map:'undercroft',
+        inside:['unbar'], unbarred:true, opened:[true, true], through:[true, true], after:[true, false]
+    });
 });
 
 test('the undercroft\'s end of the bridge, seen from in front with the view off to its side, doesn\'t hide the piece there (Maynard, 12-21)', {tag:'@webgl'}, async ({page}) => {

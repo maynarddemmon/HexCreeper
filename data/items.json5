@@ -843,6 +843,22 @@
 			"ammo":{"type":"arrow", "damage":{"piercing":[1, 6]}, "penetration":{"PHYSICAL":1}},
 			"missile":{"shape":"line", "length":0.5, "width":0.03}
 		},
+		// (Maynard, 1-1: for what an arrow hardly scratches, a Skarumam. Dearer, so worth saving:
+		// which of its arrows a piece shoots is its own choice, see Attacks.findAmmo)
+		"piercing_arrow":{
+			"category":"ammo",
+			"subcategory":"arrow",
+			"name":"armor-piercing arrow",
+			"description":"An arrow with a long, narrow steel point, made to go through armor.",
+			"value":2,
+			"material":"pinewood",
+			"volume":20,
+			"weight":35,
+			"stack":20,
+			"autocollect":true,
+			"ammo":{"type":"arrow", "damage":{"piercing":[1, 6]}, "penetration":{"PHYSICAL":5}},
+			"missile":{"shape":"line", "length":0.5, "width":0.03}
+		},
 		
 		// Armor
 		"wooden_shield":{

@@ -76,14 +76,18 @@ test('a weaponsmith makes kits, a fletcher arrows and bolts; a newly trained one
             delete p.skills[s];
             g.trainSkill(p, s);
         }
-        out.chances = hc.crafts.list().filter(c => !c.workshop).map(c => g.checkChance(p, c.skills[0], c.difficulty)).every(n => n > 50 && n < 70);
-        hold('metal_scraps', 4);
-        hold('wood_scraps', 2);
-        out.made = ['weaponsmith_kit', 'arrow', 'bolt', 'arrow'].map(id => g.playerCraft(p, id));
-        out.has = has('weaponsmith_kit', 'arrow', 'bolt', 'metal_scraps', 'wood_scraps');
+        // (Armor-piercing ones are harder: Maynard, 1-1)
+        out.chances = hc.crafts.list().filter(c => !c.workshop && c.id !== 'piercing_arrow').map(c => g.checkChance(p, c.skills[0], c.difficulty)).every(n => n > 50 && n < 70);
+        out.harder = g.checkChance(p, 'fletching', hc.crafts.get('piercing_arrow').difficulty);
+        hold('metal_scraps', 6);
+        hold('wood_scraps', 3);
+        out.made = ['weaponsmith_kit', 'arrow', 'bolt', 'piercing_arrow', 'arrow'].map(id => g.playerCraft(p, id));
+        out.has = has('weaponsmith_kit', 'arrow', 'bolt', 'piercing_arrow', 'metal_scraps', 'wood_scraps');
         return out;
     });
-    expect(r).toEqual({chances:true, made:[true, true, true, false], has:[1, 5, 5, 0, 0]});
+    expect(r).toMatchObject({chances:true, made:[true, true, true, true, false], has:[1, 5, 5, 5, 0, 0]});
+    expect(r.harder).toBeGreaterThan(20);
+    expect(r.harder).toBeLessThan(55);
 });
 
 test('Feyruda, three, is refined into Feyrugda at a forge, by a weaponsmith or an armorsmith; gone wrong, one of the three\'s lost (Maynard, 12-28)', async ({page}) => {

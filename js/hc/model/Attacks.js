@@ -13,6 +13,7 @@
                 where it lands, splashing what it held (see spendMissile)
         ranged  a bow or sling: out to its increment times its maxIncrements (5), shooting
                 ammo the piece carries (anywhere: a quiver too) of one of its ammo types
+                (with more than one kind, the plainest, or the one it's told to: see switchAmmo)
                 (an ammo kind's ammo.type), which lands by the target unless it breaks
                 (the ammoBreak rule's %)
         innate  a piece's own (a trait's attack: see Traits.js, attack; Maynard, 12-23, a
@@ -117,20 +118,51 @@
         /*  How many increments far piece p throws: the throwIncrements rule's, at least 1. */
         throwIncrements: function(p) {return Math.max(1, this.statRule('throwIncrements', p));},
         
-        /*  Ammo piece p carries (anywhere: in what it carries too) of one of types:
-            {item, holder}, or null. What it carries itself first. */
+        /*  Each kind of ammo of one of types that piece p carries (anywhere: in what it carries
+            too), the plainest (the cheapest) first: [{item, holder}], the first there is of
+            each, what it carries itself before what's in something. */
+        ammoKinds: function(p, types) {
+            const found = new Map(),
+                look = holder => {
+                    const items = holder.inventory?.items ?? [];
+                    for (const item of items) {
+                        if (types.includes(this.itemKind(item).ammo?.type) && !found.has(item.kind)) found.set(item.kind, {item, holder});
+                    }
+                    for (const i of items) if (i.inventory) look(i);
+                };
+            look(p);
+            return [...found.values()].sort((a, b) => this.itemKind(a.item).value - this.itemKind(b.item).value);
+        },
+        
+        /*  The ammo of one of types that piece p shoots: the kind it was told to (p.ammo, a
+            kind's id, saved: see switchAmmo), while it has any, else the plainest it has:
+            {item, holder}, or null. */
         findAmmo: function(p, types) {
-            const look = holder => {
-                const items = holder.inventory?.items ?? [],
-                    it = items.find(i => types.includes(this.itemKind(i).ammo?.type));
-                if (it) return {item:it, holder};
-                for (const i of items) {
-                    const found = i.inventory ? look(i) : null;
-                    if (found) return found;
-                }
-                return null;
-            };
-            return look(p);
+            const kinds = this.ammoKinds(p, types);
+            return kinds.find(({item}) => item.kind === p.ammo) ?? kinds[0] ?? null;
+        },
+        
+        /*  What else piece p (yours) could shoot with what it's holding (Maynard, 1-1: with
+            armor-piercing arrows, which to shoot is worth choosing): {now, next, left}, the
+            items, and how many it has of next; or null, if there's nothing to choose. */
+        otherAmmo: function(p) {
+            const weapon = p?.owner === 'player' ? this.equippedIn(p, 'weapon') : null,
+                types = weapon && !this.isUnusable(p, weapon) ? this.weaponAttacks(p).ranged?.ammo : null,
+                kinds = types ? this.ammoKinds(p, types).map(({item}) => item) : [],
+                i = kinds.length > 1 ? kinds.indexOf(this.findAmmo(p, types).item) : -1,
+                next = kinds[(i + 1) % kinds.length];
+            return i < 0 ? null : {now:kinds[i], next, left:this.countOf(p, next.kind)};
+        },
+        
+        /*  Piece p goes on to the next kind of ammo it has for what it's holding (see otherAmmo),
+            and shoots that from now on. Costs nothing. Returns whether there was one. */
+        switchAmmo: function(p) {
+            const other = this.otherAmmo(p);
+            if (other) {
+                p.ammo = other.next.kind;
+                this.world.changed();
+            }
+            return !!other;
         },
         
         /*  How many of the ammo of one of types piece p carries, all told (see findAmmo). */

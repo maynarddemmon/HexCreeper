@@ -377,7 +377,9 @@
         const throwing = V.throwing(),
             weapon = game.equippedIn(sel, 'weapon'),
             shooting = !throwing && game.rangeBands(sel)?.kind === 'ranged',
-            text = throwing ? i18n('mode-throwing', game.itemName(throwing)) :
+            // (What it shoots, not with what, if there's a choice: see Attacks.otherAmmo)
+            ammo = shooting ? game.otherAmmo(sel)?.now : null,
+            text = ammo ? i18n('mode-shooting', game.itemKind(ammo).plural) : throwing ? i18n('mode-throwing', game.itemName(throwing)) :
                 weapon && !game.isUnusable(sel, weapon) ?
                     i18n(shooting ? 'mode-shooting' : 'mode-attacking-with', game.itemName(weapon)) :
                     i18n('mode-attacking'),

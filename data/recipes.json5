@@ -277,6 +277,10 @@
 			"name":"arrows", "skill":"fletching", "difficulty":8,
 			"from":{"wood_scraps":1, "metal_scraps":1}, "into":[{"kind":"arrow", "count":5}], "spoiled":["metal_splinters"]
 		},
+		"piercing_arrow":{
+			"name":"armor-piercing arrows", "skill":"fletching", "difficulty":12,
+			"from":{"wood_scraps":1, "metal_scraps":2}, "into":[{"kind":"piercing_arrow", "count":5}], "spoiled":["metal_scraps"]
+		},
 		"bolt":{
 			"name":"bolts", "skill":"fletching", "difficulty":8,
 			"from":{"wood_scraps":1, "metal_scraps":1}, "into":[{"kind":"bolt", "count":5}], "spoiled":["metal_splinters"]
