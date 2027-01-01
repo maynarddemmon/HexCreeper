@@ -80,7 +80,13 @@
         /*  Lights (Maynard, 12-22: what an altar gives off; any fixture's glow: see
             Fixtures.glowOf): each a point, its light falling off to nothing at its radius,
             stronger on what faces it. They only add color: nothing's darker without them, and
-            nothing stops their light (a wall's far side is lit as well, if it's near enough). */
+            nothing stops their light (a wall's far side is lit as well, if it's near enough).
+            
+            Where the light of several falls together it's hardly brighter than the brightest's
+            (Maynard, 1-1: lanterns next to each other washed out the board between them), as
+            the rules have it (see Light.js): each color's is the fourth root of the sum of
+            theirs, each to the fourth. So one's is as it is by itself, two alike are 1.2 times
+            as bright as one, five 1.5. Their haze too (see RenderGL's hazeOf). */
         GLOW_LIGHT = `
             uniform int u_glows;                      // how many there are
             uniform vec4 u_glowAt[${GLOWS_MOST}];     // each: where it is, and how far it reaches (m)
@@ -106,19 +112,24 @@
                 float up = clamp(abs(p.z - m.a) / ${WARM_UP.toFixed(2)}, 0.0, 1.0);
                 return m.rgb * (1.0 - up * up) * (1.0 - up * up);
             }
+            vec3 fourth(vec3 v) {
+                v *= v;
+                return v * v;
+            }
             // Color c at p, facing the way n, where the light there is anyway is ambient (each
             // color's, 0 to 1: its map's, see RenderKit.lightOf), in that and theirs: they bring back what the dark
             // hides, and add their own color
             vec3 glowOn(vec3 c, vec3 p, vec3 n, vec3 ambient) {
-                vec3 sum = warmthAt(p, n);
+                vec3 sum = fourth(warmthAt(p, n));
                 for (int i = 0; i < u_glows; i++) {
                     vec3 d = u_glowAt[i].xyz - p;
                     float l = length(d), far = l / u_glowAt[i].w;
                     if (far >= 1.0) continue;
                     float a = (1.0 - far * far) * (1.0 - far * far) * (0.4 + 0.6 * max(0.0, dot(n, d) / max(l, 0.001)));
                     if (u_glowColor[i].a > 0.5) a *= restless(-d.xy, far);
-                    sum += u_glowColor[i].rgb * a;
+                    sum += fourth(u_glowColor[i].rgb * a);
                 }
+                sum = sqrt(sqrt(sum));
                 // (Less where it's light already, so it keeps its color)
                 return c * min(vec3(1.0), ambient + 1.2 * sum) + sum * (0.35 + c) * (1.0 - 0.75 * c);
             }`,

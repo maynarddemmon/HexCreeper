@@ -26,28 +26,8 @@
 		{
 			"id":"town",
 			"origin":true,
-			"name":"The Town",
-			"description":"A town beside the mountains, where the caves begin. Buy what you need at the general store, and medicine at the apothecary, hire help at the tavern, then head for the cave mouth."
-		},{
-			"id":"endless",
-			"origin":true,
-			"name":"Endless Play",
-			"description":"No end to it. See how long you last."
-		},{
-			"id":"open_ground",
-			"origin":true,
-			"name":"Open Ground",
-			"description":"Wide open country with nowhere to hide, and the enemy comes often."
-		},{
-			"id":"warrens",
-			"origin":true,
-			"name":"The Warrens",
-			"description":"Small chambers joined by narrow doors. You won't see much coming."
-		},{
-			"id":"hedge_maze",
-			"origin":true,
-			"name":"Hedge Maze",
-			"description":"A maze of hedges."
+			"name":"The Village",
+			"description":"A village up in the mountains, where the caves begin."
 		},{
 			"id":"caverns_1",
 			"name":"Upper Caverns",

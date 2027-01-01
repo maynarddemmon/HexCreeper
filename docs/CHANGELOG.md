@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Lights near each other no longer wash the board out** (Maynard, 1-1): three lanterns side by side were three times as bright as one between them, white. Together they're hardly brighter than the brightest of them now, and keep their color. A light by itself looks as it did. So do braziers, torches, altars, crystals, lava and fire together. And a lantern's haze no longer spills over the Inventory's dialog, in a square, from its hexes.
 - **Fixed: some saved games couldn't be loaded**: those with somebody led by a farmhand (whose boon lends a strong back) who'd joined after them, your own character put under one, say. Such a save loads now.
 - Fixed: what auto-collects into a pouch inside a pack filled it past what the pack can hold.
 - Fixed: what's found hidden in a floor took the place of whatever had been put there since, a ladder set up on it or a chest slid onto it, and that was lost: now it comes up once that's gone. Nor are a cave's lights and ore eaters' stalagmites put on a slide, an elevator or a pressure plate.

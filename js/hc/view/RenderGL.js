@@ -51,10 +51,11 @@
         
         // Lights (see glowsNow): how long one that waxes and wanes takes to come to a turn's
         // brightness; how far above what gives it off one is, m, or one lying on the ground, or
-        // up a piece that carries it, of its height; and how wide its haze is, of its radius
+        // up a piece that carries it, of its height; and how wide its haze is, of its radius, and
+        // how strong, of its light, in sight and out of it
         WAVE_MS = 900,
         GLOW_UP = 0.35, GLOW_LYING = 0.2, GLOW_CARRIED = 0.6,
-        HALO_WIDE = 0.8,
+        HALO_WIDE = 0.8, HALO = 0.5, HALO_DIM = 0.2,
         // How fast more lava's more light (see layWarmth)
         WARM_MUCH = 0.35,
         
@@ -1186,6 +1187,19 @@
         });
     };
     
+    // The color of light q's haze, [r, g, b]: its light's, less by as much as the hazes of the
+    // others (glows, q too) come to more, over its middle, than they should together (see
+    // RenderShaders.js, GLOW_LIGHT): each is drawn by itself, added to what's there
+    const hazeOf = (q, glows) => {
+        const strong = o => o.dim ? HALO_DIM : HALO,
+            // (How much of each there is there: as HALO_FS has it)
+            there = glows.map(o => strong(o) * Math.max(0, 1 - 2 * Math.hypot(o.x - q.x, o.y - q.y) / (o.radius * HALO_WIDE)) ** 2);
+        return q.color.map((v, i) => {
+            const each = glows.map((o, j) => o.color[i] * there[j]), sum = each.reduce((a, b) => a + b, 0);
+            return sum && v * strong(q) * Math.sqrt(Math.sqrt(each.reduce((a, b) => a + b ** 4, 0))) / sum;
+        });
+    };
+    
     
     // ---- Drawing ----
     // What a scene's made from, as far as it's quick to tell, more its own; and whether the
@@ -1484,15 +1498,17 @@
         };
         if (puffs?.under) drawPuffs(0, puffs.under);
         // (The lights' own haze, over it all but what's in front)
-        if (glows.length) {
+        // (In the Inventory, only on its hexes: round them it lit the dialog, in a square)
+        const hazy = glows.filter(q => q.z <= cut);
+        if (hazy.length) {
             gl.bindVertexArray(it.nothing);
             gl.depthMask(false);
-            for (const q of glows) {
-                if (q.z > cut) continue;
-                const k = q.dim ? 0.2 : 0.5;
-                set(it.halo, {u_at:[q.x, q.y, q.z, q.radius * HALO_WIDE], u_color:[...q.color.map(v => v * k), q.restless ? 1 : 0]});
+            if (P !== BOARD) gl.blendFunc(gl.DST_ALPHA, gl.ONE);
+            for (const q of hazy) {
+                set(it.halo, {u_at:[q.x, q.y, q.z, q.radius * HALO_WIDE], u_color:[...hazeOf(q, hazy), q.restless ? 1 : 0]});
                 gl.drawArrays(gl.POINTS, 0, 1);
             }
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(true);
         }
         // (What's over the pieces: the board's on a picture of its own, for once they're drawn;

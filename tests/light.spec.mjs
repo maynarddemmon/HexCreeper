@@ -84,6 +84,84 @@ test('a lantern a piece of yours wears or holds lights the dark round it, not on
     })).toBe(true);
 });
 
+test('lanterns next to each other are hardly brighter than one, and what\'s between them keeps its color (Maynard, 1-1: it was washed out)', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    // Yours round (0, 0), so many of them (the core first) with a lantern lit: how bright it is
+    // drawn there, just out of their ring and far from them, and how much redder than blue
+    const shown = lit => page.evaluate(lit => {
+            const g = hc.app.game, V = hc.view, c = g.getPlayerCore();
+            if (g.pieces.size === 1) {
+                g.world.board.delete(g.key(c.x, c.y));
+                [c.x, c.y] = [1, 0];
+                g.world.board.set(g.key(1, 0), c.id);
+                for (const [x, y] of [[-1, 0], [0, 1], [0, -1], [1, -1], [-1, 1]]) g.addPiece('core', 'player', x, y, null, 'human');
+            }
+            [...g.pieces.values()].forEach((p, i) => {
+                p.inventory.items = [];
+                if (i >= lit) return;
+                const it = g.makeItem('lantern');
+                g.addItem(it, g.makeItem('oil', 500), true);
+                p.inventory.items.push(Object.assign(it, {equipped:true, at:{hold:1}}));
+            });
+            g.relight();
+            g.gameMap.light = 0.3;
+            g.piecesMoved();
+            g.world.changed();
+            V.follow(false);
+            V.panTo(...hc.hex.center(0, 0), false, 60);
+            V.stopPan();
+            V.hover = null;
+            V.draw();
+            V.render(1000);
+            V.render(1000);
+            return [[0, 0], [2, -1], [5, 0]].map(([x, y]) => {
+                // (Off its middle: there's a cross on (0, 0)'s)
+                const [sx, sy] = V.cellCenter(x, y), [r, green, b] = V.ctx.getImageData(Math.round((sx + 10) * V.dpr), Math.round((sy - 14) * V.dpr), 1, 1).data;
+                return {bright:r + green + b, warm:r - b};
+            });
+        }, lit),
+        none = await shown(0), one = await shown(1), three = await shown(3), six = await shown(6);
+    none.forEach((dark, i) => {
+        expect(one[i].bright).toBeGreaterThan(dark.bright + 40);
+        // (A hair less off to one side, maybe: each one's haze is thinned all over, by how much
+        // of the others' there is over its middle)
+        for (const more of [three[i], six[i]]) {
+            expect(more.bright).toBeGreaterThan(one[i].bright - 15);
+            expect(more.bright).toBeLessThan(1.4 * one[i].bright);
+            expect(more.warm).toBeGreaterThan(one[i].warm - 5);
+        }
+    });
+    expect(six[0].bright).toBeGreaterThan(one[0].bright + 20);
+});
+
+test('in the Inventory, a lantern lights the hexes, not the dialog round them', {tag:'@webgl'}, async ({page}) => {
+    await startGame(page, {realData:true});
+    await clearBoard(page);
+    // How bright the Inventory's hexes are drawn on black, on the one to the east, and past it
+    const drawn = lit => page.evaluate(lit => {
+            const g = hc.app.game, V = hc.view, c = g.getPlayerCore(), own = document.createElement('canvas'), size = 60;
+            c.inventory.items = [];
+            if (lit) {
+                const it = g.makeItem('lantern');
+                g.addItem(it, g.makeItem('oil', 500), true);
+                c.inventory.items.push(Object.assign(it, {equipped:true, at:{hold:1}}));
+            }
+            g.relight();
+            g.gameMap.light = 0.3;
+            g.world.changed();
+            own.width = own.height = 400;
+            const ctx = own.getContext('2d');
+            ctx.fillRect(0, 0, 400, 400);
+            ctx.translate(200 - V.W / 2, 200 - V.H / 2);
+            V.renderCells(ctx, {x:0, y:0, cells:[[0, 0], ...g.neighbors(0, 0)].map(([x, y]) => ({x, y})), size, dpr:1});
+            return [1, 2].map(n => ctx.getImageData(200 + n * size, 200, 1, 1).data.slice(0, 3).reduce((a, b) => a + b));
+        }, lit),
+        dark = await drawn(false), lit = await drawn(true);
+    expect(lit[0]).toBeGreaterThan(dark[0] + 100);
+    expect([dark[1], lit[1]]).toEqual([0, 0]);
+});
+
 test('lava isn\'t dark itself, and lights what\'s round it, less further off', {tag:'@webgl'}, async ({page}) => {
     await startGame(page, {realData:true});
     await clearBoard(page);
