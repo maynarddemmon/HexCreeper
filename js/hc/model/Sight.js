@@ -235,7 +235,11 @@
                 {cell, eye} = look;
             let range = look.reach(this.lightAt(b.x, b.y));
             if (range < dist) return false;
-            const end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground) : 0;
+            // (Through a bridge, the ground over there as high as it is from here, meters: see
+            // World.liftTo)
+            const lift = way.bridge ? this.world.liftTo(a.x, b.x) / STEPS : 0,
+                up = x => lift && this.world.slotAt(x) !== this.world.slotAt(a.x) ? lift : 0;
+            const end = dist > 1 ? this.lineEnd(a, b, way, (x, y) => cell(x, y).ground + up(x)) : 0;
             const murky = dist > 1 && !look.clear;
             if (murky) range = 0.5 + (range - 0.5) * (cell(a.x, a.y).air ?? 1);
             for (let i = 1; i < dist && range >= dist; i++) {
@@ -244,7 +248,7 @@
                 const l = cell(LEFT[0], LEFT[1]),
                     r = LEFT[0] === RIGHT[0] && LEFT[1] === RIGHT[1] ? l : cell(RIGHT[0], RIGHT[1]),
                     line = eye + (end - eye) * i / dist,
-                    through = Math.max(l.ground > line ? 0 : murky ? l.through * l.air : l.through, r.ground > line ? 0 : murky ? r.through * r.air : r.through);
+                    through = Math.max(l.ground + up(LEFT[0]) > line ? 0 : murky ? l.through * l.air : l.through, r.ground + up(RIGHT[0]) > line ? 0 : murky ? r.through * r.air : r.through);
                 if (through <= 0) return false;
                 range = i + (range - i) * through;
             }
@@ -338,7 +342,8 @@
         // cells don't count. way: as canSee's.
         lineOfFire: function(a, b, way = this.wayTo(a, b)) {
             const dist = way.dist,
-                ground = (x, y) => this.sightTop(x, y),
+                // (From here: see World.liftTo)
+                ground = (x, y) => this.sightTop(x, y) + this.world.liftTo(a.x, x) / STEPS,
                 eye = this.eyeOf(a),
                 aim = dist > 1 ? this.aimTop(a, b, way, ground) : 0,
                 cell = ([x, y], over) => {

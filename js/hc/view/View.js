@@ -212,19 +212,20 @@
             Render.drawWindows); a hole HOLE_DEPTH below that ground (see cfg.PERSPECTIVE); a
             cell you don't know (with fog of war, one never seen), at 0, so the fog gives
             nothing away. Out of sight, as it was last seen (Maynard, 12-20: a wall broken
-            there, see Terrain.seenTerrainAt). Kept till what may change it does: what's on a
+            there, see Terrain.seenTerrainAt). On another map, seen through a bridge, as high as it
+            is from the current one (see World.liftTo). Kept till what may change it does: what's on a
             cell, what's seen, what's remembered of it, or the fog. */
-        heights = {cache:new Map(), world:null, version:-1, seen:-1, fog:null, kept:-1},
+        heights = {cache:new Map(), world:null, map:null, version:-1, seen:-1, fog:null, kept:-1},
         heightOf = (x, y) => {
             const game = V.game,
                 world = game.world,
                 seen = game.gameMap.seenCells,
                 fog = cfg.VISION.fog,
                 h = heights;
-            if (h.world !== world || h.version !== world.version || h.seen !== seen.size || h.fog !== fog ||
+            if (h.world !== world || h.map !== game.gameMap || h.version !== world.version || h.seen !== seen.size || h.fog !== fog ||
                 h.kept !== world.remembered.size) {
                 h.cache.clear();
-                Object.assign(h, {world, version:world.version, seen:seen.size, fog, kept:world.remembered.size});
+                Object.assign(h, {world, map:game.gameMap, version:world.version, seen:seen.size, fog, kept:world.remembered.size});
             }
             const k = pkg.cellKey(x, y);
             let z = h.cache.get(k);
@@ -236,10 +237,14 @@
                     z = kind === 'hole' ? groundOf(t) - cfg.PERSPECTIVE.HOLE_DEPTH :
                         kind === 'wall' && (t.solid === pkg.bridges.BRIDGE_SOLID || game.inMountain(t)) ? groundOf(t) : (t.top ?? 0) / STEPS;
                 }
+                z += liftOf(x);
                 h.cache.set(k, z);
             }
             return z;
         },
+        
+        /*  How much higher what's on x's map is drawn than it says, meters: see heightOf. */
+        liftOf = x => V.game.world.liftTo(V.game.gameMap.origin[0], x) / STEPS,
         
         /*  How high what stands on cell (x, y) is drawn, in meters: on a ramp or a bridge you
             know of (see FixtureKinds.js, ramp), on its deck, halfway along it (see
@@ -247,8 +252,8 @@
             cell's top (see cellZ). Cut off as cellZ is. */
         standZ = (x, y) => {
             const game = V.game, f = game.rampAt(x, y), lift = f ? null : game.liftAt(x, y);
-            return f && f.revealedAt != null ? mathMin(game.rampTop(f) / STEPS, cutZ()) :
-                lift && lift.revealedAt != null ? mathMin(game.liftTop(lift) / STEPS, cutZ()) : cellZ(x, y);
+            return f && f.revealedAt != null ? mathMin(game.rampTop(f) / STEPS + liftOf(x), cutZ()) :
+                lift && lift.revealedAt != null ? mathMin(game.liftTop(lift) / STEPS + liftOf(x), cutZ()) : cellZ(x, y);
         },
         
         /*  How high a point is drawn, given as a cell's fractional (x, y) (a piece on its
@@ -432,7 +437,8 @@
                 selected piece, or your core. When that's a new piece, or it's moved, and it's
                 nearer where the last one was through a bridge than straight (so it's drawn
                 through the bridge), the camera, and any pan under way, moves by the bridge's
-                offset, at once: the board looks just as it did, but the piece is drawn where
+                offset, at once (and the focus by how much higher what was there is from here:
+                see World.liftTo): the board looks just as it did, but the piece is drawn where
                 it is, and what's drawn through bridges is what's seen from its side. Returns
                 whether it moved. (Each frame, and after each move: see Render and
                 GameView.afterTurn.) Not if it's on the screen where it is, and not under
@@ -458,6 +464,8 @@
                     const [px, py] = pkg.hex.center(p.x, p.y),
                         [sx, sy] = pkg.hex.center(way.to.x, way.to.y);
                     shiftCam(px - sx, py - sy);
+                    const lift = game.world.liftTo(p.x, last.x) / STEPS;
+                    for (const k of ['z', 'from', 'to']) focus[k] += lift;
                     const [nx, ny] = cellCenter(p.x, p.y);
                     if (!away || (nx >= 0 && nx <= V.W && ny >= 0 && ny <= V.H)) return true;
                 }

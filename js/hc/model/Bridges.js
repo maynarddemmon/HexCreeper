@@ -38,7 +38,14 @@
     a place may be "whole":true (Maynard, 12-27: the town's cave mouth, which couldn't be
     gone into from its south-east): its twin's row is a cell longer, at that end, and every
     edge of its own face has a partner. The twin's has two without, one at each end (for the
-    caverns' generator to put behind rock: see CavernsTileGenerator.placeBridge). */
+    caverns' generator to put behind rock: see CavernsTileGenerator.placeBridge).
+    
+    Every map's ground goes by its own 0, and the two sides of a bridge are as high as each
+    other by those, unless the bridge says otherwise: one at a place may have "lower":n
+    (Maynard, 12-31: the cave across the town's chasm, which drops steeply to the Caverns), and
+    all that's on the other map is really n meters lower than it says (or higher, below 0),
+    for who's on this one: so that ground at 16.5 m over there, say, is level with this, at -6,
+    with a lower of 22.5. What compares heights between two maps adds World.liftTo. */
 (pkg => {
     'use strict';
     
@@ -78,10 +85,12 @@
                     shape({id:'', from:[0, 0], dir:b.dir, length:1, face:b.face, to:{}}) === null)) {
                     why = 'at a place, its dir, if any, must be one of ' + DIR_NAMES.join(', ') +
                         ', with a face out of one of its long sides';
+                } else if (b.lower !== undefined && !Number.isFinite(b.lower)) {
+                    why = 'lower must be a number, meters';
                 }
                 return why || {
                     id:b.id, place:b.at.place, length:Array.isArray(b.length) ? [...b.length] : b.length,
-                    face:b.face ?? null, ...b.dir ? {dir:b.dir} : {}, ...b.whole ? {whole:true} : {},
+                    face:b.face ?? null, ...b.dir ? {dir:b.dir} : {}, ...b.whole ? {whole:true} : {}, ...b.lower ? {lower:b.lower} : {},
                     to:{map:b.to.map, place:b.to.place}
                 };
             }
@@ -296,13 +305,13 @@
             them, rolled for the game: see resolve): for each bridge at a place to a place on
             it (see above), its twin there, {id (the other map's id and its id, "map:id"),
             place, length (one more if the other's whole: longer, then), face (the other
-            way), dir (the same, if it has one), to:{map, bridge}}. */
+            way), dir (the same, if it has one), lower (the other way), to:{map, bridge}}. */
         incoming: (defs, mapId) => Object.values(defs).flatMap(d => (d?.bridges ?? [])
             .filter(b => b.place && b.to.map === mapId && d.id !== mapId)
             .map(b => ({
                 id:d.id + ':' + b.id, place:b.to.place, length:b.length + (b.whole ? 1 : 0), ...b.whole ? {longer:true} : {},
                 face:pkg.bridges.opposite(b.face),
-                ...b.dir ? {dir:b.dir} : {}, to:{map:d.id, bridge:b.id}
+                ...b.dir ? {dir:b.dir} : {}, ...b.lower ? {lower:-b.lower} : {}, to:{map:d.id, bridge:b.id}
             }))),
         
         /*  Map def (as Maps.js has it) with its bridges at places rolled for the game whose
@@ -323,7 +332,7 @@
         place: (index, b, from, dir) => {
             const s = shape({...b, from, dir, to:{map:b.to.map, bridge:b.to.bridge ?? null}});
             if (!s || s.cells.some(c => index.at.has(key(c.x, c.y)))) return false;
-            const made = {...s, to:b.to, twin:null, move:null, mapId:index.mapId, uid:uidOf(index.mapId, b.id)};
+            const made = {...s, to:b.to, ...b.lower ? {lower:b.lower} : {}, twin:null, move:null, mapId:index.mapId, uid:uidOf(index.mapId, b.id)};
             index.byId.set(b.id, made);
             index.waiting = index.waiting.filter(w => w !== b);
             s.cells.forEach((c, k) => index.at.set(key(c.x, c.y), {bridge:made, k}));

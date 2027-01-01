@@ -52,7 +52,10 @@
 			// 1600 cells: Maynard, 12-20, see fixtures)
 			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]},
 			// (A basin of holy water, in the first cavern past 800 cells: see fixtures)
-			"basin":{"cavern":"next", "when":"size >= 800", "surfaces":["cave_floor"]}
+			"basin":{"cavern":"next", "when":"size >= 800", "surfaces":["cave_floor"]},
+			// (The way in from the cave across the town's chasm: Maynard, 12-31, see
+			// chasm_cave.json5; last, so the rest is where it was for a seed)
+			"chasm_way":{"cavern":"next", "when":"size >= 2600"}
 		}
 	},
 	// What its chests hold besides what theirs do (Maynard, 12-24: see

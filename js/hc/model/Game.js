@@ -318,7 +318,10 @@
                     if (b.twin || b.to.map === null || b.to.map === m.id) continue;
                     const other = this.maps.get(b.to.map),
                         twin = other?.bridges.byId.get(b.to.bridge ?? m.id + ':' + b.id);
-                    if (twin && !twin.twin) pkg.bridges.join(b, twin);
+                    if (twin && !twin.twin) {
+                        pkg.bridges.join(b, twin);
+                        this.world.noteLift(b);
+                    }
                 }
             }
             this.world.changed(); // (what's seen through them: see World.version)

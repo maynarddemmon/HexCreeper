@@ -133,6 +133,10 @@
 			"name":"Lower Wind Caverns",
 			"description":"Hardly anything left to stand on, and gusts that throw you two hexes. Whatever makes the wind is down here."
 		},{
+			"id":"chasm_cave",
+			"name":"The Chasm Cave",
+			"description":"A winding passage down from the far side of the town's chasm, to where the floor stops."
+		},{
 			"id":"undercroft",
 			"name":"The Undercroft",
 			"description":"Cellars and tunnels under the town, and a hall of altars, each opening onto one in the caverns."

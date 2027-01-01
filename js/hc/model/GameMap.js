@@ -106,6 +106,8 @@
         }
     }
     
+    const LIFT_SLOTS = 4096; // (see World.lifts)
+    
     // The last world version given (see World.version): every world's are its own.
     let versions = 0;
     
@@ -158,6 +160,9 @@
             bridges     every map's placed bridges: {byId (uid, "map/id" -> bridge), at
                         (key -> {bridge, k})}, as a map's (see Bridges.index); and bySlot
                         (slot -> its map's, [bridge])
+            lifts       how much higher one map's ground is, seen from another it's bridged to,
+                        than its records say, steps: from its slot * LIFT_SLOTS + the other's
+                        (see Bridges.js, lower; liftTo)
             nearBridges the keys of the cells in their rows, or no more than two from one (see
                         Terrain.nearBridge)
             teleporters every map's placed teleporters: key -> teleporter
@@ -180,6 +185,7 @@
             this.maps = [];
             this.fixedCells = new Set();
             this.bridges = {byId:new Map(), at:bridgeAt, bySlot:[]};
+            this.lifts = new Map();
             this.nearBridges = new Set();
             this.teleporters = new Map();
             // (A bridge's cell is only ever a wall of the level_bridge solid, which stays; a
@@ -226,6 +232,25 @@
         
         /*  The slot of the maps cell (x, y) is among (see above). */
         slotAt(x) {return Math.round(x / pkg.cfg.MAP_SPACING);}
+        
+        /*  How much higher the ground at x's map is than its records say, for who's at fromX's,
+            steps: what to add to a height there to compare it with one here (Maynard, 12-31: see
+            Bridges.js, lower). 0 on one map, and nearly always. */
+        liftTo(fromX, x) {
+            if (!this.lifts.size) return 0;
+            const a = this.slotAt(fromX), b = this.slotAt(x);
+            return a === b ? 0 : this.lifts.get(a * LIFT_SLOTS + b) ?? 0;
+        }
+        
+        /*  Bridge b has been joined to its twin (see Bridges.join): if the other side's lower
+            than it says, so it is from now on. */
+        noteLift(b) {
+            if (!b.lower) return;
+            const a = this.slotAt(b.cells[0].x), c = this.slotAt(b.twin.cells[0].x),
+                steps = Math.round(b.lower * pkg.TERRAIN_STEPS_PER_METER);
+            this.lifts.set(a * LIFT_SLOTS + c, -steps);
+            this.lifts.set(c * LIFT_SLOTS + a, steps);
+        }
         
         /*  The map cell (x, y) is in, or null: past its edge (WORLD_LIMIT from its cell (0,
             0)), or where there's none. */

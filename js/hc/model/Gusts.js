@@ -79,7 +79,7 @@
                 [x, y] = this.step(x, y, ...hex.dirs[from]);
                 if (!this.mapAt(x, y) || this.isWall(x, y)) return false;
                 const f = this.gameMap.fixtures.get(this.key(x, y));
-                if (!this.isHole(x, y) && this.standingTop(x, y) + (f && this.fixtureBlocks(x, y) ? this.fixtureHeight(f) * STEPS : 0) >= head - 1e-6) return false;
+                if (!this.isHole(x, y) && this.standingTop(x, y) + this.world.liftTo(p.x, x) + (f && this.fixtureBlocks(x, y) ? this.fixtureHeight(f) * STEPS : 0) >= head - 1e-6) return false;
             }
             return true;
         },

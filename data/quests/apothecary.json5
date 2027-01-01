@@ -1,16 +1,27 @@
 // What the apothecary, Isaura, wants fetched (Maynard, 12-31): a thread of its own, begun by
 // talking to her (see data/people/isaura.json5), whatever else you're about. First wormwood,
 // from along the road to the chasm, for which she lends you a hand scythe, and lets you keep
-// it; then crawler stalks, from the ledge across it. Still to come: she asks if you noticed the
-// cave there, and tells you of it (claude/secrets-plan.md in the project). The words are
-// Claude's draft. How a file's laid out: js/hc/model/Quests.js, docs/design/quests.md.
+// it; then crawler stalks, from the ledge across it. Then she asks if you noticed the cave
+// there, and tells you of it, or where to look (isaura_cave: it's found once you see it, see
+// data/gamemap/town.json5, chasm_cave, and js/hc/model/Secrets.js). The words are Claude's draft. How a file's laid out: js/hc/model/Quests.js, docs/design/quests.md.
 {
 	"scratch":{
 		"isaura_wormwood":false,
-		"isaura_stalks":false
+		"isaura_stalks":false,
+		"isaura_cave":false
 	},
 	
 	"start":[],
+	
+	"lore":{
+		"chasm_cave":{
+			"title":"The cave across the chasm",
+			"text":[
+				"There’s a cave on the far side of the chasm, in the rock at the south-east of the ledge where the crawler stalks grow. Nobody notices it, Isaura says, till they’ve been told.",
+				"It winds down, steep and narrow, to where the floor stops. There are pinnacles there too, she says, and the way goes on across them: a man she mended came out of it with cave mud on his boots, the deep kind."
+			]
+		}
+	},
 	
 	"nodes":{
 		"gather_wormwood":{

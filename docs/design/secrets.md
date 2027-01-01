@@ -17,6 +17,7 @@
   - Explore, Go to and resting stop for something found, or felt.
   - The hunter, the thief and the forest warden are trained in it.
 - **The enemies don't know** (Maynard: "Treat a tree of enemies just like a party"): a squad that's after you has a roll of its own, kept likewise (`looks`, by its leader's id), for what's hidden in the way. Once it knows of it (`knownToSquad`), its routes go through it, an action dearer, as through a door (`Terrain.distanceField`'s `known`), and one of it coming to it opens it (`enemyBreak`), for everybody.
+- **Where there are any**: the mouth of the cave across the town's chasm (see [Maps](maps.md)).
 - **Struck, dug into or burnt**, what hides it gives it up, whole: the blow's spent on that. A trap hidden in the floor goes off when it's stepped on, all the same.
 - What's in the way (a chest) can't come up under a piece: it's found once that's gone.
 - **`found(map, place)`**, for a quest or a conversation: whether what's hidden at a place has been found (or nothing's hidden there).

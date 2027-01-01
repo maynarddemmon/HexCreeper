@@ -57,6 +57,13 @@
 					],
 					"take":{"crawler_stalk":4}, "give":[{"kind":"vial", "contents":[{"kind":"healing_draught", "count":50}]}],
 					"set":{"scratch.isaura_stalks":true}, "to":"stalks"
+				},{
+					// (Found since, by looking: she'd want to know)
+					"say":"I found your cave.",
+					"shown":"been('cave_where') && !been('cave') && found('town', 'chasm_cave')", "to":"cave"
+				},{
+					"say":"Where was that cave, again?",
+					"shown":"been('cave_where') == 1 && !found('town', 'chasm_cave')", "to":"cave_where"
 				},
 				{"say":"What have you to sell?", "shown":"been('about') && !been('step_up') && !npc.shop", "to":"step_up"},
 				{"say":"Let me see your wares.", "shown":"been('about') && npc.shop", "open":"shop", "close":true},
@@ -114,10 +121,29 @@
 			"says":"Follow the wormwood road to its end, then go south along the edge until you see the first of the pinnacles. Jump from one to the next, and rest between if you need to. Take the scythe. And don’t go over loaded like a mule.",
 			"exits":[{"when":"true", "to":"usual"}]
 		},
-		// (Still to come: she asks if you noticed the cave there: see data/quests/apothecary.json5)
 		"stalks":{
 			"says":"Look at them! Fat as my thumb. You went over, then, and came back, too. Here, this is from the last of the old ones. You’ve earned it twice.",
-			"exits":[{"when":"true", "to":"usual"}]
+			"exits":[
+				{"when":"true", "to":"cave_ask"}
+			]
+		},
+		"cave_ask":{
+			"says":"And while you were bent over my stalks, did you happen to notice the cave?",
+			"exits":[
+				{"say":"I did. Where does it go?", "shown":"found('town', 'chasm_cave')", "to":"cave"},
+				{"say":"What cave?", "shown":"!found('town', 'chasm_cave')", "set":{"scratch.isaura_cave":true}, "to":"cave_where"}
+			]
+		},
+		"cave_where":{
+			"says":"Ha. Nobody notices it, it’s hard to spot. Look around the rock behind the last of the stalks, at the south-east end of the ravine. It looks like any other bit of the cliff until somebody’s told you it isn’t. Now you’ll not be able to miss it.",
+			"exits":[
+				{"say":"Where does it go?", "shown":"!been('cave')", "to":"cave"},
+				{"say":"I’ll look for it.", "to":"usual"}
+			]
+		},
+		"cave":{
+			"says":"Down. I went in as far as my nerves would allow. It twists like a gut, and it’s steep, then the floor just stops. More pinnacles, and the dark underneath. But I once sewed up a man who swore he’d come out that way from the deep caves, without ever passing the upper ones. He had the mud on his boots to prove it.",
+			"exits":[{"when":"true", "lore":"chasm_cave", "to":"usual"}]
 		}
 	}
 }

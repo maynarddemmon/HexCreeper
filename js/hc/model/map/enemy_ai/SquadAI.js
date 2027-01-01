@@ -1338,7 +1338,7 @@
                 // How far (m) (x, y) is over the nearest of your pieces, from 0 to PERCH_MOST
                 perchAt = (x, y) => {
                     const t = players.reduce((b, q) => this.game.cellDist(q, {x, y}) < this.game.cellDist(b, {x, y}) ? q : b);
-                    return Math.max(0, Math.min(PERCH_MOST, (this.game.standingTop(x, y) - this.game.standingTop(t.x, t.y)) / pkg.TERRAIN_STEPS_PER_METER));
+                    return Math.max(0, Math.min(PERCH_MOST, (this.game.standingTop(x, y) - this.game.standingTop(t.x, t.y) - this.game.world.liftTo(x, t.x)) / pkg.TERRAIN_STEPS_PER_METER));
                 },
                 takeCosts = new Map(squad.map(p => [p.id, this.game.takeCost(p)])),
                 // The damage the player pieces next to squad piece id at (x, y) in state st

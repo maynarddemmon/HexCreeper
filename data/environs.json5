@@ -201,6 +201,8 @@
 		"level_bridge":    {"name":"Vithrael",           "composition":"vithrael",  "hp":1000000, "borderColor":"#0000"},
 		// The mountains round the town: it can't be broken, or climbed (its ground as high as it likes).
 		"mountain":        {"name":"Mountain",           "composition":"mountain_granite", "hp":1000000, "borderColor":"#6f6a63", "climbable":false, "named":true},
+		// The rock of the cave across the town's chasm (Maynard, 12-31), likewise
+		"deep_rock":       {"extends":"mountain", "name":"Deep rock", "description":"The roots of the mountain, worn smooth. Nothing breaks it, and there's no climbing it.", "fillColor":"#2f2a25", "borderColor":"#554e46"},
 		"boulder":         {"name":"Boulder",            "composition":"basalt",    "hp":12, "fillColor":"--solid", "leaves":"loose_stone", "height":1.5},
 		"wall_of_stone":   {"name":"Stone wall",         "composition":"basalt",    "hp":12, "fillColor":"--solid", "leaves":"loose_stone"},
 		"halite_wall":     {"name":"Halite (salt) wall", "composition":"halite",    "hp":15, "borderColor":"#ece6dc", "leaves":"loose_stone"},

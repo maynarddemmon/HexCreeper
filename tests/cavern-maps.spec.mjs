@@ -55,7 +55,7 @@ test('the twenty-four caverns: their names, their sizes, and each way from one t
     }
     expect(bad).toEqual([]);
     expect(ways).toEqual([
-        'town > caverns_1', 'town > undercroft',
+        'town > caverns_1', 'town > undercroft', 'town > chasm_cave',
         'caverns_1 > caverns_2', 'caverns_1 > caverns_2',
         'caverns_2 > ice_caverns_1', 'caverns_2 > caverns_3', 'caverns_2 > caverns_3', 'caverns_2 > ice_caverns_1',
         'caverns_3 > basalt_caverns_1', 'caverns_3 > basalt_caverns_1',

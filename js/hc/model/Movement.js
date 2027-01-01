@@ -291,7 +291,7 @@
             const from = this.standingTop(px, py);
             return over.some(([x, y]) => {
                 const id = occupant(x, y), q = id !== undefined ? this.pieces.get(id) : null;
-                return (this.jumpTop(x, y) - from) / pkg.TERRAIN_STEPS_PER_METER + (q ? this.heightOf(q) : 0) <= high + 1e-6;
+                return (this.jumpTop(x, y) + this.world.liftTo(px, x) - from) / pkg.TERRAIN_STEPS_PER_METER + (q ? this.heightOf(q) : 0) <= high + 1e-6;
             });
         },
         

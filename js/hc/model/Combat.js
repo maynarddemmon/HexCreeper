@@ -320,7 +320,7 @@
             Swimming.floatOf); nothing against a wall, which goes up to the ceiling. */
         highGroundAdj: function(ax, ay, dx, dy, floats = 0) {
             if (this.isWall(dx, dy)) return 0;
-            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy)) / TERRAIN_STEPS_PER_METER + floats;
+            const height = (this.standingTop(ax, ay) - this.standingTop(dx, dy) - this.world.liftTo(ax, dx)) / TERRAIN_STEPS_PER_METER + floats;
             return this.rule('highGround', {height}) || 0;
         },
         

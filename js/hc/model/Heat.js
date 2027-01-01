@@ -70,7 +70,7 @@
                     const mm = t.mix[id] / PER_MM;
                     if (mm < (kind.spill?.full ?? 1)) continue;
                     at ??= this.standingTop(x, y);
-                    if (Math.abs((t.top ?? 0) + mm * STEPS / 1000 - at) > REACH) continue;
+                    if (Math.abs((t.top ?? 0) + this.world.liftTo(x, cx) + mm * STEPS / 1000 - at) > REACH) continue;
                     add(id, kind, 1);
                 }
             };

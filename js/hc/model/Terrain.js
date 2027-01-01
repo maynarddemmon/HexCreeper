@@ -309,13 +309,14 @@
         /*  How far a step from (ax, ay) onto (bx, by) goes up, in meters (down: negative):
             onto or off a ramp, from or to its deck's edge it's across (see
             Fixtures.rampEdgeTop), so along a row of them it's level; from or to where a
-            piece stands on it, for one that isn't next to it. */
+            piece stands on it, for one that isn't next to it. Onto another map, by how high it
+            is from here (see World.liftTo). */
         riseOf: function(ax, ay, bx, by) {
-            const ra = this.rampAt(ax, ay), rb = this.rampAt(bx, by);
-            if (!ra && !rb) return (this.standingTop(bx, by) - this.standingTop(ax, ay)) / STEPS;
+            const ra = this.rampAt(ax, ay), rb = this.rampAt(bx, by), lift = this.world.liftTo(ax, bx);
+            if (!ra && !rb) return (this.standingTop(bx, by) + lift - this.standingTop(ax, ay)) / STEPS;
             const dir = pkg.hex.dirs.findIndex(([dx, dy]) => ax + dx === bx && ay + dy === by),
                 top = (r, x, y, d) => r ? dir < 0 ? this.rampTop(r) : this.rampEdgeTop(r, d) : this.standingTop(x, y);
-            return (top(rb, bx, by, (dir + 3) % 6) - top(ra, ax, ay, dir)) / STEPS;
+            return (top(rb, bx, by, (dir + 3) % 6) + lift - top(ra, ax, ay, dir)) / STEPS;
         },
         
         /*  Whether going up or down rise meters is a climb for piece p: more than its step
@@ -883,7 +884,7 @@
                     if (k !== SOLID && k !== BARRIER) return true;
                     if (!high) return false;
                     const from = infoAt(jx, jy);
-                    return (from & 3) === OPEN && topAt(x, y) - (from >> 2) <= high;
+                    return (from & 3) === OPEN && topAt(x, y) + this.world.liftTo(jx, x) - (from >> 2) <= high;
                 },
                 // A jump from (jx, jy) over one or the other of two cells, of kinds ka and kb: how
                 // many actions it's counted as (one more, a vault), or 0 if it can't be made
@@ -936,11 +937,15 @@
                         if (this.nearBridge(x, y)) {
                             // (The steps and jumps through a bridge too. Elsewhere, as quick as
                             // can be.)
-                            for (const [nx, ny] of this.neighbors(x, y)) stepFrom(nx, ny, d, top, onto, added, flat, surface, noClimb);
+                            // (Heights here, as they are from there: see World.liftTo)
+                            for (const [nx, ny] of this.neighbors(x, y)) {
+                                const lift = this.world.liftTo(nx, x);
+                                stepFrom(nx, ny, d, top + lift, onto, added, flat, surface + lift, noClimb);
+                            }
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
-                                const a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
+                                const lift = this.world.liftTo(jx, x), a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
                                 const actions = ka !== OPEN && kb !== OPEN ? jumpCost(ka, ...a, kb, ...b, jx, jy) : 0;
-                                if (actions) jumpFrom(jx, jy, d, top, hazard, actions);
+                                if (actions) jumpFrom(jx, jy, d, top + lift, hazard, actions);
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {

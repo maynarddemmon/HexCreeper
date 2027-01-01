@@ -89,6 +89,12 @@
 				// apothecary's second errand, see data/quests/apothecary.json5), and the middle of it
 				"a":{"solid":"granite_boulder", "fixture":"stalk_clump", "chance":100},
 				"c":{"place":"chasm_ledge", "solid":"granite_boulder", "fixture":"stalk_clump", "chance":100},
+				// the cave across the chasm (Maynard, 12-31: see chasm_cave.json5): its mouth, hidden in
+				// the mountain till it's found, or Isaura's told you of it (see
+				// js/hc/model/Secrets.js); and the way in behind it, a level bridge, 1 long
+				"$":{"place":"chasm_cave", "solid":"granite_boulder",
+					"secret":{"appearsAs":"mountain", "height":16.8, "difficulty":30, "when":"scratch.isaura_cave"}},
+				">":{"place":"chasm_cave_way"},
 				// the apothecary's counter
 				"A":{"solid":"stone_wall", "fixture":"apothecary_counter", "chance":100},
 				// the blacksmith's counter, in the smithy
@@ -245,7 +251,7 @@
 				" N N M M M M M M M M M M M M M M M M M M M M M M M g g g M M M M M M M M M g g G G f f G G G G G G G G G G G G g M M g G G g g g g M g g g g g M M M M M M M M M g c g g M M M M M M M M M M M M N N",
 				"N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g G G G G G G G G G G G G G G G g g M g g g g g g M M M M g g M M M M M M M M M M M a g g g M M M M M M M M M M M N N",
 				" N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g G G G G G G G G G G G G G g g g M M g M M M M M M M M M M M M M M M M M M M M M a g a g a g M M M M M M M M M M N N",
-				"N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g G G G G G G G G G g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M g a g M M M M M M M M M M N N",
+				"N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g G G G G G G G G G g g g g M M M M M M M M M M M M M M M M M M M M M M M M M M g a g $ > M M M M M M M M N N",
 				" N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g g G G G G G G G g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				"N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g G G G G G G g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
 				" N N M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M g g g g G G G G g g g M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M M N N",
@@ -364,7 +370,7 @@
 				" s n R G B B B D H N P L I M Q L E y y z A C C C C O J F t t u v r p r p o H D y t r q s u v v v u t t t q n s A p i z s n p t u v e u s p q t 2 1 5 9 d h l o s a 5 s q p t B J J H I I K G I Q m s",
 				"s n R G C C C D G N S S P P P O I C A A A y t r r r s n k m m o u u p m k j H D y w v v v v u t s q q r s r v B G l G C y u v v g b a f u u e 5 2 3 8 a c g j n a 6 6 z w x B H L L L L J F H Q m s",
 				" s n Q G C C D F K Q U R P O O K G D C C y q k i g h i i h j k r z v m i g g H D B A A y v u s r p n n q t w C G q m H k f f l i e 9 9 e o k 9 3 4 6 b c c f j p a 7 6 7 7 G H J K L L H D B F P m s",
-				"s n R G C D D E I N T R P O O M J F E E C t l h d d f i i i k p x D t j g g f H F E F D z w u s p n m o t x C G I q m l j h j l h d a 9 i r e 7 5 7 a f d e h m t a 9 8 8 8 J I J K K I E B F P m s",
+				"s n R G C D D E I N T R P O O M J F E E C t l h d d f i i i k p x D t j g g f H F E F D z w u s p n m o t x C G I q m l j h j l h d a 9 i r e 7 5 7 a f d e h m t a 9 8 8 8 8 8 J K K I E B F P m s",
 				" s n S J E F F I M Q T Q P P O M J G H G z t o j h h j j j j n u E A r i g g f I H G G D z x u r p o q u y l q r r p n m n o s m f c 9 e o m d 9 a e h l k l p v A F 9 9 9 b I H J K J G D C H Q m s",
 				"s o V N J I J L N P R S R Q Q P M K K K G C z t q o o l k k l t C H y o j h f f f H G F C z w u s r t x A j l m p r s t t w y u l e c e m t m h i k o s w v w B E H a a a a b G G I J I F F L U o s",
 				" s p X Q M L N P P P P O N Q T R P N O N K I E A w w r o n n p C K F u m j h e c f I H F C z x v u v z A i i k n s w A C C H A t m i i n q v s s u x C E I H J M N M L a b b I E F G H F G K S X p s",
@@ -389,6 +395,11 @@
 		{"id":"undercroft",
 			"at":{"place":"undercroft"}, "length":1, "dir":"se", "face":"w",
 			"to":{"map":"undercroft", "place":"stair"}
+		},
+		{"id":"chasm_cave",
+			// (Its floor there is at 16.5 m, this ledge at -6: see js/hc/model/Bridges.js, lower)
+			"at":{"place":"chasm_cave_way"}, "length":1, "dir":"se", "face":"w", "lower":22.5,
+			"to":{"map":"chasm_cave", "place":"mouth"}
 		}
 	]
 }
