@@ -91,9 +91,10 @@
 				"c":{"place":"chasm_ledge", "solid":"granite_boulder", "fixture":"stalk_clump", "chance":100},
 				// the cave across the chasm (Maynard, 12-31: see chasm_cave.json5): its mouth, hidden in
 				// the mountain till it's found, or Isaura's told you of it (see
-				// js/hc/model/Secrets.js); and the way in behind it, a level bridge, 1 long
+				// js/hc/model/Secrets.js), and easy to find from inside (behind: Maynard, 1-1); and
+				// the way in behind it, a level bridge, 1 long
 				"$":{"place":"chasm_cave", "solid":"granite_boulder",
-					"secret":{"appearsAs":"mountain", "height":16.8, "difficulty":30, "when":"scratch.isaura_cave"}},
+					"secret":{"appearsAs":"mountain", "height":16.8, "difficulty":30, "behind":-15, "when":"scratch.isaura_cave"}},
 				">":{"place":"chasm_cave_way"},
 				// the apothecary's counter
 				"A":{"solid":"stone_wall", "fixture":"apothecary_counter", "chance":100},

@@ -8,7 +8,7 @@
     enemies, the pointer) can give it away, and none of it has to know of secrets. Found, what's
     hidden takes its place, for everybody: one of yours finding it does for all.
     
-    A map's file gives a cell one, {"appearsAs", "height", "when", "difficulty",
+    A map's file gives a cell one, {"appearsAs", "height", "when", "difficulty", "behind",
     "resetPassiveCheck"}, with an entry of a layout's
     legend ("secret": see LayoutKit.js) or a fixture it puts at a place (see
     pkg.parsePlacedFixtures), what the cell is otherwise being what's hidden:
@@ -19,6 +19,9 @@
         when        a condition of the quests' (see Quests.js): once it holds, you've been told,
                     and one of yours finds it as soon as the cell's in sight.
         difficulty  how hard it is to find, as a skill check's: DIFFICULTY if not given.
+        behind      how hard it is for those behind it, on another map, through a level bridge (a
+                    cave whose mouth is hidden in the mountain, from inside: Maynard, 1-1, "It
+                    should be relatively easy from this direction"): difficulty, if not given.
         resetPassiveCheck   how many turns after yours last had it in sight they get a new
                     roll for it (see below): RESET if not given.
     
@@ -32,7 +35,7 @@
         it, not waiting about, and it may be the scholar next to it, not the thief far off.
         Short of it by NEAR or less, who's nearest to it feels that something's off.
       - Searching (playerSearch), for an action: what's hidden on the piece's own hex and those
-        round it, a new roll for each, each time, and likelier.
+        round it (through a level bridge too), a new roll for each, each time, and likelier.
     What hides by its kind, not by a file (a trap: a fixture whose revealMode is hidden), is
     found the same ways, at DIFFICULTY.
     
@@ -46,7 +49,7 @@
     
     A secret is plain data, saved with the game: {x, y, solid (whether it appears as one),
     terrain (with solid: the cell's own, null for plain ground), fixture (what's there, or null),
-    when, difficulty, resetPassiveCheck, looks (who's had a look: {party or a squad's root's id:
+    when, difficulty, behind, resetPassiveCheck, looks (who's had a look: {party or a squad's root's id:
     {roll, at (the turn they last had it in sight), felt, knows}})}. */
 (pkg => {
     'use strict';
@@ -54,7 +57,7 @@
     const {isObj, FIXTURE_FEATURE, TERRAIN_STEPS_PER_METER:STEPS} = pkg,
         {I18N:{get:i18n}} = myt,
         {SKILL_PERCEPTION, clamp, rollD100} = pkg,
-        KEYS = ['appearsAs', 'height', 'when', 'difficulty', 'resetPassiveCheck'],
+        KEYS = ['appearsAs', 'height', 'when', 'difficulty', 'behind', 'resetPassiveCheck'],
         DIFFICULTY = 20, // how hard what's hidden is to find, if it doesn't say
         RESET = 500,     // how long till a new roll for one that's been out of sight, turns, likewise
         NEAR = 10,       // how far short of finding one it is to feel something's off (%)
@@ -75,7 +78,7 @@
                     no('appearsAs should be a solid\'s or a fixture\'s id (it\'s ' + JSON.stringify(v.appearsAs) + ')');
                 }
                 if (v.height !== undefined && !(solid && Number.isFinite(v.height))) no('height should be a number (meters), with a solid');
-                if (v.difficulty !== undefined && !Number.isFinite(v.difficulty)) no('difficulty should be a number');
+                for (const k of ['difficulty', 'behind']) if (v[k] !== undefined && !Number.isFinite(v[k])) no(k + ' should be a number');
                 if (v.resetPassiveCheck !== undefined && !(pkg.isNatNum(v.resetPassiveCheck) && v.resetPassiveCheck > 0)) {
                     no('resetPassiveCheck should be a whole number of turns, above 0');
                 }
@@ -192,6 +195,11 @@
             }
         },
         
+        /*  How hard hidden thing t is for piece p to find: from behind it (see above), or not. */
+        secretDifficulty: function(p, t) {
+            return (this.mapAt(p.x, p.y) === this.mapAt(t.x, t.y) ? null : t.behind) ?? t.difficulty ?? DIFFICULTY;
+        },
+        
         /*  How likely (in %) piece p is to find hidden thing t from where it is (see above),
             passing by or searching: 0 if it can't see its cell (but one next to it, searching). */
         searchChance: function(p, t, searching = false) {
@@ -199,7 +207,7 @@
             const distance = this.cellDist(p, t), {dim, dark} = this.nightEyes(p);
             if (distance > 0 && !(searching && distance === 1) && !this.canSee(p, t)) return 0;
             return clamp(Math.floor(this.rule('searchChance', {
-                perception:this.skillValue(p, SKILL_PERCEPTION), difficulty:t.difficulty ?? DIFFICULTY, distance:Math.max(1, distance),
+                perception:this.skillValue(p, SKILL_PERCEPTION), difficulty:this.secretDifficulty(p, t), distance:Math.max(1, distance),
                 light:clamp(Math.max(this.lightAt(t.x, t.y) * dim, dark), 0, 1), searching:+searching
             })) || 0, 0, 100);
         },
@@ -268,7 +276,7 @@
         },
         
         /** @private Piece p has found hidden thing t by looking: its Perception earns by it. */
-        _learnSearch: function(p, t) {this.earnUseXp(p, SKILL_PERCEPTION, t.difficulty ?? DIFFICULTY, true);},
+        _learnSearch: function(p, t) {this.earnUseXp(p, SKILL_PERCEPTION, this.secretDifficulty(p, t), true);},
         
         /*  Piece p of yours feels that something's off about where it is: it all but found
             something. */
@@ -286,7 +294,7 @@
         playerSearch: function(p) {
             return this.doAction(p, this.canSearch(p), null, () => {
                 let found = 0, near = false;
-                for (const t of this.hiddenThings().filter(t => this.cellDist(p, t) <= 1)) {
+                for (const t of this.nearMaps().flatMap(m => this.hiddenThings(m)).filter(t => this.cellDist(p, t) <= 1)) {
                     const chance = this.searchChance(p, t, true), roll = rollD100(() => this.combatRoll());
                     if (roll <= chance) {
                         found++;

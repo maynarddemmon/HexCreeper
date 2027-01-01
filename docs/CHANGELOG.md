@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **The cave across the town's chasm is found from inside** (Maynard, 1-1): searching reaches through a level bridge, and what's hidden can be easier to find from behind it (`"behind"`).
+- **A slab on its lower tier goes down to the pool** (Maynard, 1-1) with whoever steps on it, one of the two hexes of bones, and up again once they're off it. The ladder's still the way back up. It needs a new game.
 - **Pressure plates** (Maynard, 1-1; see [Elevators](design/elevators.md)): what's on one sends its elevator, wherever that is. `"plate"` in a layout's legend.
 - **Elevators in the caverns** (Maynard, 1-1): a layout put at a place can have its own, with their levers and plates.
 - **The weighing room**, in the Lower Caverns: a plate, a stone block to push onto it, and a pillar that shuts a vault till there's enough on it. It needs a new game.

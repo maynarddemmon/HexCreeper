@@ -1,6 +1,6 @@
 /* global g, c, put, cave, way, ways, sayTo, S, top_, up, down */
 import {test, expect} from '@playwright/test';
-import {startGame} from './helpers.mjs';
+import {startGame, readData} from './helpers.mjs';
 
 /*  The cave across the town's chasm (Maynard, 12-31; see data/gamemap/chasm_cave.json5): its mouth
     hidden in the mountain till it's found or told of, a winding way down to a platform in a chasm,
@@ -72,6 +72,42 @@ test('its mouth looks like the rest of the mountain till it\'s found; then there
     expect(r.before).toEqual([['mountain', true, true], true]);
     expect(r.after).toEqual(['granite_boulder', false, false]);
     expect(r.went).toEqual([[true, 'town'], [true, 'chasm_cave']]);
+});
+
+test('from inside, its mouth, not found yet, is found by searching next to it, easily, or passing by (Maynard, 1-1): then there\'s a way out to the town', async ({page}) => {
+    const r = await page.evaluate(rule => {
+        // (In from the Caverns, as it were: the town's side of it never found)
+        const at = g.maps.get('town').placeOf('chasm_cave'), mouth = cave('mouth'), s = g.secretAt(at.x, at.y), out = {};
+        put(mouth.x + 1, mouth.y);
+        const [tx, ty] = g.step(c.x, c.y, -1, 0);
+        out.there = [!!s, tx === at.x && ty === at.y, g.cellDist(c, s), c.mapId];
+        out.shut = g.climbBarred(c, c.x, c.y, tx, ty) && g.isClimb(g.riseOf(c.x, c.y, tx, ty), c);
+        // (As the rules have it; from the ledge, the same piece, in the same light)
+        const looks = g.lightAt;
+        g.lightAt = () => 0.04;
+        g.gameMap.rules.searchChance = rule;
+        out.inside = [g.searchChance(c, s, true), g.searchChance(c, s)];
+        out.outside = g.searchChance({...c, x:at.x - 1, y:at.y, mapId:'town'}, s, true);
+        g.lightAt = looks;
+        g.combatRoll = () => 0.5;
+        s.looks = {party:{roll:100, at:g.turn}};
+        c.ap = 1e6;
+        out.searched = [g.playerSearch(c), !!g.secretAt(at.x, at.y), g.combatLog.filter(e => e.kind === 'secret').length];
+        out.out = [g.playerAct(c, tx, ty), c.mapId];
+        // (Passing by: one that looks well enough)
+        g.world.secrets.set(g.key(at.x, at.y), {...s, found:undefined, looks:{party:{roll:40, at:g.turn}}});
+        put(mouth.x + 1, mouth.y);
+        out.passed = !!g.secretAt(at.x, at.y);
+        return out;
+    }, readData('rules.json5', {real:true}).rules.searchChance);
+    expect(r.there).toEqual([true, true, 1, 'chasm_cave']);
+    expect(r.shut).toBe(true);
+    expect(r.inside[0]).toBeGreaterThanOrEqual(75);
+    expect(r.inside[1]).toBeGreaterThanOrEqual(50);
+    expect(r.outside).toBeLessThan(40);
+    expect(r.searched).toEqual([true, false, 1]);
+    expect(r.out).toEqual([true, 'town']);
+    expect(r.passed).toBe(false);
 });
 
 test('a winding way down, a cell wide; a platform of 25 to 30 hexes with chasm round it; two or three jumps; a tunnel into the Caverns; no step of it a climb, there or back', async ({page}) => {
@@ -416,4 +452,33 @@ test('by the foot of the slide to level 5, a lift: its lever on it, up 43.2 m to
         return out;
     });
     expect(r).toEqual({cells:3, to:true, above:true, pull:true, turns:8, at:[0.3, true], out:true, down:-42.9});
+});
+
+test('the slab under some of the bones on the lower tier (Maynard, 1-1): it goes down to the shelf by the pool with whoever steps on it, and up again once they\'re off it; no way up by it', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(() => {
+        const e = g.maps.get('chasm_cave').elevators.get('slab'), [slab] = e.cells, out = {cells:e.cells.length, bones:g.groundAt(...slab).inventory.items.some(i => i.kind === 'bone_shards')},
+            flat = q => g.neighbors(...q).filter(n => g.isOpen(...n) && !g.liquidOn(...n) && Math.abs(g.riseOf(...q, ...n)) < 0.1),
+            tier = flat(slab)[0], hp = g.hpOf(c), tick = n => Array.from({length:n}, () => (g.tickElevators(), top_(...slab)));
+        put(...tier);
+        out.rests = tick(2);
+        put(...slab);
+        out.down = tick(4);
+        out.at = [top_(c.x, c.y), g.hpOf(c) === hp];
+        const shelf = flat(slab);
+        out.off = shelf.length;
+        put(...shelf[0]);
+        out.up = tick(1);
+        // (Back on it as it goes: down again, never up)
+        put(...slab);
+        out.again = tick(2);
+        put(...shelf[0]);
+        out.home = tick(4);
+        // (Nor by something put on it: it holds it down)
+        out.load = g.elevatorLoad(e) < 2;
+        return out;
+    });
+    expect(r).toEqual({cells:1, bones:true, rests:[-3, -3], down:[-6.4, -9.8, -13.2, -13.2], at:[-13.2, true], off:expect.any(Number),
+        up:[-9.8], again:[-13.2, -13.2], home:[-9.8, -6.4, -3, -3], load:true});
+    expect(r.off).toBeGreaterThan(0);
 });
