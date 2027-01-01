@@ -41,6 +41,9 @@
     a hex or two. Stepping down onto one is no climb.
     
     Items on the ground slide as pieces do, but not over a lip; what slides into a hole is gone.
+    So do fixtures that are loose (their kind's loose: a chest, a table, a brazier; see
+    FixtureKinds.js), with what's in them, as well as pieces and in with them: each in the other's
+    way. One's stopped by any other fixture, and doesn't go through a level bridge.
     Liquids run down the way it slopes, and nowhere else, as far in a turn as it's steep, the
     thicker the slower (see Flow.slideRun).
     
@@ -109,9 +112,9 @@
         },
         
         /*  How steep the slide on (x, y) is going way (one of slideWays'; right down it, if not
-            given: the lower of a corner's), in degrees (see above). */
+            given: the lower of a corner's, whatever stands there), in degrees (see above). */
         slideSteep: function(x, y, way = null) {
-            const w = way ?? this.slideWays(x, y).filter(v => v.how === 'down' && (v.hole || this.isOpen(v.x, v.y))).sort((a, b) => b.drop - a.drop)[0];
+            const w = way ?? this.slideWays(x, y).filter(v => v.how === 'down' && (v.hole || this.mapAt(v.x, v.y) && !this.isWall(v.x, v.y))).sort((a, b) => b.drop - a.drop)[0];
             if (w?.hole) return degreesOf(Math.max(1, this.slideFeed(x, y)));
             const own = w ? w.drop : 0;
             return degreesOf(w && this.slideAt(w.x, w.y) ? own : Math.max(own, this.slideFeed(x, y)));
@@ -234,17 +237,26 @@
         },
         
         // ---- A turn's end ----
+        /** @private Whether the fixture on the slide on (x, y) can go way (see slideWays). */
+        _slideTakes: function(x, y, way) {
+            return this.mapAt(way.x, way.y) === this.mapAt(x, y) && this._slideFits(x, y, way, null) &&
+                (way.hole || !this.world.fixtures.has(this.key(way.x, way.y)));
+        },
+        
         /*  Everything on the slides of the current map goes down them (see above). */
         tickSlides: function() {
             // (What's slid this turn, so what's gone through a bridge to a map that's yet to have
             // its turn doesn't go again)
             if (this._slidden?.turn !== this.turn) this._slidden = {turn:this.turn, ids:new Set()};
             const {ids} = this._slidden,
-                movers = this.mapPieces().filter(p => !ids.has(p.id) && this.slideSpeed(p.x, p.y, p) > 0)
-                    .map(p => ({p, x:p.x, y:p.y, side:p.slid ?? 0, t:0, path:[[p.x, p.y]], took:[], seen:new Set([this.key(p.x, p.y)]), steep:0, most:0, slick:0, fell:0, hole:false}));
+                moverOf = (q, p) => ({p, f:p ? null : q, x:q.x, y:q.y, side:p?.slid ?? 0, t:0, path:[[q.x, q.y]], took:[], seen:new Set([this.key(q.x, q.y)]), steep:0, most:0, slick:0, fell:0, hole:false}),
+                movers = [
+                    ...this.mapPieces().filter(p => !ids.has(p.id) && this.slideSpeed(p.x, p.y, p) > 0).map(p => moverOf(p, p)),
+                    ...this.fixturesToTick().loose.filter(f => this.slideSpeed(f.x, f.y) > 0 && !this.secretAt(f.x, f.y)).map(f => moverOf(f, null))
+                ];
             if (movers.length) {
                 this._slideAll(movers);
-                for (const m of movers.filter(m => m.took.length).sort((a, b) => this.standingTop(a.x, a.y) - this.standingTop(b.x, b.y))) {
+                for (const m of movers.filter(m => m.p && m.took.length).sort((a, b) => this.standingTop(a.x, a.y) - this.standingTop(b.x, b.y))) {
                     ids.add(m.p.id);
                     if (this.pieces.has(m.p.id)) this._slid(m);
                     if (this.over) return;
@@ -253,10 +265,12 @@
             this.slideItems();
         },
         
-        /** @private Moves movers (see tickSlides) down, on paper, a hex at a time. */
+        /** @private Moves movers (see tickSlides) down a hex at a time: pieces on paper, {p, f
+            (null)}, fixtures as they go, {p (null), f}. */
         _slideAll: function(movers) {
-            const going = new Set(movers), ids = new Map(movers.map(m => [m.p.id, m])),
-                at = new Map(movers.map(m => [this.key(m.x, m.y), m])), // where each has got to
+            const going = new Set(movers), pieces = movers.filter(m => m.p), ids = new Set(pieces.map(m => m.p.id)),
+                at = new Map(pieces.map(m => [this.key(m.x, m.y), m])), // where each piece has got to
+                byFixture = new Map(movers.filter(m => m.f).map(m => [m.f, m])),
                 // (Who's on a cell now: {m (if it's one of these), here})
                 whoOn = (x, y) => {
                     const k = this.key(x, y), m = at.get(k), q = m ? null : this.pieceAt(x, y);
@@ -269,10 +283,13 @@
                 }
                 if (m.t >= TENTHS - EPS) break;
                 const ways = this.slideWays(m.x, m.y, m.side || (this.slideAt(m.x, m.y) % 2 === 0 && this.combatRoll() < 0.5 ? -1 : 1))
-                    .filter(w => !m.seen.has(this.key(w.x, w.y)) && this._slideFits(m.x, m.y, w, m.p));
+                    .filter(w => !m.seen.has(this.key(w.x, w.y)));
                 let way = null, waits = null;
                 for (const w of ways) {
-                    const who = w.hole ? null : whoOn(w.x, w.y);
+                    const fits = m.p ? this._slideFits(m.x, m.y, w, m.p) : this._slideTakes(m.x, m.y, w),
+                        // (What doesn't fit for a fixture there: that, if it's going too)
+                        who = w.hole ? null : !fits ? byFixture.get(this.world.fixtures.get(this.key(w.x, w.y))) : whoOn(w.x, w.y);
+                    if (!fits && !going.has(who)) continue;
                     if (!who) {
                         way = w;
                         break;
@@ -293,8 +310,10 @@
                     continue;
                 }
                 const takes = TENTHS / speed, degrees = degreesOf(way.drop), {slideHurts, slideFalls} = this.gameMap.rules;
-                at.delete(this.key(m.x, m.y));
-                if (!way.hole && degrees > slideFalls) {
+                if (m.p) at.delete(this.key(m.x, m.y)); else this._slideFixture(m.f, way);
+                if (!m.p) {
+                    // (Nothing hurts it)
+                } else if (!way.hole && degrees > slideFalls) {
                     m.fell = way.drop;
                 } else if (!way.hole && degrees > slideHurts) {
                     m.steep += way.drop;
@@ -308,10 +327,28 @@
                 m.path.push([m.x, m.y]);
                 m.took.push(takes);
                 m.seen.add(this.key(m.x, m.y));
-                if (!m.hole) at.set(this.key(m.x, m.y), m);
+                if (m.p && !m.hole) at.set(this.key(m.x, m.y), m);
                 // (Down a hole, or fallen: that's as far as it goes)
                 if (m.hole || m.fell || !this.slideAt(m.x, m.y)) going.delete(m);
             }
+        },
+        
+        /** @private Fixture f slides to way (see slideWays), with what's in it; into a hole, it's gone. */
+        _slideFixture: function(f, way) {
+            const {fixtures} = this.gameMap;
+            this.rememberFixture(f.x, f.y);
+            fixtures.delete(this.key(f.x, f.y));
+            if (way.hole) {
+                if (this.inSight(f.x, f.y)) {
+                    const what = this.fixtureType(f).name;
+                    this.fx(f.x, f.y, i18n('fx-lost', what), '--miss', {});
+                    this.logCombat({kind:'item-slid-in', what, hole:this.surfaceOf(this.terrainAt(way.x, way.y))?.name?.toLowerCase() ?? ''});
+                }
+                return;
+            }
+            this.rememberFixture(way.x, way.y);
+            [f.x, f.y] = [way.x, way.y];
+            fixtures.set(this.key(f.x, f.y), f);
         },
         
         /** @private Mover m (see tickSlides) has slid: it's put where it got to, and what that

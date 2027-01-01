@@ -1,6 +1,6 @@
 /* global g, c, slide, put, turns, slope, was */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, T, CONFIRM, CANCEL} from './helpers.mjs';
+import {startGame, clearBoard, readData, T, CONFIRM, CANCEL} from './helpers.mjs';
 
 /*  Slides (Maynard, 12-31; see js/hc/model/Slides.js): ground that slopes, down which pieces, items
     and liquids go at a turn's end, the steeper the further.
@@ -274,6 +274,46 @@ test('what lies on it slides, as fast, and into a hole is gone; not over a lip',
     });
     expect(r.first).toEqual([[], [['rock', 3]]]);
     expect(r.then).toEqual([['rock', 3]]);
+});
+
+test('a loose fixture slides with what\'s in it, in the way of who\'s behind it; what\'s built in, or another in its way, stops it; into a hole it\'s gone', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const out = {}, {x, y} = c, fixtures = g.gameMap.fixtures, at = f => cells.findIndex(q => q[0] === f.x && q[1] === f.y),
+            add = ([fx, fy], kind) => {
+                const f = g.makeFixture(fx, fy, kind, hc.makeRng(1));
+                f.revealedAt = 0;
+                fixtures.set(g.key(fx, fy), f);
+                return f;
+            };
+        for (const kind of ['chest', 'table']) hc.fixtures.get(kind).loose = true; // (as the data has them)
+        let cells = slide(6, 0.6);
+        const chest = add(cells[2], 'chest'), rock = g.makeItem('rock', 2);
+        chest.inventory.items = [rock];
+        put(...cells[1]);
+        // (2 hexes a turn, each: your core behind it, all the way)
+        out.both = Array.from({length:2}, () => {
+            turns(1);
+            return [at(chest), at(c)];
+        });
+        out.kept = [fixtures.get(g.key(...cells[6])) === chest, fixtures.has(g.key(...cells[2])), chest.inventory.items[0] === rock];
+        fixtures.clear();
+        put(x, y);
+        // (A door stays; and a table stops short of it)
+        const door = add(cells[4], 'wooden_door'), table = add(cells[1], 'table');
+        for (const q of [3, 4].flatMap(i => g.neighbors(...cells[i]))) if (!cells.some(p => p[0] === q[0] && p[1] === q[1])) slope([[...q, 3]]);
+        turns(3);
+        out.stopped = [at(door), at(table)];
+        fixtures.clear();
+        cells = slide(2, 0.6, {hole:true});
+        add(cells[1], 'chest');
+        const log = g.combatLog.length;
+        turns(2);
+        out.gone = [[...fixtures.values()].length, g.combatLog.slice(log).map(l => l.kind)];
+        return out;
+    });
+    expect(r).toEqual({both:[[4, 3], [6, 5]], kept:[true, false, true], stopped:[4, 3], gone:[0, ['item-slid-in']]});
+    const {fixtures} = readData('environs.json5', {real:true});
+    expect(['chest', 'table', 'wooden_door', 'altar', 'wall_torch'].map(id => !!fixtures[id].loose)).toEqual([true, true, false, false, false]);
 });
 
 test('liquid runs down it and nowhere else, as far in a turn as it\'s steep, leaving its film; none of it\'s lost', async ({page}) => {

@@ -551,6 +551,8 @@
 	//     much of its cell that takes (0.7 if not given; 1, edge to edge); taper, how much
 	//     smaller its top is (0 if not given; 1, a point); depth, a rect's, across its line
 	//     (0.35 if not given).
+	//   loose: true if it goes down a slide it's on, with what's in it (see js/hc/model/Slides.js);
+	//     else it's built in, or grown there, and stays.
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
 	//     name":value or formula}, "onStep":true, "label":"..."}}: what a piece of yours
@@ -712,6 +714,7 @@
 			"height":0.5,
 			"shape":"rect", "size":0.9, "depth":0.2,
 			"composition":"pinewood",
+			"loose":true,
 			"hp":5,
 			"coverage":20,
 			"defense":8,
@@ -827,6 +830,7 @@
 			"height":0.4,
 			"shape":"rect", "size":0.9, "depth":0.12,
 			"composition":"oakwood",
+			"loose":true,
 			"coverage":20,
 			"moveCost":1.5,
 			"fillColor":"#6b4a2b",
@@ -843,6 +847,7 @@
 			"height":0.6,
 			"shape":"rect", "size":0.6, "depth":0.4,
 			"composition":"oakwood",
+			"loose":true,
 			"hp":20,
 			// (Maynard, 12-26: harder to break open than its oak's 5, so there's a use for a lock pick)
 			"hardness":8,
@@ -939,6 +944,7 @@
 			"height":1.8,
 			"shape":"rect", "size":0.75, "depth":0.35,
 			"composition":"oakwood",
+			"loose":true,
 			"hp":15,
 			"coverage":70,
 			"defense":3,
@@ -1003,6 +1009,7 @@
 			"height":1.1,
 			"shape":"circle", "size":0.45,
 			"composition":"iron",
+			"loose":true,
 			"hp":20,
 			"coverage":20,
 			"defense":0,
@@ -1052,6 +1059,7 @@
 			"height":0.8,
 			"shape":"circle", "size":0.75,
 			"composition":"pinewood",
+			"loose":true,
 			"hp":10,
 			"coverage":30,
 			"defense":7,

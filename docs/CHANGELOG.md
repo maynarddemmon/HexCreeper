@@ -4,6 +4,7 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **Chests, cabinets, tables and braziers slide** (Maynard, 12-31), with what's in them, down a slide and into whatever's at the end of it: a fixture kind's `loose`.
 - **Slides** (Maynard, 12-31; see [Slides](design/slides.md)): ground that slopes, marked with chevrons, in any of twelve directions. At a turn's end it takes pieces, items and liquids down, the steeper the further: a hex a turn for each 15 degrees, and nothing under 15. Water, slime, oil or ice on it makes it faster, and harder to climb. Past 45 degrees it takes a Climbing check to come down unhurt. `"slide"` in a layout's legend.
 - **A way down to level 3** from the cave across the chasm (Maynard, 12-31): three jumps east of its platform, a slide, and no way back up. It needs a new game.
 - **The cave across the chasm** (Maynard, 12-31; see [Maps](design/maps.md)): the first secret in the game. Its mouth is hidden in the rock behind the crawler stalks on the chasm's far ledge: notice it, search for it, or hear of it from Isaura, who asks if you saw it as you bring her the stalks, and tells you where it goes, or where it is. A winding passage, a cell wide, drops 12 m to a platform of 28 hexes in a chasm; three jumps, over two pinnacles, and a tunnel go on to the Caverns, past the Upper Caverns and their portcullises. The town and the Caverns of a game begun before haven't it.
