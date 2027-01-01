@@ -67,7 +67,8 @@
       depth thick; its state's open, they're drawn up, sticking out of its top; with others beside
       it, one long frame round them all), "sconce" (Maynard, 12-30: a torch in a bracket,
       its height up, against the wall it faces: its stick in its fillColor, its flame in its
-      borderColor while its state's lit is true), "puddle" (a blob as big as its
+      borderColor while its state's lit is true), "ladder" (Maynard, 12-31: two rails
+      and the rungs between, its height long, leaning on what it faces), "puddle" (a blob as big as its
       size, its edge its own), or "crack" (Maynard, 12-11: a jagged line across its cell along a
       rect's line, zig-zagging like an irregular lightning bolt, as thick as its depth in the
       middle and thinning to points at its ends, each its own, by its cell: see
@@ -83,6 +84,8 @@
     - loose: whether it can be moved (default false: it's built in, or grown there; Maynard,
       12-31): it goes down a slide it's on, and can be pushed and pulled (see Slides.js and
       Hauling.js); and weight, how much it weighs, in grams, with nothing in it (default 0);
+    - ladder: the kind of item it is, taken down (see Ladders.js; Maynard, 12-31), null if it's
+      no ladder; its height's how much it takes off a climb up what it faces;
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
       5 (an index into hex.dirs), which splits the six cells round it into its front
       (facing and the next direction round), its sides (the next, and the one opposite:
@@ -262,7 +265,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle', 'ladder'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -532,7 +535,7 @@
                     borderColor:e.borderColor || null,
                     shape:e.shape ?? 'hex', size:Array.isArray(e.size) ? e.size[1] : e.size ?? 0.7,
                     sizes:Array.isArray(e.size) ? [...e.size] : null, variants:e.variants == null ? null : parseVariants(e.variants), taper:e.taper ?? 0, depth:e.depth ?? 0.35,
-                    orientable:e.orientable ?? false, loose:e.loose ?? false, weight:e.weight ?? 0,
+                    orientable:e.orientable ?? false, loose:e.loose ?? false, weight:e.weight ?? 0, ladder:e.ladder ?? null,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
                     glow:parseGlow(e.glow, e.portal === undefined ? names : [...names, 'far']),
@@ -605,6 +608,7 @@
                     ['taper', num(own.taper) && own.taper >= 0 && own.taper <= 1, 'should be a number from 0 to 1'],
                     ['orientable', typeof own.orientable === 'boolean', 'should be true or false'],
                     ['loose', typeof own.loose === 'boolean', 'should be true or false'],
+                    ['ladder', own.ladder === null || typeof own.ladder === 'string' && own.orientable === true, 'should be a kind of item\'s id, on something orientable'],
                     ['weight', num(own.weight) && own.weight >= 0, 'should be a number, at least 0 (grams)'],
                     ['actions', !state || !!own.actions,
                         'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],

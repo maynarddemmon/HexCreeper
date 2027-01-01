@@ -190,6 +190,7 @@
                    (Maynard, 12-29: a spear): it goes only in what's made for it (only,
                    above: a strap's "bulky", for anything that is; a scabbard)
         pole       whether it's one to vault with, in a hand (see Vaulting.js)
+        ladder     the kind of fixture it is set up, or null if it's no ladder (see Ladders.js)
         fluid      whether it's a fluid (water): it goes only in what holds fluids (an
                    inventory with "fluids":true: a flask), and nothing else goes there. It's
                    counted in its volume (a milliliter of water is one).
@@ -356,7 +357,7 @@
                     entry.durability === null ? null : parseDurability(entry.durability),
                 {
                     dose = 1, consumeCost = null, fluid = false, category = null, subcategory = null,
-                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, bulky = false, pole = false,
+                    autocollect = false, absorbed = false, mixes = true, dissolves = null, loose = false, bulky = false, pole = false, ladder = null,
                     adjective = null,
                     flow = FLUID_FLOW.flow, film = FLUID_FLOW.film, evaporates = FLUID_FLOW.evaporates,
                     soaks = FLUID_FLOW.soaks, value = null, slip = 0
@@ -462,6 +463,7 @@
                     ['category', category === null || optString(category), 'should be a category id'],
                     ['subcategory', subcategory === null || optString(subcategory), 'should be a subcategory id'],
                     ['decay', decay !== undefined, 'should be what it decays into, and when (see Decayable.js)'],
+                    ['ladder', ladder === null || typeof ladder === 'string', 'should be a kind of fixture\'s id (a ladder, set up)'],
                     ...['autocollect', 'absorbed', 'mixes', 'loose', 'bulky', 'pole'].map(k =>
                         [k, typeof {autocollect, absorbed, mixes, loose, bulky, pole}[k] === 'boolean', 'should be true or false']),
                     ['dissolves', dissolves === null || (optString(dissolves) && !!dissolves && !fluid),
@@ -519,7 +521,7 @@
                 tatters:tatters && {into:tatters.into, chance:tatters.chance, count:tatters.count === undefined ? null : spanOf(tatters.count)}, immersion:structuredClone(immersion), touch, radiates:structuredClone(radiates), swimmable, shatters, hatches, splash:[...splash],
                 splashHit:[...splashHit], groundIcon:groundIcon && structuredClone(groundIcon), inventoryIcon,
                 drowning:structuredClone(drowning), dose, consumeCost, fluid, category,
-                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, bulky, pole, adjective,
+                subcategory, decay, autocollect:autocollect && stack > 1, absorbed, mixes, dissolves, loose, bulky, pole, ladder, adjective,
                 flow, film, evaporates, soaks, spill, glow, burns, lights, lit, lighter, blows:blows && {gas:blows.gas, amount:blows.amount},
                 combusts, fire, boils:boils && {gas:boils.gas, ml:boils.ml}, sears:sears && {boils:sears.boils, into:sears.into}, value, slip, wetSlip, slipDepth, solubility, crust,
                 residue:residue && {kind:residue.kind, share:residue.share}, innate,
@@ -767,7 +769,7 @@
             quench:{}, satiates:{}, heals:0, hurts:null, infects:null, cures:[], cooks:null, tatters:null, immersion:null, touch:0, radiates:null, swimmable:true, shatters:null, hatches:null, splash:[100], splashHit:[100],
             groundIcon:null, inventoryIcon:null,
             drowning:null, rests:{}, dose:1, consumeCost:null, fluid:false, category:null,
-            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false, bulky:false, pole:false,
+            subcategory:null, decay:null, autocollect:false, absorbed:false, mixes:true, dissolves:null, loose:false, bulky:false, pole:false, ladder:null,
             adjective:null,
             ...FLUID_FLOW, slip:0, wetSlip:0, slipDepth:0, solubility:null, crust:null, residue:null
         },

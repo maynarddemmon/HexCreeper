@@ -69,7 +69,9 @@
             // (Nor searching, as it always can: see Secrets.js)
             search:{can:'canSearch', keepsTurn:false},
             // (Nor pushing or pulling something: see Hauling.js)
-            haul:{can:'canHaul', keepsTurn:false}
+            haul:{can:'canHaul', keepsTurn:false},
+            // (Nor setting up a ladder: see Ladders.js)
+            ladder:{can:'canSetLadder', keepsTurn:false}
         },
         KEEPS_TURN = Object.keys(PIECE_ACTIONS).filter(id => PIECE_ACTIONS[id].keepsTurn);
     
@@ -80,7 +82,7 @@
         include:[
             pkg.Terrain, pkg.Light, pkg.Sight, pkg.Links, pkg.Movement, pkg.Vaulting, pkg.Navigation, pkg.Follow, pkg.AutoFight, pkg.Boons, pkg.Characters, pkg.Combat,
             pkg.Skills, pkg.SkillUses, pkg.Quests, pkg.Talks,
-            pkg.Fixtures, pkg.Bound, pkg.Secrets, pkg.Slides, pkg.Hauling, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.CaveLights, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
+            pkg.Fixtures, pkg.Bound, pkg.Secrets, pkg.Slides, pkg.Hauling, pkg.Ladders, pkg.Spawners, pkg.Stealth, pkg.Devourers, pkg.Litter, pkg.CaveLights, pkg.Veins, pkg.Effects, pkg.Liquids, pkg.Swimming, pkg.Bodies, pkg.Flow, pkg.Gases, pkg.Fires, pkg.Lighting, pkg.Ailments, pkg.Cooking, pkg.Recipes, pkg.Crafts,
             pkg.Items, pkg.Equipment, pkg.Reach, pkg.Eating, pkg.Flasks, pkg.Absorbents, pkg.Verbs, pkg.Digging, pkg.Durability, pkg.Quality, pkg.Hides,
             pkg.Repair, pkg.Prayer, pkg.Trade, pkg.People, pkg.Wander, pkg.Recruits, pkg.Keepers, pkg.Attacks, pkg.Collect, pkg.AutoEat, pkg.Vitals,
             pkg.Needs, pkg.Schedule, pkg.Decayable, pkg.Saving, pkg.Animation, pkg.Prone, pkg.Harms, pkg.Heat, pkg.Knockback, pkg.Winds, pkg.Signs, pkg.Discharges, pkg.Gusts, pkg.Lamps, pkg.Risks,

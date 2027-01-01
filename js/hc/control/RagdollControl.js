@@ -111,6 +111,8 @@
         } else if (name === 'pick-lock') {
             [label, tip] = [i18n('btn-pick-lock'), i18n('tip-pick-lock', kind.name,
                 game.checkChance(p, pkg.SKILL_LOCKPICKING, f.lockDifficulty ?? 0), Math.round(game.lockPickBreak(p)))];
+        } else if (name === 'take-ladder') {
+            [label, tip] = [i18n('btn-take-ladder'), i18n('tip-take-ladder')];
         } else if (name === 'harvest') {
             [label, tip] = [i18n('btn-harvest'), i18n('tip-harvest', kind.name,
                 game.checkChance(p, pkg.SKILL_HARVESTING, kind.harvest.difficulty))];

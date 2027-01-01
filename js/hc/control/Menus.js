@@ -230,6 +230,14 @@
                         draw();
                     }
                 },{
+                    // (Only holding one: Maynard, 12-31, see Ladders.js)
+                    id:'ladder', key:'U',
+                    label:() => i18n('btn-ladder'),
+                    tip:() => i18n('tip-ladder'),
+                    shown:() => !!game.ladderOf(sel()),
+                    enabled:can('ladder'),
+                    run:choose('ladder')
+                },{
                     // (Maynard, 12-31: see Secrets.js)
                     id:'search', key:'F',
                     label:() => i18n('btn-search'),

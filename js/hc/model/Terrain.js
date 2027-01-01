@@ -56,6 +56,9 @@
         // What a terrain record can have (see above), in the order it's saved
         TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream', 'slide'];
     
+    // (The least rise a ladder could be leant on, in steps: see distanceField, Ladders.js)
+    const LADDERED = 0.5 * STEPS;
+    
     // What's worked out from the records (see surfaceOf): open ground's surface, for each
     // record; plain ground's, for each map (and its tile generator); both afresh once the
     // surfaces are defined again.
@@ -338,7 +341,8 @@
         climbBarred: function(p, ax, ay, bx, by) {
             if (this.climbableAt(bx, by)) return false;
             const rise = this.climbRiseOf(ax, ay, bx, by, this.heightOf(p));
-            return rise > 0 && this.isClimb(rise, p);
+            // (But by a ladder that reaches its top: see Ladders.js)
+            return rise > 0 && this.climbOf(p, rise, ax, ay, bx, by).climb;
         },
         
         /*  The most piece p steps up or down without climbing, in meters: the stepHeight
@@ -451,7 +455,7 @@
             Swimming.climbRiseOf), and the wind's (see Winds.windStepOf). sure and
             swims as moveCostAt's. */
         stepCost: function(ax, ay, bx, by, height, sure = false, swims = false) {
-            return this.moveCostAt(bx, by, height, sure, swims) * this.climbFactor(this.climbRiseOf(ax, ay, bx, by, height)) * this.windStepOf(ax, ay, bx, by);
+            return this.moveCostAt(bx, by, height, sure, swims) * this.climbFactor(this.ladderCut(this.climbRiseOf(ax, ay, bx, by, height), ax, ay, bx, by)) * this.windStepOf(ax, ay, bx, by);
         },
         
         /*  The climbs of moves ([[id, x, y]]: a step's, see Movement.resolveStep), each
@@ -466,8 +470,9 @@
         }) {
             const out = [];
             for (const [id, x, y] of moves) {
-                const p = this.pieces.get(id), from = posOf(id), rise = this.climbRiseOf(...from, x, y, this.heightOf(p));
-                if (!this.climbsSlide(p, ...from, x, y) && (!this.isClimb(rise, p) || rise < 0 && this.slidesDown(...from, x, y))) continue;
+                // (By a ladder, what's left of it: see Ladders.js)
+                const p = this.pieces.get(id), from = posOf(id), {rise, climb} = this.climbOf(p, this.climbRiseOf(...from, x, y, this.heightOf(p)), ...from, x, y);
+                if (!this.climbsSlide(p, ...from, x, y) && (!climb || rise < 0 && this.slidesDown(...from, x, y))) continue;
                 const slick = rise < 0 ? 0 : Math.max(...[from, [x, y]].map(c => this.slideAt(...c) ? this.slideSlick(...c, p) : 0));
                 out.push({id, rise, difficulty:this.climbDifficulty(rise) + slick});
             }
@@ -837,7 +842,7 @@
                 },
                 kindAt = (x, y) => infoAt(x, y) & 3,
                 buckets = [], // the cells reached, by distance: [x, y, x, y, ...]
-                // Cell (nx, ny), from which a step onto a cell d from the sources goes up or
+                // Cell (nx, ny), from which a step onto one, (x, y), d from the sources goes up or
                 // down to its height, top (down, only to surface, a liquid's on it, in steps:
                 // see Swimming.climbRiseOf; they keep off where they'd swim), and costs onto
                 // (times its climb: not rounded) and
@@ -845,14 +850,16 @@
                 // up), if that's nearer than it's
                 // been reached yet (no step costs less than a tenth, so what was reached no
                 // further than that isn't looked at again) and a step can go from it
-                stepFrom = (nx, ny, d, top, onto, added, flat, surface, upMost) => {
+                stepFrom = (nx, ny, x, y, d, top, onto, added, flat, surface, upMost) => {
                     const nk = numKey(nx, ny), was = dist.get(nk);
                     if (was <= d + 1) return;
                     const n = infoAt(nx, ny), k = n & 3;
                     if (k !== OPEN && k !== BARRIER) return;
-                    if (top - (n >> 2) > upMost) return;
-                    const rise = top < (n >> 2) ? Math.min(0, surface - (n >> 2)) : top - (n >> 2),
-                        step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
+                    let rise = top < (n >> 2) ? Math.min(0, surface - (n >> 2)) : top - (n >> 2);
+                    // (By a ladder, what's left of it: see Ladders.js)
+                    if (Math.abs(rise) >= LADDERED) rise = Math.round(STEPS * this.ladderCut(rise / STEPS, nx, ny, x, y));
+                    if (rise > upMost) return;
+                    const step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
                         next = d + step;
                     if (next <= far && !(was <= next)) {
                         dist.set(nk, next);
@@ -949,7 +956,7 @@
                             // (Heights here, as they are from there: see World.liftTo)
                             for (const [nx, ny] of this.neighbors(x, y)) {
                                 const lift = this.world.liftTo(nx, x);
-                                stepFrom(nx, ny, d, top + lift, onto, added, flat, surface + lift, upMost);
+                                stepFrom(nx, ny, x, y, d, top + lift, onto, added, flat, surface + lift, upMost);
                             }
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const lift = this.world.liftTo(jx, x), a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
@@ -958,7 +965,7 @@
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface, upMost);
+                                stepFrom(x + steps[s], y + steps[s + 1], x, y, d, top, onto, added, flat, surface, upMost);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ax = x + jumpSteps[j + 2], ay = y + jumpSteps[j + 3],

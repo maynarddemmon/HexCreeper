@@ -274,8 +274,8 @@
                 if (floor) {
                     // (Times a fixture's you know of, if it isn't in the way.)
                     const [hx, hy] = [x, y],
-                        // (Its climb, in a liquid: see Swimming.climbRiseOf)
-                        rise = sel && game.adjacent(sel, {x, y}) ? game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)) : 0,
+                        // (Its climb, in a liquid: see Swimming.climbRiseOf; and by a ladder: see Ladders.js)
+                        rise = sel && game.adjacent(sel, {x, y}) ? game.ladderCut(game.climbRiseOf(sel.x, sel.y, hx, hy, game.heightOf(sel)), sel.x, sel.y, hx, hy) : 0,
                         // (In the way, as it was seen: a door's moveCost 0 while shut)
                         onIt = fixture && game.fixtureValue(fixture, 'moveCost') > 0,
                         cost = game.climbFactor(rise) * (onIt ?

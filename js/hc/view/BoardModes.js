@@ -162,6 +162,21 @@
             }
         },
         
+        // Set up a ladder: against a hex next to the selected piece (see Ladders.js). Over one, what's
+        // left of the climb by it, and how likely it is to make that
+        ladder:{
+            status:sel => {
+                const t = V.hover && sel && game.ladderTargets(sel).find(q => sameCell(q, V.hover));
+                if (!t) return i18n('status-ladder');
+                const wall = Math.abs(game.riseOf(sel.x, sel.y, t.x, t.y)), {height} = pkg.fixtures.get(game.itemKind(game.ladderOf(sel)).ladder),
+                    left = Math.max(0, wall - height);
+                return left > game.stepHeightOf(sel) / game.vaultStepOf(sel) ?
+                    i18n('status-ladder-left', pkg.formatHeight(wall), pkg.formatHeight(left), game.climbChance(sel, left)) : i18n('status-ladder-all', pkg.formatHeight(wall));
+            },
+            cells:sel => game.ladderTargets(sel),
+            click:(sel, c) => game.playerSetLadder(sel, c.x, c.y)
+        },
+        
         // Shovel: from a cell (from, once it's chosen: see dig, above), then onto another (see
         // Digging.js)
         shovel:{

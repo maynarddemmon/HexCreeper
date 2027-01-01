@@ -529,16 +529,17 @@
             could (see SkillUses.treatActions), 'pick-pocket' (an enemy: see
             Stealth.canPickPocket), then the actions it can do to the fixture there
             (see fixtureActions), 'pick-lock' and 'harvest' (see SkillUses.canPickLock and
-            canHarvest), 'butcher:<item id>' for each corpse there it can butcher (see
+            canHarvest), 'take-ladder' (see Ladders.js), 'butcher:<item id>' for each corpse there it can butcher (see
             SkillUses.butcherables), or to a switchable teleporter there you know of
             ('teleporter-off' or 'teleporter-on': see Teleporters.js), if it has the points:
             each by hand, so only in reach (see Terrain.reachOf). At its own cell, only
-            bandaging itself, harvesting and butchering. */
+            bandaging itself, harvesting, butchering and taking down a ladder. */
         useActions: function(p, x, y) {
             if (!this.canAfford(p)) return [];
             const f = this.fixtureAt(x, y),
                 butcher = this.butcherables(p, x, y).map(it => pkg.SkillUses.BUTCHER + it.id);
-            if (x === p.x && y === p.y) return [...this.treatActions(p, p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...butcher];
+            const ladder = this.ladderToTake(p, x, y) ? ['take-ladder'] : []; // (see Ladders.js)
+            if (x === p.x && y === p.y) return [...this.treatActions(p, p), ...this.canHarvest(p, f) ? ['harvest'] : [], ...ladder, ...butcher];
             const q = this.pieceAt(x, y),
                 t = this.teleporterAt(x, y),
                 known = !this.cellsInSight() || this.gameMap.seenCells.has(this.key(x, y)),
@@ -551,6 +552,7 @@
                 ...reach ? this.fixtureActions(p, f) : [],
                 ...this.canPickLock(p, f) ? ['pick-lock'] : [],
                 ...this.canHarvest(p, f) ? ['harvest'] : [],
+                ...ladder,
                 ...butcher,
                 ...t?.switchable && known && this.adjacent(p, t) && reach ?
                     [t.on ? 'teleporter-off' : 'teleporter-on'] : []
@@ -576,6 +578,7 @@
             if (treat) return this.playerTreat(p, this.pieceAt(x, y), treat.kind, treat.woundId);
             if (name === 'pick-lock') return this.playerPickLock(p, this.fixtureAt(x, y));
             if (name === 'harvest') return this.playerHarvest(p, this.fixtureAt(x, y));
+            if (name === 'take-ladder') return this.playerTakeLadder(p, x, y);
             if (name.startsWith(pkg.SkillUses.BUTCHER)) {
                 return this.playerButcher(p, x, y, Number(name.slice(pkg.SkillUses.BUTCHER.length)));
             }

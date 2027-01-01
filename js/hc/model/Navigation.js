@@ -132,7 +132,7 @@
                     // (Not a climb onto what can't be climbed: see Terrain.climbBarred)
                     // Nor up onto a slide, which would only bring it back: see Slides.js
                     if (this.climbBarred(p, fx, fy, x, y) || this.slidesBack(p, fx, fy, x, y)) return 0;
-                    const rise = this.climbRiseOf(fx, fy, x, y, height);
+                    const rise = this.ladderCut(this.climbRiseOf(fx, fy, x, y, height), fx, fy, x, y);
                     if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
                     const wind = this.windStepOf(fx, fy, x, y); // (see Winds.js)
                     if (wind !== 1) v = Math.max(1, Math.round(v * wind));

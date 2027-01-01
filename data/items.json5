@@ -12,6 +12,7 @@
 	//              and weight (Maynard, 12-29: what's as long as a spear, two-handed weapons, a
 	//              shield): it's held or equipped, or goes in what's made for it ("only",
 	//              below), on the ground, or in a chest
+	//   ladder:    the fixture it is, set up (Maynard, 12-31: see js/hc/model/Ladders.js)
 	//   pole:      true if it's one to vault with, in a hand (Maynard, 12-29: see
 	//              js/hc/model/Vaulting.js)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
@@ -1011,6 +1012,20 @@
 			"volume":700,
 			"weight":2200,
 			"pole":true,
+			"equipsInto":["hold"]
+		},
+		// (Maynard, 12-31: see js/hc/model/Ladders.js. To be made with woodworking, once there is any)
+		"ladder":{
+			"category":"tool",
+			"name":"ladder",
+			"inventoryIcon":"ladder",
+			"description":"Two rails and nine rungs, three meters long. Set it up against anything from a meter high, and it takes three meters off the climb. It goes in no pack: carry it in a hand.",
+			"value":3,
+			"material":"pinewood",
+			"volume":8000,
+			"weight":6000,
+			"bulky":true,
+			"ladder":"ladder",
 			"equipsInto":["hold"]
 		},
 		"crampons":{

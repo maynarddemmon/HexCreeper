@@ -345,3 +345,48 @@ test('from the bones at its other end, a leap down into a deep pool, which break
     expect(r.hurt[1]).toBeGreaterThan(14);
     expect({...r, hurt:0}).toEqual({pool:[7, true], can:true, drop:11, hurt:0, stays:true, walk:[true, true], into:['obsidian_passages_2', 0]});
 });
+
+test('the way back up from there: with the ladder that lies on its shelf, three ledges, each 3.6 m over the last, taking it up each time, and a jump down over the chasm to the lower tier; no way down by it', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(() => {
+        const m = g.maps.get('chasm_cave'), out = {}, lies = [...g.world.ground.values()].find(q => g.mapAt(q.x, q.y) === m && q.inventory.items.some(i => i.kind === 'ladder')),
+            it = lies.inventory.items.find(i => i.kind === 'ladder'), high = (x, y) => Math.round(10 * top_(x, y)) / 10, shelf = high(lies.x, lies.y),
+            // (Where its ledges are: the ground that's so much higher, by the shelf or the last)
+            walk = (x, y) => {
+                const seen = new Map([[g.key(x, y), [x, y]]]);
+                for (const [qx, qy] of seen.values()) for (const n of g.neighbors(qx, qy)) {
+                    if (g.mapAt(...n) === m && g.isOpen(...n) && Math.abs(g.riseOf(qx, qy, ...n)) < 0.4) seen.set(g.key(...n), n);
+                }
+                return [...seen.values()];
+            };
+        c.inventory.items = [];
+        put(lies.x, lies.y);
+        c.ap = 1e6;
+        out.took = g.playerTake(c, it.id) && g.ladderOf(c) === it;
+        let level = walk(lies.x, lies.y);
+        out.up = [];
+        for (let n = 0; n < 3; n++) {
+            const step = level.filter(q => !g.liquidOn(...q)).flatMap(q => g.neighbors(...q).filter(b => g.isOpen(...b) && Math.abs(g.riseOf(...q, ...b) - 3.6) < 0.05).map(b => [q, b])).find(([q]) => !g.fixtureAt(...q));
+            if (!step) return {...out, stuck:n};
+            const [q, b] = step;
+            put(...q);
+            c.ap = 1e6;
+            const set = g.playerSetLadder(c, ...b), climb = g.climbsOf([[c.id, ...b]]).map(k => Math.round(10 * k.rise) / 10);
+            put(...b);
+            c.ap = 1e6;
+            out.up.push([set, climb, g.playerTakeLadder(c, ...q), g.ladderOf(c) === it]);
+            level = walk(...b);
+        }
+        // (A jump from there to the tier, a little down; too high to jump back)
+        const js = level.flatMap(q => g.jumpsFrom(...q).filter(j => g.isOpen(j.x, j.y) && Math.abs(high(...q) - high(j.x, j.y) - 0.6) < 0.05).map(j => [q, j])), [q, j] = js[0];
+        put(...q);
+        c.ap = 1e6;
+        out.jump = [g.jumpTargets(c).some(t => t.x === j.x && t.y === j.y), g.jumpDamage(c, j.x, j.y) < 3, g.adjacent({x:q[0], y:q[1]}, j)];
+        put(j.x, j.y);
+        out.back = g.jumpTargets(c).some(t => t.x === q[0] && t.y === q[1]);
+        out.shelf = Math.round(10 * (high(j.x, j.y) - shelf)) / 10;
+        return out;
+    });
+    const once = [true, [0.6], true, true];
+    expect(r).toEqual({took:true, up:[once, once, once], jump:[true, true, false], back:false, shelf:10.2});
+});

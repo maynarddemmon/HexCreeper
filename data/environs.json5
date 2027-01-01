@@ -555,6 +555,8 @@
 	//   loose: true if it can be moved, with what's in it: it goes down a slide it's on, and can be
 	//     pushed and pulled (see js/hc/model/Slides.js and Hauling.js); else it's built in, or grown
 	//     there, and stays. weight: how much it weighs, in grams, with nothing in it (0 if not given).
+	//   ladder: what item it is, taken down (see js/hc/model/Ladders.js); its height's what it
+	//     takes off a climb.
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
 	//     name":value or formula}, "onStep":true, "label":"..."}}: what a piece of yours
@@ -1067,6 +1069,24 @@
 			"moveCost":1,
 			"fillColor":"#8d857b",
 			"borderColor":"#5a544d"
+		},
+		// A ladder, set up (Maynard, 12-31: see js/hc/model/Ladders.js): its height's what it takes off a
+		// climb
+		"ladder":{
+			"type":"feature",
+			"name":"Ladder",
+			"description":"A wooden ladder, leaning on the wall. It makes the climb that much shorter.",
+			"height":3,
+			"shape":"ladder", "size":0.5,
+			"orientable":true,
+			"composition":"pinewood",
+			"hp":6,
+			"coverage":5,
+			"defense":5,
+			"moveCost":1,
+			"ladder":"ladder",
+			"fillColor":"#a07c50",
+			"borderColor":"#8a6a42"
 		},
 		"table":{
 			"type":"feature",
