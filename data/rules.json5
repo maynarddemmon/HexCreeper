@@ -600,8 +600,9 @@
 		"slideDifficulty":"degrees / 3 - 40 + slip",
 		// Climbing up one is a Climbing check for every hex (see climbDifficulty, and slick adds to
 		// it). Made, the piece holds on, and isn't slid down at the end of that turn: of slideHolds
-		// turns, the one it climbed in counted.
-		"slideHolds":1,
+		// turns, the one it climbed in counted: 3, time to get back the points for the next hex, so a
+		// short one can be climbed, with some effort (Maynard, 12-31), and a long one still can't.
+		"slideHolds":3,
 		
 		// Pushing or pulling something loose, a chest or a table, a hex (see js/hc/model/Hauling.js;
 		// Maynard, 12-31): the chance (%), of the piece's stats, its weight with what's in it (kg),

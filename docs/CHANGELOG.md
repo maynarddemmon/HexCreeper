@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2026-12-31
 
+- **Ways down to levels 5 and 8** from the cave across the chasm (Maynard, 12-31; see [Maps](design/maps.md)): an S of a slide goes down from the platform to a lower tier, under the jumps to level 2. Off that, a jump or two west, a long steep slide to the Basalt Caverns; and east, a leap into a deep pool, and a swim, to the second Obsidian Passages. The slide to level 3 is in four short stretches now, so it can be climbed again. It needs a new game.
+- A climb up a slide that's made holds for 3 turns (`slideHolds`, was 1), so a short one can be climbed.
+- `"lies"` in a layout's legend: what lies on the ground there.
 - **Push or Pull…** (P; Maynard, 12-31; see [Pushing and pulling](design/hauling.md)): a chest, a cabinet, a table or a brazier can be moved a hex, for an action, by a roll of strength against what it weighs with what's in it, pulling harder than pushing. Into a chasm, down a slide, or across a doorway.
 - **Climbing up a slide** (Maynard, 12-31): every hex up one is a Climbing check; made, you hold on, and don't slide back that turn. Failed, you slide as usual.
 - **Chests, cabinets, tables and braziers slide** (Maynard, 12-31), with what's in them, down a slide and into whatever's at the end of it: a fixture kind's `loose`.

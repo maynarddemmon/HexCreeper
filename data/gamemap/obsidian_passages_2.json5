@@ -41,7 +41,9 @@
 			"crystal_b":{"along":0.78},
 			// An altar at the end of a tube, opening onto the undercroft's for this map (see
 			// fixtures)
-			"altar":{"along":0.6, "deadEnd":true}
+			"altar":{"along":0.6, "deadEnd":true},
+			// (From the pool in the cave across the town's chasm: Maynard, 12-31, see chasm_cave.json5)
+			"pool_way":{"along":0.3}
 		}
 	},
 	// What its chests hold besides what theirs do (Maynard, 12-24: see

@@ -386,6 +386,7 @@
 		"frost":{"ice":2},
 		"stream":{"water":150},
 		"pool":{"water":400},
+		"deep_pool":{"water":3000}, // (to leap into: three meters breaks a fall as well as any)
 		"brine_pool":{"salt_water":400},
 		"brackish_pool":{"brackish_water":400},
 		"blood_pool":{"blood":400},
@@ -1052,6 +1053,20 @@
 			"glow":{"color":"#6fe8c0", "radius":2.5, "strength":0.26, "steady":true},
 			"fillColor":"#5fcfae",
 			"borderColor":"#8ff0d0"
+		},
+		// What others have left where a way down is worse than it looks (Maynard, 12-31: the slide to the
+		// basalt caverns, in the cave across the town's chasm)
+		"scratched_rock":{
+			"type":"feature",
+			"name":"Scratches in the rock",
+			"description":"Long scratches, deep in the rock: claws, and nails, and a blade or two. They all go the same way, and none of them come back.",
+			"height":0,
+			"shape":"crack", "size":0.9, "depth":0.12,
+			"orientable":true,
+			"coverage":0,
+			"moveCost":1,
+			"fillColor":"#8d857b",
+			"borderColor":"#5a544d"
 		},
 		"table":{
 			"type":"feature",

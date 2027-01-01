@@ -5,9 +5,16 @@
 	// narrow passage at the beginning that drops down fairly steeply as it goes. It comes out
 	// onto a platform of about 25-30 hexes that is surrounded by chasm. the path to level 2 will
 	// be a sequence of 2-3 jumps across that chasm to another narrow tunnel that joins up with
-	// level 2." And across the chasm the other way, three jumps east of the platform, a slide
-	// (Maynard, 12-31: see js/hc/model/Slides.js): down to level 3, and no way back up. The
-	// ways on to levels 5 and 8 are still to come.
+	// level 2." And more ways down (Maynard, 12-31), each a hard way back, or none:
+	//   - To level 3, three jumps the other way across the chasm: a slide (see
+	//     js/hc/model/Slides.js), "broken up into 3-4 hex segments. That'll make it possible for
+	//     someone to climb back up with some effort".
+	//   - A steep S of a slide from the platform's west side, down to a lower tier under the
+	//     jumps to level 2, whose pinnacles stand up out of it and the chasm; and off that,
+	//   - to level 5, a jump over a pinnacle and another down to a ledge: a slide of 30 hexes, steep enough
+	//     all the way to need a Climbing check, and no way back; whoever's been there left marks;
+	//   - to level 8, a leap off the tier's east end, past the bones, 11 m down into a deep pool
+	//     on a shelf, and a swim out.
 	// Laid out by hand (see js/hc/model/map/tile/LayoutTileGenerator.js). Its floor goes down
 	// 0.3 m a cell, from 16.5 m at its mouth to 4.2 at the platform, as high as the
 	// pinnacles and the far side are, and 0.0 at its end, where the Caverns' is; the ledge its
@@ -18,7 +25,7 @@
 	// (How light it is: see js/hc/model/GameMap.js)
 	"light":0.04, "tint":"#e8eef6",
 	"tileGenerator":{
-		"type":"layout", "baseSolid":"cave_rock", "bottom":-30, "ceiling":24,
+		"type":"layout", "baseSolid":"cave_rock", "bottom":-48, "ceiling":24,
 		"layout":{
 			"outside":{"solid":"deep_rock", "height":3.9},
 			"legend":{
@@ -27,68 +34,124 @@
 				// the floor
 				".":{"solid":"cave_rock"},
 				"o":{"solid":"cave_rock"},
-				// the pinnacles in the chasm, each a jump from the last
+				// the pinnacles to level 2, each a jump from the last
 				"^":{"solid":"cave_rock"},
 				// lichen, where you jump from, and where you come to
 				"l":{"solid":"cave_rock", "fixture":"glowing_lichen"},
-				"X":{"hole":"chasm"},
-				// the slide, from a ledge at 4.2 m to a hollow at -12.9 m: the way each hex goes, as
-				// on a clock. 0.9 m a hex, 42 degrees, three hexes a turn; but for three of 1.2 m, 50,
-				// where it's a Climbing check not to get hurt. Its heights, and its rock's (3.9 m over
-				// it), are from -15.0 m up
-				"3":{"solid":"cave_rock", "height":-15, "slide":3},
-				"5":{"solid":"cave_rock", "height":-15, "slide":5},
-				"6":{"solid":"cave_rock", "height":-15, "slide":6},
-				"_":{"solid":"cave_rock", "height":-15},
-				"m":{"solid":"deep_rock", "height":-11.1},
+				// (Drawn 3 m below the ground there, -18 m: deeper than all that's round it)
+				"X":{"hole":"chasm", "height":-22.2},
+				// All that's been added (made by a script, a character for each thing in each band of
+				// heights: an entry's height is its band's foot, its heights' digit what's over that;
+				// slides, the way each hex goes, as on a clock; and the rock round them, 3.9 m over
+				// what's next to it).
+				// (from 0 m up)
+				"q":{"solid":"cave_rock", "height":0, "slide":3},
+				"h":{"solid":"cave_rock", "height":0, "slide":5},
+				"i":{"solid":"cave_rock", "height":0, "slide":7},
+				"s":{"solid":"cave_rock", "height":0},
+				"r":{"solid":"cave_rock", "height":0, "fixture":"glowing_lichen"},
+				"J":{"solid":"deep_rock", "height":3.9},
+				// (from -15 m up)
+				"n":{"solid":"cave_rock", "height":-15, "slide":1},
+				"k":{"solid":"cave_rock", "height":-15, "slide":3},
+				"f":{"solid":"cave_rock", "height":-15, "slide":5},
+				"b":{"solid":"cave_rock", "height":-15, "slide":6},
+				"g":{"solid":"cave_rock", "height":-15, "slide":7},
+				"e":{"solid":"cave_rock", "height":-15, "lies":[{"kind":"bone_shards", "count":[6, 10]}, {"kind":"bone_splinters", "count":[8, 14]}]},
+				"p":{"solid":"cave_rock", "height":-15},
+				"N":{"solid":"obsidian_wall", "height":-15},
+				"d":{"solid":"cave_rock", "height":-15, "fixture":"glowing_lichen"},
+				"c":{"solid":"cave_rock", "height":-15, "fixture":"scratched_rock", "facing":5},
+				"j":{"solid":"cave_rock", "height":-15, "place":"way_deep"},
+				"K":{"solid":"obsidian_wall", "height":-15, "place":"way_obsidian"},
+				"I":{"solid":"deep_rock", "height":-11.1},
+				// (from -33 m up)
+				"v":{"solid":"basalt_wall", "height":-33, "slide":3},
+				"w":{"solid":"basalt_wall", "height":-33, "slide":5},
+				"a":{"solid":"cave_rock", "height":-33, "slide":6},
+				"x":{"solid":"basalt_wall", "height":-33, "slide":7},
+				"z":{"solid":"cave_rock", "height":-33, "slide":7},
+				"y":{"solid":"basalt_wall", "height":-33, "slide":9},
+				"P":{"solid":"cave_rock", "height":-33, "surface":"deep_pool"},
+				"H":{"solid":"deep_rock", "height":-29.1},
+				// (from -48 m up)
+				"u":{"solid":"basalt_wall", "height":-48, "slide":3},
+				"t":{"solid":"basalt_wall", "height":-48, "slide":5},
+				"S":{"solid":"basalt_wall", "height":-48, "slide":7},
+				"R":{"solid":"basalt_wall", "height":-48},
+				"Q":{"solid":"basalt_wall", "height":-48, "place":"way_basalt"},
+				"G":{"solid":"deep_rock", "height":-44.1},
 				// where a game played here starts (for testing), just inside
 				"@":{"solid":"cave_rock", "start":true},
 				// the way in, from the town: a level bridge, 1 long; and the way on, to the Caverns
 				"<":{"place":"mouth"},
-				">":{"place":"way_down"},
-				"}":{"place":"way_deep"}
+				">":{"place":"way_down"}
 			},
 			"rows":[
 				"                            M M M M M",
 				"                           M M M M M M M",
 				"          M M M M M       M M M M M M M M",
 				"       M M M M M M M     M M M . . M M M M",
-				"    M M M M M M M M M   M M M . M . . M M M",
-				"   M M M M M . . M M M   M M M . M M . M M M",
-				"  M M M M . . M . M M M M M M . M M . M M M",
-				" M M M < @ M M . M M M M M M M . M . M M M",
-				"  M M M M M M M . . M M M M M . M . M M M M",
-				"   M M M M M M M M . . M . . M . M . . M M M",
-				"    M M M M M M M M M . . M . . M M M . M M M M M M M M M",
-				"             M M M M M M M M M M M M . M M M M M M M M M M M M",
-				"                M M M M M M M M M M M . M M M M M M M M M M M M M M",
-				"                   M M M M M M M M M . M M M M X M M X M M M M M M M",
-				"                                M M M . M M M X X X X X X X M M M M M",
-				"                                 M M M . M M X X X X X X X X X X M M M",
-				"                                M M M . M M X X X X X X X X X X X M M M m m m m m m",
-				"                                 M M M . M X X X o X X X X X X X X M M M m m m m m m",
-				"                                  M M M . X X o o o o X X X X X X X M M M m m m m m m",
-				"                                   M M M o o o o o o o X ^ X ^ X l o 3 3 3 3 3 5 m m m",
-				"                                  M M M X o o o o o o X X X X X X X M M M m m m 5 m m m",
-				"                                 M M M X X o o o o o X X X X X X X M M M m m m m 5 m m m",
-				"                                M M M X X X X o o o o X X X X X X M M M m m m m m 5 m m m",
-				"                               M M M X X X X X X X l X X X X X X X M M M     m m m 6 m m m",
-				"                              M M M X X X X X X X X X X X X X X X M M M     m m m 6 m m m",
-				"                               M M M X X X X X X X X ^ X X X X X M M M       m m m 6 m m m",
-				"                                M M M X X X X X X X X X X X X X M M M       m m m 6 m m m",
-				"                               M M M X X X X X X X X X ^ X X X M M M         m m m 6 m m m",
-				"                                M M M X X X X X X X X X X X M M M M         m m m 6 m m m m",
-				"                                 M M M M M M M M M X X X l M M M M M M       m m m 5 m m m m m m",
-				"                                  M M M M M M M M M M M M . M M M M M M       m m m 5 m m m m m m m m",
-				"                                   M M M M M M M M M M M . M . . M M M M       m m m _ _ m m m m m m m",
-				"                                                M M M M M . . M . . M M M     m m m _ _ _ _ _ m m m m m",
-				"                                                     M M M M M M M . M M M     m m m _ _ m m _ _ } m m m",
-				"                                                      M M M M M . . M M M M     m m m m m m m m m m m m",
-				"                                                       M M M M . M M M M M M     m m m m m m m m m m m",
-				"                                                          M M M . . . > M M M     m m m m m m m m m m",
-				"                                                           M M M M M M M M M",
-				"                                                            M M M M M M M M",
-				"                                                             M M M M M M M"
+				"    M M M M M M M M M   M M M . M . . M M M                                                     I I I I I",
+				"   M M M M M . . M M M   M M M . M M . M M M                                                   I I I I I I I I",
+				"  M M M M . . M . M M M M M M . M M . M M M                                                   I I I I I I I I I I",
+				" M M M < @ M M . M M M M M M M . M . M M M                                                   I I I p p I I I I I I",
+				"  M M M M M M M . . M M M M M . M . M M M M                                                 I I I p p p p p I I I I",
+				"   M M M M M M M M . . M . . M . M . . M M M                                                 I I I p p I I p j I I I",
+				"    M M M M M M M M M . . M . . M M M . M M M M M M M M M                                   I I I n I I I I I I I I",
+				"             M M M M M M M M M M M M . M M M M M M M M M M M M                 I I I I I I I I I n I I I I I I I I",
+				"                M M M M M M M M M M M . M M M M M M M M M M M M M M           I I I I I I I I I n I I I I I I I I",
+				"                   M M M M M M M M M . M M M M X M M X M M M M M M M         I I I I I I I I I p I I I",
+				"                                M M M . M M M X X X X X X X M M M M M       I I I p p k k k k p I I I",
+				"                                 M M M . M M X X X X X X X X X X M M M     I I I n I I I I I I I I I",
+				"                                M M M . M M X X X X X X X X X X X M M M J J J I n I I I I I I I I I",
+				"                               M M M M . M X X X o X X X X X X X X M M M J J I n I I I I I I I I I",
+				"                            M M M M M M . X X o o o o X X X X X X X M M M J J p I J I",
+				"                           M M M M X X M o o o o o o o X s X s X r s q q q q p I I I",
+				"                          M M M M X X M i o o o o o o X X X X X X X M M M J J J I J",
+				"                         M M M X X X X h X o o o o o X X X X X X X M M M J J J I I",
+				"                        M M M X X X X X h X X o o o o X X X X p p p M M I I J J I",
+				"                         M M M X X X X X s X p p p l p p X X p P P p M M I I I I I",
+				"                        M M M X X X X X g X X p p p p p p e p P P P p p p I I I I I",
+				"                         M M M X X X X f X X p p p p ^ p p e p P P p M I N N I I I I",
+				"                          M M M X X X X k p p p p p p p p X X p p d M I I I N K I I I",
+				"                           M M M X X X X X X X X X X X ^ X X X M M M I I I I I I I I",
+				"                            M M M M X X p X X X X X X X X X M M M M   I I I I I I I",
+				"                                 M M M X M M M M M X X X l M M M M M M   I I I I I",
+				"                                I M M d M M M M M M M M M . M M M M M M",
+				"                               I I M c M M M M M M M M M . M . . M M M M",
+				"                              I I I g I I I     M M M M M . . M . . M M M",
+				"                             I I I g I I I           M M M M M M M . M M M",
+				"                            I I I g I I I             M M M M M . . M M M M",
+				"                           I I I f I I I               M M M M . M M M M M M",
+				"                            I I I f I I I                 M M M . . . > M M M",
+				"                             I I I f I I I                 M M M M M M M M M",
+				"                              I I I f I I I                 M M M M M M M M",
+				"                               I I I b I I I                 M M M M M M M",
+				"                              I I I b I I I",
+				"                               I I I a H H H",
+				"                              H H H a H H H",
+				"                               H H H z H H H",
+				"                          H H H H H z H H H",
+				"                         H H H H H z H H H",
+				"                        H H H H H z H H H",
+				"                       H H H x y y H H H",
+				"                      H H H x H H H H H",
+				"                     H H H w H H H H H",
+				"                      H H H w H H G G G",
+				"                       H H H w H G G G G",
+				"                        H H H v u t G G G",
+				"                         H H H H G t G G G",
+				"                          H H H H G t G G G",
+				"                           H H H G G S G G G",
+				"                            G G G G S G G G G",
+				"                           G G G G S G G G G G G",
+				"                          G G G R R G G G G G G G",
+				"                         G G G R R R R R R G G G G",
+				"                          G G G R R G G G R Q G G G",
+				"                           G G G G G G G G G G G G",
+				"                            G G G G G G G G G G G",
+				"                             G G G G G G G G G G"
 			],
 			// How high each cell is (the rock, 3.9 m over that): a digit (0-9, a-z, A-Z), 0.3 m a
 			// step, over 0.0 m
@@ -97,42 +160,66 @@
 				"                           C A A y x A z",
 				"          V V V W U       C A w x w y v y",
 				"       W W U T U S T     D z y w v x t x y",
-				"    Z Z U U Q S P R U   C A y x y u t v v z",
-				"   Y V V T U Q P R R U   D B A y y v s s u y",
-				"  X V T T S R S O O S U P D B z B s r u u x",
-				" Z W U T T V T N P M P M K I B A B q r w x",
-				"  X W V V U X P M L M L G H G B D p q o q r",
-				"   Y X X V W Q N O K J L G F H C D o n p q t",
-				"    Y Z Y Y Y P Q K L I H J E D D q q m o q r j i i i i i",
-				"             Q R N N K K J F E E F m l o q q i g h h g i i i k",
-				"                O P L M K J I H G n n k l m i f e g g e g i i k k i",
-				"                   N O N O M K J l j j m m h g e f f e g e f g i i i",
-				"                                p n j i k k e e e e e e e e f g f g j",
-				"                                 o n i h j g e e e e e e e e e e e h k",
-				"                                k i i g j g e e e e e e e e e e e g g j T U Q S L K",
-				"                                 k i g f g e e e e e e e e e e e e f i i V S R K J L",
-				"                                  k j g e e e e e e e e e e e e e e f h j P R K K L K",
-				"                                   k i g e e e e e e e e e e e e e e Z W T Q N K J M E",
-				"                                  j i e e e e e e e e e e e e e e e f i j Q Q M H D D F",
-				"                                 k i e e e e e e e e e e e e e e e g g k T P L E E F y z",
-				"                                k g g e e e e e e e e e e e e e e e g j S U Q F G B y z y",
-				"                               j h g e e e e e e e e e e e e e e e f i j     F E w x x x x",
-				"                              j i g e e e e e e e e e e e e e e e g g i     u s v t z y w",
-				"                               j g f e e e e e e e e e e e e e e f h i       l n p p r p o",
-				"                                i h e e e e e e e e e e e e e e f i k       n m m m j i j",
-				"                               j i g e e e e e e e e e e e e e e i i         m m i j i l j",
-				"                                i h e e e e e e e e e e e e f e h i         f g i g g i j 9",
-				"                                 j h e f e f e g g e e e e g h h a e c       h i f d b 7 9 7 7 9",
-				"                                  i h i g h h i h f g g e d d a a c 8 b       g g 9 a 9 6 6 9 8 9 8 7",
-				"                                   i k k j j i j g i i e c e 9 8 a 8 9 c       6 a 7 7 7 8 6 7 7 6 9 9",
-				"                                                i k k f e b a b 7 6 6 8 c     8 8 6 7 7 7 7 7 8 9 7 6 6",
-				"                                                     h e b b a 7 9 5 5 9 b     8 9 9 7 7 9 6 7 7 7 6 8 7",
-				"                                                      g d f d 3 3 4 5 8 2 5     7 6 9 7 9 6 6 9 6 9 7 7",
-				"                                                       g h 5 2 2 5 6 0 2 3 4     6 9 9 9 8 7 8 7 7 7 7",
-				"                                                          8 4 3 1 0 0 0 0 3 4     7 7 7 9 8 7 7 9 7 7",
-				"                                                           7 6 2 3 2 0 1 2 4",
-				"                                                            8 4 3 3 2 2 4 5",
-				"                                                             6 5 6 7 6 4 5"
+				"    Z Z U U Q S P R U   C A y x y u t v v z                                                     a b a c 9",
+				"   Y V V T U Q P R R U   D B A y y v s s u y                                                   c 9 9 a c a 9 a",
+				"  X V T T S R S O O S U P D B z B s r u u x                                                   c a a c a b a 9 a c",
+				" Z W U T T V T N P M P M K I B A B q r w x                                                   b a 9 a a a 9 a a b a",
+				"  X W V V U X P M L M L G H G B D p q o q r                                                 9 9 b a a a a a 9 a 9 a",
+				"   Y X X V W Q N O K J L G F H C D o n p q t                                                 k i e a a b a a a a b 9",
+				"    Y Z Y Y Y P Q K L I H J E D D q q m o q r j i i i i i                                   m i g d c b 9 9 b 9 9 a",
+				"             Q R N N K K J F E E F m l o q q i g h h g i i i k                 B A D C B y x m i g g f b 9 a a b c",
+				"                O P L M K J I H G n n k l m i f e g g e g i i k k i           D D D B B y w u l j i j k a a 9 b 9",
+				"                   N O N O M K J l j j m m h g e f f e g e f g i i i         H E A D B y v r o m n n n",
+				"                                p n j i k k e e e e e e e e f g f g j       K H F B B y v s p m l o n",
+				"                                 o n i h j g e e e e e e e e e e e h k     N J I E E B A u u q m l m",
+				"                                k i i g j g e e e e e e e e e e e g g j 4 5 0 J H G G A y v u p l l",
+				"                               i k i g f g e e e e e e e e e e e e f i i 4 7 N K L K L B A x u p n",
+				"                            h k h k j g e e e e e e e e e e e e e e f h j 6 3 N N 0 N",
+				"                           j i k k e e g e e e e e e e e e e e e e e b 8 5 2 N N M M",
+				"                          k h k i e e e b e e e e e e e e e e e e e f i j 5 4 1 M 1",
+				"                         k h j e e e e 8 e e e e e e e e e e e e e g g k 5 5 2 N N",
+				"                        k j k e e e e e 5 e e e e e e e e e e 4 4 4 g j 4 6 4 3 M",
+				"                         h j k e e e e e 2 e E E E e E E e e 4 R R 4 i j 6 3 4 3 4",
+				"                        h k i e e e e e N e e E E E E E E E 4 R R R 4 4 4 5 4 6 5 4",
+				"                         i i j e e e e K e e E E E E e E E E 4 R R 4 i 5 4 4 3 5 4 4",
+				"                          h k j e e e e H E E E E E E E E e e 4 4 4 k 4 6 4 4 4 6 3 3",
+				"                           j i j e e e e e e e e e e e e e e e e i i 4 4 6 4 4 6 4 4",
+				"                            h i i h e e E e e e e e e e e e f e h i   6 5 5 4 3 4 4",
+				"                                 j h e e e f e g g e e e e g h h a e c   3 3 4 4 4",
+				"                                z i h C g h h i h f g g e d d a a c 8 b",
+				"                               y z i C k j j i j g i i e c e 9 8 a 8 9 c",
+				"                              z z z y B E B     i k k f e b a b 7 6 6 8 c",
+				"                             t t u u x B D           h e b b a 7 9 5 5 9 b",
+				"                            q s q q v A C             g d f d 3 3 4 5 8 2 5",
+				"                           m l o m s w A               g h 5 2 2 5 6 0 2 3 4",
+				"                            l l n i i h k                 8 4 3 1 0 0 0 0 3 4",
+				"                             n l i e f f e                 7 6 2 3 2 0 1 2 4",
+				"                              l i f a 9 b b                 8 4 3 3 2 2 4 5",
+				"                               i e b 6 7 8 6                 6 5 6 7 6 4 5",
+				"                              2 2 1 1 6 7 8",
+				"                               3 2 0 U W W V",
+				"                              P R P P U T W",
+				"                               O R O L L K M",
+				"                          o t H I J H M L N",
+				"                         n m r D C D J N N",
+				"                        m m m t z z C G L",
+				"                       m l m m r v z C J",
+				"                      h h g h q v w y F",
+				"                     f f c d i w x w B",
+				"                      f d c 9 9 9 M H J",
+				"                       d f b 5 5 L I H G",
+				"                        d 9 4 1 L H H I J",
+				"                         9 6 1 3 N C E C B",
+				"                          7 1 1 2 D x z y z",
+				"                           2 1 2 C x t u t u",
+				"                            j i p p p t v s i",
+				"                           g h h n l p t h i i h",
+				"                          j h h h h l g g g i j h",
+				"                         i h h h h h h h h g h i i",
+				"                          g g j h h h i g h h i h i",
+				"                           j g j i i h h h j h g j",
+				"                            j i i g h i h i j g h",
+				"                             i j g h g i i h h g"
 			]}
 		}
 	},
@@ -143,10 +230,16 @@
 			"at":{"place":"way_down"}, "length":1, "dir":"se", "face":"w",
 			"to":{"map":"caverns_2", "place":"chasm_way"}
 		},{"id":"way_deep",
-			// (Its floor here is at -12.9 m, the Lower Caverns' at 0: see js/hc/model/Bridges.js,
-			// lower)
-			"at":{"place":"way_deep"}, "length":1, "dir":"se", "face":"w", "lower":12.9,
+			// (Lower by how far down each one's foot is here, as the map it goes to is at 0 there: see
+			// js/hc/model/Bridges.js)
+			"at":{"place":"way_deep"}, "length":1, "dir":"se", "face":"w", "lower":12,
 			"to":{"map":"caverns_3", "place":"slide_way"}
+		},{"id":"way_basalt",
+			"at":{"place":"way_basalt"}, "length":1, "dir":"se", "face":"w", "lower":42.9,
+			"to":{"map":"basalt_caverns_2", "place":"slide_way"}
+		},{"id":"way_obsidian",
+			"at":{"place":"way_obsidian"}, "length":1, "dir":"se", "face":"w", "lower":13.8,
+			"to":{"map":"obsidian_passages_2", "place":"pool_way"}
 		}
 	]
 }

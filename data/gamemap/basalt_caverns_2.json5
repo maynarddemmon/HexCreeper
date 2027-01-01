@@ -44,7 +44,10 @@
 			"fire_a":{"cavern":"next", "when":"size >= 850"},
 			"fire_b":{"cavern":"next", "when":"size >= 2400"},
 			// An altar, opening onto the undercroft's for this map (see fixtures)
-			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]}
+			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["basalt_floor"]},
+			// (The foot of the long slide from the cave across the town's chasm: Maynard, 12-31, see
+			// chasm_cave.json5)
+			"slide_way":{"cavern":"next", "when":"size >= 2600"}
 		}
 	},
 	// What its chests hold besides what theirs do (Maynard, 12-24: see

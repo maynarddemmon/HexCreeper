@@ -30,6 +30,8 @@
                 slide    open ground that slopes, this way: an hour of a clock, 12 up the
                          board (Maynard, 12-31: see Slides.js), odd ones out through an edge,
                          even ones to a corner; how steep is how much lower the next cell is
+                lies     what lies on the ground there, on open ground: a list of items, as a
+                         fixture's contents are (see Items.parseItemList), rolled from the seed
                 place    a place by this name is here (where its file's bridges,
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
@@ -66,11 +68,11 @@
         HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'place', 'start',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'start',
             'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
         PLACED_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'place', 'entrance',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'entrance',
             'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
         ],
         WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
@@ -126,6 +128,14 @@
                     bad('signs', 'needs a fixture that has signs (a signpost)');
                 } else {
                     extra.signs = pkg.signs.parse(e.signs, why => bad('signs', why));
+                }
+            }
+            if (e.lies !== undefined) {
+                const list = pkg.Items.parseItemList(e.lies), unknown = list ? pkg.Items.unknownIn(list) : [];
+                if (!list || unknown.length || e.wall || e.hole) {
+                    bad('lies', unknown.length ? 'has things that aren\'t known: ' + unknown.join(', ') : 'should be, on open ground, ' + pkg.Items.parseItemList.says);
+                } else {
+                    extra.lies = list;
                 }
             }
             if (e.secret !== undefined) {
@@ -423,6 +433,7 @@
                     if (e.contents) cells.fillFixture(f, e.contents, rng);
                     if (e.locked !== undefined) cells.lockFixture(f, e.locked, rng);
                 }
+                if (fixture && e.lies) cells.rollGround(x, y, e.lies, rng);
                 // (Once it's all there; a cell made already, a bridge's say, hides nothing)
                 if (terrain && fixture && e.secret) cells.hide(x, y, e.secret, rng);
             }

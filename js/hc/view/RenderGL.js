@@ -131,6 +131,8 @@
         // darker"): how much lighter and darker they are where nothing slides, and at the
         // slowest and the fastest, of its color
         CHEVRON = {STILL:0.06, LEAST:0.14, MOST:0.34},
+        // The furthest below the focus that more's drawn round the view for (see viewRect), m
+        DEEPEST = 30,
         // How thick a ramp's or a bridge's deck is (see addDeck), in meters
         DECK_THICK = 0.15,
         
@@ -781,10 +783,12 @@
     
     // The world the view sees, at the focus, and a little more: what's below the focus is
     // drawn in toward the middle, from off the screen, by up to a hole's depth, with the most
-    // relief either way, over twice the camera's height (see View.scaleAt): [x0, y0, x1, y1]
+    // relief either way, or how far down the lowest of what was drawn last is, over twice the
+    // camera's height (see View.scaleAt): [x0, y0, x1, y1]
     const viewRect = () => {
         const [x0, y0] = screenToWorld(0, 0, focusZ()), [x1, y1] = screenToWorld(V.W, V.H, focusZ()),
-            m = (PERSPECTIVE.HOLE_DEPTH + 4) / (2 * PERSPECTIVE.CAMERA) + 1;
+            deep = Math.min(DEEPEST, Number.isFinite(scene.zLow) ? focusZ() - scene.zLow : 0),
+            m = Math.max(PERSPECTIVE.HOLE_DEPTH + 4, deep) / (2 * PERSPECTIVE.CAMERA) + 1;
         return [x0 - m, y0 - m, x1 + m, y1 + m];
     };
     

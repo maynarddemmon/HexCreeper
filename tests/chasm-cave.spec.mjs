@@ -1,4 +1,4 @@
-/* global g, c, put, cave, way, ways, sayTo */
+/* global g, c, put, cave, way, ways, sayTo, S, top_, up, down */
 import {test, expect} from '@playwright/test';
 import {startGame} from './helpers.mjs';
 
@@ -7,7 +7,7 @@ import {startGame} from './helpers.mjs';
     jumps, and a tunnel into the Caverns; and what lets a map's ground be lower than it says (see
     js/hc/model/Bridges.js, lower). On window, in the town (seed 5): g, c (your core); put(x, y), c
     there; cave(name), where its place of that name is, its map made; way(from, to), the shortest way
-    from one cell to another, by steps and jumps over holes: [[x, y]], or null. */
+    from one cell to another, by steps and jumps over holes, or what's far below: [[x, y]], or null. */
 test.beforeEach(async ({page}) => {
     await startGame(page, {realData:true});
     await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
@@ -45,9 +45,10 @@ test.beforeEach(async ({page}) => {
                     last.set(g.key(nx, ny), g.key(x, y));
                     todo.push([nx, ny]);
                 };
-                for (const [nx, ny] of g.neighbors(x, y)) on(nx, ny);
+                // (No climbs: a cliff's more than anyone has the points for)
+                for (const [nx, ny] of g.neighbors(x, y)) if (!g.isClimb(g.climbRiseOf(x, y, nx, ny, g.heightOf(c)), c)) on(nx, ny);
                 for (const j of g.jumpsFrom(x, y)) {
-                    if (j.over.every(([a, b]) => g.isHole(a, b)) && Math.abs(g.riseOf(x, y, j.x, j.y)) <= g.stepHeightOf(c)) on(j.x, j.y);
+                    if (j.over.every(([a, b]) => g.isHole(a, b) || g.riseOf(x, y, a, b) < -2) && Math.abs(g.riseOf(x, y, j.x, j.y)) <= g.stepHeightOf(c)) on(j.x, j.y);
                 }
             }
             return null;
@@ -85,8 +86,8 @@ test('a winding way down, a cell wide; a platform of 25 to 30 hexes with chasm r
             first = w[jumps[0]], on = new Set([g.key(...first)]), todo = [first];
         for (const q of todo) {
             for (const n of floor(q)) {
-                // (Not up the passage, a cell wide)
-                if (on.has(g.key(...n)) || g.riseOf(...q, ...n) > 0.1) continue;
+                // (Not up the passage, a cell wide, nor down to the tier below)
+                if (on.has(g.key(...n)) || Math.abs(g.riseOf(...q, ...n)) > 0.1) continue;
                 on.add(g.key(...n));
                 todo.push(n);
             }
@@ -185,44 +186,162 @@ test('as you bring Isaura her stalks she asks of the cave: where it is, if you d
     }
 });
 
-test('a slide to level 3, three jumps the other way across the chasm: fast, harmless but for a short steep stretch, and no way back up it', async ({page}) => {
-    const r = await page.evaluate(() => {
-        const mouth = cave('mouth'), m = g.maps.get('chasm_cave'), out = {};
-        put(mouth.x + 1, mouth.y);
-        const slides = [...g.world.terrain.values()].filter(t => t.slide && g.mapAt(t.x, t.y) === m).sort((a, b) => b.top - a.top), [first] = slides,
-            ledge = {x:first.x - 1, y:first.y}, foot = slides.at(-1), end = m.placeOf('way_deep'), b = {x:end.x - 1, y:end.y},
-            w = way({x:mouth.x + 1, y:mouth.y}, ledge),
-            rises = w.slice(1).map(([x, y], i) => g.riseOf(...w[i], x, y));
-        // (Jumps off the platform: those over holes)
-        out.jumps = w.slice(1).filter(([x, y], i) => hc.hexDist({x, y}, {x:w[i][0], y:w[i][1]}) > 1).length;
-        out.climbs = rises.filter(n => g.isClimb(n, c)).length;
-        const down = g.slideEnd(c, first.x, first.y, [ledge.x, ledge.y]), steep = slides.map(t => g.slideSteep(t.x, t.y));
-        out.all = [down.cells === slides.length, down.hole, down.falls];
-        out.steep = [steep.filter(n => n > 45).length, Math.max(...steep) < 55];
-        out.speeds = [...new Set(slides.map(t => g.slideSpeed(t.x, t.y, c)))];
-        out.up = g.downSlides(() => {
-            for (const q of hc.hex.disk(foot.x, foot.y, 30)) g.gameMap.seenCells.add(g.key(q.x, q.y));
-            put(b.x, b.y);
-            return g.searchRoute(c, (x, y) => x === ledge.x && y === ledge.y, false);
-        });
-        const [nx, ny] = g.step(b.x, b.y, 1, 0);
-        out.into = [g.mapAt(nx, ny).id, Math.round(10 * g.riseOf(b.x, b.y, nx, ny)) / 10];
-        // (Down it, a turn at a time)
-        put(ledge.x, ledge.y);
-        c.ap = 1e6;
-        out.warned = g.slideWarning(c, first.x, first.y);
-        g.playerAct(c, first.x, first.y);
+/*  On window too, for the ways down off the platform (see below): S, the cave's slides; top(x, y), how
+    high it is there, m; up(x, y), the way up from a foot by the slides and flats that come down to it,
+    [[x, y]], to the platform's height; down(x, y), c going down the slide there from above, turn by turn:
+    {turns, at}. */
+const onSlides = page => page.evaluate(() => {
+    const mouth = cave('mouth'), m = g.maps.get('chasm_cave');
+    put(mouth.x + 1, mouth.y);
+    window.S = [...g.world.terrain.values()].filter(t => t.slide && g.mapAt(t.x, t.y) === m);
+    window.top_ = (x, y) => g.standingTop(x, y) / hc.TERRAIN_STEPS_PER_METER;
+    window.up = (x, y) => {
+        const path = [[x, y]], seen = new Set([g.key(x, y)]);
+        while (top_(...path.at(-1)) < 4.2) {
+            const at = path.at(-1),
+                n = g.neighbors(...at).filter(q => !seen.has(g.key(...q)) && g.isOpen(...q) && g.climbableAt(...q) && g.riseOf(...at, ...q) >= 0 && g.riseOf(...at, ...q) < 1)
+                    .sort((p, q) => g.riseOf(...at, ...q) - g.riseOf(...at, ...p))[0];
+            if (!n) break;
+            path.push(n);
+            seen.add(g.key(...n));
+        }
+        return path;
+    };
+    window.down = (x, y) => {
         let turns = 0;
-        while (g.slideSpeed(c.x, c.y, c) && turns < 20) {
+        put(x, y);
+        while (g.slideSpeed(c.x, c.y, c) && turns < 30) {
             g.turn++;
             g.tickSlides();
             turns++;
         }
-        out.turns = turns;
-        out.foot = g.standingTop(c.x, c.y) === g.standingTop(b.x, b.y);
+        return {turns, at:[c.x, c.y]};
+    };
+});
+
+// How far in a row the slides on a way go, [[x, y]]
+const stretches = `w => w.map(q => g.slideAt(...q) ? 's' : '.').join('').split('.').filter(Boolean).map(s => s.length)`;
+
+test('a slide to level 3, three jumps the other way across the chasm, in stretches of 3 and 4 hexes, none steep enough to hurt: so it can be climbed again', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(stretches => {
+        const m = g.maps.get('chasm_cave'), out = {}, runs = new Function('return ' + stretches)(), end = m.placeOf('way_deep'), b = [end.x - 1, end.y],
+            // (Its lowest slide's the nearest to its end)
+            low = S.slice().sort((a, q) => hc.hexDist(a, end) - hc.hexDist(q, end))[0], foot = g.slideDowns(low.x, low.y)[0], w = up(...foot), ledge = w.at(-1),
+            mouth = cave('mouth'), there = way({x:mouth.x + 1, y:mouth.y}, {x:ledge[0], y:ledge[1]});
+        out.jumps = there.slice(1).filter(([x, y], i) => hc.hexDist({x, y}, {x:there[i][0], y:there[i][1]}) > 1).length;
+        out.top = top_(...ledge);
+        out.runs = runs(w);
+        out.steep = Math.max(...w.filter(q => g.slideAt(...q)).map(q => g.slideSteep(...q))) < 45;
+        // (Each stretch ends on its flat)
+        const first = w.at(-2);
+        out.down = down(...first);
+        out.stops = [g.slideAt(...out.down.at), w.some(q => q.join() === out.down.at.join())];
+        out.down = out.down.turns;
+        out.level = top_(...foot) === top_(...b);
+        out.into = [g.mapAt(...g.step(...b, 1, 0)).id, Math.round(10 * g.riseOf(...b, ...g.step(...b, 1, 0))) / 10];
+        out.holds = g.gameMap.rules.slideHolds;
+        return out;
+    }, stretches);
+    expect(r).toEqual({jumps:3, top:4.2, runs:[3, 4, 3, 4], steep:true, down:2, stops:[0, true], level:true, into:['caverns_3', 0], holds:3});
+});
+
+test('a slide in an S from the platform down to a lower tier under the jumps to level 2, chasm two hexes wide at the least between it and the south wall', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(stretches => {
+        const out = {}, runs = new Function('return ' + stretches)(), m = g.maps.get('chasm_cave'),
+            bones = [...g.world.ground.values()].filter(q => g.mapAt(q.x, q.y) === m && q.inventory.items.some(i => i.kind === 'bone_shards')),
+            tier = new Set([g.key(bones[0].x, bones[0].y)]), todo = [[bones[0].x, bones[0].y]];
+        for (const q of todo) {
+            for (const n of g.neighbors(...q)) {
+                if (tier.has(g.key(...n)) || !g.isOpen(...n) || top_(...n) !== top_(...q) || g.slideAt(...n)) continue;
+                tier.add(g.key(...n));
+                todo.push(n);
+            }
+        }
+        out.size = todo.length;
+        out.top = top_(...todo[0]);
+        const foot = todo.find(q => g.neighbors(...q).some(n => g.slideDowns(...n).some(d => d.join() === q.join()))), w = up(...foot);
+        out.runs = runs(w);
+        out.from = top_(...w.at(-1));
+        out.turns = new Set(w.filter(q => g.slideAt(...q)).map(q => g.slideAt(...q))).size;
+        out.steep = Math.max(...w.filter(q => g.slideAt(...q)).map(q => g.slideSteep(...q))) < 45;
+        out.down = tier.has(g.key(...(put(...w.at(-2)), down(...w.at(-2)), [c.x, c.y]))) || g.slideAt(c.x, c.y) === 0;
+        // (South of it: chasm, or a pinnacle standing in it, for two rows)
+        out.gap = todo.every(([x, y]) => [1, 2].every(k => [0, 1].every(j => {
+            const q = [x - Math.floor((k + j) / 2), y + k];
+            return tier.has(g.key(...q)) || g.isHole(...q) || top_(...q) >= top_(x, y) && g.neighbors(...q).every(n => g.isHole(...n) || tier.has(g.key(...n)));
+        })));
+        // (The jumps to level 2 go over it)
+        out.over = todo.some(q => g.neighbors(...q).filter(n => g.isOpen(...n) && top_(...n) === 4.2 && g.neighbors(...n).every(k => tier.has(g.key(...k)))).length);
+        out.bones = bones.length;
+        return out;
+    }, stretches);
+    expect(r.size).toBeGreaterThan(20);
+    expect({...r, size:0}).toEqual({size:0, top:-3, runs:[3, 3], from:4.2, turns:3, steep:true, down:true, gap:true, over:true, bones:2});
+});
+
+test('from the lower tier, two jumps to a slide of 30 hexes to level 5, past the marks of who\'s been: a check every turn, and no way back', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(() => {
+        const m = g.maps.get('chasm_cave'), out = {}, marks = [...g.world.fixtures.values()].find(f => f.subtype === 'scratched_rock'),
+            first = g.neighbors(marks.x, marks.y).find(q => g.slideAt(...q)), ledge = g.neighbors(marks.x, marks.y).find(q => top_(...q) === top_(marks.x, marks.y) && !g.slideAt(...q)),
+            end = m.placeOf('way_basalt'), all = g.slideEnd(c, ...first, [marks.x, marks.y]);
+        // (A pinnacle two hexes from the ledge and from the tier, as high as the tier; down from it)
+        const pin = g.jumpsFrom(...ledge).filter(j => !g.isHole(j.x, j.y) && top_(j.x, j.y) === -3)[0];
+        out.pin = !!pin && g.jumpsFrom(pin.x, pin.y).some(j => top_(j.x, j.y) === -3 && g.neighbors(j.x, j.y).some(n => top_(...n) === -3 && g.isOpen(...n)));
+        put(pin.x, pin.y);
+        c.ap = 1e6;
+        const can = (x, y) => g.jumpTargets(c).some(q => q.x === x && q.y === y);
+        out.there = [can(...ledge), g.jumpDamage(c, ...ledge)];
+        put(...ledge);
+        out.back = can(pin.x, pin.y);
+        out.slide = [all.cells, all.hole, all.falls, all.steep < 60];
+        out.steep = all.path.slice(0, -1).every(q => g.slideSteep(...q) > g.gameMap.rules.slideHurts);
+        const asked = [], check = g.skillCheck;
+        g.skillCheck = (...args) => {
+            asked.push(args[1]);
+            return {success:true, roll:1, chance:90};
+        };
+        const {turns} = down(...first);
+        g.skillCheck = check;
+        out.checks = [asked.length === turns, turns];
+        out.stone = [first, all.path.at(-2)].map(q => g.terrainAt(...q).solid);
+        const b = [end.x - 1, end.y];
+        out.into = [g.mapAt(...g.step(...b, 1, 0)).id, Math.round(10 * g.riseOf(...b, ...g.step(...b, 1, 0))) / 10, top_(...b) === top_(c.x, c.y)];
         return out;
     });
     expect(r).toEqual({
-        jumps:3, climbs:0, all:[true, false, 0], steep:[3, true], speeds:[3], up:null, into:['caverns_3', 0], warned:'', turns:6, foot:true
+        pin:true, there:[true, 0], back:false, slide:[30, false, 0, true], steep:true, checks:[true, 9], stone:['cave_rock', 'basalt_wall'],
+        into:['basalt_caverns_2', 0, true]
     });
+});
+
+test('from the bones at its other end, a leap down into a deep pool, which breaks the fall; a swim out, and a tunnel to level 8; nothing of it runs off', async ({page}) => {
+    await onSlides(page);
+    const r = await page.evaluate(() => {
+        const m = g.maps.get('chasm_cave'), out = {}, pool = [...g.world.terrain.values()].filter(t => t.mix?.water > 2e6 && g.mapAt(t.x, t.y) === m),
+            end = m.placeOf('way_obsidian'), b = [end.x - 1, end.y],
+            bones = [...g.world.ground.values()].filter(q => g.mapAt(q.x, q.y) === m && q.inventory.items.some(i => i.kind === 'bone_shards')),
+            leaps = bones.flatMap(q => g.jumpsFrom(q.x, q.y).filter(j => pool.some(t => t.x === j.x && t.y === j.y)).map(j => [q, j]));
+        out.pool = [pool.length, pool.every(t => g.mustSwim(t.x, t.y, g.heightOf(c)))];
+        const [q, j] = leaps[0], rim = g.neighbors(j.x, j.y).find(n => !g.liquidOn(...n));
+        put(q.x, q.y);
+        c.ap = 1e6;
+        out.can = g.jumpTargets(c).some(t => t.x === j.x && t.y === j.y);
+        out.drop = Math.round(top_(q.x, q.y) - top_(j.x, j.y) - g.liquidOn(j.x, j.y).mm / 1000);
+        out.hurt = [g.jumpDamage(c, j.x, j.y), g.fallDamage(top_(q.x, q.y) - top_(...rim), ...rim)];
+        const ml = () => Math.round(pool.reduce((n, t) => n + g.mixAt(t.x, t.y).water, 0) / 1e5);
+        const was = ml();
+        for (let i = 0; i < 30; i++) g.flowStep([m]);
+        out.stays = ml() === was;
+        // (Out of it, by its rim, to the tunnel, with no climb; and no way back up)
+        const out_ = way({x:j.x, y:j.y}, {x:b[0], y:b[1]});
+        out.walk = [!!out_, out_.slice(1).every(([x, y], i) => !g.isClimb(g.climbRiseOf(...out_[i], x, y, g.heightOf(c)), c))];
+        out.into = [g.mapAt(...g.step(...b, 1, 0)).id, Math.round(10 * g.riseOf(...b, ...g.step(...b, 1, 0))) / 10];
+        return out;
+    });
+    expect(r.hurt[0]).toBeLessThan(7);
+    expect(r.hurt[1]).toBeGreaterThan(14);
+    expect({...r, hurt:0}).toEqual({pool:[7, true], can:true, drop:11, hurt:0, stays:true, walk:[true, true], into:['obsidian_passages_2', 0]});
 });
