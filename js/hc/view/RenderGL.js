@@ -132,8 +132,8 @@
         // slowest and the fastest, of its color
         CHEVRON = {STILL:0.06, LEAST:0.14, MOST:0.34},
         // An elevator's rings (see Elevators.js; the shader's: AS its way down, past a slide's
-        // hours), and how strong they are, of 1
-        RINGS = {AS:13, STRONG:0.55},
+        // hours), and how strong they are, of 1; and a pressure plate's
+        RINGS = {AS:13, STRONG:0.55, PLATE:14},
         // The furthest below the focus that more's drawn round the view for (see viewRect), m
         DEEPEST = 30,
         // How thick a ramp's or a bridge's deck is (see addDeck), in meters
@@ -1115,8 +1115,8 @@
             cellStrengths.add(b[o + 55]);
             // (A slide's chevrons: the way it goes, and how strong they are: see Slides.js)
             // or an elevator's rings (see Elevators.js, RINGS)
-            const lifts = kind === 'ground' && !unseen && !ramp && !!t?.elevator;
-            b[o + 72] = lifts ? RINGS.AS : kind === 'ground' && !unseen && t?.slide && !ramp ? t.slide : 0;
+            const lifts = kind === 'ground' && !unseen && !ramp && !!(t?.elevator || t?.plate);
+            b[o + 72] = lifts ? t.elevator ? RINGS.AS : RINGS.PLATE : kind === 'ground' && !unseen && t?.slide && !ramp ? t.slide : 0;
             b[o + 73] = lifts ? 255 * RINGS.STRONG : b[o + 72] ? chevronOf(x, y) : 0;
             fs[f + 14] = tile[0];
             fs[f + 15] = tile[1];

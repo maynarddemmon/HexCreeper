@@ -1,0 +1,35 @@
+// The weighing room (Maynard, 1-1: pressure plates, and elevators in the caverns): a granite
+// chamber with a pressure plate in its floor, a stone block to push about, and at the back a
+// pillar where there should be a door (see js/hc/model/Elevators.js). With 60 kg or more on the
+// plate, the pillar goes down level with the floor, and there's a vault behind it; with less, it
+// comes up again. So: the block pushed or pulled onto the plate (see js/hc/model/Hauling.js), one
+// of your pieces left standing on it, or enough dropped there. In the Lower Caverns (see
+// data/gamemap/caverns_3.json5), turned and mirrored at random (see LayoutKit.js: two
+// characters a cell, odd rows indented).
+{
+	"rows":[
+		"    # # #",
+		"   # . c #",
+		"  # # P # #",
+		" # . . . . #",
+		"# . B . W . #",
+		" # . . . . #",
+		"  # # E # #"
+	],
+	// (Up, the pillar's 5 m: a hard climb, but one)
+	"elevators":{"pillar":{"name":"pillar", "stops":[5, 0], "speed":2.5, "weight":60}},
+	"legend":{
+		"#":{"wall":"stone_wall"},
+		".":{"solid":"stone_wall"},
+		"E":{"solid":"stone_wall", "entrance":true},
+		"P":{"solid":"stone_wall", "height":5, "elevator":"pillar"},
+		"W":{"solid":"stone_wall", "plate":"pillar"},
+		"B":{"solid":"stone_wall", "fixture":"stone_block"},
+		// What it's for
+		"c":{"solid":"stone_wall", "fixture":"ornate_chest", "locked":false, "contents":[
+			{"kind":"gold_coin", "count":[80, 140]},
+			{"oneOf":[{"kind":"short_sword", "quality":"fine"}, {"kind":"dagger", "quality":"fine"}, {"kind":"spear", "quality":"fine"}]},
+			{"oneOf":["ring_of_fire", "ring_of_ice", "necklace_of_acid_resistance"]}
+		]}
+	}
+}

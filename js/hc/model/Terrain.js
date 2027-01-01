@@ -37,7 +37,8 @@
     bed (bed), and the name of the buffer of the stream it's of (stream: a bed's, or a
     hole it sinks into: what dries there or runs in goes back to it, see Flow.js), and
     which way it slopes, if it's a slide (slide: see Slides.js), and the name of the
-    elevator it's a hex of, if it is (elevator: see Elevators.js); and
+    elevator it's a hex of, if it is (elevator: see Elevators.js), or whose pressure plate it
+    is (plate); and
     what a hole is (its surface: a chasm, a lava pool) and what it holds (a lava pool's
     mix). A record is replaced, not changed, when
     any of that changes, so what's worked out from one is kept for it (see surfaceOf).
@@ -55,7 +56,7 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream', 'slide', 'elevator'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream', 'slide', 'elevator', 'plate'];
     
     // (The least rise a ladder could be leant on, in steps: see distanceField, Ladders.js)
     const LADDERED = 0.5 * STEPS;

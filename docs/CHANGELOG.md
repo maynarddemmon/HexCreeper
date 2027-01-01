@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Pressure plates** (Maynard, 1-1; see [Elevators](design/elevators.md)): what's on one sends its elevator, wherever that is. `"plate"` in a layout's legend.
+- **Elevators in the caverns** (Maynard, 1-1): a layout put at a place can have its own, with their levers and plates.
+- **The weighing room**, in the Lower Caverns: a plate, a stone block to push onto it, and a pillar that shuts a vault till there's enough on it. It needs a new game.
 - **Elevators glide** (Maynard, 1-1) as they go up and down, with what's on them; they jumped a turn's way at a time.
 
 ## 2026-12-31

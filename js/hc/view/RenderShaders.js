@@ -255,7 +255,7 @@
             layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
             layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
             layout(location=10) in vec4 i_light; // the light there is there, and whether it's out of sight (see RenderGL.layLight)
-            layout(location=11) in uvec2 i_slide; // a slide's way down (an hour, 1 to 12; 0: none), and how strong its chevrons are, of 255; 13, an elevator's rings
+            layout(location=11) in uvec2 i_slide; // a slide's way down (an hour, 1 to 12; 0: none), and how strong its chevrons are, of 255; 13, an elevator's rings; 14, a plate's
             uniform vec2 u_normals[6];
             out vec3 v_at;
             out vec2 v_local;
@@ -272,7 +272,7 @@
                 v_local = a_v.xy * (1.0 + u_grow);
                 v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_light = i_light; v_mask = i_mask; v_tile = i_tile;
                 float a = (float(i_slide.x) * 30.0 - 90.0) * 0.0174532925;
-                v_slide = vec3(i_slide.x == 13u ? vec2(0.0) : vec2(cos(a), sin(a)), i_slide.x > 0u ? float(i_slide.y) / 255.0 : 0.0);
+                v_slide = vec3(i_slide.x == 13u ? vec2(0.0) : i_slide.x == 14u ? vec2(2.0) : vec2(cos(a), sin(a)), i_slide.x > 0u ? float(i_slide.y) / 255.0 : 0.0);
                 v_normal = a_v.z < 0.5 ? vec2(0.0) : u_normals[int(a_v.w)];
                 v_px = u_px / gl_Position.w;
                 v_cut = i_at.w > 0.5 || i_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
@@ -312,7 +312,14 @@
                     // darker, three a hex, joining up from one to the next)
                     // (An elevator's rings (Maynard, 12-31): a groove round it, just in from its edge,
                     // and another, near its middle)
-                    if (v_slide.z > 0.0 && v_slide.xy == vec2(0.0)) {
+                    if (v_slide.z > 0.0 && v_slide.x == 2.0) {
+                        // (A pressure plate, a hex set in the floor: the gap round it, its far
+                        // edge catching the light, and its top a little lighter)
+                        float out_ = 0.0, soft = clamp(1.0 / (v_px * u_dpr), 0.004, 0.06);
+                        for (int e = 0; e < 6; e++) out_ = max(out_, dot(v_local, u_normals[e]));
+                        c *= 1.0 - 0.8 * (1.0 - smoothstep(0.018, 0.018 + soft, abs(out_ - 0.36)));
+                        c = mix(c, c * 1.3 + 0.03, 1.0 - smoothstep(0.34 - soft, 0.34, out_));
+                    } else if (v_slide.z > 0.0 && v_slide.xy == vec2(0.0)) {
                         float out_ = 0.0, soft = clamp(1.0 / (v_px * u_dpr), 0.004, 0.06);
                         for (int e = 0; e < 6; e++) out_ = max(out_, dot(v_local, u_normals[e]));
                         float groove = 0.0;

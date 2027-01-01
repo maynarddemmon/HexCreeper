@@ -114,6 +114,8 @@
             const layout = this.layouts?.[rec.id],
                 cells = layout ? pkg.layoutKit.orient(layout, rec.x, rec.y, rec.turn, rec.mirror) : [];
             for (const [x, y, e] of cells) this.laid.set(key(x, y), {e, name});
+            // (What moves in it: its map's "<place>/<name>", see Elevators.js)
+            if (layout?.elevators) this.mapCells.addElevators(layout.elevators, name + '/');
             this.layoutCells.set(name, cells);
             return cells;
         },
@@ -148,14 +150,14 @@
             }
         },
         
-        /*  Makes laid cell (x, y) ({e}: see layLaid) as its entry says (see
+        /*  Makes laid cell (x, y) ({e, name}: see layLaid) as its entry says (see
             LayoutKit.makeCell): its terrain, but where it has some already, and its fixture,
             but where it has one already (one put at a place in it: see
             GameMap.placeWaiting) or a piece. */
-        makeLaid: function(x, y, {e}) {
+        makeLaid: function(x, y, {e, name}) {
             const cells = this.mapCells;
             pkg.layoutKit.makeCell(cells, x, y, e, this.game.rngFor('laid', key(x, y)), this.attrs,
-                {terrain:!cells.hasTerrain(x, y), fixture:!cells.hasFixture(x, y)});
+                {terrain:!cells.hasTerrain(x, y), fixture:!cells.hasFixture(x, y), prefix:name + '/'});
         },
         
         // Whether cell (x, y) is next to a laid cell (see above), and not one.

@@ -70,14 +70,15 @@
                 .filter(Boolean).join(STATUS_SEPARATOR);
         },
         
-        // The elevator cell (x, y) is a hex of (see Elevators.js), in words: what it's called, and
+        // The elevator cell (x, y) is a hex of (see Elevators.js), or a pressure plate there, in words: what it's called, and
         // what it's doing, or will, as far as you can see; '' for none
         elevatorText = (x, y) => {
-            const e = game.elevatorAt(x, y);
+            const e = game.elevatorAt(x, y), plate = e ? null : game.plateAt(x, y);
+            if (plate) return plate.weight === null ? i18n('status-plate-still') : i18n('status-plate', plate.weight, Math.round(game.elevatorLoad(plate)));
             if (!e) return '';
             const {name, up, moves, turns, weight} = game.elevatorWords(e), named = pkg.capitalize(name), way = 'status-elevator-' + (up ? 'up' : 'down');
             return !game.inSight(x, y) ? i18n('status-elevator', named) : moves ? i18n(way, named, formatHeight(moves)) :
-                weight !== null ? i18n('status-elevator-weight', named, weight) :
+                weight !== null && !e.plates.length ? i18n('status-elevator-weight', named, weight) :
                 turns === null ? i18n('status-elevator', named) : turns === 1 ? i18n(way + '-one', named) : i18n(way + '-in', named, turns);
         },
         

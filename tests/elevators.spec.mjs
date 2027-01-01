@@ -6,7 +6,8 @@ import {startGame, clearBoard, cellOnPage, hexBtn, T, readData} from './helpers.
     trigger"; see js/hc/model/Elevators.js).
 
     On window, on a cleared board (flat stone), your core, c, at (0, 0), of game g, its map m:
-    put(x, y); lift(spec, cells), an elevator of those hexes, as a map's file would have it;
+    put(x, y); lift(spec, cells, plates), an elevator of those hexes, and its pressure plates, as
+    a map's file would have it;
     turn(n), n turns' ends for what moves (only that); top_(x, y), how high it is there, m. */
 // (From the start, not resized: a cell's place on the page is wrong till the view's seen it)
 test.use({viewport:{width:1400, height:850}});
@@ -25,11 +26,12 @@ test.beforeEach(async ({page}) => {
             g.world.changed();
         };
         put(0, 0);
-        window.lift = (spec, cells = [[1, 0]], id = 'lift') => {
+        window.lift = (spec, cells = [[1, 0]], plates = [], id = 'lift') => {
             m.def = {...m.def, elevators:{...m.def?.elevators, [id]:spec}};
             const e = hc.elevatorsOf(hc.parseElevators({[id]:spec}, 'test'), m.frame()).get(id);
             m.elevators.set(id, e);
             for (const [x, y] of cells) new hc.MapCells(g, m).setElevator(x - m.origin[0], y, id);
+            for (const [x, y] of plates) new hc.MapCells(g, m).setPlate(x - m.origin[0], y, id);
             g.world.changed();
             return e;
         };
@@ -123,6 +125,104 @@ test('a weight: it goes to its last stop with so much on it, and back without; a
         return out;
     });
     expect(r).toEqual([0, 0, -3, true, 0, 40, 0, true, -3]);
+});
+
+test('a pressure plate (Maynard, 1-1): what\'s on it, and its others, sends the platform, not what\'s on that; anyone\'s weight; saved; can\'t be dug; says so', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const e = lift({stops:[5, 0], speed:5, weight:60}, [[3, 0]], [[1, 0], [-1, 0]]), out = {}, kg = g.weightOf(c);
+        put(3, 0);
+        turn();
+        out.onIt = [top_(3, 0), g.elevatorLoad(e)];
+        put(1, 0);
+        out.load = Math.abs(g.elevatorLoad(e) - kg) < 1e-6 && kg >= 60;
+        turn();
+        out.down = [top_(3, 0), g.standingTop(1, 0)];
+        const copy = new hc.Game();
+        copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+        const e2 = copy.gameMap.elevators.get('lift');
+        out.same = [e2.plates.length, e2.top, copy.plateAt(1, 0) === e2, copy.elevatorAt(1, 0)];
+        // (Off it: up again; half on each, down)
+        put(0, 0);
+        turn();
+        out.up = top_(3, 0);
+        out.dig = g.digProblem(c, 1, 0);
+        for (const x of [1, -1]) {
+            const it = g.makeItem('rock', 1);
+            it.count = Math.ceil(31000 / g.itemWeight(it));
+            g.addItem(g.groundAt(x, 0, true), it, true);
+            turn();
+            (out.each ??= []).push(top_(3, 0));
+        }
+        // (Out of sight of it, in sight of its plate: heard)
+        const sight = g.inSight;
+        g.inSight = (x, y) => x !== 3 && sight.call(g, x, y);
+        g.world.ground.clear();
+        turn();
+        out.heard = g.combatLog.at(-1).kind;
+        g.inSight = sight;
+        hc.view.draw();
+        return out;
+    });
+    expect(r).toEqual({onIt:[5, 0], load:true, down:[0, 0], same:[2, 0, true, null], up:5, dig:'fixed', each:[5, 0], heard:'elevator-heard'});
+    const at = await cellOnPage(page, 1, 0);
+    await page.mouse.move(at[0] + 2, at[1]);
+    await page.mouse.move(...at);
+    await expect(page.getByText(T('status-plate', 60, 0))).toBeVisible();
+});
+
+test('the weighing room, in the Lower Caverns (Maynard, 1-1): its pillar shuts its vault till there\'s enough on its plate; its block pushed there does it; saved and loaded, the same', async ({page}) => {
+    test.setTimeout(120000);
+    for (const seed of [1, 2, 3, 4]) {
+        const r = await page.evaluate(seed => new Promise(done => hc.maps.loadMap('caverns_3', def => {
+            hc.app.startMap(def, seed, null);
+            const g = hc.app.game, c = g.getPlayerCore(), m = g.gameMap, T = m.tileGenerator, cells = m.mapCells, out = {}, id = 'weighing_room/pillar',
+                laid = T.layoutCells.get('weighing_room'), of = f => laid.filter(([, , e]) => f(e)).map(([x, y]) => cells.at(x, y)),
+                [pillar] = of(e => e.elevator), [plate] = of(e => e.plate), [block] = of(e => e.fixture === 'stone_block'), [chest] = of(e => e.fixture === 'ornate_chest'),
+                put = (x, y) => {
+                    g.world.board.delete(g.key(c.x, c.y));
+                    [c.x, c.y] = [x, y];
+                    g.world.board.set(g.key(x, y), c.id);
+                    g.piecesMoved();
+                },
+                // (Where one could walk from there, with no climb)
+                reach = ([x, y]) => {
+                    const seen = new Set([g.key(x, y)]), todo = [[x, y]];
+                    for (const q of todo) {
+                        for (const n of g.neighbors(...q)) {
+                            if (!seen.has(g.key(...n)) && g.isOpen(...n) && !g.isClimb(g.riseOf(...q, ...n), c)) {
+                                seen.add(g.key(...n));
+                                todo.push(n);
+                            }
+                        }
+                    }
+                    return q => g.neighbors(...q).some(n => seen.has(g.key(...n)));
+                },
+                e = m.elevators.get(id);
+            out.there = [e.cells, e.plates].map(v => v.length);
+            out.high = g.standingTop(...pillar) / 10;
+            out.way = reach(cells.at(0, 0))(plate);
+            out.shut = reach(plate)(chest);
+            // (The block's two hexes from the plate, in a line)
+            const d = [(plate[0] - block[0]) / 2, (plate[1] - block[1]) / 2], f = g.fixtureAt(...block) ?? g.world.fixtures.get(g.key(...block));
+            f.revealedAt ??= 0;
+            m.rules.haulChance = '100';
+            put(block[0] - d[0], block[1] - d[1]);
+            for (let i = 1; i <= 2; i++) {
+                c.ap = 1000;
+                g.playerHaul(c, f, block[0] + d[0] * i, block[1] + d[1] * i);
+            }
+            out.on = [f.x === plate[0] && f.y === plate[1], g.elevatorLoad(e) >= 70];
+            g.tickElevators();
+            const copy = new hc.Game();
+            copy.importFromObj(JSON.parse(JSON.stringify(g.exportToObj())));
+            out.half = [g.standingTop(...pillar), copy.standingTop(...pillar)];
+            copy.tickElevators();
+            g.tickElevators();
+            out.open = [g.standingTop(...pillar), copy.standingTop(...pillar), reach(plate)(chest)];
+            done(out);
+        })), seed);
+        expect([seed, r]).toEqual([seed, {there:[1, 1], high:5, way:true, shut:false, on:[true, true], half:[25, 25], open:[0, 0, true]}]);
+    }
 });
 
 test('saved and loaded, it\'s as it was, and goes on; can\'t be dug; a file\'s that makes no sense is left out', async ({page}) => {

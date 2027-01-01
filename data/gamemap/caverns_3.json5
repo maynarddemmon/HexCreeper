@@ -54,7 +54,9 @@
 			"hoard":{"cavern":"next", "when":"size >= 1950", "surfaces":["cave_floor"]},
 			// (The foot of the slide from the cave across the town's chasm: Maynard, 12-31, see
 			// chasm_cave.json5; last, so the rest is where it was for a seed)
-			"slide_way":{"cavern":"next", "when":"size >= 2600"}
+			"slide_way":{"cavern":"next", "when":"size >= 2600"},
+			// (A pillar for a door, and a plate that works it: Maynard, 1-1, see data/layouts)
+			"weighing_room":{"cavern":"next", "when":"size >= 1400", "layout":"weighing_room", "tangle":1.2}
 		}
 	},
 	// What its chests hold besides what theirs do (Maynard, 12-24: see

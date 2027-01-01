@@ -102,6 +102,23 @@
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), top:e.top, elevator:name}));
         }
         
+        /*  Open ground on its cell (x, y) is a pressure plate of its map's elevator name. */
+        setPlate(x, y, name) {
+            const e = this.map.elevators.get(name);
+            if (!e) return void console.warn('Layout: no elevator', name, 'for the plate that works it');
+            const [wx, wy] = this.at(x, y);
+            e.plates.push([wx, wy]);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), plate:name}));
+        }
+        
+        /*  Its map has the elevators v (as a layout has them: see Elevators.js), their names after
+            prefix, but those it has already. */
+        addElevators(v, prefix) {
+            for (const [name, e] of pkg.elevatorsOf(v, this.map.frame())) {
+                if (!this.map.elevators.has(prefix + name)) this.map.elevators.set(prefix + name, e);
+            }
+        }
+        
         // ---- Buffers (see Flow.js: Running water) ----
         /*  Its map has a buffer named name of fluid, holding ml mL, unless it has one so
             named already. */

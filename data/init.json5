@@ -200,6 +200,10 @@
 			"id":"treasure_room",
 			"name":"A treasure room",
 			"description":"A small marble vault of two chests, on a cavern's floor."
+		},{
+			"id":"weighing_room",
+			"name":"The weighing room",
+			"description":"A granite chamber with a pressure plate, a stone block to push onto it, and a pillar that goes down out of the way of a vault."
 		}
 	],
 	

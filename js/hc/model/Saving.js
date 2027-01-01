@@ -326,7 +326,12 @@
                 const e = m.elevators.get(id);
                 if (e && e.stops[to] !== undefined && [1, -1].includes(way) && [top, rested].every(Number.isInteger)) Object.assign(e, {to, way, top, rested});
             }
-            if (m.elevators.size) for (const t of terrain) if (t.elevator && m.has(t.x, t.y)) m.elevators.get(t.elevator)?.cells.push([t.x, t.y]);
+            if (m.elevators.size) {
+                for (const t of terrain) {
+                    if (t.elevator && m.has(t.x, t.y)) m.elevators.get(t.elevator)?.cells.push([t.x, t.y]);
+                    if (t.plate && m.has(t.x, t.y)) m.elevators.get(t.plate)?.plates.push([t.x, t.y]);
+                }
+            }
             for (const [name, b] of Object.entries(pkg.isObj(o.buffers) ? o.buffers : {})) {
                 if (typeof b?.fluid === 'string' && Number.isFinite(b.ml) && b.ml >= 0) m.buffers.set(name, {fluid:b.fluid, ml:b.ml});
             }

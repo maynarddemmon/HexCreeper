@@ -4,8 +4,10 @@
     (elevator: see Terrain.js), which move together.
     
     A map's file has them by name, "elevators":{name:{...}} (see parseElevators), and its layout's
-    legend says which hexes are whose ("elevator":name: see LayoutKit.js), and which fixtures work
-    them ("works":name, a lever):
+    legend says which hexes are whose ("elevator":name: see LayoutKit.js), which are their pressure
+    plates ("plate":name), and which fixtures work them ("works":name, a lever). A layout put at a
+    place in the caverns (see CavernsLayouts.js; Maynard, 1-1) has its own "elevators", which are
+    its map's "<place>/<name>":
     
     - stops: how high it stops, in meters, two or more, as heights in the layout are; it starts
       at the first, and goes along them to the last, and back;
@@ -15,7 +17,8 @@
       timing pattern, [null, 10] is sent up by a lever and comes down by itself;
     - weight: how many kg on it send it to its last stop, where it stays while they're on it;
       with less, it goes back to its first (default null: weight does nothing). With that, waits
-      don't matter;
+      don't matter. If it has pressure plates (Maynard, 1-1), it's what's on those that counts, all
+      of them together, and not what's on it: a pillar with a plate across the room is a door;
     - name: what it's called (default "platform").
     
     It moves at a turn's end (tickElevators), after what slides: what's on it goes with it, and
@@ -28,7 +31,7 @@
     sends it on.
     
     A map's (GameMap.elevators) are name -> {name (its words), stops, speed (steps), waits, weight,
-    cells ([[x, y]], in the world, as its map's made), to (the stop it's at, or going to), way (1,
+    cells and plates ([[x, y]], in the world, as its map's made), to (the stop it's at, or going to), way (1,
     up the list, or -1), top (steps), rested (turns it's stood there)}. Saved, but for what its
     file and its cells' records say. */
 (pkg => {
@@ -69,7 +72,7 @@
         return [id, {
             name:e.name ?? i18n('elevator-name'), stops, speed:Math.round((e.speed ?? SPEED) * STEPS),
             waits:Array.isArray(e.waits) ? [...e.waits] : stops.map(() => e.waits ?? null), weight:e.weight ?? null,
-            cells:[], to:0, way:1, top:stops[0], rested:0
+            cells:[], plates:[], to:0, way:1, top:stops[0], rested:0
         }];
     }));
     
@@ -81,14 +84,20 @@
             return id ? this.mapAt(x, y)?.elevators.get(id) ?? null : null;
         },
         
+        /*  The elevator the pressure plate on (x, y) works, or null if there's none there. */
+        plateAt: function(x, y) {
+            const id = this.terrainAt(x, y)?.plate;
+            return id ? this.mapAt(x, y)?.elevators.get(id) ?? null : null;
+        },
+        
         /*  Whether elevator e is on its way somewhere. */
         elevatorMoves: function(e) {return e.top !== e.stops[e.to];},
         
-        /*  How much there is on elevator e, kg: pieces, with what they carry (see
-            Swimming.weightOf), what lies on it, and fixtures, with what's in them (see
-            Hauling.fixtureWeight). */
+        /*  How much there is on elevator e, or on its plates if it has any (see above), kg:
+            pieces, with what they carry (see Swimming.weightOf), what lies there, and fixtures,
+            with what's in them (see Hauling.fixtureWeight). */
         elevatorLoad: function(e) {
-            return e.cells.reduce((n, [x, y]) => {
+            return (e.plates.length ? e.plates : e.cells).reduce((n, [x, y]) => {
                 const p = this.pieceAt(x, y), f = this.world.fixtures.get(this.key(x, y));
                 return n + (p ? this.weightOf(p) : 0) + (f ? this.fixtureWeight(f) / 1000 : 0) +
                     (this.groundAt(x, y)?.inventory.items ?? []).reduce((w, it) => w + this.itemWeight(it) / 1000, 0);
@@ -132,6 +141,8 @@
                     const ends = !this.elevatorMoves(e);
                     if ((ends || !was) && e.cells.some(c => this.inSight(...c))) {
                         this.logCombat({kind:'elevator', what:e.name, up:e.top > from, ends, starts:!was});
+                    } else if (!was && e.plates.some(c => this.inSight(...c))) {
+                        this.logCombat({kind:'elevator-heard'}); // (out of sight of its plate)
                     }
                 } else {
                     e.rested++;

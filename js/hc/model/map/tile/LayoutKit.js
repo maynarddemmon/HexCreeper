@@ -30,17 +30,18 @@
                 slide    open ground that slopes, this way: an hour of a clock, 12 up the
                          board (Maynard, 12-31: see Slides.js), odd ones out through an edge,
                          even ones to a corner; how steep is how much lower the next cell is
+                elevator a hex of this elevator (its name: Maynard, 12-31, see Elevators.js), one
+                         of the map's (for a layout at a place, one of its own), as high as that
+                         stands, whatever its height here
+                plate    a pressure plate of this elevator's (its name)
+                works    the elevator its fixture, a lever, works (its name)
                 lies     what lies on the ground there, on open ground: a list of items, as a
                          fixture's contents are (see Items.parseItemList), rolled from the seed
                 place    a place by this name is here (where its file's bridges,
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
               and a map's (see LayoutTileGenerator.js) start, stream, depth, spring, drain
-              and bridge, and
-                elevator a hex of this one of the map's elevators (its name: Maynard, 12-31, see
-                         Elevators.js), as high as that stands
-                works    the elevator its fixture, a lever, works (its name);
-              a placed one's
+              and bridge; a placed one's
                 entrance true: a tunnel may come in to it here, on open ground
                 contents what its fixture (one that holds things: a chest) holds, in place
                          of its kind's: a list of items, as a kind's contents are (see
@@ -59,8 +60,9 @@
               digit of base 62 (0-9, a-z for 10-35, A-Z for 36-61), that many steps (meters,
               0.1 if not given) over base (meters, 0 if not given); a space, or a cell past
               its rows, none.
-    and a map's outside (see LayoutTileGenerator.js); a placed one's turn (0 to 5) and
-    mirror (true or false), how it's always turned, if it has to be (at random if not
+    and a map's outside (see LayoutTileGenerator.js); a placed one's elevators (see
+    Elevators.js: {name:{stops, ...}}; a map's are its file's), and turn (0 to 5) and mirror
+    (true or false), how it's always turned, if it has to be (at random if not
     given: see orient).
     An entry that doesn't make sense is left out, with a warning; so is a cell that isn't a
     character in the legend (on a map, it's outside; at a place, it's no cell of it). */
@@ -73,11 +75,11 @@
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'start',
-            'stream', 'depth', 'spring', 'drain', 'bridge', 'elevator', 'works'
+            'stream', 'depth', 'spring', 'drain', 'bridge', 'elevator', 'plate', 'works'
         ],
         PLACED_KEYS = [
             'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'lies', 'place', 'entrance',
-            'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
+            'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro', 'elevator', 'plate', 'works'
         ],
         WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
         AGGRO = [8, 12], // ...and how far from it one of your pieces can be for it to go after it
@@ -149,6 +151,16 @@
                     extra.secret = pkg.secrets.parse(e.secret, why => bad('secret', why));
                 }
             }
+            // (What moves up and down, and what works it: see Elevators.js)
+            for (const k of ['elevator', 'plate']) {
+                if (e[k] !== undefined && !(typeof e[k] === 'string' && !!e[k] && !e.wall && !e.hole && !e.stream && !e.bridge && !e.slide)) {
+                    bad(k, 'should be an elevator\'s name, on open ground (not with a wall, a hole, a stream, a bridge or a slide)');
+                }
+            }
+            if (e.elevator && e.plate) bad('plate', 'can\'t be on an elevator');
+            if (e.works !== undefined && !(typeof e.works === 'string' && !!e.works && typeof e.fixture === 'string' && pkg.fixtures.get(e.fixture)?.lever)) {
+                bad('works', 'should be an elevator\'s name, with a fixture that\'s a lever');
+            }
             if (placed) {
                 if (e.place?.includes?.('/')) bad('place', 'can\'t have a "/" in it');
                 if (e.entrance !== undefined && !(typeof e.entrance === 'boolean' && !e.wall && !e.hole)) {
@@ -215,13 +227,6 @@
                 if (e.bridge !== undefined && !(typeof e.bridge === 'string' && pkg.fixtures.get(e.bridge)?.ramp)) {
                     bad('bridge', 'should be a kind of fixture that\'s a ramp (a bridge\'s deck)');
                 }
-                // (What moves up and down, and what works it: see Elevators.js)
-                if (e.elevator !== undefined && !(typeof e.elevator === 'string' && !!e.elevator && !e.wall && !e.hole && !e.stream && !e.bridge && !e.slide)) {
-                    bad('elevator', 'should be an elevator\'s name, on open ground (not with a wall, a hole, a stream, a bridge or a slide)');
-                }
-                if (e.works !== undefined && !(typeof e.works === 'string' && !!e.works && typeof e.fixture === 'string' && pkg.fixtures.get(e.fixture)?.lever)) {
-                    bad('works', 'should be an elevator\'s name, with a fixture that\'s a lever');
-                }
                 if (e.bridge && (e.wall || e.fixture)) bad('bridge', 'can\'t be with a wall or another fixture');
             }
             return problems.length > count ? null : {...e, chance:e.chance ?? 100, ...extra};
@@ -248,7 +253,7 @@
         
         /*  A layout as a file has it (see above), made usable: {rows, legend, outside,
             heights}, a map's (see LayoutTileGenerator.js); or, placed (true), {rows,
-            legend, heights, turn, mirror}: its legend's entries that make sense (the rest
+            legend, heights, turn, mirror, elevators (if it has any)}: its legend's entries that make sense (the rest
             left out, as is a row that isn't text), each warned of saying where; or null,
             with a warning, if there's none (a placed one, without a cell). */
         parseLayout: (layout, where, placed = false) => {
@@ -341,7 +346,7 @@
                 return null;
             }
             if (!placed) return {rows, legend, outside, heights};
-            const out = {rows, legend, heights, turn, mirror};
+            const out = {rows, legend, heights, turn, mirror, ...layout.elevators === undefined ? {} : {elevators:pkg.parseElevators(layout.elevators, where)}};
             RAW.set(out, layout);
             return out;
         },
@@ -426,8 +431,9 @@
         /*  Makes cell (x, y) of cells (a map's: see MapCells.js) as entry e says (see above),
             within frame ({bottom, ceiling}, meters): its terrain (if terrain), and its
             fixture (if fixture, and there's no piece there), its random parts rolled with
-            rng (its height's jitter, then its fixture's chance, then the fixture's own). */
-        makeCell: (cells, x, y, e, rng, {bottom, ceiling}, {terrain = true, fixture = true} = {}) => {
+            rng (its height's jitter, then its fixture's chance, then the fixture's own). prefix:
+            what comes before its elevators' names on its map (see CavernsLayouts.js). */
+        makeCell: (cells, x, y, e, rng, {bottom, ceiling}, {terrain = true, fixture = true, prefix = ''} = {}) => {
             if (e.wall) {
                 if (terrain) cells.setWall(x, y, e.wall);
             } else if (e.hole) {
@@ -438,9 +444,10 @@
                     top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
                 if (terrain && (top || e.solid)) cells.setGround(x, y, e.solid ?? null, top);
                 if (terrain && e.slide) cells.setSlide(x, y, e.slide);
-                if (terrain && e.elevator) cells.setElevator(x, y, e.elevator);
+                if (terrain && e.elevator) cells.setElevator(x, y, prefix + e.elevator);
+                if (terrain && e.plate) cells.setPlate(x, y, prefix + e.plate);
                 if (fixture && e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
-                    const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, ownOf(e));
+                    const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, e.works ? {...ownOf(e), works:prefix + e.works} : ownOf(e));
                     // (Its own contents and lock: see above)
                     if (e.contents) cells.fillFixture(f, e.contents, rng);
                     if (e.locked !== undefined) cells.lockFixture(f, e.locked, rng);
