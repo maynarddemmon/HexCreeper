@@ -176,7 +176,7 @@
             if (a && this.playerAttack(p, a.x, a.y, a.throwing)) return true;
             if (open && this.mend(p, true)) return true;
             const guide = this.guideOf(p), to = guide && this.canAct(p) && this.bridgedTo(p.mapId, guide.mapId) && this.cellDist(p, guide) > 1 ?
-                this.searchRoute(p, (x, y) => x === guide.x && y === guide.y, false, ROUND)?.[0] : null;
+                this.downSlides(() => this.searchRoute(p, (x, y) => x === guide.x && y === guide.y, false, ROUND))?.[0] : null;
             return !!to && this.dangerAt(p, {x:to[0], y:to[1]}, strikers) <= now && this.goTo(p, to);
         },
         
@@ -295,7 +295,7 @@
                 by = at.size ? this.searchRoute(p, (x, y) => !this.pieceAt(x, y) &&
                     this.neighbors(x, y).some(([nx, ny]) => at.has(this.key(nx, ny))), false, ROUND)?.[0] : null;
             if (by && (off({x:by[0], y:by[1]}) <= leash || off({x:by[0], y:by[1]}) < off(p)) && this.goTo(p, by)) return true;
-            return off(p) > (at.size ? leash : 1) && this.goTo(p, this.searchRoute(p, (x, y) => x === guide.x && y === guide.y, false, ROUND)?.[0]);
+            return off(p) > (at.size ? leash : 1) && this.goTo(p, this.downSlides(() => this.searchRoute(p, (x, y) => x === guide.x && y === guide.y, false, ROUND))?.[0]);
         }
     });
 })(hc);

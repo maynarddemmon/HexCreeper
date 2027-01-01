@@ -255,12 +255,14 @@
             layout(location=8) in vec2 i_tile;   // where its tile is in the atlas (below 0: none)
             layout(location=9) in vec4 i_mark;   // its marks (highlights, clouds), as one color
             layout(location=10) in vec4 i_light; // the light there is there, and whether it's out of sight (see RenderGL.layLight)
+            layout(location=11) in uvec2 i_slide; // a slide's way down (an hour, 1 to 12; 0: none), and how strong its chevrons are, of 255
             uniform vec2 u_normals[6];
             out vec3 v_at;
             out vec2 v_local;
             flat out vec4 v_side, v_top, v_line, v_mark, v_light;
             flat out vec2 v_normal, v_tile;
             flat out uvec4 v_mask;
+            flat out vec3 v_slide;               // the way down (a unit long), and the chevrons' strength
             flat out float v_px, v_cut;
             uniform float u_px;                  // px a hex, at the focus
             void main() {
@@ -269,6 +271,8 @@
                 v_at = p;
                 v_local = a_v.xy * (1.0 + u_grow);
                 v_side = i_side; v_top = i_top; v_line = i_line; v_mark = i_mark; v_light = i_light; v_mask = i_mask; v_tile = i_tile;
+                float a = (float(i_slide.x) * 30.0 - 90.0) * 0.0174532925;
+                v_slide = vec3(cos(a), sin(a), i_slide.x > 0u ? float(i_slide.y) / 255.0 : 0.0);
                 v_normal = a_v.z < 0.5 ? vec2(0.0) : u_normals[int(a_v.w)];
                 v_px = u_px / gl_Position.w;
                 v_cut = i_at.w > 0.5 || i_at.z > u_eye.z + 0.001 ? 1.0 : 0.0;
@@ -284,6 +288,7 @@
             flat in vec4 v_side, v_top, v_line, v_mark, v_light;
             flat in vec2 v_normal, v_tile;
             flat in uvec4 v_mask;
+            flat in vec3 v_slide;
             flat in float v_px, v_cut;
             uniform vec2 u_normals[6];
             uniform sampler2D u_atlas;
@@ -302,6 +307,14 @@
                     if (v_tile.x >= 0.0) {
                         vec4 t = texture(u_atlas, v_tile + (v_local / float(${TILE_SPAN}) + 0.5) * u_tile.x);
                         c = c * (1.0 - t.a) + t.rgb;
+                    }
+                    // (A slide's chevrons, pointing down it: bands of its color, lighter and
+                    // darker, three a hex, joining up from one to the next)
+                    if (v_slide.z > 0.0) {
+                        float down = dot(v_local, v_slide.xy), off = abs(dot(v_local, vec2(-v_slide.y, v_slide.x))),
+                            at = fract((down + off * 0.7) * 3.0), soft = clamp(3.0 / (v_px * u_dpr), 0.01, 0.25),
+                            band = smoothstep(0.0, soft, at) - smoothstep(0.5, 0.5 + soft, at);
+                        c *= 1.0 + v_slide.z * (2.0 * band - 1.0);
                     }
                     // (Covered by liquid, already its color: lit along its edges, each up to
                     // where the next one's nearer, but not one it runs on across: there the next

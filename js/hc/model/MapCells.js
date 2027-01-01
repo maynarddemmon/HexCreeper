@@ -86,6 +86,12 @@
             this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), solid, top}));
         }
         
+        /*  Open ground on its cell (x, y) slopes the way hour says (see Slides.js). */
+        setSlide(x, y, hour) {
+            const [wx, wy] = this.at(x, y);
+            this.map.terrain.set(pkg.cellKey(wx, wy), this.game.makeTerrain(wx, wy, {...this.terrain(x, y), slide:hour}));
+        }
+        
         // ---- Buffers (see Flow.js: Running water) ----
         /*  Its map has a buffer named name of fluid, holding ml mL, unless it has one so
             named already. */

@@ -184,3 +184,45 @@ test('as you bring Isaura her stalks she asks of the cave: where it is, if you d
             {asked:['cave_ask', ['cave_where']], told:[true, true, ['cave', 'usual']], lore:true, after:['cave_where'], found:true});
     }
 });
+
+test('a slide to level 3, three jumps the other way across the chasm: fast, harmless but for a short steep stretch, and no way back up it', async ({page}) => {
+    const r = await page.evaluate(() => {
+        const mouth = cave('mouth'), m = g.maps.get('chasm_cave'), out = {};
+        put(mouth.x + 1, mouth.y);
+        const slides = [...g.world.terrain.values()].filter(t => t.slide && g.mapAt(t.x, t.y) === m).sort((a, b) => b.top - a.top), [first] = slides,
+            ledge = {x:first.x - 1, y:first.y}, foot = slides.at(-1), end = m.placeOf('way_deep'), b = {x:end.x - 1, y:end.y},
+            w = way({x:mouth.x + 1, y:mouth.y}, ledge),
+            rises = w.slice(1).map(([x, y], i) => g.riseOf(...w[i], x, y));
+        // (Jumps off the platform: those over holes)
+        out.jumps = w.slice(1).filter(([x, y], i) => hc.hexDist({x, y}, {x:w[i][0], y:w[i][1]}) > 1).length;
+        out.climbs = rises.filter(n => g.isClimb(n, c)).length;
+        const down = g.slideEnd(c, first.x, first.y, [ledge.x, ledge.y]), steep = slides.map(t => g.slideSteep(t.x, t.y));
+        out.all = [down.cells === slides.length, down.hole, down.falls];
+        out.steep = [steep.filter(n => n > 45).length, Math.max(...steep) < 55];
+        out.speeds = [...new Set(slides.map(t => g.slideSpeed(t.x, t.y, c)))];
+        out.up = g.downSlides(() => {
+            for (const q of hc.hex.disk(foot.x, foot.y, 30)) g.gameMap.seenCells.add(g.key(q.x, q.y));
+            put(b.x, b.y);
+            return g.searchRoute(c, (x, y) => x === ledge.x && y === ledge.y, false);
+        });
+        const [nx, ny] = g.step(b.x, b.y, 1, 0);
+        out.into = [g.mapAt(nx, ny).id, Math.round(10 * g.riseOf(b.x, b.y, nx, ny)) / 10];
+        // (Down it, a turn at a time)
+        put(ledge.x, ledge.y);
+        c.ap = 1e6;
+        out.warned = g.slideWarning(c, first.x, first.y);
+        g.playerAct(c, first.x, first.y);
+        let turns = 0;
+        while (g.slideSpeed(c.x, c.y, c) && turns < 20) {
+            g.turn++;
+            g.tickSlides();
+            turns++;
+        }
+        out.turns = turns;
+        out.foot = g.standingTop(c.x, c.y) === g.standingTop(b.x, b.y);
+        return out;
+    });
+    expect(r).toEqual({
+        jumps:3, climbs:0, all:[true, false, 0], steep:[3, true], speeds:[3], up:null, into:['caverns_3', 0], warned:'', turns:6, foot:true
+    });
+});

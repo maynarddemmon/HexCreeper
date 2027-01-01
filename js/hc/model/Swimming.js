@@ -345,7 +345,8 @@
             currentBrinkLeast rule's mm a turn runs there, it takes nobody. */
         currentOn: function(p, x = p.x, y = p.y) {
             const run = this.runOn(x, y);
-            if (!run || this.traitHas(p, 'swims') && this.canSwimIn(x, y)) return null; // (see Traits.js)
+            // (See Traits.js; and what slides isn't pushed as well, see Slides.js)
+            if (!run || this.traitHas(p, 'swims') && this.canSwimIn(x, y) || this.slideSpeed(x, y, p)) return null;
             const {liquid, speed, brink} = run,
                 rules = this.gameMap.rules,
                 depth = liquid.mm / 1000 / this.heightOf(p);

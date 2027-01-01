@@ -27,6 +27,9 @@
                 secret   what it looks like till it's found, all of the above being hidden
                          (Maynard, 12-31: {"appearsAs", "height", "when"}, see Secrets.js):
                          open ground only, without a stream or a bridge
+                slide    open ground that slopes, this way: an hour of a clock, 12 up the
+                         board (Maynard, 12-31: see Slides.js), odd ones out through an edge,
+                         even ones to a corner; how steep is how much lower the next cell is
                 place    a place by this name is here (where its file's bridges,
                          teleporters and fixtures may go: see TileGenerator.parsePlaces),
                          on its one cell
@@ -63,11 +66,11 @@
         HEIGHT_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', // (see heights, above)
         // What an entry may have: on a map laid out, and in a layout at a place
         MAP_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'place', 'start',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'place', 'start',
             'stream', 'depth', 'spring', 'drain', 'bridge'
         ],
         PLACED_KEYS = [
-            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'place', 'entrance',
+            'wall', 'hole', 'surface', 'solid', 'height', 'jitter', 'fixture', 'chance', 'facing', 'signs', 'secret', 'slide', 'place', 'entrance',
             'contents', 'locked', 'enemy', 'enemyChance', 'wander', 'aggro'
         ],
         WANDER = [0, 2], // how far from its cell an enemy in a layout wanders, if its entry doesn't say (see enemy, above)
@@ -112,6 +115,9 @@
             }
             if (e.facing !== undefined && !(Number.isInteger(e.facing) && e.facing >= 0 && e.facing <= 5)) {
                 bad('facing', 'should be a whole number from 0 to 5');
+            }
+            if (e.slide !== undefined && (!pkg.slides.isHour(e.slide) || e.wall || e.hole || e.stream || e.bridge)) {
+                bad('slide', 'should be an hour of a clock, 1 to 12, on open ground (not with a wall, a hole, a stream or a bridge)');
             }
             if (e.place !== undefined && !(typeof e.place === 'string' && !!e.place)) bad('place', 'should be a name');
             let extra = {};
@@ -387,10 +393,13 @@
         },
         
         /*  A placed layout's cells with its middle at (x, y), turned and mirrored (see
-            turnCell), each entry's facing too: [[x, y, entry]]. */
+            turnCell), each entry's facing and slide too: [[x, y, entry]]. */
         orient: (layout, x, y, turn, mirror) => pkg.layoutKit.footprint(layout).map(([dx, dy, e]) => {
             const [a, b] = turnCell(dx, dy, turn, mirror);
-            return [x + a, y + b, e.facing === undefined ? e : {...e, facing:turnFacing(e.facing, turn, mirror)}];
+            return [x + a, y + b, e.facing === undefined && !e.slide ? e : {
+                ...e, ...e.facing === undefined ? {} : {facing:turnFacing(e.facing, turn, mirror)},
+                ...e.slide ? {slide:pkg.slides.turnHour(e.slide, turn, mirror)} : {}
+            }];
         }),
         
         /*  Makes cell (x, y) of cells (a map's: see MapCells.js) as entry e says (see above),
@@ -407,6 +416,7 @@
                 const meters = (e.height ?? 0) + (e.jitter ? (2 * rng() - 1) * e.jitter : 0),
                     top = Math.min(Math.round(ceiling * STEPS) - 1, Math.max(Math.round(bottom * STEPS) + 1, Math.round(meters * STEPS)));
                 if (terrain && (top || e.solid)) cells.setGround(x, y, e.solid ?? null, top);
+                if (terrain && e.slide) cells.setSlide(x, y, e.slide);
                 if (fixture && e.fixture && !cells.pieceAt(x, y) && rng() * 100 < e.chance) {
                     const f = cells.setFixture(x, y, e.fixture, rng, FIXTURE_FEATURE, ownOf(e));
                     // (Its own contents and lock: see above)

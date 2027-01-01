@@ -93,7 +93,8 @@
         /*  The next cell on piece p's way to its leader, [x, y], or null if it has none. */
         followStep: function(p) {
             const {x, y} = this.guideOf(p);
-            return this.walkOrJump(p, (gx, gy) => gx === x && gy === y, false)?.[0] ?? null;
+            // (Down a slide too: see Slides.js)
+            return this.downSlides(() => this.walkOrJump(p, (gx, gy) => gx === x && gy === y, false))?.[0] ?? null;
         },
         
         /*  Your pieces that are behind come along, each a step (see above): those next below

@@ -58,6 +58,18 @@
             encumbranceWord(p)
         ].filter(Boolean).join(', '),
         
+        // The slide on cell (x, y) (see Slides.js), in words: how steep it is, and how fast it'd
+        // take piece p (or anything), and its chance to come down it unhurt, if it's steep; '' for
+        // none
+        slideText = (x, y, p) => {
+            const s = game.slideWords(x, y, p);
+            if (!s) return '';
+            const steep = s.slick ? i18n('status-slide-slick', s.degrees, s.slick) : i18n('status-slide-degrees', s.degrees);
+            return !s.hexes ? i18n('status-slide-gentle', steep) : [i18n(s.hexes === 1 ? 'status-slide-one' : 'status-slide', steep, s.hexes),
+                s.degrees > game.gameMap.rules.slideHurts && s.degrees <= game.gameMap.rules.slideFalls && p && i18n('status-slide-steep', game.slideChance(p, s.degrees, s.slick))]
+                .filter(Boolean).join(STATUS_SEPARATOR);
+        },
+        
         // What lies on cell (x, y) (see Terrain.mixAt), in words, each how deep: its fluids,
         // as the liquid they make if a liquid name other than the catch-all's ("*") fits
         // (see Liquids.js), else each, then each loose material, the most first ("40 cm of
@@ -286,13 +298,15 @@
                         name = column?.name ?? floor.name,
                         about = column ? column.description || column.material.description :
                             floor.description,
-                        named = game.isClimb(rise, sel) ?
-                            i18n('status-climb', name, rounded, game.climbChance(sel, rise)) :
+                        // (Not down a slide, and harder up a slick one: see Terrain.climbsOf)
+                        climb = rise ? game.climbsOf([[sel.id, hx, hy]])[0] : null,
+                        named = climb ?
+                            i18n('status-climb', name, rounded, game.checkChance(sel, pkg.SKILL_CLIMBING, climb.difficulty)) :
                             cost === 1 ? name : i18n('status-floor', name, rounded),
                         // (What it is and how high on a line, then what lies on
                         // it, then what standing on it does)
                         what = statusLines([named, high, low].filter(Boolean).join(STATUS_SEPARATOR),
-                            lyingText(hx, hy), footing);
+                            slideText(hx, hy, sel), lyingText(hx, hy), footing);
                     status = status ? statusLines(status, what) : statusLines(what, about);
                 }
                 // What's on the ground there (see Items.js): out of sight, as it was last

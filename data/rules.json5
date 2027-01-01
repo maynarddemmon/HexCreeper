@@ -584,6 +584,21 @@
 		"standUpCost":"1",
 		"layDownCost":"0.5",
 		
+		// Slides (see js/hc/model/Slides.js; Maynard, 12-31). How steep one is, in degrees, is how
+		// far down the next hex is over 1 m (1 m, 45), and slideSlip more for each point of how
+		// slick what's on it is (oil 30, water 6: see "slip", above), 90 at the most. Under
+		// slideLeast, nothing slides; else so many hexes a turn: one for each 15 degrees, to the
+		// nearest (1 at 15, 3 at 45, 6 from 82.5). Steeper than slideHurts, by itself, coming down
+		// it is a Climbing check against slideDifficulty (degrees, its own; slip, what slick adds):
+		// failed, the piece falls some of the way (see climbFallShare) and ends up prone. Steeper
+		// than slideFalls (2 m down), it's a fall.
+		"slideSlip":1,
+		"slideLeast":15,
+		"slideHurts":45,
+		"slideFalls":64,
+		"slideHexes":"Math.min(6, Math.round(degrees / 15))",
+		"slideDifficulty":"degrees / 3 - 40 + slip",
+		
 		// Knocked back (see js/hc/model/Knockback.js; Maynard, 12-23): how many cells a piece
 		// goes, rounded, of those its damage type knocks (below: "knock"; cells, rolled) and
 		// how much it weighs with what it carries (kg: a human about 75, an ogre some 280); the

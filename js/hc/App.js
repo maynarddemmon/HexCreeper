@@ -202,6 +202,16 @@
                     use:look ? pkg.verbs.useKey(x, y) : null
                 });
             }
+            // (Onto a slide that ends in a hole, or a fall, as far as you can see: it asks first.
+            // Maynard, 12-31, see Slides.js)
+            const warns = box ? '' : game.slideWarning(p, x, y);
+            if (warns) {
+                openConfirmMsgDialog(i18n('dlg-slide-title'), i18n('dlg-slide-' + warns), () => {
+                    if (!game.over && game.playerAct(p, x, y)) gameView.afterTurn();
+                    draw();
+                });
+                return true;
+            }
             return box ?? game.playerAct(p, x, y);
         },
         

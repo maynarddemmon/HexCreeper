@@ -149,6 +149,11 @@
                 case 'swept': text = e.hp ? i18n('log-swept-down', a, e.liquid, e.hp) : i18n('log-swept', a, e.liquid); break;
                 case 'drift-in': text = i18n('log-drift-in', e.what, e.hole); break;
                 case 'swept-in': text = i18n('log-swept-in', a, e.liquid, e.hole); break;
+                // (Down a slide: see Slides.js)
+                case 'slid': text = i18n(e.cells === 1 ? 'log-slid-one' : 'log-slid', a, e.cells); break;
+                case 'slid-in': text = i18n('log-slid-in', a, e.hole); break;
+                case 'slid-off': text = i18n(e.hp ? 'log-slid-off' : 'log-slid-off-unhurt', a, formatHeight(e.height), e.hp); break;
+                case 'item-slid-in': text = i18n('log-item-slid-in', e.what, e.hole); break;
                 // (A ramp or bridge gone from under it: see Fixtures.rampFell)
                 case 'ramp-fell': text = i18n('log-ramp-fell', a, formatHeight(e.height), e.hp); break;
                 case 'ramp-fell-in': text = i18n('log-ramp-fell-in', a, e.hole); break;

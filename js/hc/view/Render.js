@@ -599,7 +599,7 @@
                         place = {x:m.from[0], y:m.from[1], scale:1, seen:seenAt(...m.from)};
                     } else {
                         const t = Math.min(1, (now - m.t0) / m.dur),
-                            e = t * t * (3 - 2 * t);
+                            e = m.steady ? t : t * t * (3 - 2 * t); // (sliding: see Slides.slideFx)
                         place = {
                             x:m.from[0] + (m.to[0] - m.from[0]) * e,
                             y:m.from[1] + (m.to[1] - m.from[1]) * e,

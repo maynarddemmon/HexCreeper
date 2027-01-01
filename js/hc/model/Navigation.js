@@ -117,8 +117,11 @@
                     const k = this.key(x, y), seen = this.hasSeen(k);
                     if (seen) known.add(nk);
                     // (Not where there's no room for p: see Terrain.roomFor; nor where it would
-                    // hurt p, see Risks.riskStepCost)
-                    const extra = seen ? risk(x, y) : 0,
+                    // hurt p, see Risks.riskStepCost.
+                    // And one of yours going by itself doesn't go down a slide, unless it's after
+                    // its leader: see downSlides)
+                    const slides = seen && p.owner === 'player' && !this.takesSlides && this.slideSpeed(x, y, p) > 0,
+                        extra = slides ? Infinity : seen ? risk(x, y) : 0,
                         cost = n => n && extra !== Infinity ? n + extra : 0;
                     v = seen ? cost(this.isOpen(x, y) && this.roomFor(p, x, y) ? pieceCost(k, x, y) :
                         this.stepOpens(x, y) ? pieceCost(k, x, y) + TENTHS : 0) :
@@ -127,7 +130,8 @@
                 }
                 if (v && fk !== undefined && known.has(nk) && known.has(fk)) {
                     // (Not a climb onto what can't be climbed: see Terrain.climbBarred)
-                    if (this.climbBarred(p, fx, fy, x, y)) return 0;
+                    // Nor up onto a slide, which would only bring it back: see Slides.js
+                    if (this.climbBarred(p, fx, fy, x, y) || this.slidesBack(p, fx, fy, x, y)) return 0;
                     const rise = this.climbRiseOf(fx, fy, x, y, height);
                     if (rise) v = Math.max(1, Math.round(v * this.climbFactor(rise)));
                     const wind = this.windStepOf(fx, fy, x, y); // (see Winds.js)
@@ -135,6 +139,18 @@
                 }
                 return v;
             };
+        },
+        
+        /*  What fn does (a route), with slides gone down as well (see Slides.js): a follower's,
+            after whoever it follows. Your pieces' Go to and Explore keep off them: there's no
+            way back up. */
+        downSlides: function(fn) {
+            this.takesSlides = true;
+            try {
+                return fn();
+            } finally {
+                this.takesSlides = false;
+            }
         },
         
         /*  Where piece p, on its way somewhere, could jump to from (x, y), as [[x, y], ...]

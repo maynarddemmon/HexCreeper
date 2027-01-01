@@ -48,7 +48,8 @@
         slipAt: function(x, y) {
             const rules = this.gameMap.rules,
                 liquid = this.liquidOn(x, y),
-                film = !!liquid && liquid.mm >= rules.slipMinDepth && liquid.mm <= rules.slipMaxDepth,
+                // (On a slide, any film is: see Slides.js)
+                film = !!liquid && (this.slideAt(x, y) ? liquid.mm >= pkg.slides.FILM : liquid.mm >= rules.slipMinDepth && liquid.mm <= rules.slipMaxDepth),
                 ml = film ? Parts.total(liquid.fluids) : 0;
             let slip = film ? Object.entries(liquid.fluids)
                 .reduce((n, [fluid, v]) => n + (pkg.items.get(fluid)?.slip ?? 0) * v / ml, 0) : 0;

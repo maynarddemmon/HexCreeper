@@ -127,11 +127,15 @@
         // and at least this strong (a see-through fluid's too, so it shows on stone)
         HELD_SIZE = 0.85,
         HELD_MIN_ALPHA = 0.7,
+        // A slide's chevrons (see chevronOf; Maynard, 12-31: "bands shifted a little lighter and
+        // darker"): how much lighter and darker they are where nothing slides, and at the
+        // slowest and the fastest, of its color
+        CHEVRON = {STILL:0.06, LEAST:0.14, MOST:0.34},
         // How thick a ramp's or a bridge's deck is (see addDeck), in meters
         DECK_THICK = 0.15,
         
         FLOATS = 10,           // of a cell: i_at, i_downA, i_downB
-        CELL_BYTES = FLOATS * 4 + 16 + 8 + 4 + 4,
+        CELL_BYTES = FLOATS * 4 + 16 + 8 + 4 + 4 + 4,
         MESH_BYTES = 12 + 4 + 4 + 4 + 8 + 4 + 4,
         DOT_BYTES = 16 + 4 + 8,
         LINE_BYTES = 12 + 12 + 4 + 4 + 4,
@@ -274,6 +278,7 @@
         attr(8, 2, gl.FLOAT, n, 56, {each});
         attr(9, 4, gl.UNSIGNED_BYTE, n, 64, {each, normal});
         attr(10, 4, gl.UNSIGNED_BYTE, n, 68, {each, normal});
+        attr(11, 2, gl.UNSIGNED_BYTE, n, 72, {each, whole:true});
         
         for (const [shape, from] of [[parts.meshShape, parts.meshBuffer], [parts.tokenShape, parts.tokenBuffer]]) {
             gl.bindVertexArray(shape);
@@ -413,6 +418,13 @@
             tile.same = same;
         }
         return [u / tiles.atlas, v / tiles.atlas];
+    };
+    
+    /*  How strong the chevrons on the slide on (x, y) are, 0 to 255: faint where it's too gentle
+        to slide, and stronger the faster it is (see Slides.js, CHEVRON). */
+    const chevronOf = (x, y) => {
+        const speed = game.slideSpeed(x, y);
+        return Math.round(255 * (speed ? CHEVRON.LEAST + (CHEVRON.MOST - CHEVRON.LEAST) * Math.min(1, (speed - 1) / 5) : CHEVRON.STILL));
     };
     
     // ---- The scene ----
@@ -1094,6 +1106,9 @@
             b[o + 54] = (grid && !dim && !wall && !hole ? 1 : 0) | (full ? 2 : 0) | runsOn << 2;
             b[o + 55] = Math.round(casts * 255);
             cellStrengths.add(b[o + 55]);
+            // (A slide's chevrons: the way it goes, and how strong they are: see Slides.js)
+            b[o + 72] = kind === 'ground' && !unseen && t?.slide && !ramp ? t.slide : 0;
+            b[o + 73] = b[o + 72] ? chevronOf(x, y) : 0;
             fs[f + 14] = tile[0];
             fs[f + 15] = tile[1];
             // (A deck's, and an updraft's, where they hold you: see addDeck, addWind)

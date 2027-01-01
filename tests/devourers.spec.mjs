@@ -426,6 +426,9 @@ test('the first out of each are already well off from it, and you; the next come
         g.reset();
         const me = g.getPlayerCore(), mine = () => [...g.pieces.values()].filter(p => p.from && p.mapId === me.mapId && /skaru/.test(p.enemyId)), out = {};
         g.preyOf = () => [];
+        // (Nor any fire: where the level's lava runs into its oil stream, the smoke can kill one,
+        // and another comes out)
+        g.gasStep = () => {};
         for (const p of [...g.pieces.values()]) if (p.owner === 'enemy') g.removePiece(p);
         for (let i = 0; i < 3; i++) g.tickSpawners();
         out.kinds = mine().map(p => p.enemyId).sort();

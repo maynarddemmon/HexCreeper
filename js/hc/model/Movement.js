@@ -544,6 +544,7 @@
         
         /*  Puts the pieces that move where resolveStep says (or where piece jumps to, with
             jump; or goes through a teleporter to, with jump 'teleport'), to be animated.
+            With jump {path, took}, it slid there, the way path goes (see Slides.slideFx).
             Returns the pieces moved. */
         applyMoves: function(piece, moves, jump = false) {
             const moved = moves.map(([gid]) => this.pieces.get(gid)),
@@ -561,12 +562,15 @@
                 const g = moved[i];
                 this.breakRest(g); // (being moved ends a rest: see Needs.js)
                 // (Through a teleporter (jump 'teleport'), it's just there)
-                if (jump !== 'teleport') this.motionFx(g, [g.x, g.y], [x, y], jump);
+                const from = jump?.path ? jump.path.at(-2) : jump === 'teleport' ? null : [g.x, g.y];
+                if (jump?.path) this.slideFx(g, jump.path, jump.took);
+                else if (from) this.motionFx(g, from, [x, y], jump);
                 g.x = x;
                 g.y = y;
                 // (Through a bridge or a teleporter to another map: in that map now)
                 this.placed(g);
                 this.gameMap.board.set(this.key(x, y), g.id);
+                this.noteSlide(g, from); // (which side of a slide it's come onto: see Slides.js)
             });
             for (const g of moved) this.leads(g); // (see Follow.js)
             this.settleBoons(); // (see Boons.js)

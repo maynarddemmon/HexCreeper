@@ -365,6 +365,16 @@
             rnum('slipMaxDepth', 0, 1000, 0.1),
             rexpr('slipChance', [...STAT_VARS, 'slip']),
             rnum('proneHeight', 0.05, 1, 0.01),
+            // Slides (see Slides.js), in degrees: how many each point of how slick it is adds,
+            // the least anything slides at, the steepest that does no harm, and the steepest
+            // that isn't a fall; how many hexes a turn it's slid down (of degrees), and how hard
+            // coming down a steep one unhurt is (of its own degrees, and what slick adds)
+            rnum('slideSlip', 0, 10, 0.1),
+            rnum('slideLeast', 0, 90),
+            rnum('slideHurts', 0, 90),
+            rnum('slideFalls', 0, 90),
+            rexpr('slideHexes', ['degrees']),
+            rexpr('slideDifficulty', ['degrees', 'slip']),
             // Knocked back (see Knockback.js): how many cells (rounded), of those its damage
             // type knocks (cells, rolled) and how much it weighs (kg, with what it carries),
             // the chance (%) it stands firm instead, of its stats and how far it would go (cells),

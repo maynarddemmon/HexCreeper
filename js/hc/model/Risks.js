@@ -31,6 +31,8 @@
                     isn't much further (HEAT_STEPS), and it doesn't stop them, nor followers
         the wind    a steady one's shove at the turn's end, over a ledge or into a hole; an updraft,
                     which drops what stays on it: lethal (see Winds.windRisk)
+        a slide     what it'd do to it, going down it (see Slides.slideRisk): lethal, into a
+                    hole; the checks it could fail, if it's steep
         slipping    the chance it slips there (see Prone.slipChanceAt) times what standing
                     up costs (action points)
     Each harm goes by what it does on average (see Harms.expectedHarm: nothing under the
@@ -52,7 +54,8 @@
             null for nothing, as at most cells: {liquid (what lies on it: see
             Swimming.liquidOn; or null), harms (whether that hurts what's in it), slip (how
             slick it is: see Prone.slipAt), air (whether there's a gas), harm (a harm fixture),
-            cuts (whether its surface does), wind (whether there's one, or an updraft), hot
+            cuts (whether its surface does), wind (whether there's one, or an updraft), slide
+            (whether it's one: see Slides.js), hot
             (whether there's heat or cold on it: see Heat.heatOn), charged (whether a fixture that
             discharges is near enough)}. As the board is now: each cell's looked at once, till
             what's on the board or in the air changes (see World.version, airs). */
@@ -65,12 +68,12 @@
                 const f = world.fixtures.get(k), {blows, lifts} = f ? this.fixtureType(f) : {}, {cuts, hurts} = this.surfaceAt(x, y) ?? {},
                     lies = Object.keys(this.terrainAt(x, y)?.mix ?? this.mixAt(x, y) ?? {}).map(id => pkg.items.get(id))
                         .some(part => part?.fluid || part?.slip > 0),
-                    air = world.gases.has(k), harm = f?.type === FIXTURE_HARM, wind = !!(blows || lifts),
+                    air = world.gases.has(k), harm = f?.type === FIXTURE_HARM, wind = !!(blows || lifts), slide = this.slideAt(x, y) > 0,
                     hot = !!hurts || this.givesHeat(x, y) || this.neighbors(x, y).some(([nx, ny]) => this.givesHeat(nx, ny)),
                     charged = this.dischargesNear(x, y, d => d.range).length > 0;
-                retval = !(lies || air || harm || wind || cuts || hot || charged) ? null : (harms => ({
+                retval = !(lies || air || harm || wind || slide || cuts || hot || charged) ? null : (harms => ({
                     liquid:lies ? this.liquidOn(x, y) : null, harms, slip:lies ? this.slipAt(x, y) : 0,
-                    air, harm, cuts:!!cuts, wind, hot, charged
+                    air, harm, cuts:!!cuts, wind, slide, hot, charged
                 }))(lies && this.liquidHarms(x, y));
                 c.cells.set(k, retval);
             }
@@ -135,6 +138,11 @@
             if (wind) {
                 stay += wind.hp;
                 lethal ||= wind.lethal;
+            }
+            const slides = at.slide ? this.slideRisk(p, x, y) : null;
+            if (slides) {
+                stay += slides.hp;
+                lethal ||= slides.lethal;
             }
             const slip = at.slip > 0 ? this.slipChanceAt(p, x, y, at.slip) : 0;
             if (slip > 0) ap += slip / 100 * this.standUpCost(p);

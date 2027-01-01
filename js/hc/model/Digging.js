@@ -165,7 +165,8 @@
         
         /*  The ground at (x, y) loses dmg HP, down a step for each block of it gone (see
             damageFloor). A floor of ore with none left is its map's plain ground from there
-            (see Veins.floorSpent). Returns how many steps it went down. */
+            (see Veins.floorSpent); a slide isn't one any more (see Slides.js). Returns how many
+            steps it went down. */
         lowerFloor: function(x, y, dmg) {
             const t = this.terrainAt(x, y), ore = !!this.oreOf(t),
                 {bottom} = (this.mapAt(x, y) ?? this.gameMap).frame(),
@@ -180,7 +181,7 @@
             if (left <= 0) left = block; // (at the bottom: it goes no further)
             this.rememberSeen(x, y);
             this.gameMap.terrain.set(this.key(x, y), this.makeTerrain(x, y, {
-                ...t ?? {}, top, hp:spent ? null : left, mix:t ? t.mix : this.mixAt(x, y), ...spent ? {solid:null} : {}
+                ...t ?? {}, top, ...steps ? {slide:null} : {}, hp:spent ? null : left, mix:t ? t.mix : this.mixAt(x, y), ...spent ? {solid:null} : {}
             }));
             if (steps) {
                 this.wakeAt(x, y);

@@ -28,14 +28,15 @@
     makeHole).
     
     A cell's record in the world's store (see GameMap.World: terrain), {x, y, solid, top,
-    hp, mix, surface, still, bed, stream} (each only if it has one), is how it differs from its map's
+    hp, mix, surface, still, bed, stream, slide} (each only if it has one), is how it differs from its map's
     plain ground (a top of 0, a column of its base solid with its base mix on it: see
     baseSurface): a wall's solid and the HP it has left (open ground's, what's left of the
     10 cm it's being dug down through: see Digging.js); what lies on open ground (its mix,
     and a broken wall's solid still), and whether what's liquid there was laid down by its
     map's generator (still: it never runs or dries, see Flow.js), whether it's a stream's
     bed (bed), and the name of the buffer of the stream it's of (stream: a bed's, or a
-    hole it sinks into: what dries there or runs in goes back to it, see Flow.js); and
+    hole it sinks into: what dries there or runs in goes back to it, see Flow.js), and
+    which way it slopes, if it's a slide (slide: see Slides.js); and
     what a hole is (its surface: a chasm, a lava pool) and what it holds (a lava pool's
     mix). A record is replaced, not changed, when
     any of that changes, so what's worked out from one is kept for it (see surfaceOf).
@@ -53,7 +54,7 @@
     } = pkg,
         
         // What a terrain record can have (see above), in the order it's saved
-        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream'];
+        TERRAIN_FIELDS = ['solid', 'top', 'hp', 'mix', 'surface', 'still', 'bed', 'stream', 'slide'];
     
     // What's worked out from the records (see surfaceOf): open ground's surface, for each
     // record; plain ground's, for each map (and its tile generator); both afresh once the
@@ -457,15 +458,18 @@
             piece going from where posOf(id) has it ([x, y]: where it is, if not given; the
             enemies' planning gives where it would be): [{id, rise, difficulty}] (see
             climbDifficulty), each piece's whose step is a climb for it (see isClimb; in a
-            liquid, see Swimming.climbRiseOf). */
+            liquid, see Swimming.climbRiseOf); not down a slide (see Slides.slidesDown), and up
+            one, or out of it, harder by how slick it is. */
         climbsOf: function(moves, posOf = id => {
             const q = this.pieces.get(id);
             return [q.x, q.y];
         }) {
             const out = [];
             for (const [id, x, y] of moves) {
-                const p = this.pieces.get(id), rise = this.climbRiseOf(...posOf(id), x, y, this.heightOf(p));
-                if (this.isClimb(rise, p)) out.push({id, rise, difficulty:this.climbDifficulty(rise)});
+                const p = this.pieces.get(id), from = posOf(id), rise = this.climbRiseOf(...from, x, y, this.heightOf(p));
+                if (!this.isClimb(rise, p) || rise < 0 && this.slidesDown(...from, x, y)) continue;
+                const slick = rise < 0 ? 0 : Math.max(...[from, [x, y]].map(c => this.slideAt(...c) ? this.slideSlick(...c, p) : 0));
+                out.push({id, rise, difficulty:this.climbDifficulty(rise) + slick});
             }
             return out;
         },
@@ -837,15 +841,16 @@
                 // down to its height, top (down, only to surface, a liquid's on it, in steps:
                 // see Swimming.climbRiseOf; they keep off where they'd swim), and costs onto
                 // (times its climb: not rounded) and
-                // added (see below; flat, all of it, with no climb), if that's nearer than it's
+                // added (see below; flat, all of it, with no climb; upMost, the most it can be
+                // up), if that's nearer than it's
                 // been reached yet (no step costs less than a tenth, so what was reached no
                 // further than that isn't looked at again) and a step can go from it
-                stepFrom = (nx, ny, d, top, onto, added, flat, surface, noClimb) => {
+                stepFrom = (nx, ny, d, top, onto, added, flat, surface, upMost) => {
                     const nk = numKey(nx, ny), was = dist.get(nk);
                     if (was <= d + 1) return;
                     const n = infoAt(nx, ny), k = n & 3;
                     if (k !== OPEN && k !== BARRIER) return;
-                    if (noClimb && top - (n >> 2) > jumpRise) return;
+                    if (top - (n >> 2) > upMost) return;
                     const rise = top < (n >> 2) ? Math.min(0, surface - (n >> 2)) : top - (n >> 2),
                         step = rise ? Math.max(1, Math.round(onto * this.climbFactor(rise / STEPS))) + added : flat,
                         next = d + step;
@@ -930,7 +935,11 @@
                             hazard = risk && (info & 3) === OPEN ? risk(x, y) : 0,
                             added = (barrier ? TENTHS * hitsTo(barrier) : openDoors && !this.isOpen(x, y) ? TENTHS : 0) + hazard,
                             flat = Math.max(1, Math.round(onto)) + added,
-                            noClimb = !this.climbableAt(x, y);
+                            // (The most it can be up onto it, in steps: no climb, if it can't be
+                            // climbed; not at all, if it's a slide, which would take it down
+                            // again, see Slides.js)
+                            slides = this.slideSpeed(x, y) > 0,
+                            upMost = slides ? 0 : this.climbableAt(x, y) ? Infinity : jumpRise;
                         // Only over gaps, as enemies jump (see jumpCells): elsewhere walking is
                         // as quick. One of the cells it goes over has to be low enough (see
                         // Movement.jumpClears).
@@ -940,23 +949,23 @@
                             // (Heights here, as they are from there: see World.liftTo)
                             for (const [nx, ny] of this.neighbors(x, y)) {
                                 const lift = this.world.liftTo(nx, x);
-                                stepFrom(nx, ny, d, top + lift, onto, added, flat, surface + lift, noClimb);
+                                stepFrom(nx, ny, d, top + lift, onto, added, flat, surface + lift, upMost);
                             }
                             for (const {x:jx, y:jy, over} of this.jumpsFrom(x, y)) {
                                 const lift = this.world.liftTo(jx, x), a = over[0], b = over[1] ?? a, ka = kindAt(...a), kb = kindAt(...b);
-                                const actions = ka !== OPEN && kb !== OPEN ? jumpCost(ka, ...a, kb, ...b, jx, jy) : 0;
+                                const actions = !slides && ka !== OPEN && kb !== OPEN ? jumpCost(ka, ...a, kb, ...b, jx, jy) : 0;
                                 if (actions) jumpFrom(jx, jy, d, top + lift, hazard, actions);
                             }
                         } else {
                             for (let s = 0; s < steps.length; s += 2) {
-                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface, noClimb);
+                                stepFrom(x + steps[s], y + steps[s + 1], d, top, onto, added, flat, surface, upMost);
                             }
                             for (let j = 0; j < jumpSteps.length; j += 6) {
                                 const ax = x + jumpSteps[j + 2], ay = y + jumpSteps[j + 3],
                                     bx = x + jumpSteps[j + 4], by = y + jumpSteps[j + 5],
                                     jx = x + jumpSteps[j], jy = y + jumpSteps[j + 1],
                                     ka = kindAt(ax, ay), kb = kindAt(bx, by);
-                                const actions = ka !== OPEN && kb !== OPEN ? jumpCost(ka, ax, ay, kb, bx, by, jx, jy) : 0;
+                                const actions = !slides && ka !== OPEN && kb !== OPEN ? jumpCost(ka, ax, ay, kb, bx, by, jx, jy) : 0;
                                 if (actions) jumpFrom(jx, jy, d, top, hazard, actions);
                             }
                         }

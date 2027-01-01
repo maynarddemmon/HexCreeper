@@ -27,6 +27,10 @@
     you've been to dries so, each turn, not only those in play (see dryStep: Maynard,
     12-13); what runs waits for its map to be in play.
     
+    On a slide (see Slides.js) steep enough for anything to slide on, it runs down the way
+    that slopes and nowhere else, all of it but its film, as many cells in a turn as anything
+    dry would slide there, times its flow, wetting what it runs over (see slideRun).
+    
     The settling cells (World.settling, saved with their maps) are those with spilled
     liquid still running or drying: a cell joins when liquid's put on it in play (see
     Terrain.addToMix: poured, bled, left by a fixture) or runs onto it, or the ground next
@@ -385,6 +389,37 @@
                 drop:m.rules.spillHoldDrop};
         },
         
+        /*  Where liquid (see liquidOf) on (x, y), a slide lying as c does (see flowCell), runs
+            (see above): {share (of what's over its film, what goes this turn), ways ([{x, y, n
+            (the cell it gets to, and how that lies), over ([[x, y, how it lies]]: what it runs
+            over on its way), u (its way, as UNITS)}], sharing that)}; or null if it runs as
+            on any ground: it's no slide, or too gentle, or there's nothing lower down it. */
+        slideRun: function(x, y, c, liquid) {
+            if (!c.t?.slide || !this.slideAt(x, y)) return null;
+            const {slideLeast} = this.gameMap.rules,
+                // (The lower cells down the slide on (ax, ay), or beside it if there's none:
+                // and how far each could be run onto)
+                lower = (ax, ay, at) => {
+                    const ways = this.slideWays(ax, ay).filter(w => w.drop > 0).map(w => ({...w, n:this.flowCell(w.x, w.y)})).filter(w => w.n && (w.hole || w.n.level < at.level)),
+                        downs = ways.filter(w => w.how === 'down');
+                    return downs.length ? downs : ways;
+                },
+                speedOf = (ax, ay, w) => (degrees => degrees < slideLeast ? 0 : (this.rule('slideHexes', {degrees}) || 0) * liquid.flow)(this.slideSteep(ax, ay, w)),
+                ways = lower(x, y, c).map(w => ({...w, speed:speedOf(x, y, w)})).filter(w => w.speed > 0);
+            if (!ways.length) return null;
+            return {share:Math.min(1, Math.max(...ways.map(w => w.speed))), ways:ways.map(w => {
+                let {x:ax, y:ay, n} = w;
+                const over = [], i = DIRS.findIndex(([dx, dy]) => x + dx === w.x && y + dy === w.y);
+                for (let left = Math.round(w.speed) - 1; left > 0 && !n.hole && this.slideAt(ax, ay); left--) {
+                    const on = lower(ax, ay, n).find(v => speedOf(ax, ay, v) > 0);
+                    if (!on) break;
+                    over.push([ax, ay, n]);
+                    ({x:ax, y:ay, n} = on);
+                }
+                return {x:ax, y:ay, n, over, u:UNITS[Math.max(0, i)]};
+            })};
+        },
+        
         /*  Map m has just been made: what's liquid on it runs where it will, a turn's flow at
             a time (see flowStep), its springs and drains working (see waterworksStep), till
             nothing runs (or SETTLE_TURNS turns; SPRING_SETTLE_TURNS with springs, which never
@@ -451,6 +486,41 @@
             for (const [k, x, y, c, liquid, m] of cells) {
                 const depth = liquid.ml / PER_MM - c.soak;
                 if (depth - liquid.film < SETTLED) continue;
+                // (Down a slide: see slideRun. It wets what it runs over, up to its film)
+                const run = this.slideRun(x, y, c, liquid);
+                if (run) {
+                    gave.add(k);
+                    const from = mixAfter(k, x, y, c), all = (depth - liquid.film) * run.share / run.ways.length,
+                        pour = (to, mm) => {
+                            for (const [part, has] of Object.entries(liquid.parts)) {
+                                const v = mm * PER_MM * has / liquid.ml;
+                                from[part] -= v;
+                                to(part, v);
+                            }
+                        },
+                        into = (nx, ny, n, mm) => {
+                            const nk = this.key(nx, ny), to = mixAfter(nk, nx, ny, n);
+                            pour((part, v) => {to[part] = (to[part] ?? 0) + v;}, mm);
+                            if (!n.t?.still) gained.add(nk);
+                        };
+                    for (const {x:nx, y:ny, n, over, u} of run.ways) {
+                        let mm = all;
+                        move(k, u, mm);
+                        for (const [ox, oy, on] of over) {
+                            const wets = Math.min(mm, Math.max(0, liquid.film - (liquidOf(mixAfter(this.key(ox, oy), ox, oy, on))?.ml ?? 0) / PER_MM));
+                            move(this.key(ox, oy), u, mm);
+                            if (wets > 0) into(ox, oy, on, wets);
+                            mm -= wets;
+                        }
+                        if (n.hole) {
+                            pour((part, v) => sunk(k, m, part, v, n.t?.stream ?? c.t?.stream ?? null), mm);
+                        } else {
+                            move(this.key(nx, ny), u, mm);
+                            into(nx, ny, n, mm);
+                        }
+                    }
+                    continue;
+                }
                 // The lower cells round it, and how much it holds toward each, most first
                 const lower = [];
                 DIRS.forEach(([dx, dy], i) => {
