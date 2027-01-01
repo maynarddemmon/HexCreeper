@@ -1,5 +1,5 @@
 import {test, expect} from '@playwright/test';
-import {startGame, button, waitForGame, pressStart, T, CANCEL, CONFIRM} from './helpers.mjs';
+import {startGame, button, waitForGame, pressStart, readData, T, CANCEL, CONFIRM} from './helpers.mjs';
 
 const mapsTitle = page => page.getByText(T('dlg-maps-title'), {exact:true}).filter({visible:true});
 
@@ -19,7 +19,8 @@ test('the Maps dialog lists the maps a game starts in (origin) and marks the one
     await startGame(page);
     await button(page, T('lbl-maps')).click();
     await expect(mapsTitle(page)).toBeVisible();
-    for (const name of ['The Town', 'Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze']) {
+    const home = readData('init.json5', {real:true}).maps.find(m => m.id === 'town').name;
+    for (const name of [home, 'Endless Play (playing)', 'Open Ground', 'The Warrens', 'Hedge Maze']) {
         await expect(page.getByText(name, {exact:true}).filter({visible:true})).toBeVisible();
     }
     // Not those reached from another

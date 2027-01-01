@@ -17,7 +17,6 @@ It runs in a desktop browser with WebGL 2. Save keeps one game in the browser; E
 - **Leaders make those they lead better**, by their background, while they're near enough. So who leads whom matters, on both sides.
 - **The caves** are 24 maps, most of them joined so you can see and walk straight from one into the next: the Caverns, the Basalt Caverns, the Obsidian Passages and the Eolian Caves, three maps each, with the Ice, Fire, Crystal and Wind Caverns branching off them. Each has an altar to find and sanctify, which opens a quick way back to town.
 - **The world is made of stuff.** Walls break, liquids flow and mix, fire spreads, smoke hides and chokes, and wind blows you off ledges. You see only what your party can see, and the caves are dark without a lantern.
-- **There are other maps too**: Endless Play, Open Ground, the Warrens and the Hedge Maze.
 
 **Help**, in the game's header, has the full rules and controls.
 

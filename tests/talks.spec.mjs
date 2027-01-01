@@ -1,10 +1,10 @@
-/* global core, bess, smith, ways, wayTo, sayTo, lastSaid */
+/* global core, bess, smith, ways, wayTo, sayTo, lastSaid, talkTill */
 /*  Talks (Maynard, 12-29; see Talks.js): conversations with people who have something of
     their own to say, each a graph with one pointer that stays put between talks; what's said
     sets scratch values, which move the quests on, and can change hands, minds and quests, or
     turn on a skill (12-30); and how the game starts, with the elder Zem. */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, sayBtn, readData, readName, CLOSE, T} from './helpers.mjs';
+import {startGame, clearBoard, button, cellOnPage, sheetTab, tabBtn, sayBtn, readData, CLOSE, T} from './helpers.mjs';
 
 const QUESTS = {
     q:{
@@ -832,37 +832,50 @@ test.describe(OWN, () => {
             zem:[1, true], room:6, inRoom:2, south:true, path:[[-2, 5]], prompts:['message', 'zem'],
             quests:['awake'], lantern:[0, true, 2, [['lantern', true]]]
         });
-        // (He's said what he has at that node, and it's there to be read)
-        const spoke = async node => {
-            const [at, text] = await page.evaluate(() => [hc.app.game.talks.zem.node, lastSaid('zem')]);
-            expect(at).toBe(node);
-            await expect(page.getByText(text).filter({visible:true})).toBeVisible();
-        };
+        // (What's been said last is there to be read, and something to say to it)
+        const options = page.locator('[data-say]').filter({visible:true}),
+            spoke = async () => {
+                await expect(page.getByText(await page.evaluate(() => lastSaid('zem'))).filter({visible:true})).toBeVisible();
+                await expect(options.first()).toBeVisible();
+            },
+            lines = () => page.evaluate(() => hc.app.game.talks.zem.transcript.map(({by, text}) => [by, text]));
         // The message, then the conversation (the tests' quick start doesn't show them by itself)
         await page.evaluate(() => hc.app.showPrompts());
         const {message} = readData('quests/start.json5', {real:true}).nodes.awake;
         await expect(page.getByText(message.text, {exact:true}).filter({visible:true})).toBeVisible();
         await page.keyboard.press('Enter');
-        await expect(page.locator('[data-say]').filter({visible:true})).toHaveCount(2);
-        expect(await page.evaluate(() => ways('zem'))).toEqual(['who', 'where']);
-        await spoke('wakes');
+        await spoke();
+        const first = await lines();
+        expect(first.map(([by]) => by)).toEqual(['npc']);
         // (Enter again doesn't close it, with something to say)
         await page.keyboard.press('Enter');
-        // By the keyboard: Tab to what's to be said, and Enter says it, but doesn't then close it
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Tab');
-        await page.keyboard.press('Tab');
+        // By the keyboard: Tab to what's to be said, the last of it that doesn't end it, and
+        // Enter says it, but doesn't then close it
+        const at = await page.evaluate(() => wayTo('zem', ways('zem').findLast(way => way !== 'close')));
+        await expect.poll(async () => {
+            await page.keyboard.press('Tab');
+            return page.evaluate(() => document.activeElement.dataset.say);
+        }).toBe(String(at.index));
         await page.keyboard.press('Enter');
-        await spoke('where');
+        await expect.poll(async () => (await lines())[1]).toEqual(['pc', at.say]);
+        await spoke();
+        const after = await lines();
         await page.keyboard.press('Enter');
+        expect(await lines()).toEqual(after);
         expect(problems.pageErrors).toEqual([]);
-        for (const way of ['who', 'ask', 'sent']) await (await sayBtn(page, 'zem', way)).click();
-        // (Where it is, and the lantern, which he's said on the way to where he's silent: there
-        // to be read, till it's closed)
-        await spoke('away');
-        expect(await page.evaluate(() => [lastSaid('zem') === hc.app.game.questText(hc.personae.get('zem').nodes.get('sent').says), ways('zem')]))
-            .toEqual([true, ['sent', 'influence']]);
-        await expect(await sayBtn(page, 'zem', 'influence')).toHaveText(new RegExp(`\\(${readName('skills.json5', 'skills', 'influence')}, \\d+%\\)$`));
+        // Then whatever else there is to say, each once, but goodbye, till he's asked
+        for (const said = new Set([at.say]); !await page.evaluate(() => hc.app.game.scratch.zem_asked);) {
+            const index = await page.evaluate(said => {
+                const {exits} = hc.personae.get('zem').nodes.get(hc.app.game.talks.zem.node);
+                return ways('zem').map(way => wayTo('zem', way)).find(o => !exits[o.index].close && !said.includes(o.say))?.index ?? null;
+            }, [...said]);
+            expect(index, 'something left to say').not.toBe(null);
+            const option = page.locator(`[data-say="${index}"]`).filter({visible:true});
+            said.add(await page.evaluate(index => hc.app.game.talkView(hc.app.game.getPlayerCore(), hc.app.game.personaPiece('zem'))
+                .options.find(o => o.index === index).say, index));
+            await option.click();
+        }
+        await spoke();
         await page.keyboard.press('Escape');
         await expect(page.locator('.myt-ConverseDialog').filter({visible:true})).toHaveCount(0);
         const [titles, log] = await page.evaluate(() => [hc.app.game.questTitles(), hc.app.game.questLog.map(e => [e.node, !!e.why])]);
@@ -873,18 +886,33 @@ test.describe(OWN, () => {
     test('back from the cave, what you tell Zem goes by whether the fissure there has been destroyed (Maynard, 12-30), and what he says to it', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done([false, true].map(broken => {
             hc.app.startMap(m, 5, null);
-            const g = hc.app.game, c = g.getPlayerCore(), {x, y} = g.gameMap.placeOf('cave_fissure');
+            const g = hc.app.game, {x, y} = g.gameMap.placeOf('cave_fissure');
             if (broken) g.removeFixture(g.gameMap.fixtures.get(g.key(x, y)));
+            const asked = talkTill('zem', () => g.scratch.zem_asked), from = g.talks.zem.transcript.length;
             g._reachQuest('report_to_zem', g.questScope());
-            g._talkOf('zem').node = 'away';
-            g.playerTalk(c, g.personaPiece('zem'));
-            const told = [ways('zem'), wayTo('zem', 'temple').say];
-            sayTo('zem', 'temple');
-            return [...told, lastSaid('zem'), g.scratch.zem_told];
+            const told = talkTill('zem', () => g.scratch.zem_told), said = g.talks.zem.transcript.slice(from),
+                i = said.findLastIndex(({by}) => by === 'pc');
+            return {done:[asked, told], you:said[i].text, he:said.slice(i + 1).map(({text}) => text).join('\n')};
         })))));
-        expect(r.map(([ways, , , told]) => [ways, told])).toEqual([[['temple'], true], [['temple'], true]]);
-        expect(r[0][1]).not.toBe(r[1][1]);
-        expect(r[0][2]).not.toBe(r[1][2]);
+        expect(r.map(q => q.done)).toEqual([[true, true], [true, true]]);
+        expect(r[0].you).not.toBe(r[1].you);
+        expect(r[0].he).not.toBe(r[1].he);
+    });
+    
+    test('however a conversation with Zem goes, goodbyes and all, you can come away with what he asks of you, and back from the cave, with where the temple is', async ({page}) => {
+        const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+            hc.app.startMap(m, 5, null);
+            const g = hc.app.game;
+            done(Array.from({length:30}, () => {
+                // (From the first word again, as if you'd never met)
+                g.resetTalks();
+                g.resetQuests();
+                const asked = talkTill('zem', () => g.scratch.zem_asked);
+                g._reachQuest('report_to_zem', g.questScope());
+                return asked && talkTill('zem', () => g.scratch.zem_told);
+            }));
+        })));
+        expect(r).toEqual(Array(30).fill(true));
     });
     
     test('sent off to find the cave, you can ask Zem for something for the road (12-30): an Influence check, once; gold and bandages if it works', async ({page}) => {
@@ -892,11 +920,12 @@ test.describe(OWN, () => {
             hc.app.startMap(m, 5, null);
             const g = hc.app.game, c = g.getPlayerCore(), had = () => [g.countOf(c, 'gold_coin'), g.countOf(c, 'bandage')], before = had();
             g.combatRoll = () => roll;
-            g.playerTalk(c, g.personaPiece('zem'));
-            for (const way of ['where', 'who', 'ask', 'sent', 'influence']) sayTo('zem', way);
-            return [had().map((n, i) => n - before[i]), ways('zem'), g.talks.zem.node, g.talks.zem.been.who];
+            const offered = talkTill('zem', () => g.scratch.zem_asked && ways('zem').includes('influence'));
+            sayTo('zem', 'influence');
+            return [offered, had().map((n, i) => n - before[i]), talkTill('zem', () => ways('zem').includes('influence'))];
         })))));
-        const {gold, give:[bandages]} = readData('people/zem.json5', {real:true}).nodes.away.exits.find(e => e.check).pass;
-        expect(r).toEqual([[[gold, bandages.count], ['sent'], 'away', 1], [[0, 0], ['sent'], 'away', 1]]);
+        const {gold, give:[bandages]} = Object.values(readData('people/zem.json5', {real:true}).nodes)
+            .flatMap(node => node.exits ?? []).find(e => e.check?.skill === 'influence').pass;
+        expect(r).toEqual([[true, [gold, bandages.count], false], [true, [0, 0], false]]);
     });
 });

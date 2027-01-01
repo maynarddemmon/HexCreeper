@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Endless Play, Open Ground, the Warrens and the Hedge Maze are hidden** (Maynard, 1-1): a game starts in the village, as the town's map is called now. The tests still play them.
+- **Zem can be asked about things in any order, and left with a goodbye** (Maynard, 1-1), and doesn't go on saying the same thing over.
+- The tests of Zem go by what comes of a conversation with him, not by what's said or the way there, so what he says can be rewritten.
 - **Lights near each other no longer wash the board out** (Maynard, 1-1): three lanterns side by side were three times as bright as one between them, white. Together they're hardly brighter than the brightest of them now, and keep their color. A light by itself looks as it did. So do braziers, torches, altars, crystals, lava and fire together. And a lantern's haze no longer spills over the Inventory's dialog, in a square, from its hexes.
 - **Fixed: some saved games couldn't be loaded**: those with somebody led by a farmhand (whose boon lends a strong back) who'd joined after them, your own character put under one, say. Such a save loads now.
 - Fixed: what auto-collects into a pouch inside a pack filled it past what the pack can hold.

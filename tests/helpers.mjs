@@ -36,6 +36,16 @@ const asTested = (file, data) => {
     return data;
 };
 
+/*  Maps the tests play that no game's played on any more (Maynard, 1-1: hidden), as they were
+    in init.json5's list, after the village: their files are in data/gamemap still. Most of
+    the tests are on the endless one. */
+const TEST_MAPS = [
+    {id:'endless', origin:true, name:'Endless Play', description:'No end to it. See how long you last.'},
+    {id:'open_ground', origin:true, name:'Open Ground', description:'Wide open country with nowhere to hide, and the enemy comes often.'},
+    {id:'warrens', origin:true, name:'The Warrens', description:'Small chambers joined by narrow doors. You won\'t see much coming.'},
+    {id:'hedge_maze', origin:true, name:'Hedge Maze', description:'A maze of hedges.'}
+];
+
 // The data files as the tests have them, as served (see startGame)
 const AS_TESTED = new Map();
 
@@ -86,8 +96,9 @@ const hashString = str => {
     character is TEST_CHARACTER (as if you'd created it last time: see waitForGame).
     Requests to other origins (e.g. the Font Awesome CDN
     used by myt) are answered with an empty response so the tests never depend on the
-    network. The game starts on the endless map whatever init.json5's defaultMap is, so
-    the tests don't change with it; and the maps are flat (no relief) unless realData.
+    network. The game starts on the endless map (see TEST_MAPS) whatever init.json5's
+    defaultMap is, so the tests don't change with it; and the maps are flat (no relief) unless
+    realData.
     The board's terrain is drawn only for tests tagged @webgl (those that look at it:
     Maynard, 12-21), or with webgl: it's drawn with WebGL, which is slow without a graphics
     card. For the rest there's none, though the pointer finds the cells as ever. */
@@ -109,8 +120,9 @@ export const startGame = async (page, {autoEat = false, skipHelp = true, realDat
     await page.route('**/data/init.json5', route => {
         const key = realData ? 'init.json5:real' : 'init.json5';
         if (!AS_TESTED.has(key)) {
-            const text = fs.readFileSync(path.join(ROOT, 'data/init.json5'), 'utf8').replace(/"defaultMap":\s*"[^"]*"/, '"defaultMap":"endless"');
-            AS_TESTED.set(key, realData ? text : text.replace(/"(quests|people)":\s*\[[^\]]*\]/g, '"$1":[]'));
+            const index = readData('init.json5', {real:true}), [home, ...rest] = index.maps;
+            Object.assign(index, {defaultMap:'endless', maps:[home, ...TEST_MAPS, ...rest]}, realData ? {} : {quests:[], people:[]});
+            AS_TESTED.set(key, JSON.stringify(index));
         }
         route.fulfill({status:200, contentType:'application/json5', body:AS_TESTED.get(key)});
     });
@@ -338,23 +350,39 @@ const withPlace = page => page.evaluate(() => {
 /*  What's said in the game's own conversations is the data's to change, so its tests go by
     where a thing said leads, not by its words. In the page: ways(id), all your character can
     say to person id (see Talks.js), each by what it does ('hire', 'persuade', 'part'), what it
-    opens ('shop', 'work'), the skill it's a check of, or else the node it leads to;
-    wayTo(id, way), that one, as talkView gives it; sayTo(id, way), it's said (what playerSay
-    returns); and lastSaid(id), the last thing said in that conversation. */
+    opens ('shop', 'work'), the skill it's a check of, or else the node it leads to, or 'close'
+    for one that only ends it; wayTo(id, way), that one, as talkView gives it; sayTo(id, way),
+    it's said (what playerSay returns); lastSaid(id), the last thing said in that
+    conversation; and talkTill(id, done), your character talks with them, saying at random
+    what there is to say, and coming back to them once it's closed, till done() holds: whether
+    it came to. (So a test of where a conversation goes needn't know the way there.) */
 const withTalk = page => page.evaluate(() => {
     const game = () => hc.app.game,
         options = id => {
             const {exits} = hc.personae.get(id).nodes.get(game().talks[id].node);
             return game().talkView(game().getPlayerCore(), game().personaPiece(id)).options.map(o => {
                 const {do:does, open, check, to} = exits[o.index];
-                return {...o, way:does ?? open ?? check?.skill ?? to};
+                return {...o, way:does ?? open ?? check?.skill ?? to ?? 'close'};
             });
         };
     Object.assign(window, {
         ways:id => options(id).map(o => o.way),
         wayTo:(id, way) => options(id).find(o => o.way === way),
         sayTo:(id, way) => game().playerSay(game().getPlayerCore(), game().personaPiece(id), window.wayTo(id, way).index),
-        lastSaid:id => game().talks[id].transcript.at(-1).text
+        lastSaid:id => game().talks[id].transcript.at(-1).text,
+        talkTill:(id, done, goes = 300) => {
+            const g = game(), c = g.getPlayerCore(), q = g.personaPiece(id);
+            let open = false;
+            for (; goes > 0 && !done(); goes--) {
+                if (open) {
+                    const can = options(id).filter(o => o.why === null);
+                    open = can.length > 0 && !g.playerSay(c, q, can[Math.floor(Math.random() * can.length)].index).close;
+                } else {
+                    open = !!g.playerTalk(c, q);
+                }
+            }
+            return done();
+        }
     });
 });
 
