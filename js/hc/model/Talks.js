@@ -394,8 +394,19 @@
             does (effects: see Quests.js, reader), as scope has it. Returns what came of it, in
             words, for the transcript: what changed hands, and what they think of you now. */
         _talkDo: function(who, state, p, effects, scope = this._talkScope(who, state, p)) {
-            const change = effects.attitude(scope),
+            const change = effects.attitude(scope), q = this._theirOwn(who),
+                // (What p is short of, of what's taken: see _theirOwn)
+                short = this._takes(effects, scope).map(([kind, n]) => [kind, n - this.countOf(p, kind)]),
                 {taken, given} = this._questEffects(effects, scope, p, state.scratch, who.name);
+            for (const [kind, n] of short) {
+                const count = n > 0 && kind !== pkg.ITEM_GOLD && q ? this.takeFrom(q, kind, n) : 0;
+                if (count > 0) taken.push(this.itemLabel({kind, count}));
+            }
+            // (What they hand over, of what they have on them: see Quests.js, hand)
+            for (const [kind, n] of q ? (effects.hand ?? []) : []) {
+                const count = this.takeFrom(q, kind, Math.round(n(scope)));
+                if (count > 0) given.push(...this.giveRolled(p, [{kind, count:[count, count], contents:[]}], () => this.combatRoll()));
+            }
             state.attitude = (state.attitude ?? 0) + change;
             // (What a quest's node does is your character's, whoever's talking)
             for (const id of effects.quest) this._reachQuest(id, this.questScope());
@@ -406,12 +417,25 @@
             ].filter(Boolean);
         },
         
+        /** @private Person who's piece, whose own things count toward what's given them: as
+            one of yours their pack is open to you, so what you'd hand them they may be carrying
+            already (Maynard, 1-1: "the main character may give it to him before the
+            conversation or tibbs may be the one to pick it up"), and may still be, parted
+            with. What's said takes from the one talking first, and what that one's short of,
+            from them. Null, if they aren't anywhere. */
+        _theirOwn: function(who) {
+            return this.personaPiece(who.id);
+        },
+        
         /** @private Why your piece p can't say what's said at exit, though it's offered (see
             above), in words ('' for no reason given): it isn't available, p hasn't what it
-            takes, or p can't use the skill it's a check of; or null, if it can. */
-        _sayProblem: function(exit, p, scope) {
+            takes (nor has who, the person it's said to: see _theirOwn), or
+            p can't use the skill it's a check of; or null, if it can. */
+        _sayProblem: function(exit, p, scope, who) {
             if (exit.available && !exit.available(scope)) return this.questText(exit.why, scope);
-            const [kind, count] = this._takes(exit, scope).find(([kind, n]) => this.countOf(p, kind) < n) ?? [];
+            const q = this._theirOwn(who),
+                [kind, count] = this._takes(exit, scope)
+                    .find(([kind, n]) => this.countOf(p, kind) + (q && kind !== pkg.ITEM_GOLD ? this.countOf(q, kind) : 0) < n) ?? [];
             return kind ? i18n('talk-why-short', this.itemLabel({kind, count})) :
                 exit.check && !this.canUseSkill(p, exit.check.skill) ? i18n('talk-why-skill', pkg.skills.get(exit.check.skill).name) : null;
         },
@@ -450,7 +474,7 @@
                 options:node.exits.map((exit, index) => ({exit, index}))
                     .filter(({exit}) => exit.say && (!exit.shown || exit.shown(scope)))
                     .map(({exit, index}) => ({
-                        index, say:this.questText(exit.say, scope), why:this._sayProblem(exit, p, scope),
+                        index, say:this.questText(exit.say, scope), why:this._sayProblem(exit, p, scope, who),
                         check:exit.check && {
                             skill:pkg.skills.get(exit.check.skill).name,
                             chance:this.checkChance(p, exit.check.skill, exit.check.difficulty(scope))
@@ -471,7 +495,7 @@
             const who = this.talkerOf(p, q), state = who ? this._talkOf(who.id) : null,
                 exit = who?.nodes.get(state?.node)?.exits[index],
                 scope = exit ? this._talkScope(who, state, p) : null;
-            if (!exit?.say || (exit.shown && !exit.shown(scope)) || this._sayProblem(exit, p, scope) !== null) return null;
+            if (!exit?.say || (exit.shown && !exit.shown(scope)) || this._sayProblem(exit, p, scope, who) !== null) return null;
             this._talkLine(state, p, 'pc', this.questText(exit.say, scope), p.name ?? '');
             // (As hard as it was when it was offered)
             const difficulty = exit.check?.difficulty(scope),

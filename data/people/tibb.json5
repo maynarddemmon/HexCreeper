@@ -174,14 +174,21 @@
 		},
 		"claw":{
 			"says":[
-				"That’s it. That’s the very one. Look: there’s a light that moves in it, like in your stone.",
+				{"text":"That’s it. That’s the very one. Look: there’s a light that moves in it, like in your stone.", "shown":"holds('tibb', 'claw_dagger') == 0"},
+				// (It's in his own hands: you gave it him to carry, or he picked it up: Maynard, 1-1)
+				{"text":"This is it. The very one. Look: there’s a light that moves in it, like in your stone. I’ve got it here, and I’d sooner not let go of it.", "shown":"holds('tibb', 'claw_dagger') > 0"},
 				{"text":"I found you the wall. You lit the bowl, I’ll grant you that.", "shown":"npc.yours"},
 				{"text":"I told you where it lay, didn’t I?", "hidden":"npc.yours"},
-				"It’s what I came for. Let me have it."
+				{"text":"It’s what I came for. Let me have it.", "shown":"holds('tibb', 'claw_dagger') == 0"},
+				{"text":"It’s what I came for. Say it’s mine.", "shown":"holds('tibb', 'claw_dagger') > 0"}
 			],
 			"exits":[
-				{"say":"It’s yours, Tibb.", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
-				{"say":"No. I’m keeping it.", "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
+				// (Given, it's out of his pack too, and out of sight: what's taken comes from what he
+				// has on him, if the one talking hasn't it. Kept, he hands over what he has)
+				{"say":"It’s yours, Tibb.", "shown":"holds('tibb', 'claw_dagger') == 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
+				{"say":"Keep it, Tibb. It’s yours.", "shown":"holds('tibb', 'claw_dagger') > 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
+				{"say":"No. I’m keeping it.", "shown":"holds('tibb', 'claw_dagger') == 0", "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
+				{"say":"No. Give it here.", "shown":"holds('tibb', 'claw_dagger') > 0", "hand":{"claw_dagger":1}, "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
 				{"say":"Let me think about it.", "close":true}
 			]
 		},

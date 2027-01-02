@@ -38,6 +38,8 @@
                     can't carry is at its feet.
         take        things taken from it: {item id:how many}, as many as it has; how many is a
                     number, or an expression (6 of either of two kinds, say; 0 for none).
+        hand        (a conversation's) things the person hands over out of what they have on
+                    them: {item id:how many}, as take's; as many as they have.
         set         scratch values set, {"scratch.<name>":expression}, in order.
         message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
                     the game with a narrative message"). The quest log keeps it, with the
@@ -80,6 +82,7 @@
         knows(lore)                         whether that lore's been learned
         lost(person)                        whether that person joined you, and is no more
         along(person)                       whether that person is one of your followers now
+        holds(person, item)                 how many of that item that person has on them
         destroyed(map, place)               whether the fixture there has been: there's none, or
                                             only what one leaves (a broken door, a stump)
         carried(kind)                       how many of an item kind your pieces carry
@@ -158,6 +161,7 @@
             // (One for hire who was yours as they died: see Recruits.js)
             lost:(g, _p, id) => !!g.talks[id]?.joined && !g.personaPiece(id),
             along:(g, _p, id) => g.personaPiece(id)?.owner === 'player',
+            holds:(g, _p, id, kind) => (q => q ? g.countOf(q, kind) : 0)(g.personaPiece(id)),
             carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
             has:(g, p, kind) => p ? g.countOf(p, kind) : 0,
             skill:(g, p, id) => p ? g.skillValue(p, id) : 0,
@@ -244,17 +248,19 @@
                 // (scope) => n), give (a list of items, parsed), take:[[item id, how many (scope) => n]],
                 // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
                 // null, talk: a person's id or null}
-                effects = ({xp = 0, gold = 0, give = [], take = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
+                effects = ({xp = 0, gold = 0, give = [], take = {}, hand = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
                     const things = pkg.Items.parseItemList(give), [none] = things ? pkg.Items.unknownIn(things) : [],
-                        taken = isObj(take) ? Object.entries(take) : [[]], points = [quest].flat(), learned = [lore].flat();
+                        taken = isObj(take) ? Object.entries(take) : [[]], handed = isObj(hand) ? Object.entries(hand) : [[]],
+                        points = [quest].flat(), learned = [lore].flat(),
+                        counted = list => list.every(([id, n]) => pkg.items.get(id) && !pkg.items.get(id).fluid && (typeof n === 'string' || isNatNum(n) && n > 0));
                     if (!learned.every(id => loreIds.has(id))) throw new Error('lore should be the id of a lore entry, or a list of them');
                     if (!(Number.isFinite(xp) && xp >= 0)) throw new Error('xp should be a number, 0 or more');
                     if (!things) throw new Error('give should be ' + pkg.Items.parseItemList.says);
                     if (none !== undefined) throw new Error('there\'s no item ' + none);
                     // (Fluids aren't handed over: see Items.takeFrom)
-                    if (!taken.every(([id, n]) => pkg.items.get(id) && !pkg.items.get(id).fluid && (typeof n === 'string' || isNatNum(n) && n > 0))) {
-                        throw new Error('take should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
-                    }
+                    if (!counted(taken)) throw new Error('take should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
+                    if (!counted(handed)) throw new Error('hand should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
+                    if (!talking && handed.length) throw new Error('hand is a conversation\'s');
                     if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
                     if (!(talk === null || typeof talk === 'string')) throw new Error('talk should be a person\'s id');
                     if (talking ? message !== null || talk !== null : attitude !== 0 || points.length) {
@@ -262,7 +268,8 @@
                     }
                     if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
-                        xp, gold:amount(gold, 'gold'), give:things, take:taken.map(([id, n]) => [id, amount(n, 'take')]), attitude:amount(attitude, 'attitude'), quest:points,
+                        xp, gold:amount(gold, 'gold'), give:things, take:taken.map(([id, n]) => [id, amount(n, 'take')]),
+                        hand:handed.map(([id, n]) => [id, amount(n, 'hand')]), attitude:amount(attitude, 'attitude'), quest:points,
                         lore:learned, heard:phrases(heard),
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];

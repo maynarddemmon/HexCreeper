@@ -282,9 +282,12 @@ test('kept, the claw costs you Tibb: he thinks the worse of you, leaves on the s
         g.logCombat = function(e) {logged.push(e.kind); return log.call(this, e);};
         g.scratch.claw_told = true;
         g.playerBring(c, q, true);
-        g.addItem(c, g.makeItem('claw_dagger'));
+        // (In his own pack: handed him, or picked up by him. He hands it over)
+        g.addItem(q, g.makeItem('claw_dagger'));
+        g.settleQuests();
+        g.prompts.length = 0;
         g.playerTalk(c, q);
-        out.asks = g.talks.tibb.node;
+        out.asks = [g.talks.tibb.node, g.countOf(c, 'claw_dagger'), window.ways('tibb'), hc.app.game.talkView(c, q).options.map(o => o.why)];
         out.kept = [window.sayTo('tibb', 'leave').over, g.scratch.claw_kept, g.scratch.claw_given, g.talks.tibb.attitude, q.owner, g.talks.tibb.node, g.countOf(c, 'claw_dagger'),
             logged.includes('heads-home')];
         // Nothing more to say, but to give it him after all
@@ -303,7 +306,37 @@ test('kept, the claw costs you Tibb: he thinks the worse of you, leaves on the s
         return out;
     });
     expect(r).toEqual({
-        asks:'claw', kept:[true, true, false, -6, 'person', 'claw_kept', 1, true], says:['claw_given'],
+        asks:['claw', 0, ['claw_given', 'leave', 'close'], [null, null, null]], kept:[true, true, false, -6, 'person', 'claw_kept', 1, true], says:['claw_given'],
         followed:[true, false], vanished:[false, true]
     });
+});
+
+test('the claw already in Tibb\'s own pack can be given him: it\'s his, and out of it', async ({page}) => {
+    await startGame(page, {realData:true});
+    await inCaverns(page, 7);
+    await withTibb(page);
+    const r = await page.evaluate(() => {
+        const q = window.tibb;
+        g.scratch.claw_told = true;
+        g.playerBring(c, q, true);
+        // (The altar woken, so the quest's at what's under the floor)
+        const {door, bowl} = window.cave;
+        g.findSecret(g.secretAt(door.x, door.y));
+        g.offerAt(bowl.x, bowl.y, {blood:50});
+        g.addItem(g.groundAt(bowl.x, bowl.y, true), g.makeItem('burning_torch'), true);
+        c.ap = 900;
+        g.playerWait();
+        g.settleQuests();
+        g.prompts.length = 0;
+        g.addItem(q, g.makeItem('claw_dagger'));
+        g.settleQuests();
+        const asked = [g.questNodes.claw_choice.active, g.prompts.some(p => p.kind === 'talk' && p.person === 'tibb')];
+        g.prompts.length = 0;
+        g.playerTalk(c, q);
+        const said = window.sayTo('tibb', 'claw_given');
+        g.settleQuests();
+        return [asked, !!said, g.countOf(q, 'claw_dagger'), g.countOf(c, 'claw_dagger'), g.scratch.claw_given, g.talks.tibb.attitude, q.owner,
+            g.questNodes.claw_choice.active, g.questNodes.claw_given.count];
+    });
+    expect(r).toEqual([[true, true], true, 0, 0, true, 6, 'player', false, 1]);
 });

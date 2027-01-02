@@ -36,6 +36,7 @@
 | `found(map, place)` | Whether what's hidden at a place has been found, or nothing's hidden there (see [Secrets](secrets.md)). False if there's no such place, or its map isn't in play |
 | `knows(lore)` | Whether that lore's been learned |
 | `lost(person)` | Whether that person joined you, and is no more (one for hire who died yours) |
+| `holds(person, item)` | How many of that item that person has on them (Tibb, with the claw in his own pack) |
 | `along(person)` | Whether that person is one of your followers now (the Caverns' hidden way in is found on sight with Tibb along: a secret's `when`) |
 | `destroyed(map, place)` | Whether the fixture at a place has been: there's none now, or only what one leaves (a broken door, a stump). False if there's no such place, or its map isn't in play. On a map laid out by hand a place is named in its legend: the town's `"K":{"place":"cave_fissure", …}`, the creeper fissure below the cave mouth |
 | `carried(kind)` | How many of an item kind your pieces carry |
