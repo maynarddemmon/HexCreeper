@@ -56,6 +56,13 @@
         built the first time it's shown, once the data has loaded. onPlay(mapId) is
         called when a map's name is pressed, after the dialog closes. */
     pkg.MapsDialog = new JSClass('MapsDialog', pkg.AckDialog, {
+        // Class Methods and Attributes ////////////////////////////////////////
+        extend: {
+            /*  The maps it lists, of index's (init.json5's, as loaded: see Maps.loadIndex). */
+            listed: index => index.maps.filter(m => m.origin || pkg.cfg.TESTING)
+        },
+        
+        
         // Life Cycle //////////////////////////////////////////////////////////
         initNode: function(parent, attrs) {
             const self = this;
@@ -93,7 +100,7 @@
             if (!index) {
                 new Text(container, {x:padding, width:PANEL_WIDTH - 2*padding, whiteSpace:'normal', text:i18n('maps-load-failed'), textColor:colorTextMuted});
             } else {
-                for (const gameMap of index.maps.filter(m => m.origin || pkg.cfg.TESTING)) {
+                for (const gameMap of pkg.MapsDialog.listed(index)) {
                     self._rows.push(new MapRow(container, {gameMap, onPlay: id => {
                         self.hide();
                         self.onPlay?.(id);

@@ -8,6 +8,7 @@
         logTxt,
         gameView,
         
+        mapsBtn,   // shown only if there's more than one map to choose from (see initNode)
         centerBtn, // on while the camera's following the selected piece (see follow)
         logShowBtn, // shows the combat log, where it is while it's hidden (see toggleLog)
         saveBtn,
@@ -515,6 +516,8 @@
             persistenceMgr = new pkg.PersistenceManager(game);
             const opened = persistenceMgr.open();
             maps.loadIndex(async index => {
+                // (Maynard, 1-1: with only the village to start in, there's nothing to choose)
+                mapsBtn.setVisible(!!index && pkg.MapsDialog.listed(index).length > 1);
                 await opened;
                 updateLastSaved();
                 if (persistenceMgr.hasSave()) {
@@ -569,7 +572,7 @@
             new IconBtn(hdrView, {icon:'upload', label:i18n('lbl-import'), tooltip:i18n('tip-import')}, [{
                 doActivated:appView.confirmImport
             }]);
-            new IconBtn(hdrView, {icon:'map', label:i18n('lbl-maps'), tooltip:i18n('tip-maps')}, [{
+            mapsBtn = new IconBtn(hdrView, {icon:'map', label:i18n('lbl-maps'), tooltip:i18n('tip-maps'), visible:false}, [{
                 doActivated:appView.openMaps
             }]);
             new IconBtn(hdrView, {icon:'rotate-ccw', label:i18n('lbl-new-game'), tooltip:i18n('tip-new-game')}, [{

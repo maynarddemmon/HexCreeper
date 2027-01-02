@@ -32,6 +32,27 @@ test('the Maps dialog lists the maps a game starts in (origin) and marks the one
     await expect(page.getByRole('button', {name:T('btn-play'), exact:true}).filter({visible:true})).toHaveCount(0);
 });
 
+test('the header has no Maps button with only one map to start in (Maynard, 1-1), as the game\'s own data has, and no gap for it; testing, it does', async ({page}) => {
+    expect(readData('init.json5', {real:true}).maps.filter(m => m.origin).map(m => m.id)).toEqual(['town']);
+    await startGame(page);
+    const maps = button(page, T('lbl-maps')), boxes = () => Promise.all([T('lbl-import'), T('lbl-new-game')].map(async label => (await button(page, label).boundingBox()).x)),
+        [from, to] = await boxes();
+    await expect(maps).toBeVisible();
+    // The tests' own, but for where a game can start
+    const index = readData('init.json5', {real:true});
+    for (const m of index.maps) m.origin = m.id === 'town';
+    await page.route('**/data/init.json5', route => route.fulfill({status:200, contentType:'application/json', body:JSON.stringify(index)}));
+    await page.goto('/');
+    await expect(button(page, T('lbl-new-game'))).toBeVisible();
+    await page.waitForFunction(() => window.hc?.app?.ready);
+    await expect(maps).toHaveCount(0);
+    const [a, b] = await boxes();
+    expect(b - a).toBeLessThan(0.7 * (to - from));
+    await page.goto('/?testing=true');
+    await page.waitForFunction(() => window.hc?.app?.ready);
+    await expect(maps).toBeVisible();
+});
+
 test('testing (?testing=true): the Maps dialog lists every map', async ({page}) => {
     await startGame(page);
     await page.goto('/?testing=true');
