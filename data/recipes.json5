@@ -269,6 +269,10 @@
 			"name":"backpack", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":8,
 			"from":{"leather_scraps":6}, "into":["backpack"], "spoiled":[{"kind":"leather_scraps", "count":3}]
 		},
+		"large_backpack":{
+			"name":"large backpack", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":10,
+			"from":{"leather_scraps":9}, "into":["large_backpack"], "spoiled":[{"kind":"leather_scraps", "count":4}]
+		},
 		"leather_armor":{
 			"name":"leather armor", "skill":"leatherworking", "workshop":true, "kit":true, "difficulty":12,
 			"from":{"leather_scraps":8}, "into":["leather_armor"], "spoiled":[{"kind":"leather_scraps", "count":4}]

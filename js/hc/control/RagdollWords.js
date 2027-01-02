@@ -50,6 +50,8 @@
                 game.checkChance(p, pkg.SKILL_LOCKPICKING, f.lockDifficulty ?? 0), Math.round(game.lockPickBreak(p)))];
         } else if (name === 'take-ladder') {
             [label, tip] = [i18n('btn-take-ladder'), i18n('tip-take-ladder')];
+        } else if (name === 'roll-bed') {
+            [label, tip] = [i18n('btn-roll-bed'), i18n('tip-roll-bed')];
         } else if (name === 'pull-lever') {
             [label, tip] = [i18n('btn-pull-lever'), i18n('tip-pull-lever', game.mapAt(x, y).elevators.get(f.works).name)];
         } else if (name === 'harvest') {

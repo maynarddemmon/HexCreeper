@@ -91,6 +91,9 @@
         CRACK_POINTS = 7,
         CRACK_GLOW = 0.35,
         
+        // A bedroll (see bedrollOf), of half its length: half its width, where its stripes are and
+        // half how thick, and half how deep its pillow is; and how high that stands over it (m)
+        BED = {WIDE:0.46, STRIPES:[-0.84, -0.66], STRIPE:0.045, PILLOW:0.15, PLUMP:0.05},
         // A chalk mark (see chalkOf), in its own size: how far any point of it may be off
         // (SHAKE), how much it may lean from the way it points (radians), half how wide a
         // stroke is, how far forward its caret's arms start, how big its rune is and how far back
@@ -267,6 +270,19 @@
             return out;
         },
         
+        /*  A bedroll's parts, feature t's, as footprintsOf's (size: its length's half, of a cell's;
+            h, how high its mat is): the mat, two stripes across its foot, and a pillow at its
+            head, the way it faces. */
+        bedrollOf = (t, size, h) => {
+            const a = dirAngle(t.facing ?? 0), cos = Math.cos(a), sin = Math.sin(a), long = size * HEX_APOTHEM, wide = BED.WIDE * long,
+                box = (u, du, dv) => [[u - du, -dv], [u + du, -dv], [u + du, dv], [u - du, dv]].map(([px, py]) => [px * cos - py * sin, px * sin + py * cos]);
+            return [
+                [box(0, long, wide), h],
+                ...BED.STRIPES.map(at => [box(at * long, BED.STRIPE * long, wide), h + 0.005, 'edge']),
+                [box((1 - BED.PILLOW - 0.06) * long, BED.PILLOW * long, 0.8 * wide), h + BED.PLUMP, 'edge']
+            ];
+        },
+        
         /*  A lever's parts, feature t's, as footprintsOf's: its box, and its arm leaning the way it
             faces, or thrown, back, a length at a time, with a knob on its end. */
         leverOf = t => {
@@ -322,6 +338,7 @@
                 case 'sconce': return sconceOf(t, kind, h);
                 case 'ladder': return ladderOf(t, h);
                 case 'lever': return leverOf(t);
+                case 'bedroll': return bedrollOf(t, size, h);
                 case 'portcullis': return portcullisOf(t, kind, turn, h);
                 case 'door': {
                     const thick = DOOR_THICK / 2;

@@ -69,7 +69,8 @@
       its height up, against the wall it faces: its stick in its fillColor, its flame in its
       borderColor while its state's lit is true), "ladder" (Maynard, 12-31: two rails
       and the rungs between, its height long, leaning on what it faces), "lever" (Maynard,
-      12-31: a box, and an arm out of it, leaning the way it faces, or back, thrown), "puddle" (a blob as big as its
+      12-31: a box, and an arm out of it, leaning the way it faces, or back, thrown), "bedroll" (Maynard, 1-2: a mat laid flat the
+      way it faces, its pillow and its stripes in its borderColor), "puddle" (a blob as big as its
       size, its edge its own), or "crack" (Maynard, 12-11: a jagged line across its cell along a
       rect's line, zig-zagging like an irregular lightning bolt, as thick as its depth in the
       middle and thinning to points at its ends, each its own, by its cell: see
@@ -87,6 +88,10 @@
       Hauling.js); and weight, how much it weighs, in grams, with nothing in it (default 0);
     - ladder: the kind of item it is, taken down (see Ladders.js; Maynard, 12-31), null if it's
       no ladder; its height's how much it takes off a climb up what it faces;
+    - bed: what lying on it does for weariness (see Beds.js; Maynard, 1-2), null for nothing:
+      {item (the kind of item it is, rolled up; if not given, it stays where it is), rest (how
+      many times as fast as sleep does it, resting there lifts weariness; 0 if not given) and
+      sleep (how many times as fast as it would, sleeping there does; 1)};
     - lever: whether it works an elevator, the one it's set to (its works: see Elevators.js;
       Maynard, 12-31); which way it's thrown is in its state, thrown;
     - orientable: whether each one faces a way (default false): it then has a facing, 0 to
@@ -269,7 +274,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle', 'ladder', 'lever', 'chalk'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle', 'ladder', 'lever', 'chalk', 'bedroll'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -411,6 +416,14 @@
                 {gas, amount, every:every && [...every], lasts, upTo} : undefined;
         },
         
+        /*  A kind's bed (see bed), {item, rest, sleep}: null without it, undefined if it doesn't
+            make sense. */
+        parseBed = v => {
+            if (v === undefined) return null;
+            const {item = null, rest = 0, sleep = 1} = pkg.isObj(v) ? v : {}, times = n => Number.isFinite(n) && n >= 0;
+            return pkg.isObj(v) && (item === null || typeof item === 'string' && !!item) && times(rest) && times(sleep) ? {item, rest, sleep} : undefined;
+        },
+        
         /*  A kind's holds (see holds), {fluid, capacity, refill}: null without it,
             undefined if it doesn't make sense (a fluid that isn't known is warned of once
             the data's in: see DataCheck.js). */
@@ -539,7 +552,7 @@
                     borderColor:e.borderColor || null,
                     shape:e.shape ?? 'hex', size:Array.isArray(e.size) ? e.size[1] : e.size ?? 0.7,
                     sizes:Array.isArray(e.size) ? [...e.size] : null, variants:e.variants == null ? null : parseVariants(e.variants), taper:e.taper ?? 0, depth:e.depth ?? 0.35,
-                    orientable:e.orientable ?? false, loose:e.loose ?? false, weight:e.weight ?? 0, ladder:e.ladder ?? null, lever:e.lever ?? false,
+                    orientable:e.orientable ?? false, loose:e.loose ?? false, weight:e.weight ?? 0, ladder:e.ladder ?? null, bed:parseBed(e.bed), lever:e.lever ?? false,
                     actions:state ? parseActions(e.actions, state, names) : null,
                     describe:parseDescribe(e.describe, names),
                     glow:parseGlow(e.glow, e.portal === undefined ? names : [...names, 'far']),
@@ -614,6 +627,7 @@
                     ['loose', typeof own.loose === 'boolean', 'should be true or false'],
                     ['lever', typeof own.lever === 'boolean', 'should be true or false'],
                     ['ladder', own.ladder === null || typeof own.ladder === 'string' && own.orientable === true, 'should be a kind of item\'s id, on something orientable'],
+                    ['bed', own.bed !== undefined, 'should be {item (an item\'s id), rest, sleep (numbers, at least 0)}'],
                     ['weight', num(own.weight) && own.weight >= 0, 'should be a number, at least 0 (grams)'],
                     ['actions', !state || !!own.actions,
                         'should be {name:{from, when, set (of the state), onStep, label}}, as fixtures.json5 says'],

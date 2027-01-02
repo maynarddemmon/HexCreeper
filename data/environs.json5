@@ -70,6 +70,8 @@
 		"leather":  {"name":"leather",   "color":"#8a5a3a", "hardness":1, "density":0.86, "burns":{"catches":0.12, "heat":0.5, "smoke":2}, "description":""},
 		"water":    {"name":"water",     "color":"#4a78b0", "hardness":0, "density":1.0,  "description":""},
 		"cloth":    {"name":"cloth",     "color":"#b8ae98", "hardness":0, "density":0.5, "burns":{"catches":0.6, "heat":0.8, "smoke":1, "keeps":true},  "description":""},
+		// (Maynard, 1-2: a bedroll's. It smolders more than it burns)
+		"wool":     {"name":"wool",      "color":"#8f8676", "hardness":0, "density":0.34, "burns":{"catches":0.25, "heat":0.5, "smoke":2, "keeps":true}, "description":""},
 		"sponge":   {"name":"sponge",    "color":"#d0b860", "hardness":0, "density":0.08, "burns":{"catches":0.5, "heat":0.6, "smoke":1.5, "keeps":true}, "description":"The dried skeleton of a sea sponge: light, soft and full of holes"},
 		// Liquids (see items.json5: Liquids)
 		"blood":      {"name":"blood",       "color":"#7a1010", "hardness":0, "density":1.06, "description":""},
@@ -557,6 +559,9 @@
 	//     there, and stays. weight: how much it weighs, in grams, with nothing in it (0 if not given).
 	//   ladder: what item it is, taken down (see js/hc/model/Ladders.js); its height's what it
 	//     takes off a climb.
+	//   bed: what lying on it does for weariness (see js/hc/model/Beds.js), {"item" (what it is
+	//     rolled up), "rest" (how many times as fast as sleep does, resting there lifts it),
+	//     "sleep" (how many times as fast as it would, sleeping there does)}.
 	//   lever: true if it works an elevator (see js/hc/model/Elevators.js).
 	//   orientable: true if each one faces a way (front, sides, back: see Fixtures.js).
 	//   actions: {"name":{"from":["front", "back", "side"], "when":formula, "set":{"state
@@ -1103,6 +1108,24 @@
 			"fillColor":"#a07c50",
 			"borderColor":"#8a6a42"
 		},
+		// A bedroll, laid out (Maynard, 1-2: see js/hc/model/Beds.js): resting on it lifts
+		// weariness, half as fast as sleep does, and sleep lifts it twice as fast
+		"bedroll":{
+			"type":"feature",
+			"name":"Bedroll",
+			"description":"A wool bedroll, laid out. Rest here lifts weariness too, and sleep lifts it twice as fast.",
+			"height":0.03,
+			"shape":"bedroll", "size":0.84,
+			"orientable":true,
+			"composition":"wool",
+			"hp":5,
+			"coverage":0,
+			"defense":0,
+			"moveCost":1,
+			"bed":{"item":"bedroll", "rest":0.5, "sleep":2},
+			"fillColor":"#7d6f86",
+			"borderColor":"#c9bfa8"
+		},
 		// Something heavy to push about: onto a pressure plate, say (Maynard, 1-1: see
 		// js/hc/model/Elevators.js, and data/layouts/weighing_room.json5)
 		"stone_block":{
@@ -1192,6 +1215,9 @@
 				{"kind":"robe", "chance":50},
 				{"kind":"backpack"},
 				{"kind":"small_backpack"},
+				// (Maynard, 1-2)
+				{"kind":"large_backpack", "chance":50},
+				{"kind":"bedroll", "count":[1, 2]},
 				{"kind":"small_sack", "count":[1, 2]},
 				{"kind":"large_sack", "chance":50},
 				{"kind":"bandolier", "chance":50},

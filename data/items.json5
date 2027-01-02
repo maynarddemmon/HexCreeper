@@ -13,6 +13,7 @@
 	//              shield): it's held or equipped, or goes in what's made for it ("only",
 	//              below), on the ground, or in a chest
 	//   ladder:    the fixture it is, set up (Maynard, 12-31: see js/hc/model/Ladders.js)
+	//   bed:       the fixture it is, laid out (Maynard, 1-2: see js/hc/model/Beds.js)
 	//   pole:      true if it's one to vault with, in a hand (Maynard, 12-29: see
 	//              js/hc/model/Vaulting.js)
 	//   capacity:  the room it takes in an inventory (1 if not given; 0 takes none)
@@ -1065,6 +1066,19 @@
 			"bulky":true,
 			"ladder":"ladder",
 			"equipsInto":["hold"]
+		},
+		// (Maynard, 1-2: see js/hc/model/Beds.js. A pound and a half, and two liters, rolled up)
+		"bedroll":{
+			"category":"tool",
+			"name":"bedroll",
+			"inventoryIcon":"bedroll",
+			"description":"A thick wool blanket and a little pillow, rolled up and tied. Laid out on the ground, a rest on it lifts weariness too, half as fast as sleep does, and sleep on it lifts it twice as fast.",
+			"value":6,
+			"material":"wool",
+			"tatters":{"into":"rag", "chance":90, "count":2},
+			"volume":2000,
+			"weight":680,
+			"bed":"bedroll"
 		},
 		"crampons":{
 			"category":"tool",
@@ -2858,25 +2872,43 @@
 		"backpack":{
 			"category":"container",
 			"name":"backpack",
-			"description":"A leather pack on two straps, worn on the back.",
+			"description":"A leather pack on two straps, worn on the back, with a loop for a carrying strap.",
 			"value":8,
 			"material":"leather",
 			"tatters":{"into":"leather_scraps", "chance":75, "count":2},
 			"volume":2000,
 			"weight":1200,
 			"equipsInto":["back.pack"],
+			// (A carrying strap: Maynard, 1-2)
+			"slots":{"back.strap":1},
 			"inventory":{"capacity":25, "volume":25000, "weight":25000, "volumeFactor":0.25}
+		},
+		// (Maynard, 1-2: half as heavy again as a backpack, for half as much room again, and two
+		// carrying straps)
+		"large_backpack":{
+			"category":"container",
+			"name":"large backpack",
+			"description":"A big leather pack on two wide straps, worn on the back, with loops at its sides for two carrying straps.",
+			"value":14,
+			"material":"leather",
+			"tatters":{"into":"leather_scraps", "chance":75, "count":3},
+			"volume":3000,
+			"weight":1800,
+			"equipsInto":["back.pack"],
+			"slots":{"back.strap":2},
+			"inventory":{"capacity":38, "volume":37500, "weight":37500, "volumeFactor":0.25}
 		},
 		"small_backpack":{
 			"category":"container",
 			"name":"small backpack",
-			"description":"A small leather pack on two straps, worn on the back.",
+			"description":"A small leather pack on two straps, worn on the back, with a loop for a carrying strap.",
 			"value":5,
 			"material":"leather",
 			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":1200,
 			"weight":700,
 			"equipsInto":["back.pack"],
+			"slots":{"back.strap":1},
 			"inventory":{"capacity":12, "volume":12500, "weight":12500, "volumeFactor":0.25}
 		},
 		"small_sack":{
@@ -2978,19 +3010,19 @@
 			"inventory":{"capacity":1, "volume":2600, "only":["crossbow"], "volumeFactor":0, "equipFactor":0.4}
 		},
 		// (Maynard, 12-29: for one thing too bulky for a pack; it's worn across the back or the
-		// chest, in any of their slots)
+		// chest, in any of their slots, or on a backpack; and a bedroll: Maynard, 1-2)
 		"carrying_strap":{
 			"category":"container",
 			"name":"carrying strap",
 			"inventoryIcon":"strap",
-			"description":"A leather strap with two loops, slung across the back or the chest, to carry one thing too bulky for a pack: a spear, a staff, a bow, a shield, a pickaxe.",
+			"description":"A leather strap with two loops, slung across the back or the chest, or tied to a backpack, to carry one thing too bulky for a pack (a spear, a staff, a bow, a shield, a pickaxe) or a bedroll.",
 			"value":3,
 			"material":"leather",
 			"tatters":{"into":"leather_scraps", "chance":75, "count":1},
 			"volume":200,
 			"weight":200,
 			"equipsInto":["[back|chest].[strap|pack]"],
-			"inventory":{"capacity":1, "only":["bulky"], "volumeFactor":0}
+			"inventory":{"capacity":1, "only":["bulky", "bedroll"], "volumeFactor":0}
 		},
 		
 		// Jewelry (Maynard, 12-16): a ring on a hand's ring slot, a brooch on a robe's

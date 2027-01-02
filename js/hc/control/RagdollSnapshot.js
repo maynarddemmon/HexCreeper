@@ -191,7 +191,7 @@
                 // What's there to Use, by its hex's dir (Maynard, 12-19: a row of its own, its
                 // card with what can be done to it): a fixture you know of that can be acted on
                 // (a door, a chest), harvested (a mushroom patch) or taken down (a ladder:
-                // Maynard, 12-31) or pulled (a lever), or a teleporter that can be
+                // Maynard, 12-31) or rolled up (a bedroll) or pulled (a lever), or a teleporter that can be
                 // switched; or (Maynard, 12-22) one to pour onto, or take from, or pray at, an
                 // altar, a font (see Verbs.verbThings): {key ('use:x,y'), dir, x, y, label (its
                 // name), icon, state (in words: "shut, locked", "on", "defiled", "holy water"),
@@ -201,7 +201,7 @@
                 for (const h of opts.viewOnly ? [] : hexes) {
                     const f = game.fixtureAt(h.x, h.y), kind = f ? game.fixtureType(f) : null,
                         t = game.teleporterAt(h.x, h.y),
-                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest || !!kind.ladder || kind.lever && !!f.works),
+                        acted = !!kind && (Object.keys(kind.actions ?? {}).length > 0 || !!kind.harvest || !!kind.ladder || !!kind.bed?.item || kind.lever && !!f.works),
                         switched = !acted && !!t?.switchable && (!game.cellsInSight() || game.gameMap.seenCells.has(game.key(h.x, h.y)));
                     const poured = things.some(t => t.key === useKey(h.x, h.y));
                     if (!acted && !switched && !poured) continue;
@@ -210,7 +210,7 @@
                         label = fixed ? game.fixtureName(f) : i18n('rag-use-teleporter');
                     snap.uses.set(h.dir, {
                         key:useKey(h.x, h.y), dir:h.dir, x:h.x, y:h.y, label,
-                        icon:!fixed ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : kind.ladder ? 'ladder' : acted ? 'door-closed' :
+                        icon:!fixed ? 'orbit' : f.inventory ? 'package' : kind.harvest ? 'sprout' : kind.ladder ? 'ladder' : kind.bed ? 'bedroll' : acted ? 'door-closed' :
                             game.isAltar(f) ? 'sparkles' : kind.holds ? 'droplet' : 'package',
                         state:held ? game.liquidName(game.liquidOfShares(held.shares, 1)) : fixed ? game.fixtureDescription(f).join(', ') : i18n(t.on ? 'rag-use-on' : 'rag-use-off'),
                         volumeText:held ? pkg.formatVolume(held.ml) : '',

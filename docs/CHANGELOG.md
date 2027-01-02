@@ -4,6 +4,10 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-02
 
+- **Bedrolls** (Maynard, 1-2): 680 g and 2 L of wool (a new material, slower to burn than cloth), 6 gold at the general store. Laid out where a piece stands, for an action (Shift+N, or Lay out in the Inventory), it's a fixture, flat, in nobody's way: resting on it lifts weariness too, half as fast as sleep does, and goes on till there's none left, as long as the rest lasts; sleeping on it lifts weariness twice as fast. Rolled up again (Shift+N, or Use), for an action, it goes back where it was carried. `model/Beds.js`; an item's and a fixture's `bed`; the verb `lay`.
+- **A carrying strap on a pack** (Maynard, 1-2): a small backpack and a backpack have a slot for one (`back.strap`), which comes off with the pack, what's on it still there; a strap takes a bedroll too.
+- **Large backpack** (Maynard, 1-2): 1.8 kg, half as heavy again as a backpack, for half as much room again (37.5 L, and 37.5 kg and 38 things), and two straps' slots. 14 gold at the general store, half the time; 9 leather scraps, Leatherworking 10.
+
 - **The Quests tab, redone** (Maynard, 1-2): *How it came to this* is **Recollections**, on the left; *What you're doing* is **Current Objectives**, on the right; each is scrolled by itself. Recollections goes from oldest to newest, "that way the screen reads like a story, not a text exchange", under the same day dividers as a conversation's in Lore & Personae: each thing's title in the accent color, what came of it and what was shown in white. It opens at the latest. What you've only been given to do isn't in it till it's done (it's a current objective), unless a message came with it, which is told on its own day. `Quests.questStory`; a message kept in the quest log has the turn it was shown (`at`; in a saved game without it, it's worked out). `talkLines.DAY_LOOK`.
 
 ## 2027-01-01

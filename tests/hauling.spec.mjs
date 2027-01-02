@@ -1,6 +1,6 @@
 /* global g, c, put, add, haul */
 import {test, expect} from '@playwright/test';
-import {startGame, clearBoard, openMenu, menuItem, cellOnPage, readData, T} from './helpers.mjs';
+import {startGame, clearBoard, openMenu, menuItem, cellOnPage, cameraStill, readData, T} from './helpers.mjs';
 
 /*  Pushing and pulling fixtures (Maynard, 12-31; see js/hc/model/Hauling.js): something loose, a hex
     for an action, by a roll of strength against what it weighs with what's in it.
@@ -145,6 +145,15 @@ test('what\'s hidden where it\'s going is found, and stops it', async ({page}) =
     expect(r).toEqual({offered:true, did:[true, [1, 0], [0, 0], true], found:true});
 });
 
+// Where a cell is on the page, once the camera's still and what's there has been drawn: what's
+// pointed at is what was last drawn there (see View.cellAt), and it isn't asked again till the
+// pointer moves
+const shownAt = async (page, x, y) => {
+    await cameraStill(page);
+    await page.evaluate(() => new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    return cellOnPage(page, x, y);
+};
+
 test('from the piece\'s menu, only with something to move: P, then where to; with two, which first', async ({page}) => {
     await openMenu(page);
     await expect(menuItem(page, T('btn-haul'))).toHaveCount(0);
@@ -157,7 +166,7 @@ test('from the piece\'s menu, only with something to move: P, then where to; wit
     });
     await page.keyboard.press('p');
     expect(await page.evaluate(() => hc.view.mode)).toEqual({id:'haul', from:{x:1, y:0}});
-    const at = await cellOnPage(page, 2, 0);
+    const at = await shownAt(page, 2, 0);
     await page.mouse.move(...at);
     await expect(page.getByText(T('status-haul-push', 'chest', 100, '40.0 kg').slice(0, 30))).toBeVisible();
     await page.mouse.click(...at);
@@ -169,7 +178,7 @@ test('from the piece\'s menu, only with something to move: P, then where to; wit
     });
     await page.keyboard.press('p');
     expect(await page.evaluate(() => hc.view.mode)).toEqual({id:'haul'});
-    await page.mouse.click(...await cellOnPage(page, 1, 1));
+    await page.mouse.click(...await shownAt(page, 1, 1));
     expect(await page.evaluate(() => hc.view.mode)).toEqual({id:'haul', from:{x:1, y:1}});
 });
 

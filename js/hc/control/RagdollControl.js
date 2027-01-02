@@ -33,6 +33,8 @@
             // (Maynard, 12-23: see Lighting.js)
             lighter:[['light', 'src']], torch:[['light', 'tgt']], flame:[['light', 'src'], ['snuff', 'src']],
             'lying-flame':[['snuff', 'src']], blade:[['cut', 'src']],
+            // (Maynard, 1-2: see Beds.js)
+            bedroll:[['lay', 'src']],
             liquid:[['drink', 'src']]
         };
     

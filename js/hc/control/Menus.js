@@ -253,6 +253,19 @@
                     enabled:can('ladder'),
                     run:choose('ladder')
                 },{
+                    // Lay out the bedroll it carries, or roll up the one it's on (Maynard, 1-2: see
+                    // Beds.js); with neither, not shown
+                    id:'bedroll', key:'N',
+                    label:() => i18n(game.bedChoice(sel())?.roll ? 'btn-roll-bed' : 'btn-lay-bed'),
+                    tip:() => {
+                        const p = sel(), choice = game.bedChoice(p), why = choice?.item ? game.layBedProblem(p, choice.item) : '';
+                        return (['bed-room', 'bed-wet', 'bed-fire'].includes(why) ? i18n('inv-why-' + why) + ' ' : '') +
+                            i18n(choice?.roll ? 'tip-roll-bed' : 'tip-lay-bed');
+                    },
+                    shown:() => !!game.bedChoice(sel()),
+                    enabled:can('bedroll'),
+                    run:() => done(game.playerBedroll(sel()))
+                },{
                     // (Maynard, 12-31: see Secrets.js)
                     id:'search', key:'F',
                     label:() => i18n('btn-search'),
@@ -293,7 +306,8 @@
                         const p = sel(), problem = p ? game.restProblem(p) : '',
                             known = ['tired', 'rested', 'resting', 'asleep', 'restless'].includes(problem),
                             why = known ? i18n('rest-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-rest', game.gameMap.rules.settleTurns, game.gameMap.rules.restTurns);
+                        return why + i18n('tip-rest', game.gameMap.rules.settleTurns, game.gameMap.rules.restTurns) +
+                            (p && game.bedAt(p)?.rest ? ' ' + i18n('tip-rest-bed') : '');
                     },
                     enabled:can('rest'),
                     run:() => {
@@ -308,7 +322,8 @@
                         const p = sel(), problem = p ? game.sleepProblem(p) : '',
                             known = ['asleep', 'rested', 'wakeful'].includes(problem),
                             why = known ? i18n('sleep-why-' + problem) + ' ' : '';
-                        return why + i18n('tip-sleep', game.gameMap.rules.sleepTurns);
+                        return why + i18n('tip-sleep', game.gameMap.rules.sleepTurns) +
+                            (p && game.bedAt(p)?.sleep > 1 ? ' ' + i18n('tip-sleep-bed') : '');
                     },
                     enabled:can('sleep'),
                     run:() => {

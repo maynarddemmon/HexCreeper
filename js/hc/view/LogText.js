@@ -163,7 +163,9 @@
                 case 'elevator': text = i18n(e.ends ? 'log-elevator-stops' : e.up ? 'log-elevator-up' : 'log-elevator-down', e.what); break;
                 case 'elevator-heard': text = i18n('log-elevator-heard'); break;
                 case 'lever': text = i18n(e.up ? 'log-lever-up' : 'log-lever-down', a, e.what); break;
-                // (See Ladders.js)
+                // (See Ladders.js, Beds.js)
+                case 'bed-lay':
+                case 'bed-roll':
                 case 'ladder-set':
                 case 'ladder-take': text = i18n('log-' + e.kind, a, e.what); break;
                 case 'item-slid-in': text = i18n('log-item-slid-in', e.what, e.hole); break;

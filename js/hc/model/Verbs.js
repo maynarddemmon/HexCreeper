@@ -12,7 +12,7 @@
     piece carries), 'food' (what can be eaten), 'liquid' (what's in a flask, itself),
     'cell', 'fixture', and for fire (Maynard, 12-23; see Lighting.js) 'lighter' (flint and
     steel), 'torch' (one that isn't lit) and 'flame' (one that is); and 'herb', what one of its
-    recipes steeps (see Recipes.js).
+    recipes steeps (see Recipes.js); and 'bedroll' (Maynard, 1-2: see Beds.js).
     
     A verb (see VERBS) has a source (src) and a target (tgt), each of some kinds of thing;
     Eat and Drink have only a source (Maynard, 12-19: the piece itself is what they're done
@@ -46,7 +46,9 @@
             // (See Cooking.js)
             cook:{src:['food'], tgt:['cell']},
             // (See Recipes.js: over the fire next to the piece)
-            steep:{src:['herb', 'food'], tgt:['flask']}
+            steep:{src:['herb', 'food'], tgt:['flask']},
+            // (Where the piece stands: see Beds.js)
+            lay:{src:['bedroll'], tgt:null}
         },
         
         // Why it can't, when no other end would do: which of the reasons says most (the
@@ -67,7 +69,8 @@
             {key, kind ('flask', 'absorbent', 'food', 'liquid', 'cell', 'fixture'), item (an
             item's), x, y (a cell's or a fixture's), fixture (a fixture's)}. And 'lighter',
             'torch', 'flame', and 'lying-flame', a burning torch on the ground its hands reach,
-            which can only be put out (Maynard, 12-30). And 'blade' (see Bodies.isBlade). */
+            which can only be put out (Maynard, 12-30). And 'blade' (see Bodies.isBlade), and
+            'bedroll', one it carries or that lies in its reach (see Beds.bedsOf). */
         verbThings: function(p) {
             const out = [];
             if (p?.owner !== 'player') return out;
@@ -82,6 +85,7 @@
                         this.isBlade(item) ? 'blade' : null;
                 if (kind) out.push({key:ITEM + item.id, kind, item});
             });
+            for (const {item} of this.bedsOf(p)) out.push({key:ITEM + item.id, kind:'bedroll', item});
             // (What can be eaten, wherever it can get at it, as Eat's always been: not a
             // shop's stock, not your other pieces')
             for (const top of this.reachHolders(p)) {
@@ -260,6 +264,11 @@
                 rule = {
                     problem:() => g.snuffProblem(p, s.item), cost:() => g.transferCost(p),
                     liquid:() => null, most:() => 0, run:() => g.playerSnuff(p, s.item)
+                };
+            } else if (verb === 'lay' && !t) {
+                rule = {
+                    problem:() => g.layBedProblem(p, s.item), cost:() => g.actionCost(p),
+                    liquid:() => null, most:() => 0, run:() => g.playerLayBed(p, s.item)
                 };
             } else if (verb === 'eat' && !t) {
                 // (A bite of it: see Eating.js)

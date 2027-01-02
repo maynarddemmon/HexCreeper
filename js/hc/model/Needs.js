@@ -49,7 +49,8 @@
     Weariness: as fatigue ticks down (each turn, and for action points spent) at or below
     its upper, the fatigueWeariness rule's share of the tick (0.1, rounded up to the
     hundredth) builds up as weariness: one unique max modifier on fatigue (see
-    NumericStat.js) taking that much off its max, which only sleep mends.
+    NumericStat.js) taking that much off its max, which only sleep mends, or a rest on a
+    bedroll (Maynard, 1-2: see Beds.js), half as fast.
     
     Sleep: a piece of yours whose fatigue isn't above its upper can sleep, for nothing.
     It's nodding off (an effect) for the nodOffTurns rule's turns (at least 1: by default
@@ -57,7 +58,8 @@
     and upperFatigue, in points, besides its level and stats), its fatigue holding; then
     sleeping for the sleepTurns rule's (250), its fatigue coming up each turn by the
     sleepingEffectFatigue rule's points (ceil(con / 3)), as far as its effective max, and
-    its weariness going down by the sleepingEffectWeariness rule's (con / 10). It wakes
+    its weariness going down by the sleepingEffectWeariness rule's (con / 10), twice that on a
+    bedroll. It wakes
     when its sleep's done, when it's hurt (see Game.damage), or once its weariness is gone
     and its fatigue's at its max; but passed out (drunk: see Effects.js), only when that
     wears off. Nodding off, an enemy coming into its own sight (as if it
@@ -360,15 +362,18 @@
         
         /*  A turn of piece p's rest: its fatigue comes up by the restingEffectFatigue rule's
             points, up to its upper (or its effective max, if that's lower: see Weariness),
-            where it's rested (and resting ends). */
+            where it's rested (and resting ends). On a bed (see Beds.js), its weariness goes
+            down first, and it's not done till there's none left either. */
         restTurn: function(p) {
+            const bed = this.bedAt(p)?.rest ?? 0;
+            if (bed) this.changeWeariness(p, -this._sleepLifts(p, bed));
             const {upper, max} = this.needBounds(p, 'fatigue'),
                 top = Math.min(upper, max),
                 v = this.needValue(p, 'fatigue'),
                 gain = Math.max(0, VITAL_UNIT * this.needRule('restingEffectFatigue', p)) * this.restFactor(p);
             p.restedTurns = (p.restedTurns ?? 0) + 1;
             this.changeNeed(p, 'fatigue', Math.min(gain, Math.max(0, top - v)));
-            if (this.needValue(p, 'fatigue') >= top) this.removeEffect(p, EFFECT_RESTING);
+            if (this.needValue(p, 'fatigue') >= top && !(bed && this.weariness(p))) this.removeEffect(p, EFFECT_RESTING);
         },
         
         /*  Piece p acted, was moved or was hurt: it stops settling or resting, and wakes if
@@ -488,14 +493,20 @@
             this.addEffect(p, EFFECT_SLEEPING, Math.max(1, Math.floor(this.gameMap.rules.sleepTurns)));
         },
         
+        /** @private How much weariness a turn of piece p's sleep lifts (hundredths), times as
+            much. */
+        _sleepLifts: function(p, times) {
+            return Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)) * this.restFactor(p) * times);
+        },
+        
         /*  A turn of piece p's sleep: its weariness goes down by the sleepingEffectWeariness
-            rule's points, then its fatigue comes up by the sleepingEffectFatigue rule's (as
+            rule's points (times as fast on a bed: see Beds.js), then its fatigue comes up by the sleepingEffectFatigue rule's (as
             far as its effective max); with no weariness left and its fatigue at its max, it
             wakes. */
         sleepTurn: function(p) {
             const stat = p.vitals.fatigue,
                 eased = this.restFactor(p),
-                lifts = Math.round(VITAL_UNIT * Math.max(0, this.sleepRule('sleepingEffectWeariness', p)) * eased);
+                lifts = this._sleepLifts(p, this.bedAt(p)?.sleep ?? 1);
             p.sleptTurns = (p.sleptTurns ?? 0) + 1;
             this.changeWeariness(p, -lifts);
             this.changeNeed(p, 'fatigue', Math.max(0, VITAL_UNIT * this.sleepRule('sleepingEffectFatigue', p)) * eased);

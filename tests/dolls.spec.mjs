@@ -433,7 +433,7 @@ test('what\'s in a sack held in the hand it goes in is taken out before the sack
     expect(r).toEqual([true, true, 1, 0, [true]]);
 });
 
-test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or holster, or a carrying strap, one each, worn on the back or the chest, in any of their slots', async ({page}) => {
+test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or holster, or a carrying strap, one each, worn on the back or the chest, in any of their slots, or a pack\'s', async ({page}) => {
     await defineKinds(page);
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), out = {},
@@ -445,7 +445,7 @@ test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or
         g.playerEquip(c, pack.id);
         out.fits = [pack, 'large_sack', 'belt_pouch', 'huge_scabbard', 'crossbow_holster', straps[0], 'corpse'].map(h =>
             ['spear', 'greatsword', 'crossbow', 'long_sword'].map(k => into(typeof h === 'string' ? g.makeItem(h) : h, k)));
-        // Beside the pack, on the back; then the chest's two
+        // On the pack (Maynard, 1-2); beside it, on the back; then the chest's
         for (const s of straps) c.ap = g.apMax(c), g.playerEquip(c, s.id);
         out.worn = straps.map(s => s.at?.map(ref => hc.Slots.parse(ref).id) ?? null);
         out.pack = !!pack.equipped;
@@ -458,7 +458,7 @@ test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or
         const pike = g.makeItem('pike');
         g.addItem(straps[2], pike, true);
         g.playerEquip(c, spear.id);
-        for (const s of straps.slice(0, 2)) if (!s.inventory?.items.length) g.takeOut(c, s);
+        for (const s of straps.slice(0, 2)) if (!s.inventory?.items.length) g.takeOut(g.findItem(c, s.id).holder, s);
         c.ap = g.apMax(c);
         out.room = [g.stowCount(c, spear, {hands:false}), g.stowCount(c, spear, {hands:false, leaving:pike})];
         out.swap = [g.playerEquip(c, pike.id), g.inHand(pike), g.findItem(c, spear.id)?.holder.kind ?? null];
@@ -479,6 +479,6 @@ test('what\'s bulky (Maynard, 12-29) goes in no pack: in a hand, its scabbard or
         twoHanded:[],
         fits:[['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['bulky', 'bulky', 'bulky', ''], ['kind', '', 'kind', 'kind'],
             ['kind', 'kind', '', 'kind'], ['', '', '', 'kind'], ['', '', '', '']],
-        worn:[['back.*'], ['chest.strap'], ['chest.*']], pack:true, took:[true, 'carrying_strap'], room:[0, 1], swap:[true, true, 'carrying_strap'], held:[true, true], no:['bulky', 'bulky']
+        worn:[['back.strap'], ['back.*'], ['chest.strap']], pack:true, took:[true, 'carrying_strap'], room:[0, 1], swap:[true, true, 'carrying_strap'], held:[true, true], no:['bulky', 'bulky']
     });
 });

@@ -563,7 +563,7 @@
 			"name":"Carrion Eater",
 			"description":"Eats whatever was alive once: corpses, food, cloth, leather and wood. It smells them from 10 hexes off, and eats at what its prey has on.",
 			"eats":{
-				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
+				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "wool", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
 				"smells":10, "near":3, "mouthful":5000, "leaves":{"item":"skagolir_egg", "grams":60000}
 			},
 			"corrodes":[10, 25],
@@ -574,7 +574,7 @@
 			"name":"Carrion Eater, larva",
 			"description":"Eats whatever was alive once: corpses, food, cloth, leather and wood. It smells them from 10 hexes off, and eats at what its prey has on. Grown on enough of it, it's a Skagolir.",
 			"eats":{
-				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
+				"of":["flesh", "fungus", "vegetable", "leather", "cloth", "wool", "sponge", "rope", "pinewood", "oakwood", "ironwood"],
 				"smells":10, "near":3, "mouthful":2500, "grows":{"into":"skagolir", "grams":25000}
 			},
 			"corrodes":[5, 15],
