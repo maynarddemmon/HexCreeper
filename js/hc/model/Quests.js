@@ -99,8 +99,9 @@
     watches what an expression reads; this game's state is plain data, so it's asked.)
     
     A game keeps only state: each node's (questNodes: {id:{active, done, count, at}}), the
-    scratch values (scratch), and the log (questLog: [{node, title, at, left, why}], each node
-    reached that has a title, with when and, once left, why, as it was said). The graph stays
+    scratch values (scratch), and the log (questLog: [{node, title, at, left, why, told}],
+    each node reached that has a title, with when and, once left, why, as it was said; told, the
+    messages shown there, [{title, text, at}]: see questStory). The graph stays
     the data's, so a node put right reaches a saved game; a node a save has that's gone is
     dropped, and a start node it hasn't reached is started. */
 (pkg => {
@@ -502,6 +503,27 @@
             }));
         },
         
+        /*  What's happened, as a story, oldest first (Maynard, 1-2: "the screen reads like a
+            story, not a text exchange"): [{at, node, title, texts}], of each node in the log,
+            the turn it was left, with why and what was shown as it was; and the turn it was
+            reached, if something was shown then. One that's only been reached is no part of it
+            yet: that's what you're doing (see activeQuests). */
+        questStory: function() {
+            const out = [];
+            for (const e of this.questLog) {
+                // (When each message was shown; not known in a game saved before 1-2: the first
+                // as it was reached, if the node has one, the rest as it was left)
+                const first = pkg.quests.get(e.node)?.message ? 1 : 0,
+                    when = (m, i) => m.at ?? (e.left === null || i < first ? e.at : e.left);
+                for (const at of new Set([e.at, e.left ?? e.at])) {
+                    const texts = [at === e.left ? e.why : '', ...e.told.filter((m, i) => when(m, i) === at).map(m => m.text)].filter(Boolean);
+                    if (at === e.left || texts.length) out.push({at, node:e.node, title:e.title, texts});
+                }
+            }
+            // (Those of one turn as the log has them)
+            return out.sort((a, b) => a.at - b.at);
+        },
+        
         /*  Moves the pointers on: reaches the start nodes not reached yet (a new game's, or
             ones the data has since a game was saved), then takes the first exit that's open
             of each active node, and of those reached by that, till none is. Called when a
@@ -544,7 +566,7 @@
             this._questEffects(node, scope);
             if (!node.title.length) return;
             const title = this.questText(node.title, scope);
-            this.questLog.push({node:id, title, at:this.turn, left:node.ends ? this.turn : null, why:'', told:shown ? [shown] : []});
+            this.questLog.push({node:id, title, at:this.turn, left:node.ends ? this.turn : null, why:'', told:shown ? [{...shown, at:this.turn}] : []});
             if (!node.ends) this.logCombat({kind:'quest', what:title});
         },
         
@@ -560,7 +582,7 @@
             if (entry) {
                 entry.left = this.turn;
                 entry.why = why;
-                if (shown) entry.told.push(shown);
+                if (shown) entry.told.push({...shown, at:this.turn});
             }
             if (why) this.logCombat({kind:'quest-left', text:why});
             this._questEffects(exit, scope);
@@ -669,7 +691,7 @@
                 .map(e => ({
                     node:e.node, title:e.title, at:e.at, left:e.left, why:typeof e.why === 'string' ? e.why : '',
                     told:(Array.isArray(e.told) ? e.told : []).filter(m => typeof m?.text === 'string')
-                        .map(m => ({title:typeof m.title === 'string' ? m.title : '', text:m.text}))
+                        .map(m => ({title:typeof m.title === 'string' ? m.title : '', text:m.text, ...Number.isInteger(m.at) ? {at:m.at} : {}}))
                 }));
             for (const [id, at] of Object.entries(isObj(o.lore) ? o.lore : {})) {
                 if (pkg.quests.lore(id) && Number.isInteger(at)) this.lore[id] = at;

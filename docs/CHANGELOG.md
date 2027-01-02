@@ -2,6 +2,10 @@
 
 What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) says how the game is now; this is where the history lives.
 
+## 2027-01-02
+
+- **The Quests tab, redone** (Maynard, 1-2): *How it came to this* is **Recollections**, on the left; *What you're doing* is **Current Objectives**, on the right; each is scrolled by itself. Recollections goes from oldest to newest, "that way the screen reads like a story, not a text exchange", under the same day dividers as a conversation's in Lore & Personae: each thing's title in the accent color, what came of it and what was shown in white. It opens at the latest. What you've only been given to do isn't in it till it's done (it's a current objective), unless a message came with it, which is told on its own day. `Quests.questStory`; a message kept in the quest log has the turn it was shown (`at`; in a saved game without it, it's worked out). `talkLines.DAY_LOOK`.
+
 ## 2027-01-01
 
 - **Bloodlust, Cleave and Relentless work once a turn each** (Maynard, 1-1: "a higher level reaver cuts through packs of low level enemies in a single turn which is not the intent"): points back come from the first enemy a piece kills in a turn (half a point, a whole one with Relentless), however many more it kills; Cleave's free strike is once a turn, not once a blow, and isn't used up by a kill with nobody else next to it. The same for anyone Bloodlust is lent to, each on its own count, and for enemy reavers. `Game.hurt`, `Game.cleave`; the turn is kept on the piece (`killApOn`, `cleavedOn`), and saved with it.

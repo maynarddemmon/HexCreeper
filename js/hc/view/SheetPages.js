@@ -8,10 +8,11 @@
         {
             Grid, GridCell, GridCell:{CELL_PAD}, GridRowView, ICON_CHECKED, ICON_OPEN,
             sheetParts:{ROW_HEIGHT, SheetHead},
-            theme:{padding, colorText, colorTextMuted, colorSuccess, fontSizeMedium}
+            theme:{padding, colorText, colorTextMuted, colorAccent, colorSuccess, fontSizeMedium}
         } = pkg,
         
         TEXT_WIDTH = 640, // the pages' text, at most: a line to read
+        DOING_WIDTH = 340, // the Quests page's Current Objectives, at least
         // The Lore & Personae grid's columns, each sorting by its heading, and how two rows
         // sort by each, ascending (Maynard, 12-29: "a grid on the left with name and turn
         // met", and 12-30: lore in the same list, "a 'type' column")
@@ -70,50 +71,85 @@
             }
         });
     
-    /*  The character sheet's Quests page (Maynard, 12-29: see Quests.js, CharacterSheet.js):
-        what you're doing, and the log of what led to it, the same whoever's selected. */
+    /*  The character sheet's Quests page (Maynard, 12-29: see Quests.js, CharacterSheet.js),
+        the same whoever's selected: on the left, Recollections, what's happened, as a story,
+        oldest first, under its days as a conversation is (see ConverseDialog.js, talkLines);
+        on its right, Current Objectives, what you're doing. Each is scrolled by itself
+        (Maynard, 1-2). */
     pkg.QuestsPage = new JSClass('QuestsPage', View, {
         initNode: function(parent, attrs) {
-            this.callSuper(parent, attrs);
-            new SpacedLayout(this, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
+            const self = this;
+            self.callSuper(parent, attrs);
+            [self._story, self._doing] = ['sheet-quests-log', 'sheet-quests-active'].map(key => {
+                const box = new View(self, {y:padding}),
+                    head = new SheetHead(box, {text:i18n(key)}),
+                    scroll = new View(box, {y:head.height}),
+                    list = new View(scroll);
+                scroll.getIDS().overflowY = 'auto';
+                new SpacedLayout(list, {axis:'y', inset:padding, spacing:padding/2, outset:padding, collapseParent:true});
+                return {box, scroll, list};
+            });
+            self._storyOf = 0; // how much of the story there is, as it's shown
         },
         
-        /*  Made again: what you're doing (active: [{title, text, objectives:[{name, done}]}],
-            see Quests.activeQuests), each with what it's about and what's to do there, done
-            or not; then the log, newest first (log: [{title, when, left, why, told}], when and
-            left the day each was reached and left, in words, left null for one you're still
-            at; told, the messages shown there, [{title, text}]), so you can see what led to
-            what. */
-        fill: function({active = [], log = []} = {}) {
-            const view = this,
-                width = Math.min(TEXT_WIDTH, view.width - 2*padding),
-                line = (text, attrs) => new PlainText(view, {
-                    x:padding, width, text, whiteSpace:'normal', fontSize:fontSizeMedium, textColor:colorText, ...attrs
-                });
-            for (const sv of [...view.getSubviews()]) sv.destroy();
-            new SheetHead(view, {text:i18n('sheet-quests-active')});
-            if (!active.length) line(i18n('sheet-quests-none'), {textColor:colorTextMuted});
+        /*  Made again, height px high: what's happened (story: see Quests.questStory), each
+            thing its title, in the accent color, under its day, and what was said of it, and
+            shown, to read again (Maynard, 12-30), scrolled to the latest if there's more of
+            it than there was; and what you're doing (active: [{title, text, objectives:
+            [{name, done}]}], see Quests.activeQuests), each with what it's about and what's to
+            do there, done or not. */
+        fill: function({active = [], story = []} = {}, height) {
+            const self = this, {_story, _doing} = self, room = self.width - 3*padding,
+                doing = Math.max(DOING_WIDTH, room - TEXT_WIDTH - 2*padding),
+                line = ({list}, text, attrs) => new PlainText(list, {
+                    x:padding, width:list.width - 2*padding, text, whiteSpace:'pre-line', fontSize:fontSizeMedium, textColor:colorText, ...attrs
+                }),
+                title = (part, text) => line(part, text, {textColor:colorAccent, fontWeight:'bold'}),
+                // (As far as each was scrolled)
+                tops = [_story, _doing].map(({scroll}) => scroll.getIDE().scrollTop);
+            self.setHeight(height);
+            for (const [{box, scroll, list}, x, width] of [[_story, padding, room - doing], [_doing, room - doing + 2*padding, doing]]) {
+                for (const sv of [...list.getSubviews()]) sv.destroy();
+                box.setX(x);
+                box.setWidth(width);
+                box.setHeight(height - 2*padding);
+                scroll.setWidth(width);
+                scroll.setHeight(height - 2*padding - scroll.y);
+                // (Clear of the scrollbar)
+                list.setWidth(Math.min(TEXT_WIDTH + 2*padding, width - padding));
+            }
+            
+            if (!story.length) line(_story, i18n('sheet-quests-log-none'), {textColor:colorTextMuted});
+            let day = null;
+            for (const e of story) {
+                const when = pkg.dayText(e.at);
+                if (when !== day) {
+                    if (day) new View(_story.list, {height:padding/2});
+                    day = when;
+                    const {DAY_LOOK, DAY_CLASS} = pkg.talkLines, view = line(_story, i18n('talk-day', when), DAY_LOOK);
+                    view.getIDE().classList.add(DAY_CLASS);
+                    view.getIDE().dataset.questDay = e.at;
+                }
+                title(_story, e.title).getIDE().dataset.questLog = e.node;
+                for (const text of e.texts) line(_story, text).getIDE().dataset.questTold = e.node;
+            }
+            
+            if (!active.length) line(_doing, i18n('sheet-quests-none'), {textColor:colorTextMuted});
             active.forEach((q, i) => {
-                if (i) new View(view, {height:padding/2});
-                line(q.title, {fontWeight:'bold'}).getIDE().dataset.quest = q.id;
-                if (q.text) line(q.text, {textColor:colorTextMuted});
+                if (i) new View(_doing.list, {height:padding/2});
+                title(_doing, q.title).getIDE().dataset.quest = q.id;
+                if (q.text) line(_doing, q.text);
                 for (const o of q.objectives) {
-                    line((o.done ? ICON_CHECKED : ICON_OPEN) + ' ' + o.name, {x:2*padding, width:width - padding, textColor:o.done ? colorSuccess : colorText});
+                    line(_doing, (o.done ? ICON_CHECKED : ICON_OPEN) + ' ' + o.name, {
+                        x:2*padding, width:_doing.list.width - 3*padding, textColor:o.done ? colorSuccess : colorText
+                    });
                 }
             });
-            new View(view, {height:padding/2});
-            new SheetHead(view, {text:i18n('sheet-quests-log')});
-            if (!log.length) line(i18n('sheet-quests-log-none'), {textColor:colorTextMuted});
-            for (const e of [...log].reverse()) {
-                const still = e.left === null,
-                    words = still ? i18n('sheet-quest-still', e.when, e.title) :
-                        e.why ? i18n('sheet-quest-left', e.left, e.title, e.why) : i18n('sheet-quest-done', e.left, e.title);
-                line(words, {textColor:still ? colorText : colorTextMuted}).getIDE().dataset.questLog = e.node;
-                // (What was shown there, to read again: Maynard, 12-30)
-                for (const m of e.told ?? []) {
-                    line(m.text, {x:2*padding, width:width - padding, textColor:colorTextMuted, whiteSpace:'pre-line'}).getIDE().dataset.questTold = e.node;
-                }
-            }
+            
+            const [was, at] = tops, pane = _story.scroll.getIDE();
+            pane.scrollTop = story.length === self._storyOf ? was : pane.scrollHeight;
+            _doing.scroll.getIDE().scrollTop = at;
+            self._storyOf = story.length;
         }
     });
     

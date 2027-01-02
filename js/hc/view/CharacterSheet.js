@@ -796,7 +796,7 @@
         },
         
         /** @private The Quests and Personae pages, made again (see SheetPages.js). */
-        _fillQuests: function() {this._questsPage.fill(this._modeOpts.quests?.());},
+        _fillQuests: function() {this._questsPage.fill(this._modeOpts.quests?.(), this._pages.quests.height);},
         _fillPersonae: function() {
             const {personae, pieceId} = this._modeOpts;
             this._personaePage.fill(personae?.() ?? [], pieceId, this._pages.personae.height);

@@ -54,7 +54,7 @@
         another of yours than it was. What was said over again is there once (see
         withoutRepeats). */
     pkg.talkLines = (lines, add, from = 0) => {
-        const small = {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted},
+        const small = pkg.talkLines.DAY_LOOK,
             spoke = {}; // by ('npc' or 'pc') -> whose the last line was
         let day = null;
         for (const {line, old} of withoutRepeats(lines.map((line, i) => ({line, old:i < from})))) {
@@ -76,7 +76,10 @@
         }
     };
     
-    pkg.talkLines.DAY_CLASS = 'hc-talk-day'; // (see index.html)
+    // How a day's line looks: its class (see index.html), and its attributes (the Quests page's
+    // too: see SheetPages.js)
+    pkg.talkLines.DAY_CLASS = 'hc-talk-day';
+    pkg.talkLines.DAY_LOOK = {fontFamily, fontSize:fontSizeSmall, textColor:colorTextMuted};
     
     /*  A conversation with somebody who has something to say (Maynard, 12-29: see
         js/hc/model/Talks.js): everything that's been said between them and yours, whoever

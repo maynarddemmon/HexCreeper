@@ -290,7 +290,7 @@ test.describe('a graph of the test\'s own', () => {
         expect(r).toEqual([1, 1, true, 3, 2, 4, true, 2, 0, true, false, false, false, Infinity, false, 0, false, false, false, 3]);
     });
     
-    test('the info panel lists the titles of what you\'re doing; one clicked, Shift+Q or the menu\'s Quests opens the sheet\'s Quests tab: each with its text and objectives, then the log, newest first; Q there closes it', async ({page}) => {
+    test('the info panel lists the titles of what you\'re doing; one clicked, Shift+Q or the menu\'s Quests opens the sheet\'s Quests tab: each with its text and objectives, and what\'s happened; Q there closes it', async ({page}) => {
         await playWith(page, GRAPH);
         const title = name => page.getByRole('button', {name, exact:true}).filter({visible:true});
         await expect(page.getByText(T('info-quests'), {exact:true}).filter({visible:true})).toHaveCount(0);
@@ -307,9 +307,9 @@ test.describe('a graph of the test\'s own', () => {
         expect(await lines('[data-quest]')).toEqual(['The left hand', 'The right hand']);
         await expect(page.getByText(ICONS.ICON_OPEN + ' Steps: 1/3', {exact:true})).toBeVisible();
         await expect(page.getByText(ICONS.ICON_CHECKED + ' Day 1', {exact:true})).toBeVisible();
-        expect(await lines('[data-quest-log]')).toEqual([
-            'Day 1.003 · The right hand', 'Day 1.003 · The left hand', 'Day 1.003 · The first thing: You told nobody.'
-        ]);
+        // (What's only been reached is no recollection yet)
+        expect([await lines('[data-quest-day]'), await lines('[data-quest-log]'), await lines('[data-quest-told]')])
+            .toEqual([['Day 1.003'], ['The first thing'], ['You told nobody.']]);
         // Q closes it, on its own tab; Shift+Q opens it again; and the menu's Quests
         await page.keyboard.press('q');
         await expect(sheetTab(page, 'quests')).toBeHidden();
@@ -330,6 +330,51 @@ test.describe('a graph of the test\'s own', () => {
         await expect(page.getByText(T('sheet-quests-none'), {exact:true})).toBeVisible();
         await expect(page.getByText(T('sheet-quests-log-none'), {exact:true})).toBeVisible();
     });
+});
+
+test('Recollections (Maynard, 1-2): what\'s happened, oldest first, each message on the day it was shown; beside it, Current Objectives; each scrolled by itself, the first opening at the latest and staying where it\'s put', async ({page}) => {
+    await startGame(page);
+    await playWith(page, {t:{
+        start:['wake', 'long'],
+        nodes:{
+            wake:{title:'Wake', message:'You wake.', exits:[{when:'turn >= 3', to:['walk'], log:'You got up.', message:'The sun rises.'}]},
+            walk:{title:'Walk', exits:[{when:'turn >= 4', to:['end'], log:'You walked.'}]},
+            end:{title:'The end'},
+            long:{title:'A long one', text:'A line.\n'.repeat(200), message:'Once.\n'.repeat(200), exits:[{when:'false', to:[]}]}
+        }
+    }});
+    await after(page, () => {});
+    await after(page, () => {});
+    await after(page, () => {});
+    const story = () => page.evaluate(() => hc.app.game.questStory().map(e => [e.at, e.title, e.texts.map(t => t.slice(0, 20).split('\n')[0])])),
+        whole = [[1, 'Wake', ['You wake.']], [1, 'A long one', ['Once.']], [3, 'Wake', ['You got up.', 'The sun rises.']], [4, 'Walk', ['You walked.']], [4, 'The end', []]];
+    expect(await story()).toEqual(whole);
+    // Saved and loaded, the same; and by a game that didn't keep when a message was shown
+    await page.evaluate(() => {
+        const g = hc.app.game, o = JSON.parse(JSON.stringify(g.exportToObj()));
+        for (const e of o.quests.log) for (const m of e.told) delete m.at;
+        g.prompts.length = 0;
+        g.importFromObj(o);
+        hc.view.draw();
+    });
+    expect(await story()).toEqual(whole);
+    await page.keyboard.press('Shift+Q');
+    const lines = sel => page.locator(sel).filter({visible:true}).allTextContents();
+    expect([await lines('[data-quest-day]'), await lines('[data-quest-log]'), await lines('[data-quest]')])
+        .toEqual([['Day 1.001', 'Day 1.003', 'Day 1.004'], whole.map(([, title]) => title), ['A long one']]);
+    // Each pane: where it's scrolled to, and how far it could be
+    const panes = top => page.evaluate(top => ['[data-quest-log]', '[data-quest]'].map(sel => {
+            let p = document.querySelector(sel);
+            while (getComputedStyle(p).overflowY !== 'auto') p = p.parentElement;
+            if (top !== null) p.scrollTop = top;
+            return [Math.round(p.scrollTop), p.scrollHeight - p.clientHeight, Math.round(p.getBoundingClientRect().left)];
+        }), top),
+        [was, doing] = await panes(null);
+    expect([was[0] === was[1], was[1] > 100, doing[0], doing[1] > 100, was[2] < doing[2]]).toEqual([true, true, 0, true, true]);
+    await panes(50);
+    await page.keyboard.press('h');
+    await page.keyboard.press('q');
+    expect((await panes(null)).map(([at]) => at)).toEqual([50, 50]);
 });
 
 test('lore (Maynard, 12-30): a node, an exit or something said teaches it, once; it\'s in the sheet\'s Lore & Personae tab, with who\'s been talked to, its words as things stand now; a message shown is kept in the quest log, to read again; what\'s wrong with it is said', async ({page}) => {

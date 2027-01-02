@@ -108,13 +108,8 @@
                         check:buys => game.traitPlanProblem(p, buys),
                         without:(buys, id) => game.traitPlanWithout(p, buys, id)
                     },
-                    // (What you're doing, and the log of it, its turns as days: see Quests.js)
-                    quests:() => ({
-                        active:game.activeQuests(),
-                        log:game.questLog.map(e => ({
-                            ...e, when:pkg.dayText(e.at), left:e.left === null ? null : pkg.dayText(e.left)
-                        }))
-                    }),
+                    // (What you're doing, and what's happened: see Quests.js)
+                    quests:() => ({active:game.activeQuests(), story:game.questStory()}),
                     // (Everybody it's talked to, and what was said: see Talks.js; and what's
                     // been learned, whoever's selected: see Quests.loreKnown)
                     personae:() => [
