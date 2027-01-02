@@ -37,12 +37,12 @@
 			]
 		},
 		"in_here":{
-			"says":"Dirk, Brannoc, Odalys, Tibb and Skaga, in here, most days. Who do you want to know about?",
+			"says":"Dirk, Brannoc, Odalys, Tibbs and Skaga, in here, most days. Who do you want to know about?",
 			"exits":[
 				{"say":"Tell me about Dirk.", "to":"about_dirk"},
 				{"say":"Tell me about Brannoc.", "to":"about_brannoc"},
 				{"say":"Tell me about Odalys.", "to":"about_odalys"},
-				{"say":"Tell me about Tibb.", "to":"about_tibb"},
+				{"say":"Tell me about Tibbs.", "to":"about_tibb"},
 				{"say":"Tell me about Skaga.", "to":"about_skaga"},
 				{"say":"Who else is there?", "to":"work"}
 			]

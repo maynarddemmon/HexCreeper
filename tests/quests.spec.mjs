@@ -392,7 +392,7 @@ test.describe('the game\'s own quests', () => {
     
     test('nothing\'s wrong with the graph', async ({page}) => {
         expect(problems.warnings.filter(w => /quest/i.test(w))).toEqual([]);
-        expect(await page.evaluate(() => [hc.quests.ids().length > 0, hc.quests.start()])).toEqual([true, ['begin', 'pale_flame']]);
+        expect(await page.evaluate(() => [hc.quests.ids().length > 0, hc.quests.start()])).toEqual([true, ['begin', 'pale_flame', 'claw_fate']]);
     });
     
     test('a game begun outside the town has none; in the town, hear the elder out, find the cave north of it, tell him, then the altar in the Upper Caverns', async ({page}) => {
@@ -435,7 +435,7 @@ test.describe('the game\'s own quests', () => {
         expect(r.told).toEqual([['find_altar'], [['awake', true], ['find_cave', true], ['report_to_zem', true], ['find_altar', false]]]);
     });
     
-    test('what Tibb took (Maynard, 12-30): once it\'s remembered he\'s asked about finding you as ever, and told so; or if he\'d denied it before, told from the start; he owns up, and gives it back, asked, paid, or as your follower; with it, the shard\'s to follow down; if he died yours, it\'s found on him', async ({page}) => {
+    test('what Tibbs took (Maynard, 12-30): once it\'s remembered he\'s asked about finding you as ever, and told so; or if he\'d denied it before, told from the start; he owns up, and gives it back, asked, paid, or as your follower; with it, the shard\'s to follow down; if he died yours, it\'s found on him', async ({page}) => {
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => done(['ask', 'pay', 'yours', 'dead'].map(how => {
             hc.app.startMap(m, 5, null);
             const g = hc.app.game, c = g.getPlayerCore(), tibb = g.personaPiece('tibb'), out = {},

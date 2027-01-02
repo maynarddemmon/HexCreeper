@@ -31,7 +31,7 @@
     part with (partWith) is for hire again.
     
     What's said can also bring one along for nothing (an exit's do, "join": if there's room;
-    "along": whatever room there is, and whatever your level, as Tibb comes to show you a cave:
+    "along": whatever room there is, and whatever your level, as Tibbs comes to show you a cave:
     Maynard, 1-1), and send one of yours home ("leave": sendHome). One sent home from another
     map isn't put there at once, as one parted with is: they walk off toward the way out
     (piece.leaving: the turn they set off), and are gone, back where they stand at home, once

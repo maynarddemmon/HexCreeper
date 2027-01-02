@@ -40,6 +40,9 @@
                     number, or an expression (6 of either of two kinds, say; 0 for none).
         hand        (a conversation's) things the person hands over out of what they have on
                     them: {item id:how many}, as take's; as many as they have.
+        stow        (a quest's) things put into what stands at a place: {map, place, items: a
+                    list of items}; into the fixture there (a chest, a cache), or with none, on
+                    the ground there. Nothing, if the map isn't in play.
         set         scratch values set, {"scratch.<name>":expression}, in order.
         message     what's shown, in a dialog: text, or {title, text} (Maynard, 12-29: "start
                     the game with a narrative message"). The quest log keeps it, with the
@@ -248,7 +251,7 @@
                 // (scope) => n), give (a list of items, parsed), take:[[item id, how many (scope) => n]],
                 // quest:[node id], set:[[store, name, value(scope)]], message:{title, text} or
                 // null, talk: a person's id or null}
-                effects = ({xp = 0, gold = 0, give = [], take = {}, hand = {}, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
+                effects = ({xp = 0, gold = 0, give = [], take = {}, hand = {}, stow = null, attitude = 0, quest = [], set = {}, message = null, talk = null, lore = [], heard = null}) => {
                     const things = pkg.Items.parseItemList(give), [none] = things ? pkg.Items.unknownIn(things) : [],
                         taken = isObj(take) ? Object.entries(take) : [[]], handed = isObj(hand) ? Object.entries(hand) : [[]],
                         points = [quest].flat(), learned = [lore].flat(),
@@ -261,6 +264,11 @@
                     if (!counted(taken)) throw new Error('take should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
                     if (!counted(handed)) throw new Error('hand should be {an item\'s id (not a fluid\'s):how many, a number or an expression}');
                     if (!talking && handed.length) throw new Error('hand is a conversation\'s');
+                    const stowed = stow === null ? null : isObj(stow) ? pkg.Items.parseItemList(stow.items) : undefined;
+                    if (stow !== null && (talking || !stowed || typeof stow.map !== 'string' || typeof stow.place !== 'string' ||
+                        pkg.Items.unknownIn(stowed).length)) {
+                        throw new Error('stow should be {map, place, items: ' + pkg.Items.parseItemList.says + '}, and is a quest\'s');
+                    }
                     if (!isObj(set)) throw new Error('set should be {"scratch.<name>":expression}');
                     if (!(talk === null || typeof talk === 'string')) throw new Error('talk should be a person\'s id');
                     if (talking ? message !== null || talk !== null : attitude !== 0 || points.length) {
@@ -269,7 +277,8 @@
                     if (!points.every(hasNode)) throw new Error('quest should be the id of a quest\'s node, or a list of them');
                     return {
                         xp, gold:amount(gold, 'gold'), give:things, take:taken.map(([id, n]) => [id, amount(n, 'take')]),
-                        hand:handed.map(([id, n]) => [id, amount(n, 'hand')]), attitude:amount(attitude, 'attitude'), quest:points,
+                        hand:handed.map(([id, n]) => [id, amount(n, 'hand')]),
+                        stow:stow && {map:stow.map, place:stow.place, items:stowed}, attitude:amount(attitude, 'attitude'), quest:points,
                         lore:learned, heard:phrases(heard),
                         set:Object.entries(set).map(([key, src]) => {
                             const [, store, name] = SET_KEY.exec(key) ?? [];
@@ -586,11 +595,26 @@
                 this.lore[id] = this.turn;
                 this.logCombat({kind:'lore', what:this.questText(pkg.quests.lore(id).title, scope)});
             }
+            if (effects.stow) this._stow(effects.stow);
             const heard = this.questText(effects.heard, scope);
             if (heard) this.logCombat({kind:'heard', text:heard});
             if (message) this.prompts.push({kind:'message', ...this._questMessage(effects, scope)});
             if (talk) this.prompts.push({kind:'talk', person:talk});
             return goods;
+        },
+        
+        /** @private Things are put into what stands at a place of a map (see reader's effects,
+            stow): the fixture there, or with none, the ground. */
+        _stow: function({map, place, items}) {
+            const m = this.maps.get(map), c = m?.placeOf(place);
+            if (!c) return;
+            this.withMap(m, () => {
+                const f = fixtureAt(this, map, place), got = {inventory:{items:[]}};
+                this.rollItems(got, items, () => this.combatRoll());
+                for (const it of got.inventory.items) {
+                    if (f) (f.inventory ??= {items:[]}).items.push(it); else this.addItem(this.groundAt(c.x, c.y, true), it, true);
+                }
+            });
         },
         
         /** @private What effects (see reader's) take: [[item id, how many]], the gold too, if

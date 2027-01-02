@@ -148,9 +148,9 @@ test('the claw dagger is a better dagger, and not metal; Kryzaroth is a god to p
     expect(under.find(f => f.at.place === 'altar_caverns_2')).toMatchObject({god:'kryzaroth', sanctified:true, to:{map:'caverns_2', place:'altar/bowl'}});
 });
 
-// ---- Tibb's part in it (Maynard, 1-1; data/people/tibb.json5, data/quests/start.json5) ----
+// ---- Tibbs's part in it (Maynard, 1-1; data/people/tibb.json5, data/quests/start.json5) ----
 
-// Tibb, put next to your core in the Caverns (the village isn't in play there), his
+// Tibbs, put next to your core in the Caverns (the village isn't in play there), his
 // conversation where it's left once the shard's back: window.tibb
 const withTibb = page => page.evaluate(() => {
     const at = g.neighbors(c.x, c.y).map(([x, y]) => ({x, y})).find(q => g.isOpen(q.x, q.y) && !g.pieceAt(q.x, q.y)),
@@ -159,7 +159,7 @@ const withTibb = page => page.evaluate(() => {
     Object.assign(g._talkOf('tibb'), {node:'returned', been:{returned:1}});
 });
 
-test('Tibb tells of the cave he saw, and comes to show you, whatever your level; home again, he comes for the asking once he has the claw', async ({page}) => {
+test('Tibbs tells of the cave he saw, and comes to show you, whatever your level; home again, he comes for the asking once he has the claw', async ({page}) => {
     await startGame(page, {realData:true});
     const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
         hc.app.startMap(m, 5, null);
@@ -194,7 +194,7 @@ test('Tibb tells of the cave he saw, and comes to show you, whatever your level;
     });
 });
 
-test('with Tibb along the way in is found on sight; given the claw he thinks the better of you, and goes home by himself: gone, once he\'s out of sight', async ({page}) => {
+test('with Tibbs along the way in is found on sight; given the claw he thinks the better of you, and goes home by himself: gone, once he\'s out of sight', async ({page}) => {
     await startGame(page, {realData:true});
     await inCaverns(page, 2);
     const r = await page.evaluate(() => {
@@ -229,7 +229,7 @@ test('with Tibb along the way in is found on sight; given the claw he thinks the
         out.woken = [node('take_claw'), g.questNodes.pale_flame_sanctified.count, g.scratch.altars_bound, g.loreKnown().some(l => l.id === 'kryzaroth'),
             g.prompts.some(p => p.kind === 'message')];
         g.prompts.length = 0;
-        // The claw and the scroll in hand: Tibb's asked for his answer
+        // The claw and the scroll in hand: Tibbs's asked for his answer
         g.addItem(c, g.makeItem('claw_dagger'));
         g.addItem(c, g.makeItem('ashurakai_notes'));
         g.settleQuests();
@@ -273,7 +273,7 @@ test('with Tibb along the way in is found on sight; given the claw he thinks the
     expect(t).toEqual({walks:[true, true], gone:[false, false, false]});
 });
 
-test('kept, the claw costs you Tibb: he thinks the worse of you, leaves on the spot, and followed, vanishes after 20 turns; it can be given him after all', async ({page}) => {
+test('kept, the claw costs you Tibbs: he thinks the worse of you, leaves on the spot, and followed, vanishes after 20 turns; it can be given him after all', async ({page}) => {
     await startGame(page, {realData:true});
     await inCaverns(page, 7);
     await withTibb(page);
@@ -311,7 +311,7 @@ test('kept, the claw costs you Tibb: he thinks the worse of you, leaves on the s
     });
 });
 
-test('the claw already in Tibb\'s own pack can be given him: it\'s his, and out of it', async ({page}) => {
+test('the claw already in Tibbs\'s own pack can be given him: it\'s his, and out of it', async ({page}) => {
     await startGame(page, {realData:true});
     await inCaverns(page, 7);
     await withTibb(page);
@@ -339,4 +339,36 @@ test('the claw already in Tibb\'s own pack can be given him: it\'s his, and out 
             g.questNodes.claw_choice.active, g.questNodes.claw_given.count];
     });
     expect(r).toEqual([[true, true], true, 0, 0, true, 6, 'player', false, 1]);
+});
+
+test('Tibbs dead with the claw given him: 400 turns on it\'s under the slab by the bowl again, and taken, it\'s yours', async ({page}) => {
+    await startGame(page, {realData:true});
+    await inCaverns(page, 7);
+    await withTibb(page);
+    const r = await page.evaluate(() => {
+        const q = window.tibb, {cache} = window.cave, out = {}, inCache = () => {
+            const f = g.secretAt(cache.x, cache.y)?.fixture ?? g.fixtureAt(cache.x, cache.y);
+            return (f.inventory?.items ?? []).filter(it => it.kind === 'claw_dagger').length;
+        };
+        // (Tibb, in a game saved before he was Tibbs: as a game's loaded)
+        g.settlePersonae();
+        out.name = q.name;
+        g.playerBring(c, q, true);
+        g.scratch.claw_given = true;
+        out.before = inCache();
+        g.withMap(g.mapOf(q), () => g.removePiece(q));
+        g.settleQuests();
+        out.dead = [g.questNodes.claw_adrift.active, g.scratch.claw_lost_at === g.turn, inCache() - out.before];
+        g.turn += 399;
+        g.settleQuests();
+        out.waits = [g.questNodes.claw_adrift.active, inCache() - out.before];
+        g.turn += 1;
+        g.settleQuests();
+        out.back = [g.questNodes.claw_back.active, inCache() - out.before];
+        g.addItem(c, g.makeItem('claw_dagger'));
+        g.settleQuests();
+        out.yours = [g.questNodes.claw_back.active, g.scratch.claw_given, g.scratch.claw_kept];
+        return out;
+    });
+    expect(r).toEqual({name:'Tibbs', before:1, dead:[true, true, 0], waits:[true, 0], back:[true, 1], yours:[false, false, true]});
 });

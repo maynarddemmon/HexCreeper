@@ -1,4 +1,4 @@
-// Tibb, a thief for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
+// Tibbs, a thief for hire, in the tavern (Maynard, 12-29: each of those for hire somebody in
 // particular; see hireling.json5, which they're like, and js/hc/model/Recruits.js). Who they
 // are and what they say is Claude's draft. He found your character at the edge of the square
 // (see zem.json5), and took something off it that he's told nobody about: a later quest's to
@@ -19,7 +19,7 @@
 // who has it, for what's to come in Tir'Sulkar. All the words are Claude's draft.
 {
 	"like":"hireling",
-	"name":"Tibb",
+	"name":"Tibbs",
 	"species":"halfling",
 	"background":"thief",
 	// (As they'd be with you at level 1: their level goes with yours, this much over or under)
@@ -40,14 +40,14 @@
 				{"say":"Did you see anything, while you had my stone?", "shown":"pc.core && been('returned') && !been('vision')", "to":"vision"},
 				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
 					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
-				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+				{"say":"Come with me, Tibbs.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
 					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Tell me about yourself.", "to":"about"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
 		},
 		"about":{
-			"says":"I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
+			"says":"Tiberius, my mother had it. Nobody’s called me that since, and you needn’t start. Tibbs. I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
 			"exits":[
 				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
@@ -55,7 +55,7 @@
 				{"say":"Did you see anything, while you had my stone?", "shown":"pc.core && been('returned') && !been('vision')", "to":"vision"},
 				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
 					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
-				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+				{"say":"Come with me, Tibbs.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
 					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
@@ -122,14 +122,14 @@
 					"pass":{"to":"returned", "give":["moonstone_shard"]}, "fail":"price"
 				},
 				{"say":"Here’s 40 gold for your trouble. Give it back.", "shown":"!npc.yours", "gold":-40, "give":["moonstone_shard"], "to":"returned"},
-				{"say":"You follow me now, Tibb. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"}
+				{"say":"You follow me now, Tibbs. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"}
 			]
 		},
 		"price":{
 			"says":"It’s the only fine thing I’ve ever held. Forty gold, and it’s yours again. That’s fair. It’s more than fair, seeing it was yours to start with.",
 			"exits":[
 				{"say":"Here’s 40 gold.", "shown":"!npc.yours", "gold":-40, "give":["moonstone_shard"], "to":"returned"},
-				{"say":"You follow me now, Tibb. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"},
+				{"say":"You follow me now, Tibbs. Hand it over.", "shown":"npc.yours", "give":["moonstone_shard"], "to":"returned"},
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"}
 			]
 		},
@@ -185,8 +185,8 @@
 			"exits":[
 				// (Given, it's out of his pack too, and out of sight: what's taken comes from what he
 				// has on him, if the one talking hasn't it. Kept, he hands over what he has)
-				{"say":"It’s yours, Tibb.", "shown":"holds('tibb', 'claw_dagger') == 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
-				{"say":"Keep it, Tibb. It’s yours.", "shown":"holds('tibb', 'claw_dagger') > 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
+				{"say":"It’s yours, Tibbs.", "shown":"holds('tibb', 'claw_dagger') == 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
+				{"say":"Keep it, Tibbs. It’s yours.", "shown":"holds('tibb', 'claw_dagger') > 0", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
 				{"say":"No. I’m keeping it.", "shown":"holds('tibb', 'claw_dagger') == 0", "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
 				{"say":"No. Give it here.", "shown":"holds('tibb', 'claw_dagger') > 0", "hand":{"claw_dagger":1}, "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
 				{"say":"Let me think about it.", "close":true}
@@ -201,9 +201,9 @@
 			],
 			"exits":[
 				{"say":"Stay, then.", "shown":"npc.guide && npc.yours && party.followers <= party.most", "set":{"npc.guide":false}, "to":"joined", "close":true},
-				{"say":"Go well, Tibb.", "shown":"npc.guide && npc.yours", "set":{"npc.guide":false}, "do":"leave", "pass":"gone_home", "fail":"gone_home"},
+				{"say":"Go well, Tibbs.", "shown":"npc.guide && npc.yours", "set":{"npc.guide":false}, "do":"leave", "pass":"gone_home", "fail":"gone_home"},
 				{"say":"Lead on, then.", "shown":"!npc.guide && npc.yours", "to":"joined", "close":true},
-				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+				{"say":"Come with me, Tibbs.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
 					"do":"join", "pass":"joined", "fail":"gone_home"}
 			]
 		},
@@ -214,13 +214,13 @@
 				{"text":"I told you where it lay, and that’s what it bought me. We’ve nothing more to say, you and I.", "shown":"npc.home"}
 			],
 			"exits":[
-				{"say":"I was wrong. Take it, Tibb.", "take":{"claw_dagger":1}, "attitude":12, "set":{"scratch.claw_kept":false, "scratch.claw_given":true}, "to":"claw_given"}
+				{"say":"I was wrong. Take it, Tibbs.", "take":{"claw_dagger":1}, "attitude":12, "set":{"scratch.claw_kept":false, "scratch.claw_given":true}, "to":"claw_given"}
 			]
 		},
 		"gone_home":{
 			"says":"I’ll be in the tavern.",
 			"exits":[
-				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+				{"say":"Come with me, Tibbs.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
 					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Tell me about yourself.", "shown":"!npc.yours", "to":"about"},
 				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
@@ -232,7 +232,7 @@
 				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
 				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
 					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
-				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+				{"say":"Come with me, Tibbs.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
 					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Would you come with me again?", "to":"terms"}
 			]

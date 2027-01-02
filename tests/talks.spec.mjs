@@ -711,7 +711,7 @@ test.describe(OWN, () => {
     });
     
 
-    test('whatever one for hire\'s been asked, they can be asked to come with you, and once they have, to part; what Tibb\'s asked of finding your character (12-30), only it can', async ({page}) => {
+    test('whatever one for hire\'s been asked, they can be asked to come with you, and once they have, to part; what Tibbs\'s asked of finding your character (12-30), only it can', async ({page}) => {
         await startGame(page, {realData:true});
         const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
             hc.app.startMap(m, 5, null);

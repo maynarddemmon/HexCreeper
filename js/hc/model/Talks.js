@@ -272,6 +272,11 @@
             // (Those for hire of a game saved before 12-29, nobody in particular: gone)
             for (const q of this.allPiecesOf('person')) if (q.folk) this.withMap(this.mapOf(q), () => this.removePiece(q));
             const there = new Set([...this.pieces.values()].map(q => q.persona));
+            // (One whose name the data's changed since a game was saved: Tibb's Tibbs, 1-1)
+            for (const q of this.pieces.values()) {
+                const who = typeof q.persona === 'string' ? pkg.personae.get(q.persona) : null;
+                if (who && q.name !== who.name) q.name = who.name;
+            }
             for (const id of pkg.personae.ids()) {
                 const who = pkg.personae.get(id), m = this.maps.get(who.at.map);
                 if (!m || there.has(id) || this.talks[id]?.joined) continue;

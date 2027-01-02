@@ -3,14 +3,16 @@
 		"zem_asked":false,
 		"zem_told":false,
 		"altars_bound":0,
-		// (The second altar: whether Tibb's told of the cave he saw, and who has the claw that was
+		// (The second altar: whether Tibbs's told of the cave he saw, and who has the claw that was
 		// under its floor, him or you: see data/people/tibb.json5. Kept for Tir'Sulkar)
 		"claw_told":false,
 		"claw_given":false,
-		"claw_kept":false
+		"claw_kept":false,
+		// (The turn Tibbs died with the claw on him: it's back under the slab 400 turns on)
+		"claw_lost_at":0
 	},
 	
-	"start":["begin", "pale_flame"],
+	"start":["begin", "pale_flame", "claw_fate"],
 	
 	"nodes":{
 		"begin":{
@@ -76,8 +78,8 @@
 			"title":"The altar in the Upper Caverns is sanctified"
 		},
 		"find_shard":{
-			"title":"Get back what Tibb took from you",
-			"text":"At the altar you remembered a shard of white stone, warm in your hand, and small hands lifting it from your belt as you lay in the square. Zem said it was the halfling, Tibb, who found you. He’s in the tavern, most days.",
+			"title":"Get back what Tibbs took from you",
+			"text":"At the altar you remembered a shard of white stone, warm in your hand, and small hands lifting it from your belt as you lay in the square. Zem said it was the halfling, Tibbs, who found you. He’s in the tavern, most days.",
 			"exits":[
 				{
 					"when":"carried('moonstone_shard') > 0", "to":"follow_shard",
@@ -86,7 +88,7 @@
 				{
 					"when":"lost('tibb')", "to":"follow_shard",
 					"give":["moonstone_shard"],
-					"log":"Tibb is dead. Sewn into his collar, you found the shard.", "xp":25
+					"log":"Tibbs is dead. Sewn into his collar, you found the shard.", "xp":25
 				}
 			]
 		},
@@ -103,7 +105,7 @@
 		
 		// ---- The second altar, Kryzaroth's, in a hidden cave of the Caverns (Maynard, 1-1; the
 		// words are Claude's draft). A thread of its own, from the start, so it's there whether
-		// Tibb tells of the cave first or you come on it yourself, and he needn't be alive ----
+		// Tibbs tells of the cave first or you come on it yourself, and he needn't be alive ----
 		"pale_flame":{
 			"exits":[
 				{"when":"found('caverns_2', 'altar/door')", "to":"wake_pale_flame", "log":"You found a way through the rock.", "xp":25},
@@ -111,8 +113,8 @@
 			]
 		},
 		"find_pale_flame":{
-			"title":"Find the cave Tibb saw",
-			"text":"While he had your shard, Tibb saw a cave of white stone in the Caverns, below the first ones: a great bowl on a step, and under the floor a knife like a claw. The way in looks like rock. Chalk marks on the floor lead to it, and Tibb says he’d know the wall.",
+			"title":"Find the cave Tibbs saw",
+			"text":"While he had your shard, Tibbs saw a cave of white stone in the Caverns, below the first ones: a great bowl on a step, and under the floor a knife like a claw. The way in looks like rock. Chalk marks on the floor lead to it, and Tibbs says he’d know the wall.",
 			"exits":[{
 				"when":"found('caverns_2', 'altar/door')", "to":"wake_pale_flame",
 				"log":"You found the way in.", "xp":25
@@ -151,7 +153,7 @@
 				"log":"You have the claw.", "xp":25, "lore":"claw"
 			}]
 		},
-		// (Whose it's to be: Tibb asks for it, once he's told you why: see data/people/tibb.json5)
+		// (Whose it's to be: Tibbs asks for it, once he's told you why: see data/people/tibb.json5)
 		"claw_taken":{
 			"exits":[
 				{"when":"scratch.claw_given", "to":"claw_given"},
@@ -162,19 +164,43 @@
 		},
 		"claw_choice":{
 			"title":"Decide who’s to have the claw",
-			"text":"Tibb wants the claw from under the cave’s floor: it’s his way out of here, he thinks, or his bargain with the scaled stranger who lost it. It’s also a finer knife than any you’ve held. He’s waiting for your answer.",
+			"text":"Tibbs wants the claw from under the cave’s floor: it’s his way out of here, he thinks, or his bargain with the scaled stranger who lost it. It’s also a finer knife than any you’ve held. He’s waiting for your answer.",
 			"talk":"tibb",
 			"exits":[
-				{"when":"scratch.claw_given", "to":"claw_given", "log":"You gave Tibb the claw."},
+				{"when":"scratch.claw_given", "to":"claw_given", "log":"You gave Tibbs the claw."},
 				{"when":"scratch.claw_kept", "to":"claw_kept", "log":"You kept the claw."},
-				{"when":"lost('tibb')", "to":[], "log":"Tibb is dead. The claw is yours."}
+				{"when":"lost('tibb')", "to":[], "log":"Tibbs is dead. The claw is yours."}
 			]
 		},
 		"claw_given":{
-			"title":"Tibb has the claw"
+			"title":"Tibbs has the claw"
 		},
 		"claw_kept":{
 			"title":"You kept the claw"
+		},
+		// (Tibbs dead with the claw, given him: it goes back where it came from, under the slab by
+		// the bowl, 400 turns on: Maynard, 1-1. "It was lost in time for a while and reappeared
+		// in the hidden cache": so it does again. A thread of its own, from the start, as the
+		// claw may be given him after the thread above is done with. Found again, it's yours)
+		"claw_fate":{
+			"exits":[{
+				"when":"scratch.claw_given && lost('tibb')", "to":"claw_adrift",
+				"set":{"scratch.claw_lost_at":"turn"},
+				"log":"Tibbs is dead. The claw isn’t on him."
+			}]
+		},
+		"claw_adrift":{
+			"exits":[{
+				"when":"turn >= scratch.claw_lost_at + 400", "to":"claw_back",
+				"stow":{"map":"caverns_2", "place":"altar/cache", "items":["claw_dagger"]}
+			}]
+		},
+		"claw_back":{
+			"exits":[{
+				"when":"carried('claw_dagger') > 0", "to":[],
+				"set":{"scratch.claw_given":false, "scratch.claw_kept":true},
+				"log":"The claw was under the slab by the bowl again. It’s yours.", "xp":25
+			}]
 		},
 		"find_notes":{
 			"exits":[{"when":"carried('ashurakai_notes') > 0", "to":"notes_read"}]
@@ -203,7 +229,7 @@
 			"text":[
 				"You carried a shard of white stone when you came here, warm as a living thing.",
 				{"text":"Somebody took it from your belt as you lay in the square, before you woke.", "hidden":"quests.find_shard.done"},
-				{"text":"Tibb took it from your belt as you lay in the square, and you have it back. It pulls: downward, always, under the mountains.", "shown":"quests.find_shard.done"}
+				{"text":"Tibbs took it from your belt as you lay in the square, and you have it back. It pulls: downward, always, under the mountains.", "shown":"quests.find_shard.done"}
 			]
 		},
 		"kryzaroth":{
@@ -214,8 +240,9 @@
 			"title":"The claw",
 			"text":[
 				"A knife cut from a talon, pale as ivory, with a light that moves in it. A scaled hand laid it in the bowl of the Pale Flame, and the fire took it. It lay under a slab of the cave’s floor when you woke the altar.",
-				{"text":"Tibb has it now. He means to find the stranger who lost it, or the way out of here himself.", "shown":"scratch.claw_given"},
-				{"text":"Tibb wanted it. You kept it.", "shown":"scratch.claw_kept"}
+				{"text":"Tibbs has it now. He means to find the stranger who lost it, or the way out of here himself.", "shown":"scratch.claw_given && !lost('tibb')"},
+				{"text":"You gave it to Tibbs, and it wasn’t on him when he died. It came back to that slab once, out of the fire. It may again.", "shown":"scratch.claw_given && lost('tibb')"},
+				{"text":"Tibbs wanted it. You kept it.", "shown":"scratch.claw_kept"}
 			]
 		},
 		"ashurakai":{

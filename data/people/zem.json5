@@ -11,7 +11,7 @@
 	"start":"wakes",
 	"nodes":{
 		"wakes":{
-			"says":"Easy, now. You’ve been asleep the better part of two days. The halfling, Tibb, found you at the edge of the square with nothing on you that made claim to your origin.",
+			"says":"Easy, now. You’ve been asleep the better part of two days. The halfling, Tibbs, found you at the edge of the square with nothing on you that made claim to your origin.",
 			"exits":[{"when":"true", "to":"intro"}]
 		},
 		

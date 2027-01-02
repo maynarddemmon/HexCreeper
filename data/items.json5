@@ -560,7 +560,7 @@
 		},
 		// One of the Claws of the Thirteenth Flame (Maynard, 1-1; the lore's: carved from a talon
 		// Kryzaroth shed), under his altar in the Caverns. An Ashurakai brought it here, and wants
-		// it back; so does Tibb. Not metal: nothing rusts it or eats it.
+		// it back; so does Tibbs. Not metal: nothing rusts it or eats it.
 		"claw_dagger":{
 			"category":"weapon",
 			"subcategory":"short_blade",
@@ -2994,7 +2994,7 @@
 		},
 		
 		// Jewelry (Maynard, 12-16): a ring on a hand's ring slot, a brooch on a robe's
-		// What Tibb took from your character as he found it (Maynard, 12-30: the Moonstone
+		// What Tibbs took from your character as he found it (Maynard, 12-30: the Moonstone
 		// Shard that guided it here; see data/quests/start.json5)
 		"moonstone_shard":{
 			"category":"jewelry",
