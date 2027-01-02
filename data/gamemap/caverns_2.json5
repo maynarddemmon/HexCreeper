@@ -50,7 +50,7 @@
 			"c3_bridge_b":{"cavern":"next", "when":"size >= 2400"},
 			// (An altar, opening onto the undercroft's for the Caverns, in the first cavern past
 			// 1600 cells: Maynard, 12-20, see fixtures)
-			"altar":{"cavern":"next", "when":"size >= 1600", "surfaces":["cave_floor"]},
+			"altar":{"cavern":"next", "when":"size >= 1600", "layout":"pale_flame_cave", "tangle":1.5},
 			// (A basin of holy water, in the first cavern past 800 cells: see fixtures)
 			"basin":{"cavern":"next", "when":"size >= 800", "surfaces":["cave_floor"]},
 			// (The way in from the cave across the town's chasm: Maynard, 12-31, see
@@ -91,10 +91,13 @@
 		]
 	},
 	"enemyAI":{"type":"squad"},
+	// (Maynard, 1-1: chalk marks on the floor, one every 30 hexes or so, that lead to the hidden
+	// way into the cave of the Pale Flame: see js/hc/model/Trails.js)
+	"trails":[{"fixture":"chalk_mark", "to":{"place":"altar/door"}, "count":[7, 8], "every":30}],
 	// Fixtures at places (see js/hc/model/GameMap.js: placeWaiting)
 	"fixtures":[
 		{"fixture":"basin", "at":{"place":"basin"}},
-		{"fixture":"altar", "at":{"place":"altar"}, "god":"charthex", "to":{"map":"undercroft", "place":"altar_caverns_2"}}
+		{"fixture":"flame_altar", "at":{"place":"altar/bowl"}, "god":"kryzaroth", "to":{"map":"undercroft", "place":"altar_caverns_2"}}
 	],
 	"teleporters":[
 		{

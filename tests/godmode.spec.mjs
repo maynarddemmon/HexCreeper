@@ -82,8 +82,11 @@ test('gm.checkReach: the Lower Caverns\' bridges, teleporter and places can all 
     }
     for (const rows of r) {
         expect(rows).toEqual(['bridge c3_bridge_a', 'bridge c3_bridge_b', 'bridge caverns_1:c2_bridge_a',
-            'bridge caverns_1:c2_bridge_b', 'bridge ice_bridge', 'place altar', 'place basin', 'place chasm_way',
-            'place downstairs', 'teleporter way_down']);
+            'bridge caverns_1:c2_bridge_b', 'bridge ice_bridge',
+            // (The cave of the Pale Flame, and what's in it, not till its way in is found: only
+            // the rock that hides that, at the tunnel's end: Maynard, 1-1)
+            'place altar NOT REACHED', 'place altar/bowl NOT REACHED', 'place altar/cache NOT REACHED', 'place altar/door',
+            'place basin', 'place chasm_way', 'place downstairs', 'teleporter way_down']);
     }
 });
 

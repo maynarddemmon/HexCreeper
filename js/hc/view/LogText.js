@@ -115,6 +115,7 @@
                 case 'part': text = i18n('log-part', a); break;
                 case 'altar-open': text = i18n('log-altar-open', e.altar); break;
                 case 'sanctified': text = i18n('log-sanctified', e.altar); break;
+                case 'wants-fire': text = i18n('log-wants-fire', e.altar); break;
                 case 'treat': {
                     // (Whose wound, and what came of it: see SkillUses.playerTreat)
                     const whose = e.self ? i18n('log-treat-own', e.wound) : i18n('log-treat-other', d, e.wound),

@@ -1678,6 +1678,50 @@
 			"fillColor":"#3e3a38",
 			"borderColor":"#5a5450"
 		},
+		// Kryzaroth's, in the Caverns (Maynard, 1-1): a wide bowl, not in the way, so what's to burn can
+		// be laid in it. Blood alone doesn't sanctify it: there has to be a fire in it too (its
+		// portal's "fire": that hot, %, or something lit lying in it), while it's had the blood.
+		"flame_altar":{
+			"extends":"altar",
+			"description":"A wide, shallow bowl of pale stone on a low foot, black with old soot. Cut round its rim, worn nearly away: blood wakes nothing here that fire has not warmed.",
+			"height":0.35,
+			"shape":"circle", "size":0.8,
+			"composition":"marble",
+			"coverage":0,
+			"defense":0,
+			"moveCost":1.5,
+			"portal":{"turns":[25, 50], "sanctify":{"blood":50}, "fire":20},
+			"fillColor":"#cfc8b8",
+			"borderColor":"#8d8576"
+		},
+		// What was hidden under the floor by it (see data/layouts/pale_flame_cave.json5)
+		"cache":{
+			"extends":"chest",
+			"name":"Cache",
+			"description":"A hollow under a flagstone, lined with pale stone, the slab that covered it pushed aside.",
+			"height":0.15,
+			"composition":"marble",
+			"loose":false,
+			"lock":{"chance":0},
+			"contents":[],
+			"takesLoot":false,
+			"fillColor":"#bdb6a6",
+			"borderColor":"#8d8576"
+		},
+		// A chalk mark on the floor (Maynard, 1-1: "a rune that includes a caret that points in the
+		// general direction"): one of a trail's (see js/hc/model/Trails.js), pointing the way it faces
+		"chalk_mark":{
+			"type":"feature",
+			"name":"Chalk mark",
+			"description":"A rune chalked on the rock, and a caret beside it, pointing. Not new, and not made by a goblin.",
+			"height":0,
+			"shape":"chalk", "size":0.8,
+			"orientable":true,
+			"coverage":0,
+			"moveCost":1,
+			"fillColor":"#e9e6dc",
+			"borderColor":"#e9e6dc"
+		},
 		
 		// Running water (see js/hc/model/Flow.js: Running water): flat and out of the way,
 		// they can't be broken. A spring wells up its buffer's fluid, a drain takes in what

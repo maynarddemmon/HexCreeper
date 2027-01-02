@@ -247,6 +247,8 @@
                 for (const at of lit) this.kindle(...at);
             }
             for (const m of live) this.withMap(m, () => this.emitGases());
+            // (An altar that wants a fire, and has one now: see Fixtures.tendAltars)
+            for (const m of live) this.withMap(m, () => this.tendAltars());
         },
         
         /*  What gives off gas in the current map does (a steam vent: see FixtureKinds.js, emits),

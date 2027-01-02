@@ -269,6 +269,18 @@
                         return [turn([[x - BAND_WIDE, -d], [x + BAND_WIDE, -d], [x + BAND_WIDE, d], [x - BAND_WIDE, d]]), h, 'edge'];
                     })];
                 case 'puddle': return [[puddleOf(t, kind), h]];
+                case 'chalk': {
+                    // (A caret pointing the way it faces, and behind it a rune: a lozenge and a
+                    // stroke, each a piece of its own, along u and across v)
+                    const way = dirAngle(t.facing ?? 0), c = Math.cos(way), s = Math.sin(way), r = size * HEX_APOTHEM,
+                        at = pts => pts.map(([u, v]) => [r * (u * c - v * s), r * (u * s + v * c)]);
+                    return [
+                        [[0.8, 0], [0.22, 0.5], [0.1, 0.4], [0.56, 0]],
+                        [[0.8, 0], [0.56, 0], [0.1, -0.4], [0.22, -0.5]],
+                        [[-0.08, 0], [-0.3, 0.2], [-0.52, 0], [-0.3, -0.2]],
+                        [[-0.66, -0.32], [-0.58, -0.32], [-0.58, 0.32], [-0.66, 0.32]]
+                    ].map(pts => [at(pts), h]);
+                }
                 case 'crack': {
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];

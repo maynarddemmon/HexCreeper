@@ -184,6 +184,10 @@
 			"id":"weighing_room",
 			"name":"The weighing room",
 			"description":"A granite chamber with a pressure plate, a stone block to push onto it, and a pillar that goes down out of the way of a vault."
+		},{
+			"id":"pale_flame_cave",
+			"name":"The cave of the Pale Flame",
+			"description":"A small chamber of pale marble behind a hidden way in: Kryzaroth's altar, and a cache under its floor."
 		}
 	],
 	

@@ -4,6 +4,9 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **The Caverns' altar is Kryzaroth's, the Pale Flame's** (Maynard, 1-1), in place of Charthex's: a bowl of pale stone in a small marble cave whose way in looks like rock, at the end of a tunnel. It wants a fire as well as blood: a burning torch dropped in it, or a few wood scraps lit there. Sanctified, it brings a cache under the floor to light, with a claw dagger and a scroll in it.
+- **Chalk marks on the Caverns' floor lead there** (Maynard, 1-1): a rune and a caret, every 30 steps or so along the way from each way into the level, the last at the dead end. `model/Trails.js`; a map file's `trails`.
+- A game saved with the Caverns already made keeps the altar it had.
 - **No Maps button** in the header (Maynard, 1-1), now that a game can start only in the village. It's there with more than one to choose from, or with `?testing=true`, which lists them all.
 - **The town is a village** wherever the game says it (Maynard, 1-1): the help, quests, what people say. In the data and code it's still `town`.
 - **Armor-piercing arrows** (Maynard, 1-1): an arrow's damage, but they go through 5 points of armor for an arrow's 1, for what a bow hardly scratched (a Skarumam). The general store has a few, they turn up now and then on the Caverns' second and third levels, and Fletching makes 5 of a wood scrap and 2 metal scraps. With both kinds, a bow shoots the plain ones until you switch: Shift+B, or Ammo in the piece's menu, for nothing, in attack mode too.

@@ -555,7 +555,7 @@
     const addFixture = (f, kind, cx, cy, z0, dim, mark, out) => {
         const fill = dataColor(kind.fillColor, '--solid'),
             edge = dataColor(kind.borderColor, '--solid-edge'),
-            alpha = ['door', 'portcullis', 'sconce', 'ladder', 'lever'].includes(kind.shape) || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
+            alpha = ['door', 'portcullis', 'sconce', 'ladder', 'lever', 'chalk'].includes(kind.shape) || kind.portal || game.fixtureBlocks(f.x, f.y) ? 1 : kind.harvest && !f.state?.grown ? 0.25 : 0.6,
             points = alpha < 1 ? clearPoints : solidPoints,
             // (How strong its shadow is: a portcullis's bars and frame, each drawn as it is, are
             // solid, however much is seen between them, Maynard, 12-30)

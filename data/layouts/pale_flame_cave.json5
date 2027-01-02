@@ -1,0 +1,35 @@
+// The cave of the Pale Flame (Maynard, 1-1): a small chamber of pale marble out in the rock past
+// one of the Caverns' caverns (see data/gamemap/caverns_2.json5: its place, "altar"), a tunnel
+// running to its mouth, which looks like a dead end: the way in is hidden (a hard search; a
+// trail of chalk marks leads to it: see js/hc/model/Trails.js). In it, Kryzaroth's altar, a bowl
+// that takes blood and a fire; and under the floor a cache that comes to light once the altar's
+// sanctified: a claw dagger, and the notes of the Ashurakai who brought it here. Laid out as a map
+// is (see js/hc/model/map/tile/LayoutKit.js: two characters a cell, odd rows indented), turned
+// and mirrored at random.
+{
+	"rows":[
+		"    # # # # #",
+		"   # . _ _ . #",
+		"  # . _ A _ . #",
+		"   # c _ _ . #",
+		"    r r S r r",
+		"     r E r"
+	],
+	"legend":{
+		"#":{"wall":"marble_wall"},
+		// (Cave rock, where it's seen from the tunnel)
+		"r":{"wall":"cave_rock"},
+		".":{"solid":"marble_wall"},
+		// The tunnel's end
+		"E":{"entrance":true},
+		// The way in: rock, till it's found
+		"S":{"solid":"marble_wall", "place":"door", "secret":{"appearsAs":"cave_rock", "difficulty":30}},
+		// The dais, a step up, and the altar in the middle of it (its map's file puts it there)
+		"_":{"solid":"marble_wall", "height":0.3},
+		"A":{"solid":"marble_wall", "height":0.3, "place":"bowl"},
+		// The cache: nothing finds it but the altar's being sanctified
+		"c":{"solid":"marble_wall", "fixture":"cache", "locked":false, "place":"cache",
+			"contents":[{"kind":"claw_dagger"}, {"kind":"ashurakai_notes"}],
+			"secret":{"when":"sanctified('caverns_2', 'altar/bowl')", "difficulty":500}}
+	}
+}

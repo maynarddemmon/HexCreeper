@@ -558,6 +558,28 @@
 				}
 			}
 		},
+		// One of the Claws of the Thirteenth Flame (Maynard, 1-1; the lore's: carved from a talon
+		// Kryzaroth shed), under his altar in the Caverns. An Ashurakai brought it here, and wants
+		// it back; so does Tibb. Not metal: nothing rusts it or eats it.
+		"claw_dagger":{
+			"category":"weapon",
+			"subcategory":"short_blade",
+			"name":"claw dagger",
+			"inventoryIcon":"dagger",
+			"description":"A dagger carved from a single great talon, curved as it grew, polished like ivory, its grip bound in scaled hide. Pale fire moves under its surface, in time with your breathing, and it's warm, as if it remembered being held.",
+			"value":400,
+			"material":"bone",
+			"volume":80,
+			"weight":300,
+			"missile":{"shape":"cross", "size":0.15, "width":0.05, "spin":true},
+			"equipsInto":["hold"],
+			"equip":{
+				"damage":{"piercing":[2, 6], "radiant":[1, 3]}, "penetration":{"PHYSICAL":3}, "cost":0.25,
+				"attacks":{
+					"thrown":{"increment":2, "close":-2}
+				}
+			}
+		},
 		"hand_scythe":{
 			"category":"weapon",
 			"subcategory":"short_blade",
@@ -2983,6 +3005,19 @@
 			"volume":5,
 			"equipsInto":["floating"],
 			"equip":{"stats":{"wil":1, "wis":1, "cha":1}}
+		},
+		// What the Ashurakai left with it (Maynard, 1-1): carrying it, your character reads it (see
+		// data/quests/start.json5)
+		"ashurakai_notes":{
+			"category":"material",
+			"name":"scroll of close writing",
+			"plural":"scrolls of close writing",
+			"inventoryIcon":"scroll-text",
+			"description":"A roll of thin hide, written small and close in a sloping hand, with drawings in the margins: a ring of twelve figures, and in the middle of them an empty bed.",
+			"value":5,
+			"material":"leather",
+			"volume":60,
+			"weight":80
 		},
 		"silver_ring":{
 			"category":"jewelry",

@@ -160,5 +160,5 @@ test('the Caverns have a font at a place of their own, the Lower Caverns a basin
     })));
     // (And an altar: Maynard, 12-20, see prayer.spec.mjs)
     expect(r).toEqual(['font', [{fixture:'basin', place:'basin'},
-        {fixture:'altar', place:'altar', own:{god:'charthex', to:{map:'undercroft', place:'altar_caverns_2'}}}]]);
+        {fixture:'flame_altar', place:'altar/bowl', own:{god:'kryzaroth', to:{map:'undercroft', place:'altar_caverns_2'}}}]]);
 });

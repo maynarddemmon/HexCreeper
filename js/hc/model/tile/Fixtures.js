@@ -803,13 +803,14 @@
         fixturesToTick: function(m = this.gameMap) {
             const v = this.world.fixturesVersion;
             if (m._toTick?.v !== v) {
-                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], frail = [], bound = [], hiding = [], loose = [], glowing = [];
+                const ticking = [], emitters = [], burnable = [], spawners = [], discharges = [], boards = [], keepers = [], works = [], altars = [], frail = [], bound = [], hiding = [], loose = [], glowing = [];
                 for (const f of m.own(m.fixtures)) {
                     const kind = this.fixtureType(f);
                     if (kind.holds?.refill > 0 || kind.duration?.mode === 'countdown') ticking.push(f);
                     if (kind.emits) emitters.push(f);
                     if (kind.material?.burns) burnable.push(f);
                     if (kind.spawner) spawners.push(f);
+                    if (kind.portal?.fire > 0) altars.push(f);
                     if (kind.discharge) discharges.push(f);
                     if (kind.forHire) boards.push(f);
                     if (kind.keeper) keepers.push(f);
@@ -820,7 +821,7 @@
                     if (kind.reveal.mode === 'hidden') hiding.push(f); // (see Secrets.js)
                     if (kind.immunities && f.hp != null) frail.push(f); // (see Gases.gasFixtures)
                 }
-                m._toTick = {v, ticking, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound, hiding, loose, glowing};
+                m._toTick = {v, ticking, altars, emitters, burnable, spawners, discharges, boards, keepers, works, frail, bound, hiding, loose, glowing};
             }
             return m._toTick;
         },
@@ -922,15 +923,43 @@
                 const {portal, cleansed} = this.fixtureType(f),
                     enough = needs => Object.entries(needs).every(([fluid, need]) => (f.offered[fluid] ?? 0) >= need);
                 if (cleansed && enough(cleansed.by)) this.cleanse(f, by);
-                if (portal && !f.state?.sanctified && enough(portal.sanctify)) {
-                    this.rememberFixture(f.x, f.y);
-                    f.state = {...f.state, sanctified:true};
-                    this.world.changed(); // (it glows its god's color now)
-                    this.fx(x, y, i18n('fx-sanctified', this.fixtureName(f)), '--place-ink', {delay:400});
-                    this.logCombat({kind:'sanctified', a:null, altar:this.fixtureName(f)});
+                // (One that wants a fire as well, and has none, says so: Maynard, 1-1)
+                if (portal && !this.sanctifyAltar(f) && this.altarWants(f) === 'fire') {
+                    this.fx(x, y, i18n('fx-wants-fire'), '--miss', {delay:400});
+                    this.logCombat({kind:'wants-fire', a:null, altar:this.fixtureName(f)});
                 }
             }
             return rest;
+        },
+        
+        /*  What altar f still wants before it's sanctified (see FixtureKinds.js, portal):
+            'offering' (more of what's poured on it), 'fire' (it's had that, and there's none on
+            its cell hot enough, nor anything lit lying there), or null: nothing, or it is. */
+        altarWants: function(f) {
+            const {portal} = this.fixtureType(f);
+            if (!portal || f.state?.sanctified) return null;
+            if (!Object.entries(portal.sanctify).every(([fluid, need]) => (f.offered?.[fluid] ?? 0) >= need)) return 'offering';
+            return portal.fire > 0 && this.fireOn(f.x, f.y) < portal.fire &&
+                !this.gameMap.ground.get(this.key(f.x, f.y))?.inventory.items.some(it => this.isLit(it)) ? 'fire' : null;
+        },
+        
+        /*  Altar f is sanctified, if it has all it wants (see altarWants) and isn't: told, and
+            logged. Returns whether it is now. */
+        sanctifyAltar: function(f) {
+            if (f.state?.sanctified) return true;
+            if (!this.fixtureType(f).portal || this.altarWants(f)) return false;
+            this.rememberFixture(f.x, f.y);
+            f.state = {...f.state, sanctified:true};
+            this.world.changed(); // (it glows its god's color now)
+            this.fx(f.x, f.y, i18n('fx-sanctified', this.fixtureName(f)), '--place-ink', {delay:400});
+            this.logCombat({kind:'sanctified', a:null, altar:this.fixtureName(f)});
+            return true;
+        },
+        
+        /*  At the end of a turn: the current map's altars that want a fire (see altarWants), and
+            have one now, are sanctified. */
+        tendAltars: function() {
+            for (const f of this.fixturesToTick().altars) this.sanctifyAltar(f);
         },
         
         /*  Fixture f, with enough on it of what cleanses it (see cleansed), is gone, and what it

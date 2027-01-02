@@ -90,8 +90,8 @@
 	"fixtures":[
 		{"fixture":"altar", "at":{"place":"altar_caverns_1"}, "god":"thazul_na_zhur", "sanctified":true,
 			"to":{"map":"caverns_1", "place":"temple/altar"}},
-		{"fixture":"altar", "at":{"place":"altar_caverns_2"}, "god":"charthex", "sanctified":true,
-			"to":{"map":"caverns_2", "place":"altar"}},
+		{"fixture":"altar", "at":{"place":"altar_caverns_2"}, "god":"kryzaroth", "sanctified":true,
+			"to":{"map":"caverns_2", "place":"altar/bowl"}},
 		{"fixture":"altar", "at":{"place":"altar_caverns_3"}, "god":"yadultha", "sanctified":true,
 			"to":{"map":"caverns_3", "place":"altar"}},
 		{"fixture":"altar", "at":{"place":"altar_basalt_caverns_1"}, "god":"thallidus", "sanctified":true,

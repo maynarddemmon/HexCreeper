@@ -18,6 +18,7 @@
   - The hunter, the thief and the forest warden are trained in it.
 - **The enemies don't know** (Maynard: "Treat a tree of enemies just like a party"): a squad that's after you has a roll of its own, kept likewise (`looks`, by its leader's id), for what's hidden in the way. Once it knows of it (`knownToSquad`), its routes go through it, an action dearer, as through a door (`Terrain.distanceField`'s `known`), and one of it coming to it opens it (`enemyBreak`), for everybody.
 - **Where there are any**: the mouth of the cave across the town's chasm (see [Maps](maps.md)): 30 from the ledge, −15 from inside, so wisdom 10 untrained finds it searching from inside about 9 times in 10, and passing by about 2 in 3.
+  - The way into the cave of the Pale Flame, in the Caverns (30), and the cache under its floor, which only its altar's being sanctified finds (see [Prayer](prayer.md)).
 - **Struck, dug into or burnt**, what hides it gives it up, whole: the blow's spent on that. A trap hidden in the floor goes off when it's stepped on, all the same.
 - What's in the way (a chest) can't come up under a piece, nor anything under what's been put there since (a ladder, a chest slid onto it): it's found once that's gone.
 - **`found(map, place)`**, for a quest or a conversation: whether what's hidden at a place has been found (or nothing's hidden there).

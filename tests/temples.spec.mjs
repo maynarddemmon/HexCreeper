@@ -16,7 +16,7 @@ const CAVES = ['ice_caverns', 'fire_caverns', 'crystal_caverns', 'wind_caverns']
 test('each of the Caves\' twenty-four maps has an altar, a god\'s no other has, that opens onto the undercroft\'s of the same god, and that onto it', () => {
     const under = file('undercroft').fixtures.filter(f => f.fixture === 'altar'), gods = [];
     for (const id of maps([...MAIN, ...CAVES])) {
-        const map = file(id), altars = map.fixtures.filter(f => f.fixture === 'altar'), [altar] = altars,
+        const map = file(id), altars = map.fixtures.filter(f => f.fixture.endsWith('altar')), [altar] = altars,
             back = under.find(f => f.at.place === altar.to.place);
         expect([id, altars.length, altar.to.map, back?.god, back?.sanctified, back?.to]).toEqual([id, 1, 'undercroft', altar.god, true, {map:id, place:altar.at.place}]);
         gods.push(altar.god);

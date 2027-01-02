@@ -194,12 +194,13 @@
       to be among its offerings), it's gone, and the surface mix into is where it was, in a
       basin if it's liquid (Maynard, 12-30: a slime puddle, 50 mL of holy water, a slime pool;
       see offerAt, cleanse).
-    - portal: {"turns":[min, max], "sanctify":{fluid:mL}}: it's an altar (Maynard, 12-20:
+    - portal: {"turns":[min, max], "sanctify":{fluid:mL}, "fire"}: it's an altar (Maynard, 12-20:
       see Prayer.js), which praying to its god opens onto another (its to), for a while:
       turns rolled each time. It needs a state "sanctified" and "open" (both true or false).
       It's sanctified once that much of each fluid has been offered on it (see offerAt:
       the altar, 50 mL of blood), or from the start (its map's file: see
-      parsePlacedFixtures). Each one's god and to are its own (f.god, f.to), from its
+      parsePlacedFixtures). With fire (Maynard, 1-1: Kryzaroth's), not till there's a fire on
+      its cell too, that hot (%), or something lit lying there (see Fixtures.tendAltars). Each one's god and to are its own (f.god, f.to), from its
       map's file.
     - spring, drain: {"rate"}: it's a generator (a spring: it puts up to rate mL of its
       buffer's fluid on its cell a turn, as much as its buffer has) or a sink (a drain: it
@@ -268,7 +269,7 @@
         SPAWNER_VARS = ['spawnCount', 'activeCount', 'level'],
         SPAWN_XP_VARS = ['xp', 'spawnCount'],
         // (How a feature can be drawn: see shape, above)
-        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle', 'ladder', 'lever'],
+        FEATURE_SHAPES = ['hex', 'circle', 'square', 'triangle', 'rect', 'door', 'portcullis', 'sconce', 'crack', 'puddle', 'ladder', 'lever', 'chalk'],
         
         // When a tile or its magnitude shows: {mode:"instant" | "hidden" | "proximity", range}.
         parseShow = v => {
@@ -431,8 +432,8 @@
         // (An altar's portal: see above)
         parsePortal = v => v === undefined ? null :
             parseSpan(v?.turns) && v.turns[0] >= 1 && pkg.isObj(v.sanctify) && Object.keys(v.sanctify).length &&
-            Object.values(v.sanctify).every(ml => Number.isFinite(ml) && ml > 0) ?
-                {turns:parseSpan(v.turns), sanctify:{...v.sanctify}} : undefined,
+            Object.values(v.sanctify).every(ml => Number.isFinite(ml) && ml > 0) && (v.fire === undefined || (Number.isFinite(v.fire) && v.fire > 0)) ?
+                {turns:parseSpan(v.turns), sanctify:{...v.sanctify}, fire:v.fire ?? 0} : undefined,
         
         // (A shop's: see above)
         parseShop = v => v === undefined ? null :
@@ -648,7 +649,7 @@
                     ['immunities', own.immunities === null || pkg.Damage.isMap(own.immunities, optPercent),
                         'should be {damage type:% (0 to 100)}'],
                     ['bubbles', typeof own.bubbles === 'boolean', 'should be true or false'],
-                    ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}}'],
+                    ['portal', own.portal !== undefined, 'should be {turns:[min, max] (at least 1), sanctify:{fluid:mL}, fire (%, above 0, if given)}'],
                     ['portal', !own.portal || !state || (typeof state.sanctified === 'boolean' && typeof state.open === 'boolean'),
                         'needs a state "sanctified" and "open" (true or false)'],
                     ['spring', own.spring !== undefined, 'should be {rate (mL a turn, at least 0)}'],

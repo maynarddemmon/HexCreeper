@@ -469,7 +469,8 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
         hc.app.startMap(m, 3, null);
         const g = hc.app.game, T = g.gameMap.tileGenerator, {dirs} = hc.hex,
             b = g.gameMap.bridges.byId.get('ice_bridge'),
-            places = [...T.placesFound.values()],
+            // (Not the cave of the Pale Flame's own, within it: its altar's on a dais)
+            found = [...T.placesFound].filter(([name]) => !name.includes('/')), places = found.map(([, p]) => p),
             made = new Set();
         for (const p of places) {
             for (const {x, y} of hc.hex.disk(p.x, p.y, 16)) made.add(T.blocks.key(x, y));
@@ -490,8 +491,9 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
             }
         }
         done({
-            names:[...T.placesFound.keys()].sort(),
-            levels:places.map(p => T.levelOf(...p.site.split(',').map(Number))),
+            names:found.map(([name]) => name).sort(),
+            // (But the altar's, a layout's, which leaves its cavern as high as it was: Maynard, 1-1)
+            levels:found.filter(([name]) => name !== 'altar').map(([, p]) => T.levelOf(...p.site.split(',').map(Number))),
             // (The cells either side of the bridge's face, this side)
             faces:b.cells.flatMap(c => b.face.map(f => g.standingTop(c.x + dirs[f][0], c.y + dirs[f][1]))),
             varied:new Set(tops).size > 8, climbs
@@ -499,7 +501,7 @@ test('relief: the Lower Caverns\' caverns with places at 0, the bridge\'s row le
     })));
     expect(r.names).toEqual(['altar', 'basin', 'bridge_up_a', 'bridge_up_b', 'c3_bridge_a', 'c3_bridge_b', 'chasm_way',
         'downstairs', 'ice_bridge']);
-    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(r.levels).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
     expect(r.faces.length).toBe(10);
     expect(r.faces.every(top => top === 0)).toBe(true);
     expect(r.varied).toBe(true);

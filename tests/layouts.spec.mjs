@@ -503,7 +503,7 @@ test('the Caverns\' temple and treasure room are layouts of their own, listed in
         })));
     });
     expect(r).toEqual({
-        listed:['temple', 'temple_court', 'temple_steps', 'temple_great', 'treasure_room', 'weighing_room'], layouts:['temple', 'treasure_room'],
+        listed:['temple', 'temple_court', 'temple_steps', 'temple_great', 'treasure_room', 'weighing_room', 'pale_flame_cave'], layouts:['temple', 'treasure_room'],
         places:[['temple', ['temple'], false], ['treasure_room', ['treasure_room'], true]],
         warnings:[]
     });

@@ -15,13 +15,13 @@ const MAPS = ['caverns_1', 'caverns_2', 'caverns_3', 'basalt_caverns_1', 'basalt
 
 test('the gods; each altar has one, and the undercroft\'s and the caverns\' open onto each other', async () => {
     const gods = readData('gods.json5', {real:true}).gods;
-    expect(Object.keys(gods).length).toBe(55);
+    expect(Object.keys(gods).length).toBe(56);
     expect(['thazul_na_zhur', 'charthex', 'yadultha'].map(id => [gods[id].name, gods[id].power, !!gods[id].description]))
         .toEqual([['Thazul-na-Zhur', 'major', true], ['Charthex', 'minor', true], ['Yadultha', 'major', true]]);
-    const altars = MAPS.flatMap(id => (file(id).fixtures ?? []).filter(f => f.fixture === 'altar').map(f => ({...f, map:id})));
+    const altars = MAPS.flatMap(id => (file(id).fixtures ?? []).filter(f => f.fixture.endsWith('altar')).map(f => ({...f, map:id})));
     expect(altars.map(a => [a.map, a.god, a.to.map, a.sanctified ?? false])).toEqual([
         ['caverns_1', 'thazul_na_zhur', 'undercroft', false],
-        ['caverns_2', 'charthex', 'undercroft', false],
+        ['caverns_2', 'kryzaroth', 'undercroft', false],
         ['caverns_3', 'yadultha', 'undercroft', false],
         ['basalt_caverns_1', 'thallidus', 'undercroft', false],
         ['basalt_caverns_2', 'pyron', 'undercroft', false],
@@ -45,7 +45,7 @@ test('the gods; each altar has one, and the undercroft\'s and the caverns\' open
         ['wind_caverns_2', 'yidhra', 'undercroft', false],
         ['wind_caverns_3', 'hastur', 'undercroft', false],
         ['undercroft', 'thazul_na_zhur', 'caverns_1', true],
-        ['undercroft', 'charthex', 'caverns_2', true],
+        ['undercroft', 'kryzaroth', 'caverns_2', true],
         ['undercroft', 'yadultha', 'caverns_3', true],
         ['undercroft', 'thallidus', 'basalt_caverns_1', true],
         ['undercroft', 'pyron', 'basalt_caverns_2', true],
@@ -234,16 +234,17 @@ const inUndercroft = (page, god, map) => page.evaluate(([god, map]) => new Promi
 
 test('through an open altar: to the one it opens onto, once that one\'s sanctified, and back', async ({page}) => {
     await startGame(page, {realData:true});
-    await inUndercroft(page, 'charthex', 'caverns_2');
+    // (The Lower Caverns': the Caverns' wants a fire too, see pale-flame.spec.mjs)
+    await inUndercroft(page, 'yadultha', 'caverns_3');
     const r = await page.evaluate(() => {
         const g = hc.app.game, c = g.getPlayerCore(), {altar, far} = window.at, out = {},
             glows = () => (({color, radius}) => [color, radius])(g.glowOf(altar)),
-            other = [...g.gameMap.own(g.gameMap.fixtures)].find(f => f.god === 'yadultha');
+            other = [...g.gameMap.own(g.gameMap.fixtures)].find(f => f.god === 'thallidus');
         out.start = [altar.state.sanctified, far.subtype, far.god, far.state.sanctified];
         c.ap = 900;
         // (No way through, the far one defiled: it doesn't open, and hardly glows: Maynard,
         // 12-26; nor does one whose far one's map isn't in play yet)
-        g.playerPray(c, 'charthex');
+        g.playerPray(c, 'yadultha');
         out.shut = [!!altar.state.open, g.hasWay(altar), g.maps.has(other.to.map), g.hasWay(other)];
         out.dim = [glows(), g.glowOf(other).radius];
         out.says = hc.statusText.statusAt(altar.x, altar.y);
@@ -256,13 +257,13 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
         g.offerAt(far.x, far.y, {blood:60});
         out.bright = [glows(), g.hasWay(altar)];
         c.ap = 900;
-        g.playerPray(c, 'charthex');
+        g.playerPray(c, 'yadultha');
         out.open = altar.state.open;
         c.ap = 900;
         out.went = [g.playerAct(c, altar.x, altar.y), c.mapId, g.gameMap.id, hc.hexDist(c, far)];
         // (Back: the caverns' altar prayed at, open, the undercroft's sanctified as ever)
         c.ap = 900;
-        g.playerPray(c, 'charthex');
+        g.playerPray(c, 'yadultha');
         c.ap = 900;
         out.back = [far.state.open, g.playerAct(c, far.x, far.y), c.mapId, hc.hexDist(c, altar)];
         // (Saved and loaded: open still, and shuts when due)
@@ -276,7 +277,7 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
         out.loadedShut = a.state.open;
         return out;
     });
-    expect(r.start).toEqual([true, 'altar', 'charthex', false]);
+    expect(r.start).toEqual([true, 'altar', 'yadultha', false]);
     expect(r.shut).toEqual([false, false, false, false]);
     expect(r.says).toContain('no way through yet');
     expect(r.closed).toEqual([false, 'undercroft']);
@@ -286,7 +287,7 @@ test('through an open altar: to the one it opens onto, once that one\'s sanctifi
     expect(r.dim[0][1]).toBe(r.dim[1]);
     expect(r.dim[0][1]).toBeLessThanOrEqual(r.bright[0][1] / 2);
     expect(r.bright[1]).toBe(true);
-    expect(r.went).toEqual([true, 'caverns_2', 'caverns_2', 1]);
+    expect(r.went).toEqual([true, 'caverns_3', 'caverns_3', 1]);
     expect(r.back).toEqual([true, true, 'undercroft', 1]);
     expect(r.loaded).toEqual([true, true]);
     expect(r.loadedShut).toBe(false);

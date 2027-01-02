@@ -427,6 +427,8 @@
                     veins:pkg.parseVeins(data.veins, where),
                     // (What lies about its floor from the start: see Litter.js)
                     litter:pkg.litter.parse(data.litter, where),
+                    // (Marks on its floor that lead somewhere: see Trails.js)
+                    trails:pkg.parseTrails(data.trails, where),
                     // (What lights it, standing about it: see CaveLights.js)
                     lights:pkg.parseLightsOf(data.lights, where),
                     // (Its gusts of wind: see Gusts.js)

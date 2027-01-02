@@ -25,6 +25,11 @@
 		"charthex":{"name":"Charthex", "color":"#9fd8ff", "power":"minor", "order":"order", "ethos":"neutral", "locus":"Amun-Ra", "origin":"Raeth",
 			"domains":["Peace", "Craft", "Construction"],
 			"description":"A quiet architect of stone and ice, who once steadied fault-lines and grew crystal strata deep in a world's mantle, until rot drove it out. It mends what others break, with patient craft and deliberate care."},
+		// (Maynard, 1-1: the Caverns' altar's. Of the lore's dragons, not its table of gods: the
+		// Abraxian who answered Ur'Daresh, that is Thazul-na-Zhur, and went beyond the Materium)
+		"kryzaroth":{"name":"Kryzaroth", "color":"#f4ecd2", "power":"minor", "order":"order", "ethos":"good", "locus":"Amun-Ra", "origin":"Raeth, an Abraxian Dragon",
+			"domains":["Dreams", "Flame", "Renewal"],
+			"description":"The Pale Flame: dream-binder and flame-weaver, the thirteenth of the dragons who slept, and the one who never woke. He heard a voice call across the planes, offered himself, and became the Door."},
 		"yadultha":{"name":"Yadultha", "color":"#f0a63a", "power":"major", "order":"order", "ethos":"good", "locus":"Vulkas", "origin":"Raeth",
 			"domains":["Observation", "Perception", "Wisdom", "Metalworking", "Patience"],
 			"description":"The Eye that never blinks: it observes, perceives and remembers all, and rarely acts. Smiths, sages and sentinels revere it as the ideal of readiness; some say the Titans learned metalworking from its visions."},
