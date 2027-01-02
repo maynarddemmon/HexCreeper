@@ -269,6 +269,41 @@ test('Relentless: with Bloodlust, a kill gives back a whole point', async ({page
     })).toBe(150);
 });
 
+test('Bloodlust, Relentless and Cleave work once a turn each: points back for the first kill only, one free strike; and again the next turn', async ({page}) => {
+    expect(await page.evaluate(() => {
+        give('bloodlust', 'cleave', 'relentless');
+        for (const e of g.piecesOf('enemy')) g.removePiece(e);
+        g.addPiece('core', 'enemy', c.x + 9, c.y); // (one far off, so there's always an enemy)
+        const ring = () => hc.hex.dirs.map(([dx, dy]) => {
+                const e = g.pieceAt(c.x + dx, c.y + dy) ?? g.addPiece('core', 'enemy', c.x + dx, c.y + dy);
+                g.fixMaxHp(e, 1);
+                return e;
+            }),
+            blow = es => {
+                const e = es.find(q => g.pieces.has(q.id));
+                g.playerAttack(c, e.x, e.y);
+                return [es.filter(q => g.pieces.has(q.id)).length, c.ap];
+            },
+            out = [];
+        for (let i = 0; i < 2; i++) {
+            const es = ring();
+            c.ap = 300;
+            out.push(blow(es), blow(es));
+            g.turn++;
+        }
+        // A kill with nobody else next to it doesn't use up the turn's free strike
+        const [a, b, d] = ring();
+        for (const e of g.piecesOf('enemy')) if (e !== a && g.cellDist(e, c) === 1) g.removePiece(e);
+        c.ap = 300;
+        g.playerAttack(c, a.x, a.y);
+        const two = [b, d].map(({x, y}) => g.addPiece('core', 'enemy', x, y));
+        for (const e of two) g.fixMaxHp(e, 1);
+        g.playerAttack(c, two[0].x, two[0].y);
+        out.push(two.some(e => g.pieces.has(e.id)));
+        return out;
+    })).toEqual([[4, 300], [3, 200], [4, 300], [3, 200], false]);
+});
+
 test('Hold the Line: it can\'t be flanked with one of its side next to it, nor struck as if it were', async ({page}) => {
     expect(await both(page, 'hold_the_line', () => {
         for (const p of [...g.pieces.values()]) if (p !== c) g.removePiece(p);

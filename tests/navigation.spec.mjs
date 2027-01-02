@@ -172,6 +172,8 @@ test('Go to a cell it can\'t enter goes as near as it can (Maynard, 12-30): a wa
         hc.app.game.addPiece('core', 'enemy', 0, 0);
         hc.app.goTo({x:0, y:0});
     });
+    // (Where it is first: the words of the last trip can be there yet as this one sets out)
+    await expect.poll(() => coreAt(page), {timeout:10000}).toEqual([-1, 0]);
     await expect(status(page, T('nav-near'))).toBeVisible({timeout:10000});
     expect(await coreAt(page)).toEqual([-1, 0]);
 });

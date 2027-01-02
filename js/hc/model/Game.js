@@ -569,13 +569,17 @@
         
         /*  Piece a has just killed one in melee: with a trait for it (see Traits.js, cleaves),
             it strikes another next to it that's noticed it, the one with the least HP, for
-            nothing (once: not again for killing that). Returns how many that destroyed. */
+            nothing: once a turn (Maynard, 1-1: "a higher level reaver cuts through packs of
+            low level enemies in a single turn which is not the intent"), the turn it last did
+            kept on it (a.cleavedOn). With none next to it to strike, it still can, that turn.
+            Returns how many that destroyed. */
         cleave: function(a) {
-            if (this.over || !this.pieces.has(a.id) || !this.traitHas(a, 'cleaves')) return 0;
+            if (this.over || !this.pieces.has(a.id) || a.cleavedOn === this.turn || !this.traitHas(a, 'cleaves')) return 0;
             const next = this.neighbors(a.x, a.y).map(([x, y]) => this.pieceAt(x, y))
                     .filter(q => q && this.isFoe(a, q) && !this.isUnaware(q)).map(q => ({q, attack:this.attackOption(a, q)}))
                     .filter(({attack}) => attack?.kind === 'melee').sort((s, t) => this.hpOf(s.q) - this.hpOf(t.q))[0];
             if (!next) return 0;
+            a.cleavedOn = this.turn;
             this.fx(a.x, a.y, i18n('fx-cleave'), '--gain', {follow:a.id});
             return this.strike(a, next.q, next.attack).length;
         },
@@ -655,8 +659,11 @@
             if (lost.some(g => g.id === this.playerCoreId)) this.over = true;
             this.recomputeRanks();
             // (Killing one of the other side gives it points back, with a trait for it: once it has
-            // paid for the blow, see Combat.spend; Traits.js, killAp)
-            if (attacker && attacker.owner !== target.owner) this.givesBack(attacker, 'killAp');
+            // paid for the blow, see Combat.spend; Traits.js, killAp; and only for the first it
+            // kills in a turn, kept on it, killApOn: Maynard, 1-1, as cleave's)
+            if (attacker && attacker.owner !== target.owner && attacker.killApOn !== this.turn && this.givesBack(attacker, 'killAp')) {
+                attacker.killApOn = this.turn;
+            }
             const enemies = lost.filter(g => g.owner !== 'player');
             if (skill && attacker?.owner === 'player' && enemies.length) {
                 const xp = enemies.reduce((n, g) => n + this.killXp(g), 0);
@@ -666,12 +673,14 @@
         },
         
         /*  What piece p has just done gives it points back, by its traits' field (killAp,
-            breakAp: see Traits.js), once it's paid for (see Combat.spend: p.killAp). */
+            breakAp: see Traits.js), once it's paid for (see Combat.spend: p.killAp).
+            Returns whether it does. */
         givesBack: function(p, field) {
             const back = this.pieces.has(p.id) ? this.traitSum(p, field) : 0;
-            if (!back) return;
+            if (!back) return false;
             p.killAp = (p.killAp ?? 0) + Math.round(back * AP_UNIT);
             this.fx(p.x, p.y, i18n('fx-kill-ap', back), '--gain', {follow:p.id});
+            return true;
         },
         
         /*  What happens to the pieces linked to piece p when it dies (one of

@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Bloodlust, Cleave and Relentless work once a turn each** (Maynard, 1-1: "a higher level reaver cuts through packs of low level enemies in a single turn which is not the intent"): points back come from the first enemy a piece kills in a turn (half a point, a whole one with Relentless), however many more it kills; Cleave's free strike is once a turn, not once a blow, and isn't used up by a kill with nobody else next to it. The same for anyone Bloodlust is lent to, each on its own count, and for enemy reavers. `Game.hurt`, `Game.cleave`; the turn is kept on the piece (`killApOn`, `cleavedOn`), and saved with it.
+
 - **Tibb is Tibbs** (Maynard, 1-1: "I keep using that instinctively. I think it's actually short for 'Tiberius' but everyone calls him Tibbs"): his name, and wherever he's spoken of, in the game, its docs and tests; asked about himself, he says what it's short for (Claude's line). His id and file are still `tibb`. In a saved game he's renamed as it loads (`Talks.settlePersonae`: a person's name is the data's).
 - **The claw comes back if Tibbs dies with it** (Maynard, 1-1: "the dagger returns to the cache near the altar after 400 turns"): given the claw, and dead as your follower, he hasn't it on him; 400 turns on it's under the slab by the bowl again, and taken from there, it's yours (25 XP). The lore entry hints at it. Quest nodes `claw_fate` (a start node), `claw_adrift`, `claw_back`; `scratch.claw_lost_at`; a quest effect, `stow`: things put into the fixture at a place (`Quests._stow`).
 

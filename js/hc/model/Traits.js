@@ -53,7 +53,8 @@
                          with its first blow from hiding; and
             lurks        an enemy that hides (Maynard, 12-28): what's added to its Stealth's
                          value for that (see Stealth.js, lurking); nothing to yours
-            killAp       action points back for killing an enemy (see Game.hurt)
+            killAp       action points back for killing an enemy, the first it kills in a
+                         turn (see Game.hurt)
             treatHeal    more HP healed treating a wound (see SkillUses.firstAidBonus)
             penetration  more penetration in melee and throwing (see
                          Attacks.attackPenetration)
@@ -111,8 +112,8 @@
                          Combat.strike)
             shoves       its hits unarmed shove what they hit back a hex, unless it stands
                          firm (see Knockback.js)
-            cleaves      killing one in melee, it strikes another next to it for nothing
-                         (see Game.cleave)
+            cleaves      killing one in melee, it strikes another next to it for nothing,
+                         once a turn (see Game.cleave)
             pins         its critical shots pin what they hit where it is for a turn (see
                          Effects.js, pinned)
             holdsLine    it can't be flanked with one of its side next to it (see

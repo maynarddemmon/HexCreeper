@@ -194,7 +194,7 @@
 		},
 		"bloodlust":{
 			"name":"Bloodlust",
-			"description":"Killing an enemy gives it back half an action point.",
+			"description":"The first enemy it kills in a turn gives it back half an action point.",
 			"cost":2,
 			"killAp":0.5
 		},
@@ -280,14 +280,14 @@
 		// ...and the first of what's bought after them (the thief's: above)
 		"cleave":{
 			"name":"Cleave",
-			"description":"Killing an enemy in melee, it strikes another next to it for nothing.",
+			"description":"Killing an enemy in melee, it strikes another next to it for nothing, once a turn.",
 			"cost":1,
 			"requires":["bloodlust"],
 			"cleaves":true
 		},
 		"relentless":{
 			"name":"Relentless",
-			"description":"Killing an enemy gives it back half an action point more: a whole one, with Bloodlust.",
+			"description":"The first enemy it kills in a turn gives it back half an action point more: a whole one, with Bloodlust.",
 			"cost":1,
 			"requires":["cleave"],
 			"killAp":0.5
