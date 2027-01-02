@@ -4,6 +4,19 @@
 // (see zem.json5), and took something off it that he's told nobody about: a later quest's to
 // bring out (Maynard, 12-30): the Moonstone Shard, which he gives up once you've remembered it
 // (the quest node find_shard: see data/quests/start.json5).
+//
+// While he had it he saw a cave in the Caverns, and a knife like a claw under its floor (Maynard,
+// 1-1: the second altar, Kryzaroth's; see data/layouts/pale_flame_cave.json5). He tells of it
+// as he gives the shard back, or asked after (vision, lizard, way_out), and comes along to show you the
+// way in, for nothing, whatever your level and however many follow you (the exits' do, "along":
+// see js/hc/model/Recruits.js); with him along, the way in is found as soon as it's in sight.
+// Once one of yours carries the claw he asks for it (claw), wherever his pointer was, of those
+// nodes it rests at after the shard's back (each has the exit that's taken by itself). Give it
+// (claw_given): he thinks 6 the better of you, comes for the asking from then on ("join"), and
+// if he came to show you the way, stays on if you've room for him, or goes home ("leave").
+// Keep it (claw_kept): 6 the worse, he goes home at once if he was yours, and has nothing more
+// to say, unless it's given him after all (Claude's pick). scratch.claw_given and claw_kept say
+// who has it, for what's to come in Tir'Sulkar. All the words are Claude's draft.
 {
 	"like":"hireling",
 	"name":"Tibb",
@@ -13,14 +26,22 @@
 	"level":1,
 	"hire":{"level":0},
 	"at":{"map":"town", "fixture":["bar_counter", "hiring_board"], "within":4},
+	// (Whether he's with you to show you the cave, not hired)
+	"scratch":{"guide":false},
 	// (Once it's remembered, he's asked about finding you as ever, and comes to it as he says you'd
 	// nothing on you; or if he's said so already, it's put to him: Maynard, 12-30)
 	"nodes":{
 		"meet":{
 			"says":"I wasn’t doing anything.",
 			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
 				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
+				{"say":"Did you see anything, while you had my stone?", "shown":"pc.core && been('returned') && !been('vision')", "to":"vision"},
+				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
+					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
+				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Tell me about yourself.", "to":"about"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
@@ -28,8 +49,14 @@
 		"about":{
 			"says":"I find things. Sometimes before they’re lost. There’s a lot lying about under those mountains, I hear.",
 			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
 				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
+				{"say":"Did you see anything, while you had my stone?", "shown":"pc.core && been('returned') && !been('vision')", "to":"vision"},
+				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
+					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
+				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+					"do":"join", "pass":"joined", "fail":"gone_home"},
 				{"say":"Would you come with me?", "to":"terms"}
 			]
 		},
@@ -72,6 +99,8 @@
 		},
 		"joined":{
 			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"Did you see anything, while you had my stone?", "shown":"pc.core && been('returned') && !been('vision')", "to":"vision"},
 				{"say":"Zem says it was you who found me.", "shown":"pc.core && !been('found') && !been('caught')", "to":"found"},
 				{"say":"It’s come back to me, what I had on me.", "shown":"pc.core && quests.find_shard.active && been('nothing') && !been('caught')", "to":"caught"},
 				{"say":"It’s time we parted ways.", "to":"parting"}
@@ -105,10 +134,107 @@
 			]
 		},
 		"returned":{
-			"says":"Here. Take it. I’ll be glad to be rid of it, truth be told. It’s warm, did you know? And it pulls. I’d put it down pointing at the door, and by morning it had turned itself round. Down. Always down, under the mountain.",
+			"says":"Here. Take it. I’ll be glad to be rid of it, truth be told. It’s warm, did you know? And it pulls. I’d put it down pointing at the door, and by morning it had turned itself round. Down. Always down, under the mountain. And there’s another thing, while I’m owning up. I saw something, the nights I slept with it under my pillow.",
 			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"What did you see?", "shown":"!been('vision')", "to":"vision"},
 				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"},
 				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
+			]
+		},
+		// ---- The cave he saw, and the claw (see above) ----
+		"vision":{
+			"says":"A cave. Not the ones by the village: lower, past the first deep ones. White stone where there shouldn’t be any, and a bowl of it up on a step, big enough to bathe in. I was standing there, near enough. I could have counted the cracks in the floor. And under the floor, in a hole somebody cut for it, a knife. Pale, and curved like a claw. I’d never set eyes on it, and I knew it at once.",
+			"exits":[
+				{"say":"You knew it?", "to":"lizard"}
+			]
+		},
+		"lizard":{
+			"says":"Years back a stranger came through the village. Tall, hooded, polite as a priest, and scaled. A lizard on two legs, I swear it, with a voice like a kettle coming to the boil. He went from door to door asking after a knife like a claw. He’d lost it, he said, and couldn’t go home without it. Nobody had seen it. So he went on down under the mountain, to look in Tir’Sulkar, he said, and that’s the last anybody saw of him.",
+			"exits":[
+				{"say":"What’s that to you?", "set":{"scratch.claw_told":true}, "to":"way_out"}
+			]
+		},
+		"way_out":{
+			"says":"Home, he said. Do you see? He wasn’t from here. He knew a way out, and that knife is the price of it. Nobody here remembers him but me, and nobody but me ever wonders what’s past the mountains. With that knife I could find the way out myself. Or find him, and have him take me along. There’s a wall down there that isn’t a wall, and chalk on the floor that leads to it. His, I’d bet. I’d know that wall if I saw it. Take me down with you. I’ll come for nothing, this once. All I want is what’s under that floor.",
+			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"Come on, then.", "shown":"!npc.yours", "do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
+				{"say":"Then you’ll know the wall when we come to it.", "shown":"npc.yours", "to":"guiding"},
+				{"say":"Not now.", "to":"meet", "close":true}
+			]
+		},
+		"guiding":{
+			"says":"Down past the first caverns, then follow the chalk. When we’re near it, I’ll know.",
+			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"},
+				{"say":"Would you come with me?", "shown":"!npc.yours", "to":"terms"}
+			]
+		},
+		"claw":{
+			"says":[
+				"That’s it. That’s the very one. Look: there’s a light that moves in it, like in your stone.",
+				{"text":"I found you the wall. You lit the bowl, I’ll grant you that.", "shown":"npc.yours"},
+				{"text":"I told you where it lay, didn’t I?", "hidden":"npc.yours"},
+				"It’s what I came for. Let me have it."
+			],
+			"exits":[
+				{"say":"It’s yours, Tibb.", "take":{"claw_dagger":1}, "attitude":6, "set":{"scratch.claw_given":true}, "to":"claw_given"},
+				{"say":"No. I’m keeping it.", "attitude":-6, "set":{"scratch.claw_kept":true}, "do":"leave", "pass":"claw_kept", "fail":"claw_kept"},
+				{"say":"Let me think about it.", "close":true}
+			]
+		},
+		"claw_given":{
+			"says":[
+				"Oh. It’s cold. I thought it would be warm, like yours. There. That’s the first thing anybody ever handed me. We make a fair pair, you and I: I find the doors, and you open them.",
+				{"text":"I’d stay on, if you’ll have me.", "shown":"npc.guide && npc.yours && party.followers <= party.most"},
+				{"text":"I’d stay on, but you’re not one to lead others yet, are you? Or you’ve more than you can lead already. Find me in the tavern when that’s changed. I’ll come for the asking.", "shown":"npc.guide && npc.yours && party.followers > party.most"},
+				{"text":"When you want me along, say so. I’ll come for the asking.", "hidden":"npc.yours"}
+			],
+			"exits":[
+				{"say":"Stay, then.", "shown":"npc.guide && npc.yours && party.followers <= party.most", "set":{"npc.guide":false}, "to":"joined", "close":true},
+				{"say":"Go well, Tibb.", "shown":"npc.guide && npc.yours", "set":{"npc.guide":false}, "do":"leave", "pass":"gone_home", "fail":"gone_home"},
+				{"say":"Lead on, then.", "shown":"!npc.guide && npc.yours", "to":"joined", "close":true},
+				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+					"do":"join", "pass":"joined", "fail":"gone_home"}
+			]
+		},
+		"claw_kept":{
+			"says":[
+				"Then keep it.",
+				{"text":"I showed you the wall, and that’s what it bought me. I’ll find my own way back.", "hidden":"npc.home"},
+				{"text":"I told you where it lay, and that’s what it bought me. We’ve nothing more to say, you and I.", "shown":"npc.home"}
+			],
+			"exits":[
+				{"say":"I was wrong. Take it, Tibb.", "take":{"claw_dagger":1}, "attitude":12, "set":{"scratch.claw_kept":false, "scratch.claw_given":true}, "to":"claw_given"}
+			]
+		},
+		"gone_home":{
+			"says":"I’ll be in the tavern.",
+			"exits":[
+				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+					"do":"join", "pass":"joined", "fail":"gone_home"},
+				{"say":"Tell me about yourself.", "shown":"!npc.yours", "to":"about"},
+				{"say":"It’s time we parted ways.", "shown":"npc.yours", "to":"parting"}
+			]
+		},
+		// (The template's, with his own: see hireling.json5)
+		"parted":{
+			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"That cave you saw. Take me to it.", "shown":"scratch.claw_told && !npc.yours && !scratch.claw_given && !scratch.claw_kept && !sanctified('caverns_2', 'altar/bowl')",
+					"do":"along", "pass":{"to":"guiding", "set":{"npc.guide":true}}, "fail":"meet"},
+				{"say":"Come with me, Tibb.", "shown":"scratch.claw_given && !npc.yours", "available":"party.room > 0", "why":"You can’t lead another yet",
+					"do":"join", "pass":"joined", "fail":"gone_home"},
+				{"say":"Would you come with me again?", "to":"terms"}
+			]
+		},
+		"refused":{
+			"exits":[
+				{"when":"pc.core && scratch.claw_told && !scratch.claw_given && !scratch.claw_kept && carried('claw_dagger') > 0", "to":"claw"},
+				{"say":"What would it take, then?", "to":"terms"},
+				{"say":"Another time.", "to":"meet", "close":true}
 			]
 		}
 	}

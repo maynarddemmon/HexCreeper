@@ -113,6 +113,8 @@
                 case 'mend': text = i18n('log-mend', a, e.who, e.what, e.price); break; // (the smith: see Keepers.js)
                 case 'persuade': text = i18n(e.success ? 'log-persuade' : 'log-persuade-fail', a, e.who, e.roll, e.chance); break;
                 case 'part': text = i18n('log-part', a); break;
+                case 'heads-home': text = i18n('log-heads-home', e.who); break; // (see Recruits.sendHome)
+                case 'vanishes': text = i18n('log-vanishes', e.who); break;
                 case 'altar-open': text = i18n('log-altar-open', e.altar); break;
                 case 'sanctified': text = i18n('log-sanctified', e.altar); break;
                 case 'wants-fire': text = i18n('log-wants-fire', e.altar); break;

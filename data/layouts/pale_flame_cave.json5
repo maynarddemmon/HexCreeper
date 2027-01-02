@@ -22,8 +22,9 @@
 		".":{"solid":"marble_wall"},
 		// The tunnel's end
 		"E":{"entrance":true},
-		// The way in: rock, till it's found
-		"S":{"solid":"marble_wall", "place":"door", "secret":{"appearsAs":"cave_rock", "difficulty":30}},
+		// The way in: rock, till it's found: by a hard search, or as soon as it's in sight with
+		// Tibb along, who knows it (see data/people/tibb.json5)
+		"S":{"solid":"marble_wall", "place":"door", "secret":{"appearsAs":"cave_rock", "difficulty":30, "when":"along('tibb')"}},
 		// The dais, a step up, and the altar in the middle of it (its map's file puts it there)
 		"_":{"solid":"marble_wall", "height":0.3},
 		"A":{"solid":"marble_wall", "height":0.3, "place":"bowl"},

@@ -930,6 +930,7 @@
                 this.autoCollect();
                 this.settleKeepers(); // (the smith: see Keepers.js)
                 this.wander(); // (people who do: see Wander.js)
+                this.slipAway(); // (those going home: see Recruits.js)
             });
             this.settlePersonae(); // (see Talks.js)
             this.settleQuests(); // (the game's, not a map's: see Quests.js)

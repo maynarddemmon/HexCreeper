@@ -147,3 +147,163 @@ test('the claw dagger is a better dagger, and not metal; Kryzaroth is a god to p
     expect([gods.kryzaroth.name, !!gods.kryzaroth.description]).toEqual(['Kryzaroth', true]);
     expect(under.find(f => f.at.place === 'altar_caverns_2')).toMatchObject({god:'kryzaroth', sanctified:true, to:{map:'caverns_2', place:'altar/bowl'}});
 });
+
+// ---- Tibb's part in it (Maynard, 1-1; data/people/tibb.json5, data/quests/start.json5) ----
+
+// Tibb, put next to your core in the Caverns (the village isn't in play there), his
+// conversation where it's left once the shard's back: window.tibb
+const withTibb = page => page.evaluate(() => {
+    const at = g.neighbors(c.x, c.y).map(([x, y]) => ({x, y})).find(q => g.isOpen(q.x, q.y) && !g.pieceAt(q.x, q.y)),
+        q = window.tibb = g.addPerson(at.x, at.y, {name:'Tibb', species:'halfling', backgrounds:['thief'], level:1});
+    q.persona = 'tibb';
+    Object.assign(g._talkOf('tibb'), {node:'returned', been:{returned:1}});
+});
+
+test('Tibb tells of the cave he saw, and comes to show you, whatever your level; home again, he comes for the asking once he has the claw', async ({page}) => {
+    await startGame(page, {realData:true});
+    const r = await page.evaluate(() => new Promise(done => hc.maps.loadMap('town', m => {
+        hc.app.startMap(m, 5, null);
+        const g = hc.app.game, c = g.getPlayerCore(), q = g.personaPiece('tibb'), out = {}, node = id => g.questNodes[id]?.active ?? false;
+        Object.assign(g._talkOf('tibb'), {node:'returned', been:{returned:1}});
+        const near = g.neighbors(q.x, q.y).map(([x, y]) => ({x, y})).find(at => g.isOpen(at.x, at.y) && !g.pieceAt(at.x, at.y));
+        g.world.board.delete(g.key(c.x, c.y));
+        [c.x, c.y] = [near.x, near.y];
+        g.world.board.set(g.key(c.x, c.y), c.id);
+        g.piecesMoved();
+        out.before = [g.followersMost(), node('pale_flame'), node('find_pale_flame')];
+        g.playerTalk(c, q);
+        window.sayTo('tibb', 'vision');
+        window.sayTo('tibb', 'lizard');
+        window.sayTo('tibb', 'way_out');
+        out.told = [g.scratch.claw_told, node('find_pale_flame'), window.ways('tibb')];
+        out.came = [window.sayTo('tibb', 'along').over, q.owner, g.talks.tibb.scratch.guide, g.talks.tibb.node, g.followers().length];
+        // Sent home where he's from: for hire again, where he stands
+        out.home = [g.sendHome(q), q.owner, q.leaving === undefined, g.talks.tibb.joined];
+        // With the claw his, and room for him: he comes for the asking
+        g.scratch.claw_given = true;
+        g.talks.tibb.node = 'gone_home';
+        out.noRoom = window.wayTo('tibb', 'join').why !== null;
+        g.raiseLevel(c, 7);
+        c.ap = 900;
+        out.asked = [window.wayTo('tibb', 'join').why, window.sayTo('tibb', 'join').over, q.owner, g.talks.tibb.node];
+        done(out);
+    })));
+    expect(r).toEqual({
+        before:[0, true, false], told:[true, true, ['along', 'meet']], came:[true, 'player', true, 'guiding', 1],
+        home:[true, 'person', true, false], noRoom:true, asked:[null, true, 'player', 'joined']
+    });
+});
+
+test('with Tibb along the way in is found on sight; given the claw he thinks the better of you, and goes home by himself: gone, once he\'s out of sight', async ({page}) => {
+    await startGame(page, {realData:true});
+    await inCaverns(page, 2);
+    const r = await page.evaluate(() => {
+        const {door, bowl} = window.cave, out = {}, node = id => g.questNodes[id]?.active ?? false,
+            mouth = g.neighbors(door.x, door.y).map(([x, y]) => ({x, y})).find(q => g.isOpen(q.x, q.y) && g.cellDist(q, bowl) > 2),
+            back = [c.x, c.y];
+        // Alone, at the mouth: it's rock
+        window.stand(mouth.x, mouth.y);
+        g.playerWait();
+        out.alone = [!!g.secretAt(door.x, door.y), node('wake_pale_flame')];
+        window.stand(...back);
+        return out;
+    });
+    expect(r.alone).toEqual([true, false]);
+    await withTibb(page);
+    const s = await page.evaluate(() => {
+        const {door, bowl} = window.cave, q = window.tibb, out = {}, node = id => g.questNodes[id]?.active ?? false,
+            mouth = g.neighbors(door.x, door.y).map(([x, y]) => ({x, y})).find(at => g.isOpen(at.x, at.y) && g.cellDist(at, bowl) > 2);
+        g.scratch.claw_told = true;
+        out.along = [g.playerBring(c, q, true), q.owner, g.followers().length > g.followersMost()];
+        g._talkOf('tibb').scratch.guide = true; // (as when what's said brings him: see tibb.json5)
+        window.stand(mouth.x, mouth.y);
+        c.ap = 900;
+        g.playerWait();
+        g.settleQuests();
+        out.found = [!!g.secretAt(door.x, door.y), node('wake_pale_flame')];
+        // The altar woken: the vision, the lore, and another altar bound
+        g.offerAt(bowl.x, bowl.y, {blood:50});
+        g.addItem(g.groundAt(bowl.x, bowl.y, true), g.makeItem('burning_torch'), true);
+        c.ap = 900;
+        g.playerWait();
+        out.woken = [node('take_claw'), g.questNodes.pale_flame_sanctified.count, g.scratch.altars_bound, g.loreKnown().some(l => l.id === 'kryzaroth'),
+            g.prompts.some(p => p.kind === 'message')];
+        g.prompts.length = 0;
+        // The claw and the scroll in hand: Tibb's asked for his answer
+        g.addItem(c, g.makeItem('claw_dagger'));
+        g.addItem(c, g.makeItem('ashurakai_notes'));
+        g.settleQuests();
+        out.taken = [node('claw_choice'), g.questNodes.notes_read.count, g.prompts.map(p => p.kind + (p.person ?? '')), g.loreKnown().filter(l => ['claw', 'ashurakai', 'ur_daresh'].includes(l.id)).length];
+        g.prompts.length = 0;
+        // (He's wherever he got to: next to your core, for this)
+        const by = g.neighbors(c.x, c.y).map(([x, y]) => ({x, y})).find(at => g.isOpen(at.x, at.y) && !g.pieceAt(at.x, at.y));
+        g.world.board.delete(g.key(q.x, q.y));
+        [q.x, q.y] = [by.x, by.y];
+        g.world.board.set(g.key(q.x, q.y), q.id);
+        g.piecesMoved();
+        g.playerTalk(c, q);
+        out.asks = [g.talks.tibb.node, window.ways('tibb')];
+        window.sayTo('tibb', 'claw_given');
+        out.given = [g.countOf(c, 'claw_dagger'), g.scratch.claw_given, g.scratch.claw_kept, g.talks.tibb.attitude, g.questNodes.claw_given.count, window.ways('tibb')];
+        out.goes = [window.sayTo('tibb', 'leave').over, q.owner, q.leaving === g.turn, g.talks.tibb.node];
+        return out;
+    });
+    expect(s).toEqual({
+        along:[true, 'player', true], found:[false, true], woken:[true, 1, 1, true, true],
+        taken:[true, 1, ['talktibb', 'message'], 3], asks:['claw', ['claw_given', 'leave', 'close']],
+        given:[0, true, false, 6, 1, ['leave']], goes:[true, 'person', true, 'gone_home']
+    });
+    // Seen, he walks off; out of sight, he's gone (home, once the village is in play)
+    const t = await page.evaluate(() => {
+        const q = window.tibb, was = [q.x, q.y], see = g.canSee, out = {}, {bowl, cache} = window.cave,
+            // (Out of his way: he doesn't push past, and waits)
+            aside = g.neighbors(cache.x, cache.y).map(([x, y]) => ({x, y})).find(at => g.isOpen(at.x, at.y) && !g.pieceAt(at.x, at.y) && g.cellDist(at, bowl) === 1);
+        window.stand(aside.x, aside.y);
+        g.canSee = () => true;
+        c.ap = 900;
+        g.playerWait();
+        out.walks = [g.pieces.has(q.id), q.x !== was[0] || q.y !== was[1]];
+        g.canSee = (a, b, ...rest) => b !== q && see.call(g, a, b, ...rest);
+        c.ap = 900;
+        g.playerWait();
+        out.gone = [g.pieces.has(q.id), !!g.personaPiece('tibb'), g.talks.tibb.joined];
+        g.canSee = see;
+        return out;
+    });
+    expect(t).toEqual({walks:[true, true], gone:[false, false, false]});
+});
+
+test('kept, the claw costs you Tibb: he thinks the worse of you, leaves on the spot, and followed, vanishes after 20 turns; it can be given him after all', async ({page}) => {
+    await startGame(page, {realData:true});
+    await inCaverns(page, 7);
+    await withTibb(page);
+    const r = await page.evaluate(() => {
+        const q = window.tibb, out = {}, logged = [], log = g.logCombat, see = g.canSee;
+        g.logCombat = function(e) {logged.push(e.kind); return log.call(this, e);};
+        g.scratch.claw_told = true;
+        g.playerBring(c, q, true);
+        g.addItem(c, g.makeItem('claw_dagger'));
+        g.playerTalk(c, q);
+        out.asks = g.talks.tibb.node;
+        out.kept = [window.sayTo('tibb', 'leave').over, g.scratch.claw_kept, g.scratch.claw_given, g.talks.tibb.attitude, q.owner, g.talks.tibb.node, g.countOf(c, 'claw_dagger'),
+            logged.includes('heads-home')];
+        // Nothing more to say, but to give it him after all
+        out.says = window.ways('tibb');
+        // Followed: there for 19 turns more, then gone before your eyes
+        g.canSee = () => true;
+        for (let i = 0; i < 19; i++) {
+            c.ap = 900;
+            g.playerWait();
+        }
+        out.followed = [g.pieces.has(q.id), logged.includes('vanishes')];
+        c.ap = 900;
+        g.playerWait();
+        out.vanished = [g.pieces.has(q.id), logged.includes('vanishes')];
+        g.canSee = see;
+        return out;
+    });
+    expect(r).toEqual({
+        asks:'claw', kept:[true, true, false, -6, 'person', 'claw_kept', 1, true], says:['claw_given'],
+        followed:[true, false], vanished:[false, true]
+    });
+});

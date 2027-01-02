@@ -62,6 +62,8 @@
                                             how many times it's been reached
         party.size, party.level, party.room how many are yours, the highest level of them, and
                                             how many more followers you can have
+        party.followers, party.most         how many followers you have, and how many you can (one
+                                            who came whatever room there was may be over it)
         pc.name, .level, .species, .background, .gold, .str...   your character
         pc.core                             whether that's who it is: in a conversation, pc is
                                             whoever of yours is talking (see Talks.js)
@@ -77,6 +79,7 @@
                                             Secrets.js), or nothing's hidden there
         knows(lore)                         whether that lore's been learned
         lost(person)                        whether that person joined you, and is no more
+        along(person)                       whether that person is one of your followers now
         destroyed(map, place)               whether the fixture there has been: there's none, or
                                             only what one leaves (a broken door, a stump)
         carried(kind)                       how many of an item kind your pieces carry
@@ -117,7 +120,8 @@
                 return {
                     size:mine.length, level:Math.max(0, ...mine.map(p => p.level ?? 0)),
                     // (How many more followers you can have: see Recruits.js)
-                    room:Math.max(0, g.followersMost() - g.followers().length)
+                    room:Math.max(0, g.followersMost() - g.followers().length),
+                    followers:g.followers().length, most:g.followersMost()
                 };
             },
             pc:g => pcOf(g, g.getPlayerCore()),
@@ -153,6 +157,7 @@
             knows:(g, _p, id) => Object.hasOwn(g.lore, id),
             // (One for hire who was yours as they died: see Recruits.js)
             lost:(g, _p, id) => !!g.talks[id]?.joined && !g.personaPiece(id),
+            along:(g, _p, id) => g.personaPiece(id)?.owner === 'player',
             carried:(g, _p, kind) => g.allPiecesOf('player').reduce((n, q) => n + g.countOf(q, kind), 0),
             has:(g, p, kind) => p ? g.countOf(p, kind) : 0,
             skill:(g, p, id) => p ? g.skillValue(p, id) : 0,
@@ -182,7 +187,7 @@
         // What a path may go on with after each of the names that are objects: any of a
         // node's, by its id (see pathProblem)
         FIELDS = {
-            party:['size', 'level', 'room'], pc:['core', 'name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
+            party:['size', 'level', 'room', 'followers', 'most'], pc:['core', 'name', 'level', 'species', 'background', 'gold', ...pkg.STATS],
             quests:['active', 'done', 'count'],
             npc:['talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop']
         },

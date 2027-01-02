@@ -431,6 +431,7 @@
                 } else {
                     delete piece.goingTo;
                 }
+                if (!Number.isInteger(piece.leaving)) delete piece.leaving; // (one going home: see Recruits.sendHome)
                 if (Array.isArray(piece.heard)) piece.heard = [...piece.heard]; else delete piece.heard; // (see Needs.stirred)
                 if (!pkg.ORDERS.includes(piece.order)) delete piece.order; // (see AutoFight.js)
                 if (!pkg.PARENT_DEATHS.includes(piece.parentDeath)) delete piece.parentDeath;

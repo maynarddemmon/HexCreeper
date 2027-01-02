@@ -28,7 +28,16 @@
       for persuadeCooldown turns.
     
     Your followers are at most the followersMost rule's, of your character's level. One you
-    part with (partWith) is for hire again. */
+    part with (partWith) is for hire again.
+    
+    What's said can also bring one along for nothing (an exit's do, "join": if there's room;
+    "along": whatever room there is, and whatever your level, as Tibb comes to show you a cave:
+    Maynard, 1-1), and send one of yours home ("leave": sendHome). One sent home from another
+    map isn't put there at once, as one parted with is: they walk off toward the way out
+    (piece.leaving: the turn they set off), and are gone, back where they stand at home, once
+    none of yours sees them; followed for SLIP turns, they vanish all the same (Maynard, 1-1:
+    "he uses 'stealth' and after 20 turns he 'vanishes before your eyes, you realize he's a
+    more skilled thief than you anticipated'"). */
 (pkg => {
     'use strict';
     
@@ -38,7 +47,9 @@
         LEVEL_CAP = 12,    // the highest level one for hire gets to without you (Maynard, 12-29)
         PART_AWAY = 4,     // what one you part with away from home thinks the less of you for it (Maynard, 12-29)
         ROOM = 5,          // how far from a shop's counter its keeper stands, at most
-        STEP = 0.5;        // how much higher or lower (m) the next cell of a room can be
+        STEP = 0.5,        // how much higher or lower (m) the next cell of a room can be
+        SLIP = 20,         // how many turns one going home can be followed for, before they're gone (Maynard, 1-1)
+        WAY_OUT = 400;     // how far from a way out of a map one going home can be, to find it (steps)
     
     pkg.Recruits = new JS.Module('Recruits', {
         // ---- Who's there ----
@@ -206,6 +217,18 @@
             });
         },
         
+        /*  Person q joins piece p for nothing, because of what was said: if there's room for
+            another, or, with whatever, all the same (and whatever your level). Returns
+            whether it did. */
+        playerBring: function(p, q, whatever = false) {
+            const ok = !this.over && !!this.forHireOf(q) && this.personAt(p, q.x, q.y) === q &&
+                (whatever || this.followers().length < this.followersMost());
+            return this.doAction(p, ok, false, () => {
+                this._comesAlong(p, q);
+                this.logCombat({kind:'hire', a:this.whoOf(p), who:q.name, price:0});
+            });
+        },
+        
         /*  Piece p tries to talk person q into joining it, if it can (see above). Returns
             {success, roll, chance}, or null if it couldn't try. */
         playerPersuade: function(p, q) {
@@ -235,6 +258,7 @@
             n.joined = true;
             Object.assign(q, {owner:'player', parentId:p.id, ap:0, attitude:n.attitude});
             delete q.goingTo; // (wherever they were walking to: see Wander.js)
+            delete q.leaving; // (or home: see sendHome)
             this.settleCarried(q); // (see Equipment.js)
             this.followersJoined++;
             this.recomputeRanks();
@@ -261,24 +285,88 @@
                 if (away) n.attitude = (n.attitude ?? 0) - PART_AWAY;
             }
             if (n && (!away || home)) {
-                // (Nothing affects people, so what does goes: it wakes, say, or gets up. See
-                // People.js)
-                Object.assign(q, {owner:'person', parentId:null, effects:[]});
-                delete q.order;
-                delete q.trailing;
-                if (this.selectedId === q.id) this.selectedId = this.playerCoreId;
-                if (home) {
-                    this.world.board.delete(this.key(q.x, q.y));
-                    [q.x, q.y] = home;
-                    this.world.board.set(this.key(q.x, q.y), q.id);
-                    this.placed(q);
-                }
+                this._yoursNoMore(q);
+                if (home) this._putAt(q, home);
             } else {
                 this.withMap(this.mapOf(q), () => this.removePiece(q));
             }
             this.recomputeRanks();
             this.piecesMoved();
             return true;
+        },
+        
+        /** @private Your follower q is a person again, where it stands. */
+        _yoursNoMore: function(q) {
+            // (Nothing affects people, so what does goes: it wakes, say, or gets up. See
+            // People.js)
+            Object.assign(q, {owner:'person', parentId:null, effects:[]});
+            delete q.order;
+            delete q.trailing;
+            if (this.selectedId === q.id) this.selectedId = this.playerCoreId;
+        },
+        
+        /** @private Person q is at cell at ([x, y]) now, on whatever map that's in. */
+        _putAt: function(q, at) {
+            this.world.board.delete(this.key(q.x, q.y));
+            [q.x, q.y] = at;
+            this.world.board.set(this.key(q.x, q.y), q.id);
+            this.placed(q);
+        },
+        
+        /*  Your follower q, one of the people for hire, goes home, because of what was said (see
+            above): on the map it's from, it's for hire again where it stands, as one parted
+            with there; anywhere else it sets off for the way out, thinking no less of you, and
+            is home once it's out of your sight (see slipAway). Those it led are let go. Returns
+            whether it did. */
+        sendHome: function(q) {
+            const who = typeof q?.persona === 'string' ? pkg.personae.get(q.persona) : null;
+            if (this.over || !who?.hire || !this.followers().includes(q)) return false;
+            if (this.mapOf(q).id === who.at.map) return this.partWith(q);
+            for (const c of this.children(q)) c.parentId = null;
+            this._talkOf(who.id).joined = false;
+            this._yoursNoMore(q);
+            q.leaving = this.turn;
+            this.logCombat({kind:'heads-home', who:q.name});
+            this.recomputeRanks();
+            this.piecesMoved();
+            return true;
+        },
+        
+        /*  As a turn ends: each person of the current map who's going home (see sendHome) is
+            there, once none of yours sees them, or once they've been followed for SLIP turns;
+            till then they take a step toward the nearest way out of the map (see
+            Trails.waysInto) that's free. */
+        slipAway: function() {
+            const m = this.gameMap,
+                folk = [...this.pieces.values()].filter(q => q.mapId === m.id && Number.isInteger(q.leaving) && this.isPerson(q));
+            if (!folk.length) return;
+            const yours = this.allPiecesOf('player').filter(p => p.mapId === m.id);
+            let far = null;
+            for (const q of folk) {
+                const who = this.personaOf(q), seen = yours.some(p => this.canSee(p, q));
+                if (!who?.hire) {
+                    delete q.leaving;
+                } else if (!seen || this.turn - q.leaving >= SLIP) {
+                    if (seen) {
+                        this.fx(q.x, q.y, i18n('fx-vanishes'), '--miss', {});
+                        this.logCombat({kind:'vanishes', who:q.name});
+                    }
+                    const home = this._personaSpot(who);
+                    delete q.leaving;
+                    // (With nowhere there now, they're put back once there is: see
+                    // Talks.settlePersonae)
+                    if (home) this._putAt(q, home); else this.removePiece(q);
+                    this.piecesMoved();
+                } else {
+                    far ??= this.distanceField(this.waysInto(m), WAY_OUT, true);
+                    const at = far.get(this.key(q.x, q.y)) ?? Infinity,
+                        [to] = this.neighbors(q.x, q.y).map(([x, y]) => ({x, y, d:far.get(this.key(x, y)) ?? Infinity}))
+                            .filter(c => c.d < at && m.has(c.x, c.y) && this.isOpen(c.x, c.y) && !this.pieceAt(c.x, c.y) &&
+                                !this.fixtureBlocks(c.x, c.y) && Math.abs(this.riseOf(q.x, q.y, c.x, c.y)) <= STEP)
+                            .sort((a, b) => a.d - b.d);
+                    if (to) this.applyMoves(q, [[q.id, to.x, to.y]]);
+                }
+            }
         }
     });
 })(hc);

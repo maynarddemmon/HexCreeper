@@ -95,7 +95,7 @@
             'talks', 'name', 'level', 'attitude', 'price', 'chance', 'wait', 'spurned', 'home', 'yours', 'shop', 'askedAt', 'joined', 'node',
             'transcript', 'been'
         ],
-        DOES = ['hire', 'persuade', 'part'],
+        DOES = ['hire', 'persuade', 'part', 'join', 'along', 'leave'],
         OPENS = ['shop', 'work'],
         BY = ['npc', 'pc', 'note'], // whose each line of a transcript is (see above)
         // What only something you say can have
@@ -186,7 +186,7 @@
                         if (exit.when !== undefined && exit.to === undefined) throw new Error('an exit with a when needs a to');
                         if (check !== undefined && does !== undefined) throw new Error('an exit has a check or a do, not both');
                         if (does !== undefined && !(DOES.includes(does) && hire)) {
-                            throw new Error('an exit\'s do is "hire", "persuade" or "part", of one for hire');
+                            throw new Error('an exit\'s do is "hire", "persuade", "part", "join", "along" or "leave", of one for hire');
                         }
                         if (tries ? exit.to !== undefined : exit.pass !== undefined || exit.fail !== undefined) {
                             throw new Error('an exit with a check or a do leads to its pass or its fail, others to their to');
@@ -481,7 +481,10 @@
                 did = exit.check ? this._talkCheck(who, state, p, exit.check.skill, difficulty) :
                     exit.do === 'hire' ? this.playerHire(p, q) :
                     exit.do === 'persuade' ? !!this.playerPersuade(p, q)?.success :
-                    exit.do === 'part' ? this.partWith(q) : null,
+                    exit.do === 'part' ? this.partWith(q) :
+                    exit.do === 'join' ? this.playerBring(p, q) :
+                    exit.do === 'along' ? this.playerBring(p, q, true) :
+                    exit.do === 'leave' ? this.sendHome(q) : null,
                 went = did === null ? null : did ? exit.pass : exit.fail;
             if (went) notes.push(...this._talkDo(who, state, p, went));
             this._talkReach(who, state, p, (went ?? exit).to, notes);

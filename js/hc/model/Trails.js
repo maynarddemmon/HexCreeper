@@ -48,6 +48,15 @@
     }).filter(Boolean);
     
     pkg.Trails = new JS.Module('Trails', {
+        /*  Where map m is come into, and left: an open cell of its own by each of its level
+            bridges, and where it starts: [{x, y}]. */
+        waysInto: function(m) {
+            const {world} = this;
+            return [...[...world.bridges.byId.values()].filter(b => b.mapId === m.id).map(b => b.cells.flatMap(c => this.neighbors(c.x, c.y))
+                .map(([x, y]) => ({x, y})).find(c => m.has(c.x, c.y) && this.isOpen(c.x, c.y) && !world.bridges.at.has(this.key(c.x, c.y)))),
+                {x:m.origin[0], y:m.origin[1]}].filter(Boolean);
+        },
+        
         /*  Map m has just been made: its trails are laid (see above). Returns how many marks. */
         layTrails: function(m) {
             const {world} = this;
@@ -64,10 +73,7 @@
                         return m.has(x, y) && this.isOpen(x, y) && !this.floorDoes(x, y) && !world.fixtures.has(k) && !world.nearBridges.has(k) &&
                             !world.teleporters.has(k) && !this.liquidOn(x, y);
                     },
-                    // (Where the map's come into: by each of its level bridges, and where it starts)
-                    starts = [...[...world.bridges.byId.values()].filter(b => b.mapId === m.id).map(b => b.cells.flatMap(c => this.neighbors(c.x, c.y))
-                        .map(([x, y]) => ({x, y})).find(c => m.has(c.x, c.y) && this.isOpen(c.x, c.y) && !world.bridges.at.has(this.key(c.x, c.y)))),
-                        {x:m.origin[0], y:m.origin[1]}].filter(Boolean),
+                    starts = this.waysInto(m),
                     // (The way on foot from each to its end, through doors: the fewest steps over
                     // the cells that can be got to from there)
                     ways = starts.map(start => {

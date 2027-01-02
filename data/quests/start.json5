@@ -2,10 +2,15 @@
 	"scratch":{
 		"zem_asked":false,
 		"zem_told":false,
-		"altars_bound":0
+		"altars_bound":0,
+		// (The second altar: whether Tibb's told of the cave he saw, and who has the claw that was
+		// under its floor, him or you: see data/people/tibb.json5. Kept for Tir'Sulkar)
+		"claw_told":false,
+		"claw_given":false,
+		"claw_kept":false
 	},
 	
-	"start":["begin"],
+	"start":["begin", "pale_flame"],
 	
 	"nodes":{
 		"begin":{
@@ -94,6 +99,93 @@
 				"text":"The shard is warm in your palm, as you remembered it. It turns there like a needle, and settles, pointing down.\n\nA name comes with it: Tir’Sulkar. A city of pilgrims under a hill, and on the hill a white tower, and at the tower’s heart a stone like this one, but vast. You were sent for it. By whom, you still can’t say."
 			},
 			"exits":[{"when":"false", "to":[]}]
+		},
+		
+		// ---- The second altar, Kryzaroth's, in a hidden cave of the Caverns (Maynard, 1-1; the
+		// words are Claude's draft). A thread of its own, from the start, so it's there whether
+		// Tibb tells of the cave first or you come on it yourself, and he needn't be alive ----
+		"pale_flame":{
+			"exits":[
+				{"when":"found('caverns_2', 'altar/door')", "to":"wake_pale_flame", "log":"You found a way through the rock.", "xp":25},
+				{"when":"scratch.claw_told", "to":"find_pale_flame"}
+			]
+		},
+		"find_pale_flame":{
+			"title":"Find the cave Tibb saw",
+			"text":"While he had your shard, Tibb saw a cave of white stone in the Caverns, below the first ones: a great bowl on a step, and under the floor a knife like a claw. The way in looks like rock. Chalk marks on the floor lead to it, and Tibb says he’d know the wall.",
+			"exits":[{
+				"when":"found('caverns_2', 'altar/door')", "to":"wake_pale_flame",
+				"log":"You found the way in.", "xp":25
+			}]
+		},
+		"wake_pale_flame":{
+			"title":"Wake the altar of the Pale Flame",
+			"text":"A bowl of pale stone stands in the hidden cave. Words are cut round its rim: blood wakes nothing here that fire has not warmed. Pour blood into it, a vial’s worth at least, and have a fire burning in it: a lit torch laid in the bowl, or wood scraps set alight there.",
+			"objectives":[
+				{
+					"name":"Blood in the bowl: {min(offered('caverns_2', 'altar/bowl', 'blood'), 50)}/50 mL",
+					"done":"offered('caverns_2', 'altar/bowl', 'blood') >= 50"
+				},
+				{"name":"A fire burning in it", "done":"sanctified('caverns_2', 'altar/bowl')"}
+			],
+			"exits":[{
+				"when":"sanctified('caverns_2', 'altar/bowl')",
+				"to":["pale_flame_sanctified", "take_claw", "find_notes"],
+				"log":"The bowl took the blood and the fire: it’s sanctified.", "xp":50,
+				"set":{"scratch.altars_bound":"scratch.altars_bound + 1"},
+				"lore":"kryzaroth",
+				"message":{
+					"title":"A vision",
+					"text":"The fire takes, and the blood goes up in it white, without smoke. The cave falls away.\n\nThe nothing again, and again a cord through it: but this one is pale, the color of the flame, and it doesn’t run out to a place. It runs to a door. Something lies beyond the door, vast and coiled and patient, and it isn’t asleep. It made the door by going through it, and it never came back. Kryzaroth. The cord draws taut, and beside it the first one, rose, hums in answer, as if the two had known each other before either was prayed to.\n\nThe watcher is here too, immense and broken, nearer than it was. Where one line held, two hold now. The ground under the mountains steadies, a little.\n\nThen, for a breath, you see a hand, scaled and long in the fingers, laying a pale knife in this same bowl, in a fire long since cold. The flame closes on it, and it’s gone.\n\nBy your foot, a slab of the floor has shifted."
+				}
+			}]
+		},
+		"pale_flame_sanctified":{
+			"title":"The altar of the Pale Flame is sanctified"
+		},
+		"take_claw":{
+			"title":"See what’s under the floor by the bowl",
+			"text":"As the bowl woke, a slab in the cave’s floor shifted. Somebody cut a hole under it, and something’s in there.",
+			"exits":[{
+				"when":"carried('claw_dagger') > 0", "to":"claw_taken",
+				"log":"You have the claw.", "xp":25, "lore":"claw"
+			}]
+		},
+		// (Whose it's to be: Tibb asks for it, once he's told you why: see data/people/tibb.json5)
+		"claw_taken":{
+			"exits":[
+				{"when":"scratch.claw_given", "to":"claw_given"},
+				{"when":"scratch.claw_kept", "to":"claw_kept"},
+				{"when":"lost('tibb')", "to":[]},
+				{"when":"scratch.claw_told", "to":"claw_choice"}
+			]
+		},
+		"claw_choice":{
+			"title":"Decide who’s to have the claw",
+			"text":"Tibb wants the claw from under the cave’s floor: it’s his way out of here, he thinks, or his bargain with the scaled stranger who lost it. It’s also a finer knife than any you’ve held. He’s waiting for your answer.",
+			"talk":"tibb",
+			"exits":[
+				{"when":"scratch.claw_given", "to":"claw_given", "log":"You gave Tibb the claw."},
+				{"when":"scratch.claw_kept", "to":"claw_kept", "log":"You kept the claw."},
+				{"when":"lost('tibb')", "to":[], "log":"Tibb is dead. The claw is yours."}
+			]
+		},
+		"claw_given":{
+			"title":"Tibb has the claw"
+		},
+		"claw_kept":{
+			"title":"You kept the claw"
+		},
+		"find_notes":{
+			"exits":[{"when":"carried('ashurakai_notes') > 0", "to":"notes_read"}]
+		},
+		"notes_read":{
+			"title":"You read the scroll from under the floor",
+			"lore":["ashurakai", "ur_daresh"],
+			"message":{
+				"title":"The scroll",
+				"text":"The writing is close and slanting, in ink gone brown, by a hand that held the pen oddly.\n\n“Of the thirteen who slept, twelve woke, and their dreamers woke with them, changed: so we are. The thirteenth did not. In the deepest of the Sleep, Kryzaroth heard a voice across the planes, not a master’s but a kinsman’s: Ur’Daresh, whom others name Thazul-na-Zhur. The war is not over, it said, but it will not be won in flesh. You must go where they cannot follow. He asked no leave of anyone. He became the Door, and went through it, and his own twelve lie yet in their crystal under Kar’thoom, between one dream and the next.\n\n“The Order teaches that he dreams still, past sight. I did not come this far to be taught. The Claw is his own flesh, and remembers him. I followed its warmth across the dreaming, and it has brought me here: to a place that is no place, adrift, where something has raised him an altar that never knew his name.\n\n“I have given the bowl blood and fire, as its rim asks. It woke, and looked at me, and did not open. So I will give it the one thing I have that is his. If the Claw goes to him, let it carry my asking. If it does not come back, I have no road home, for it was my road.\n\n“I leave this under the loose slab by the bowl, for whoever of the Order comes after me.”\n\nThe last lines are in another ink, and hurried.\n\n“It is gone. The fire closed on it and the bowl is empty. I have waited nine days. There is a city under the hill below. I am going down.”"
+			}
 		}
 	},
 	
@@ -113,6 +205,26 @@
 				{"text":"Somebody took it from your belt as you lay in the square, before you woke.", "hidden":"quests.find_shard.done"},
 				{"text":"Tibb took it from your belt as you lay in the square, and you have it back. It pulls: downward, always, under the mountains.", "shown":"quests.find_shard.done"}
 			]
+		},
+		"kryzaroth":{
+			"title":"Kryzaroth, the Pale Flame",
+			"text":"The god of the altar hidden in the Caverns. It made a door by going through it, and lies beyond, awake, where nothing of flesh can follow. Its line to this place runs beside Thazul-na-Zhur’s, and each holds the surer for the other."
+		},
+		"claw":{
+			"title":"The claw",
+			"text":[
+				"A knife cut from a talon, pale as ivory, with a light that moves in it. A scaled hand laid it in the bowl of the Pale Flame, and the fire took it. It lay under a slab of the cave’s floor when you woke the altar.",
+				{"text":"Tibb has it now. He means to find the stranger who lost it, or the way out of here himself.", "shown":"scratch.claw_given"},
+				{"text":"Tibb wanted it. You kept it.", "shown":"scratch.claw_kept"}
+			]
+		},
+		"ashurakai":{
+			"title":"The scaled stranger",
+			"text":"One of the Ashurakai, of an Order that keeps watch over where Kryzaroth slept. He came here from outside, as you did, following the Claw he carried, to find the Pale Flame. He gave the Claw to its altar and the fire took it. With no road home, he went down to Tir’Sulkar. The Claw came back after he’d gone. He doesn’t know."
+		},
+		"ur_daresh":{
+			"title":"Ur’Daresh",
+			"text":"The Ashurakai’s name for Thazul-na-Zhur. Its voice called Kryzaroth out of the long Sleep: “The war is not over, but it will not be won in flesh. You must go where they cannot follow.” What war, the scroll doesn’t say."
 		},
 		"tir_sulkar":{
 			"title":"Tir’Sulkar",
