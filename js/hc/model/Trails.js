@@ -9,7 +9,8 @@
     rolls of its own: along the way on foot from where the map's come into to that place (or,
     if that's in the rock, as a hidden way in is, to the open cell next to it), the last of them
     there, the rest every so many steps back from it, as far as they go; each faces on along the
-    way (the last, its place), so following them gets you there though the way winds. */
+    way (the last, its place), so following them gets you there though the way winds, and each has
+    a rune of its own (a number: which, the view's to say). */
 (pkg => {
     'use strict';
     
@@ -86,7 +87,7 @@
                         }
                         return null;
                     }).filter(Boolean),
-                    marks = [];
+                    marks = [], first = Math.floor(rng() * 64);
                 if (!ways.length) {
                     console.warn('Map', m.id, 'has a trail to', place, 'that can\'t be walked to');
                     continue;
@@ -101,6 +102,8 @@
                                 .find(j => j >= 0 && j <= last && clear(way[j]));
                         if (n <= 0 || at === undefined || marks.some(c => this.cellDist(c, way[at]) < every / 2)) continue;
                         const c = way[at], f = this.makeFixture(c.x, c.y, fixture, rng);
+                        // (Each its own rune, none like the one before it: see RenderCells.chalkOf)
+                        f.rune = first + marks.length;
                         f.facing = at >= last ? facing(c, end) : facing(c, way[Math.min(last, at + AHEAD)]);
                         world.fixtures.set(this.key(c.x, c.y), f);
                         marks.push(c);

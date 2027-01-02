@@ -1715,7 +1715,7 @@
 			"name":"Chalk mark",
 			"description":"A rune chalked on the rock, and a caret beside it, pointing. Not new, and not made by a goblin.",
 			"height":0,
-			"shape":"chalk", "size":0.8,
+			"shape":"chalk", "size":0.55,
 			"orientable":true,
 			"coverage":0,
 			"moveCost":1,

@@ -91,6 +91,23 @@
         CRACK_POINTS = 7,
         CRACK_GLOW = 0.35,
         
+        // A chalk mark (see chalkOf), in its own size: how far any point of it may be off
+        // (SHAKE), how much it may lean from the way it points (radians), half how wide a
+        // stroke is, how far forward its caret's arms start, how big its rune is and how far back
+        CHALK = {SHAKE:0.045, LEAN:0.22, WIDE:0.04, ARM:0.36, RUNE:0.42, BACK:0.42},
+        // The runes one may have (see chalkOf): each its strokes, each of those the points it's
+        // drawn through, u (forward) and v (across), within 1 of its middle
+        CHALK_RUNES = [
+            [[[0.9, 0], [0, 0.7], [-0.9, 0], [0, -0.7], [0.9, 0]], [[0, 0.95], [0, -0.95]]],                       // a lozenge, struck through
+            [[[0.8, -0.7], [-0.8, 0.7]], [[0.8, 0.7], [-0.8, -0.7]], [[-0.1, -0.9], [-0.1, 0.9]]],                  // a cross, barred
+            [[[0.8, 0], [-0.7, 0.8], [-0.7, -0.8], [0.8, 0]], [[-0.7, 0], [-1.1, 0]]],                               // a triangle with a tail
+            [[[0.9, 0], [-0.9, 0]], [[0.9, 0.7], [0.1, 0.55], [0, 0]], [[0.9, -0.7], [0.1, -0.55], [0, 0]]],         // a fork
+            [[[0.7, 0.3], [0.3, 0.8], [-0.4, 0.75], [-0.8, 0.2], [-0.7, -0.5], [-0.1, -0.85], [0.5, -0.6]], [[0.1, 0.15], [-0.15, -0.1]]], // an open ring, a dot in it
+            [[[0.8, 0.8], [0.8, -0.8]], [[-0.8, 0.8], [-0.8, -0.8]], [[0.8, 0.8], [-0.8, -0.8]]],                    // two bars, joined aslant
+            [[[0.7, 0.8], [0.7, -0.8]], [[0, 0.55], [0, -0.55]], [[-0.7, 0.8], [-0.7, -0.8]], [[0.95, 0], [-0.95, 0]]], // three strokes on a spine
+            [[[0, 0.9], [0, -0.9]], [[0.8, 0.5], [0, 0], [0.8, -0.5]], [[-0.8, 0.5], [-0.3, 0], [-0.8, -0.5]]]       // a stem, two chevrons on it
+        ],
+        
         // The angle (radians, on the board) of the way from a cell toward the one next to it
         // in direction d (see hex.dirs)
         dirAngle = d => {
@@ -165,6 +182,34 @@
                 const u = 2 * Math.PI * i / 36, r = kind.size * HEX_APOTHEM * waves.reduce((a, [n, at, by]) => a + by * Math.sin(n * u + at), 0.85);
                 return [r * Math.cos(u), r * Math.sin(u)];
             });
+        },
+        
+        /*  A chalk mark's parts, feature t's, as footprintsOf's (size: its own, of a cell; h, how
+            high): a caret pointing the way it faces, and behind it a rune, one of CHALK_RUNES
+            (its rune, if it has one: see Trails.layTrails; or by where it is), drawn by hand: each
+            stroke a thin piece of its own from point to point, none quite where it should be,
+            of a width that wavers, and the whole a little off the way it points (Maynard, 1-1:
+            "they should be different and look more hand drawn... smaller"). */
+        chalkOf = (t, size, h) => {
+            const rng = pkg.makeRng(pkg.hashString('chalk|' + t.x + ',' + t.y)), off = (by = CHALK.SHAKE) => (2 * rng() - 1) * by,
+                way = dirAngle(t.facing ?? 0) + off(CHALK.LEAN), c = Math.cos(way), s = Math.sin(way), r = size * HEX_APOTHEM,
+                rune = CHALK_RUNES[(((t.rune ?? Math.floor(rng() * CHALK_RUNES.length)) % CHALK_RUNES.length) + CHALK_RUNES.length) % CHALK_RUNES.length],
+                // (The caret, its arms not the same length; then the rune, behind it)
+                strokes = [[[CHALK.ARM + off(0.1), 0.32 + off(0.06)], [0.95, 0], [CHALK.ARM + off(0.1), -0.32 + off(0.06)]],
+                    ...rune.map(line => line.map(([u, v]) => [u * CHALK.RUNE - CHALK.BACK, v * CHALK.RUNE]))],
+                out = [];
+            for (const line of strokes) {
+                const pts = line.map(([u, v]) => [u + off(), v + off()]);
+                for (let i = 0; i + 1 < pts.length; i++) {
+                    const [[au, av], [bu, bv]] = [pts[i], pts[i + 1]], len = Math.hypot(bu - au, bv - av) || 1,
+                        [du, dv] = [(bu - au) / len, (bv - av) / len], wa = CHALK.WIDE * (0.6 + 0.8 * rng()), wb = CHALK.WIDE * (0.6 + 0.8 * rng()),
+                        // (Each a little past where it meets the next, so they join)
+                        [a0, a1, b0, b1] = [au - du * wa, av - dv * wa, bu + du * wb, bv + dv * wb];
+                    out.push([[[a0 - dv * wa, a1 + du * wa], [b0 - dv * wb, b1 + du * wb], [b0 + dv * wb, b1 - du * wb], [a0 + dv * wa, a1 - du * wa]]
+                        .map(([u, v]) => [r * (u * c - v * s), r * (u * s + v * c)]), h]);
+                }
+            }
+            return out;
         },
         
         /*  A portcullis's parts (see FixtureKinds.js, shape), feature t's (its kind's, kind), as
@@ -269,18 +314,7 @@
                         return [turn([[x - BAND_WIDE, -d], [x + BAND_WIDE, -d], [x + BAND_WIDE, d], [x - BAND_WIDE, d]]), h, 'edge'];
                     })];
                 case 'puddle': return [[puddleOf(t, kind), h]];
-                case 'chalk': {
-                    // (A caret pointing the way it faces, and behind it a rune: a lozenge and a
-                    // stroke, each a piece of its own, along u and across v)
-                    const way = dirAngle(t.facing ?? 0), c = Math.cos(way), s = Math.sin(way), r = size * HEX_APOTHEM,
-                        at = pts => pts.map(([u, v]) => [r * (u * c - v * s), r * (u * s + v * c)]);
-                    return [
-                        [[0.8, 0], [0.22, 0.5], [0.1, 0.4], [0.56, 0]],
-                        [[0.8, 0], [0.56, 0], [0.1, -0.4], [0.22, -0.5]],
-                        [[-0.08, 0], [-0.3, 0.2], [-0.52, 0], [-0.3, -0.2]],
-                        [[-0.66, -0.32], [-0.58, -0.32], [-0.58, 0.32], [-0.66, 0.32]]
-                    ].map(pts => [at(pts), h]);
-                }
+                case 'chalk': return chalkOf(t, size, h);
                 case 'crack': {
                     const [outline, glow] = crackOf(t, kind, a);
                     return [[outline, h], [glow, h, 'edge']];

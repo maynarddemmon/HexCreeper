@@ -82,7 +82,7 @@ for (const seed of [2, 7]) {
                 altar:[altar?.subtype, altar?.god, altar?.state.sanctified, altar?.to], wall:[g.isWall(door.x, door.y), !!g.secretAt(door.x, door.y)],
                 cache:[!!g.secretAt(cache.x, cache.y), map.fixtures.has(g.key(cache.x, cache.y))],
                 marks:marks.length, far:marks.map(of).sort((a, b) => a - b), last:!!last && last.x + dx === door.x && last.y + dy === door.y,
-                on:on.filter(Boolean).length / Math.max(1, on.length), flat:marks.every(f => !g.fixtureBlocks(f.x, f.y))
+                on:on.filter(Boolean).length / Math.max(1, on.length), runes:new Set(marks.map(f => f.rune % 8)).size, ways:new Set(marks.map(f => f.facing)).size, flat:marks.every(f => !g.fixtureBlocks(f.x, f.y))
             };
         });
         expect(r).toMatchObject({
@@ -90,6 +90,9 @@ for (const seed of [2, 7]) {
         });
         expect(r.marks).toBeGreaterThanOrEqual(4);
         expect(r.marks).toBeLessThanOrEqual(8);
+        // (Each a rune of its own, Maynard, 1-1; and not all pointing one way)
+        expect(r.runes).toBe(r.marks);
+        expect(r.ways).toBeGreaterThan(1);
         // (The last at the mouth, the rest about 30 steps apart on the way there, some on ways that join)
         expect(r.far[0]).toBeLessThanOrEqual(1);
         expect(r.far[1]).toBeGreaterThan(24);

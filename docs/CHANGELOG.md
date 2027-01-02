@@ -4,6 +4,8 @@ What changed when, newest first, and what it replaced. [DESIGN.md](DESIGN.md) sa
 
 ## 2027-01-01
 
+- **Chalk marks are smaller, drawn by hand, and each its own rune** (Maynard, 1-1: "they should be different and look more hand drawn... smaller"): a mark is strokes now, each a little off and of a wavering width, leaning a little from the way it points; behind its caret, one of eight runes, a trail's marks each a different one from the last (a mark's `rune`, a number, set by `Trails.layTrails`; one without, by where it is). `RenderCells.chalkOf`, `CHALK`, `CHALK_RUNES`; `chalk_mark`'s size 0.8 to 0.55. Marks already laid in a saved game are redrawn the new way, a rune each by where it is.
+
 - **The Caverns' altar is Kryzaroth's, the Pale Flame's** (Maynard, 1-1), in place of Charthex's: a bowl of pale stone in a small marble cave whose way in looks like rock, at the end of a tunnel. It wants a fire as well as blood: a burning torch dropped in it, or a few wood scraps lit there. Sanctified, it brings a cache under the floor to light, with a claw dagger and a scroll in it.
 - **Chalk marks on the Caverns' floor lead there** (Maynard, 1-1): a rune and a caret, every 30 steps or so along the way from each way into the level, the last at the dead end. `model/Trails.js`; a map file's `trails`.
 - A game saved with the Caverns already made keeps the altar it had.
